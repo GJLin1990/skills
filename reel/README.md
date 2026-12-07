@@ -1,6 +1,6 @@
 # 《航進人海》宣傳動畫
 
-63 秒、1920×1080、60 fps 的動態圖像宣傳片。整部片是一個時間的純函式：`sailing/film.js` 的每一格都由 `window.seek(t)` 畫出來，
+88.6 秒、1920×1080、60 fps 的動態圖像宣傳片（84 BPM 的柔和版；第一版是 124 BPM、63 秒，見版控歷史）。整部片是一個時間的純函式：`sailing/film.js` 的每一格都由 `window.seek(t)` 畫出來，
 畫面素材全部取自遊戲本體（實機場景鏡頭、角色去背、證物圖卡、委託單介面），配樂與音效都是程式合成。
 
 成片在 `sailing/release/`。
@@ -12,7 +12,7 @@
 | `sailing/film.js` | 全片：開場、十章、紀念品、人海、片尾，以及音效點列表 `HITS` |
 | `sailing/kit.js` | 貼紙字、紙質道具（相片、委託單、字幕條、標籤）、場景鏡頭載入、十二種轉場 |
 | `sailing/lib/motion.js` | 繪圖骨架：彈簧、緩動、逐字排版、子格動態模糊 |
-| `sailing/audio/score.py` | 124 BPM 配樂合成，同時輸出 `beats.json` 拍點格 |
+| `sailing/audio/score.py` | 84 BPM 配樂合成（鋼琴、音樂盒、鋪底），同時輸出 `beats.json` 拍點格 |
 | `sailing/docs/` | 鏡頭表 `shotlist.md`、三輪檢討 `critique.md` |
 | `sailing/assets/` | 去背角色、證物圖卡、委託單介面、Cavis 標誌、文案出處 |
 | `sailing/tools/` | 從遊戲擷取素材的腳本（場景鏡頭、差分去背、介面截圖） |
@@ -25,7 +25,7 @@
 
 ```bash
 # 1. 場景鏡頭：用 tools/ 內的腳本對遊戲單檔 HTML 逐格擷取，再整理進 assets/
-node sailing/tools/cap.cjs sailing/tools/shots_final.js      # 其餘 shots_*.js、voycut.cjs 同理
+node sailing/tools/cap.cjs sailing/tools/shots_slow.js       # 加長版鏡頭；其餘 shots_*.js、voycut.cjs 同理
 python3 sailing/tools/assets.py <擷取輸出資料夾> sailing/assets
 
 # 2. 配樂與拍點

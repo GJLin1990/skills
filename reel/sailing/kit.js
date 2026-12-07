@@ -127,14 +127,16 @@ export function chip(ctx, str, x, y, hgt, o = {}) {
 // Caption strip: a paper strip with ink type, optional speaker tab. Springs open from its anchor side.
 // u = current beat, u0 = when it opens. Returns nothing; all motion is inside.
 export function caption(ctx, u, u0, str, x, y, size, o = {}) {
-  const { name = null, align = 'left', tabColor = C.accent, rot = 0, weight = 700, out = 1e9 } = o;
+  const { name = null, align = 'left', tabColor = C.accent, rot = 0, weight = 700, out = 1e9, faces = null } = o;
   const k = springU(u, u0, SPRING.snappy);
   if (k <= 0.001) return;
   const kout = E.inCubic(prog(u, out, out + 0.3));
   if (kout >= 1) return;
   const f = font(size, weight, DISPLAY);
   const L = layout(ctx, str, f, size * 0.02);
-  const padX = size * 0.55, w = L.width + padX * 2, h = size * 1.62, r = size * 0.36;
+  // whoever is speaking rides the leading end of the strip, in a paper disc
+  const nf = faces ? faces.length : 0, D = size * 2.1, step = D * 0.6, faceW = nf ? D * 0.56 + (nf - 1) * step : 0;
+  const padX = size * 0.55, w = L.width + padX * 2 + faceW, h = size * 1.62, r = size * 0.36;
   const x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
   const ax = align === 'right' ? x0 + w : align === 'center' ? x0 + w / 2 : x0;
   ctx.save();
@@ -149,14 +151,29 @@ export function caption(ctx, u, u0, str, x, y, size, o = {}) {
   L.glyphs.forEach((g, i) => {
     const kg = springU(u, u0 + 0.12 + i * 0.035, SPRING.snappy);
     if (kg <= 0.01) return;
-    ctx.save(); ctx.translate(x0 + padX + g.cx, y + size * 0.35 + (1 - kg) * size * 0.3); ctx.scale(lerp(0.6, 1, kg), lerp(0.6, 1, kg));
+    ctx.save(); ctx.translate(x0 + faceW + padX + g.cx, y + size * 0.35 + (1 - kg) * size * 0.3); ctx.scale(lerp(0.6, 1, kg), lerp(0.6, 1, kg));
     ctx.fillText(g.ch, 0, 0); ctx.restore();
   });
+  for (let i = nf - 1; i >= 0; i--) {
+    const kf2 = springU(u, u0 + 0.1 + i * 0.1, SPRING.bouncy);
+    if (kf2 <= 0.01) continue;
+    const im = faces[i], cx = x0 + D * 0.16 + i * step, cy = y - size * 0.1, R = D / 2;
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(kf2, kf2); ctx.rotate((1 - kf2) * -0.5);
+    ctx.fillStyle = 'rgba(40,30,50,0.2)'; ctx.beginPath(); ctx.arc(5, 9, R, 0, TAU); ctx.fill();
+    ctx.fillStyle = o.faceBg || C.sky; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
+    if (im) {
+      const sw = Math.min(im.width, im.height * 0.56), sx0 = (im.width - sw) / 2, dw = D * 1.04;
+      ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R - 1, 0, TAU); ctx.clip();
+      ctx.drawImage(im, sx0, 0, sw, sw, -dw / 2, -R + D * 0.09, dw, dw); ctx.restore();
+    } else sticker(ctx, '？', 0, size * 0.42, size * 1.2, { fill: C.paper, stroke: C.ink, shadow: false });
+    ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(5, size * 0.07); ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
   if (name) {
     const kn = springU(u, u0 + 0.08, SPRING.bouncy);
     if (kn > 0.01) {
       const th = size * 0.62;
-      chip(ctx, name, align === 'right' ? x0 + w - size * 0.5 : x0 + size * 0.5, y - h / 2 - th * 0.12, th,
+      chip(ctx, name, align === 'right' ? x0 + w - size * 0.5 : x0 + faceW + size * 0.4, y - h / 2 - th * 0.12, th,
         { bg: tabColor, ring: C.ink, fg: '#FFFFFF', align: align === 'right' ? 'right' : 'left', sx: kn, sy: kn, family: DISPLAY, weight: 700 });
     }
   }
