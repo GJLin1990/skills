@@ -101,7 +101,7 @@ const HITS = [
   [92, 'ch10 shot B', 'click'], [92.5, 'job #0010', 'thud', { gain: 0.32 }], [94, 'dolls', 'thud', { gain: 0.24 }],
   [95.5, 'becomes a print', 'whoosh', { len: 0.6, from: 2000, to: 500, gain: 0.22 }],
   ...Array.from({ length: 9 }, (_, i) => [96 + i * 0.5, 'souvenir ' + (i + 1), 'thud', { gain: 0.3, pitch: 130 + (i % 3) * 20, pan: (i % 5 - 2) * 0.25 }]),
-  [100.5, '十件委託 十樣紀念品', 'bell', { pitch: 'D6', gain: 0.22 }],
+  [100.5, '十件委託 十樣紀念品', 'bell', { pitch: 'D6', gain: 0.22 }], [102.1, 'roll call along the shelf', 'type', { len: 0.55, n: 10, gain: 0.13 }],
   [103.6, 'push to the crowd', 'whoosh', { len: 0.5, from: 500, to: 2200 }],
   [104, 'crowd rises', 'impact', { gain: 0.45 }], [104.4, 'crowd pops', 'type', { len: 1.2, n: 22, gain: 0.14 }],
   [104.3, 'tagline 1', 'pop', { pitch: 'G5' }], [105.5, 'the two arrive', 'boing', { pitch: 'D5' }], [106.5, 'tagline 2', 'pop', { pitch: 'B5' }],
@@ -123,7 +123,7 @@ function sceneSea(ctx, u) {
   const bx = 551 + bdx, by = 615, brx = 360, bry = 160, boatOn = u > 2.1;
   const nx = Math.ceil(W / 2 / cell) + 1, ny = Math.ceil(H / 2 / (cell * 0.9)) + 1;
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = font(size, 700, DISPLAY);
-  const heroS = 1 + 0.55 * (1 - springU(u, -0.3, SPRING.bouncy));
+  const heroS = 1 + 0.46 * (1 - springU(u, -0.03, { stiffness: 150, damping: 11 })) + 0.012 * Math.sin(u * 5);   // it lands on frame 0 and keeps breathing
   for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) {
     const r = Math.max(Math.abs(i), Math.abs(j)), hero = r === 0;
     const k = hero ? 1 : springU(u, 0.5 + r * 0.1 + hash01(i * 31 + j * 17, 3) * 0.12, SPRING.bouncy);
@@ -359,7 +359,7 @@ const BAR_B = {
     // the price on the menu, and the price on the bill
     const kd = springU(b, 5.3, SPRING.bouncy);
     if (kd > 0.01) {
-      const roll = E.inOutCubic(prog(b, 5.9, 6.25)), x = 1330, y = 700, size = 250;
+      const roll = E.inOutCubic(prog(b, 5.9, 6.25)), x = 250, y = 850, size = 250;
       ctx.save(); ctx.beginPath(); ctx.rect(x - 110, y - size * 1.05, 220, size * 1.36); ctx.clip();
       sticker(ctx, '2', x, y - roll * size * 1.3, size, { family: UI, weight: 400, sx: kd, sy: kd, swk: 0.055 });
       sticker(ctx, '4', x, y + (1 - roll) * size * 1.3, size, { family: UI, weight: 400, fill: C.accent, swk: 0.055 });
@@ -369,7 +369,7 @@ const BAR_B = {
       sticker(ctx, '0', x + 300, y, size, { family: UI, weight: 400, sx: kd * q, sy: kd * (2 - q), fill: roll >= 1 ? C.accent : C.paper, swk: 0.055 });
     }
     const kp = springU(b, 6.5, SPRING.wobbly);
-    if (kp > 0.01) chip(ctx, '+200', 1590, 450, 96, { bg: C.accent, ring: C.ink, sx: kp, sy: kp, rot: -0.1, align: 'center', bold: true });
+    if (kp > 0.01) chip(ctx, '+200', 640, 610, 96, { bg: C.accent, ring: C.ink, sx: kp, sy: kp, rot: -0.1, align: 'center', bold: true });
     caption(ctx, b, 4.25, '我卻找不到錢去了哪裡。', W - CAP.x, CAP.y, CAP.size, { name: '方店長', align: 'right' });
   },
   3: (ctx, b, IMG) => {
@@ -384,8 +384,8 @@ const BAR_B = {
     caption(ctx, b, 4.25, '那天到底發生了什麼事。', CAP.x, CAP.y, CAP.size, { name: '怡秀' });
   },
   4: (ctx, b, IMG) => {
-    toss(ctx, IMG.art_q_group, b, 4.6, 420, 290, 540, -0.06, [-700, -400]);
-    toss(ctx, IMG.art_i_letter, b, 5.4, 800, 215, 400, 0.07, [-300, -600]);
+    toss(ctx, IMG.art_q_group, b, 4.6, 396, 262, 500, -0.06, [-700, -400]);
+    toss(ctx, IMG.art_i_letter, b, 5.4, 760, 200, 380, 0.07, [-300, -600]);
     // thirty-five in the group. Then thirty-four.
     const x0 = 1320, y0 = 560, gap = 70;
     for (let j = 0; j < 5; j++) for (let i = 0; i < 7; i++) {
@@ -464,15 +464,15 @@ function sceneSouv(ctx, u, IMG) {
   const z = 1 + 0.03 * prog(u, U_FIN, U_CROWD);
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
   for (let n = 1; n <= 10; n++) {
-    const [x, y, w, rot] = slot(n), t0 = n === 10 ? U_FIN - 5 : U_FIN + (n - 1) * 0.5 - 0.06;
+    const [x, y0, w, rot] = slot(n), t0 = n === 10 ? U_FIN - 5 : U_FIN + (n - 1) * 0.5 - 0.06;
     const k = springU(u, t0, { stiffness: 320, damping: 22 });
     if (k <= 0.005) continue;
-    const beat = 0.012 * Math.sin((u + n * 0.37) * Math.PI);
-    const s = lerp(1.9, 1, k), r = rot + (1 - k) * (n % 2 ? 0.5 : -0.5) + beat;
+    const beat = 0.012 * Math.sin((u + n * 0.37) * Math.PI), lift = bump(u, U_FIN + 6.05 + n * 0.115, 0.3);   // a roll call runs along the shelf
+    const s = lerp(1.9, 1, k) * (1 + 0.08 * lift), r = rot + (1 - k) * (n % 2 ? 0.5 : -0.5) + beat + lift * (n % 2 ? 0.035 : -0.035), y = y0 - lift * 34;
     if (n === 10) {   // the last print is the night we just left
       const im = pget(USE.b10.k, pframe(USE.b10, u));
       const b = w * 0.05, hh = w * 9 / 16;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(r);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.scale(1 + 0.08 * lift, 1 + 0.08 * lift);
       dropShadow(ctx, -w / 2 - b, -hh / 2 - b, w + b * 2, hh + b * 2, 6, 10, 0.24);
       ctx.fillStyle = '#FFFDF8'; ctx.fillRect(-w / 2 - b, -hh / 2 - b, w + b * 2, hh + b * 2);
       if (im) ctx.drawImage(im, -w / 2, -hh / 2, w, hh);
@@ -546,7 +546,8 @@ function sceneCrowd(ctx, u, IMG) {
 const TAGV = [['在人海中接受委託', 1802, 222, 2, [1, 2]], ['在故事裡尋找歸處', 1694, 222 + 86, 4, [6, 7]]];
 const CREDIT = '原案・企劃　林君潔　｜　林君潔 × 知更鳥　製作';
 function sceneEnd(ctx, u, IMG) {
-  plate(ctx, 'end', u, { zoom: punch(u, U_END, 0.05) });
+  const pe = prog(u, U_END + 8.4, 130.6), push = Math.exp(Math.log(1.065) * pe * pe * (3 - 2 * pe));   // the dolly never quite stops
+  plate(ctx, 'end', u, { zoom: punch(u, U_END, 0.05) * push, fy: 0.42 });
   stickerLine(ctx, '航進人海', 215, 320, 204, { vertical: true, lead: 1.07, accent: [2],
     tf: (i) => { const k = springU(u, U_END - 0.06 + i * 0.09, SPRING.bouncy); if (k <= 0.01) return null; const s = lerp(1.9, 1, k);
       const bob = i === 2 ? Math.sin(u * Math.PI / 2) : 0;   // the 人 rides the swell
