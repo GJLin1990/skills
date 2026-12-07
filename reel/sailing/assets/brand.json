@@ -1,0 +1,7 @@
+{
+  "title": "航進人海",
+  "subtitle": "SAILING THROUGH LIVES",
+  "palette": { "paper": "#FFFAFC", "cream": "#FBF6EF", "ink": "#3B3142", "accent": "#E2683A", "sky": "#CDEBEE", "sea": "#1E79AE", "navy": "#173F63", "gold": "#C9A15A" },
+  "fonts": { "display": "LXGW WenKai TC (700/400)", "ui": "Huninn", "mark": "Fraunces SemiBold (Cavis wordmark only)" },
+  "source": "palette sampled from the game's own CSS and from its rendered sea; all imagery captured from the game"
+}

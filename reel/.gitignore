@@ -1,0 +1,6 @@
+# rendered output and anything that can be regenerated
+out/
+node_modules/
+sailing/assets/plates/
+sailing/audio/*.wav
+sailing/fonts/*.ttf
