@@ -76,7 +76,7 @@ function defineClips() {
   CL.hookB = clip('hook_b', 4, 8, (u) => 3 + (u - 4) * FPB60);
   // chase view; the game's own V-key view toggle (source frame 150) lands on beat 70
   CL.chase = clip('drive', 64, 70, (u) => 150 - (70 - u) * FPB60);
-  CL.cock = clip('drive', 70, 76, (u) => 150 + (u - 70) * FPB60 * 0.74);
+  CL.cock = clip('drive', 70, 76, (u) => 150 + (u - 70) * FPB60 * 0.65);
   // red light: brake to the line, the passenger's plea, the game's own choice card, the answer
   const rS = findFrame('red', (s, i) => i > 10 && s.kmh < 0.5, 136), rC = findFrame('red', (s) => s.safe, 170), rP = findFrame('red', (s) => /安全第一/.test(s.toast), 213);
   CL.red = clip('red', 76, 86, (u) => kf(u, [[76, rS - 64], [78, rS + 2], [80, rC + 3], [84, rP + 2], [86, rP + 2 + 2 * FPB30]], E.linear));
