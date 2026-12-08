@@ -266,20 +266,28 @@ function progressDots(ctx, idx, v) {
   }
   ctx.restore();
 }
+const CLOSE = new Set([1, 2, 5, 6, 9, 10, 12, 13]);     // two wide, two close: with the sides alternating, four layouts in rotation
 function chapter(ctx, u, ch) {
   const v = u - ch.u0, L = ch.side === 'L', st = !!ch.storm, sgn = L ? 1 : -1;
   const col = st ? { card: C.navy, text: C.paper, sub: SUB, tBg: C.paper, tFg: C.navy, rule: 'rgba(255,250,252,0.25)' }
     : { card: C.paper, text: C.ink, sub: C.ink2, tBg: C.ink, tFg: C.paper, rule: 'rgba(59,49,66,0.2)' };
+  // every other ride is a close-up: the passenger from the waist up, the place behind them out of focus
+  const close = CLOSE.has(ch.idx);
   const plate = im('p_' + ch.plate), vv = clamp(v / 8, -0.1, 1.1);
-  if (plate) cover(ctx, plate, 0, 0, W, H, { fx: 0.5 + sgn * 0.5 * vv, fy: 0.55, zoom: 1.05 * Math.pow(1.09, vv) }); else fill(ctx, C.navy);
+  if (plate) {
+    if (close) ctx.filter = 'blur(7px)';
+    cover(ctx, plate, 0, 0, W, H, { fx: 0.5 + sgn * 0.5 * vv, fy: 0.55, zoom: (close ? 1.2 : 1.05) * Math.pow(1.09, vv) });
+    ctx.filter = 'none';
+  } else fill(ctx, C.navy);
   if (st) { ctx.fillStyle = 'rgba(31,41,64,0.34)'; ctx.fillRect(0, 0, W, H); rain(ctx, u, ch.storm === '颱風天' ? 150 : 80, ch.storm === '颱風天' ? 0.5 : 0.32); }
   progressDots(ctx, ch.idx, v);
 
   // the passenger
   const sxp = L ? 1530 : 390, face = v < 4 ? ch.faces[0] : ch.faces[1];
   const land = wobble(v, 2.0, 5), sw = wobble(v - 4, 2.3, 5);
-  burst(ctx, sxp, 400, 210, 330, 12, prog(v, 4, 4.9), C.paper, 10, 0.2);
-  sticker(ctx, `${ch.id}_${face}`, sxp, 1050, 850, { sx: 1 + 0.04 * land - 0.07 * sw, sy: 1 - 0.05 * land + 0.11 * sw, rot: sgn * 0.022 + 0.01 * Math.sin(v * 0.9) });
+  if (close) burst(ctx, sxp, 440, 330, 480, 14, prog(v, 4, 4.9), C.paper, 12, 0.2);
+  else burst(ctx, sxp, 400, 210, 330, 12, prog(v, 4, 4.9), C.paper, 10, 0.2);
+  sticker(ctx, `${ch.id}_${face}`, sxp, close ? 1500 : 1050, close ? 1270 : 850, { sx: 1 + 0.04 * land - 0.07 * sw, sy: 1 - 0.05 * land + 0.11 * sw, rot: sgn * 0.022 + 0.01 * Math.sin(v * 0.9) });
 
   // the journal page
   const cw = 800, chh = 892, cx0 = L ? 84 : W - 84 - cw;
@@ -466,14 +474,28 @@ function everyone(ctx, u) {
   paper(ctx);
   const faces = CHAPTERS.map((c) => [`${c.id}_${c.grid}`, c.nick]).concat([['m19_joy', LAST.nick]]);
   const cols = 8, gx = 224, x0 = W / 2 - ((cols - 1) * gx) / 2;
+  // a sticker album: sixteen empty slots on the page from the first frame, filled four to the beat
   faces.forEach(([name, nick], i) => {
     const u0 = 216 + i * 0.25 - 0.42, k = springU(u, u0, SPRING.bouncy);
-    if (k <= 0.002) return;
     const cx = x0 + (i % cols) * gx, cy = 236 + Math.floor(i / cols) * 300;
+    if (k < 0.9) {
+      ctx.save();
+      ctx.globalAlpha *= 1 - clamp(k / 0.9);
+      ctx.strokeStyle = 'rgba(59,49,66,0.3)'; ctx.lineWidth = 4; ctx.setLineDash([13, 11]); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(cx, cy, 92, 0, TAU); ctx.stroke();
+      tx(ctx, String(i + 1).padStart(2, '0'), cx, cy + 16, 46, 'rgba(59,49,66,0.26)', { fam: FR, weight: 600, align: 'center' });
+      ctx.restore();
+    }
+    if (k <= 0.002) return;
     headBadge(ctx, name, cx, cy, 98, { k, rot: (hash01(i, 9) - 0.5) * 0.14, bg: i % 2 ? C.robin2 : '#e8eef7' });
     tx(ctx, nick, cx, cy + 152, 34, C.ink, { align: 'center', alpha: prog(u, u0 + 0.3, u0 + 0.55), bold: 0.02 });
   });
   roadLine(ctx, 0, W * E.outCubic(prog(u, 216, 220.4)), 800, C.robin, 9, 9);
+  // the meter counts the passengers
+  tape(ctx, '我們載過的每一位', 96, 104, 50, { bg: C.ink, fg: C.paper, rot: -0.015, k: tapeK(u, 215.9), bold: 0.03 });
+  const fi = clamp(Math.floor((u - 216) * 4 + 1e-6), 0, 15), fu = 216 + fi * 0.25;
+  const nw = rollNum(ctx, W - 330, 118, 92, fi, fi + 1, prog(u, fu - 0.06, fu + 0.16), C.robin);
+  tx(ctx, '/ 16', W - 330 + nw + 14, 114, 44, C.ink2, { fam: FR, weight: 600 });
   typeUp(ctx, '這半個月，好像把整個東港都載過一遍了。', W / 2, 920, 66, C.ink, u, 220.2, { align: 'center', per: 0.065, bold: 0.03 });
   tape(ctx, '羅賓', W / 2, 1010, 36, { align: 'center', bg: C.ink, fg: C.paper, k: tapeK(u, 222), bold: 0.02, rot: -0.01 });
 }
