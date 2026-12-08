@@ -2,7 +2,10 @@
 // K(camX,camY,camZ, lookX,lookY,lookZ) -> orbit key for cap.cjs. A = chapter opening, B = the person.
 const { K, PI } = require('./eyelib.js');
 const A = 226, B = 192;
-const V = (id, ch, stage, s, frames, k0, k1) => ({ id, scene: 'boat', ch, stage, rel: true, frames, pre: `voyBuild('island',{rob:true});mode='ride';VOY.s=${s};VOY.v=7.4;`, k0, k1 });
+// The game's voyage is first person: only 尋介's two arms exist, on the wheel. Seen from outside the helm seat is empty,
+// so seat his model there (same seat as the boat scene) and let the game's wheel arms be his arms.
+const HELM = "(()=>{const W0=world;world=VOY.bg;try{const n=npc('尋介','me',C4SEAT.me[0],C4SEAT.me[1],C4SEAT.ry,null,true);n.stay=true;for(const a of n.c.userData.arms)a.visible=false;}finally{world=W0;}})();";
+const V = (id, ch, stage, s, frames, k0, k1) => ({ id, scene: 'boat', ch, stage, rel: true, frames, pre: `voyBuild('island',{rob:true});${HELM}mode='ride';VOY.s=${s};VOY.v=7.4;`, k0, k1 });
 // chapter 9, the pitch meeting exactly as the game stages it (seats, held poses, slide on, notebooks out)
 const MEET = "(()=>{const seats=[['老周',4.6,-2.45,Math.PI],['阿翔',5.4,-2.45,Math.PI],['小雯',6.2,-2.45,Math.PI],['品妤',4.6,-4.15,0],['美琪',5.4,-4.15,0],['大熊',6.2,-4.15,0]];for(const [nm,x,z,ry] of seats)seatNpc(nm,x,z,ry);c9Hold(seats.map(v=>v[0]));C9MEET=true;c9Notebook(true);})()";
 module.exports = [
@@ -16,6 +19,7 @@ module.exports = [
  { id: 'c4b_qing', scene: 'campus', ch: 4, stage: 'c4_inv', p: [5.0, 3.6, PI - 0.9], nofade: true, frames: B, k0: K(8.6, 1.15, 5.6, 6.0, 1.0, 2.6), k1: K(8.2, 1.15, 5.0, 6.0, 1.0, 2.6) },
  { id: 'c5a_lib', scene: 'library', ch: 5, stage: 'c5_inv', p: [1.0, 1.4, PI], nofade: true, hide: ['借繪本的媽媽', '小女孩'], frames: A, k0: K(-0.6, 1.7, 5.6, 0.6, 1.0, -3), k1: K(-0.2, 1.65, 4.2, 0.6, 1.0, -3) },
  { id: 'c5b_robin', scene: 'library', ch: 5, stage: 'c5_report', p: [-8.2, -7.7, -0.87], nofade: true, hide: ['看書的先生'], focus: [-9.5, -6.6], frames: B, k0: K(-6.9, 1.3, -4.3, -9.5, 0.95, -6.7), k1: K(-7.3, 1.28, -4.7, -9.5, 0.95, -6.7) },
+ V('v5_harbor', 6, 'c6_books', 60, 130, { t: [3, 2.0, 0], yaw: -0.5, pitch: 0.06, dist: 15 }, { t: [3, 2.0, 0], yaw: -0.3, pitch: 0.1, dist: 12 }),
  V('v3_island', 6, 'c6_books', 222, A, { t: [0, 2.2, 0], yaw: -2.3, pitch: 0.05, dist: 24 }, { t: [0, 2.2, 0], yaw: -2.45, pitch: 0.05, dist: 20 }),
  { id: 'c6b_deck', scene: 'island', ch: 6, stage: 'c6_walk', p: [6.2, 0.2, PI / 2 + 0.3], frames: B, events: [[40, 'showHeart()']], k0: K(6.6, 1.45, 4.4, 5.4, 0.9, -0.3), k1: K(5.4, 1.4, 3.8, 5.4, 0.9, -0.3) },
  { id: 'c7a_west', scene: 'west', ch: 7, stage: 'c7_lunch', p: [5.6, 3.4, PI - 0.6], hide: ['拍照的觀光客', '觀光客', '郵差阿伯'], frames: A, k0: K(1, 1.6, 7.5, 7, 2.0, -1), k1: K(2.5, 1.6, 6.5, 7.5, 1.9, -1) },
