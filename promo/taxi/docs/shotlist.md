@@ -3,7 +3,9 @@
 Music: bespoke synth score (`audio/score.py`), C major "royal road", funk for the driving mechanics,
 four-on-the-floor for the mod shop, half-time A minor for the typhoon, lift to D major for the last ride · VO: none
 
-Everything on screen is rendered live from the latest build of the game (v0.86, artifact updated 2026-12-07):
+Everything on screen is rendered live from the game's own build (v0.86, artifact of 2026-12-07; the Sol 改裝坊 shots,
+the modded cars and the car on the road are from v0.88 of 2026-12-08, whose roof ornaments became a green dinosaur,
+a large bubble tea and a big burger):
 location plates, character cut-outs (the game's own figure builder), and frame-by-frame gameplay recordings
 with the real HUD as a separate layer. The game's guidance is switched off in every take (the flowing navigation line
 on the road, the minimap route, the destination capsule, the key-hint bars and the coaching toasts); the mission bar,
@@ -23,7 +25,7 @@ lamps, fuel, speed, dialogue and event toasts stay. Type: Huninn (the game's UI 
 | 10 | 86-90 | 32.25-33.75 | 闖紅燈 → 被拍到了 | `seq/redcam` (the game's own camera flash and toast) | flash on 87, loupe on the report lamps | cut | tick @86, blip @87.3 |
 | 11 | 90-96 | 33.75-36.0 | 碰撞 | `seq/crash` + HUD lamps | run-up at 1.25x, impact on 92 with frame shake and 「咚！」, loupe on the six bump lamps | whip left | tick @90, pop @92.6 |
 | 12 | 96-128 | 36.0-48.0 | Rides 05-08 | as shot 6 | same system, new plates | cut into the shop | per ride |
-| 13 | 128-144 | 48.0-54.0 | Sol 改裝坊 | `seq/mod`: the real shop panel, colour → pattern → roof ornament | every click of the panel lands on a beat; slow push on the car, then up to the roof; shelf tapes light in turn; loupe on the 信任 counter | cut | click per pick, coins per purchase |
+| 13 | 128-144 | 48.0-54.0 | Sol 改裝坊 | `seq/mod`: the real shop panel, colour → pattern → roof ornament (綠色恐龍, 大份可愛漢堡, then 大杯珍珠奶茶 bought) | every click of the panel lands on a beat; slow push on the car, then up to the roof; shelf tapes light in turn; loupe on the 信任 counter | cut | click per pick, coins per purchase |
 | 14 | 144-148 | 54.0-55.5 | Eight cars | `car/*_a` cut-outs, orange and cream paper alternating | one car, eight outfits: it changes on every half-beat, landing squashed; the meter counts 01-08 | cut | pop x8 rising |
 | 15 | 148-152 | 55.5-57.0 | 改裝好，上路！ | `seq/modrun` (the car just bought, on the road) | HUD assembles | whip left | thud @148 |
 | 16 | 152-176 | 57.0-66.0 | Rides 09-11 | as shot 6 | | whip (last one up) | per ride |

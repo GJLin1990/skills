@@ -15,7 +15,7 @@ export async function launch({ w = 1280, h = 720, dsf = 1 } = {}) {
 @font-face{font-family:'Fraunces';font-style:normal;font-weight:100 900;font-display:block;src:url(${base}/fonts/Fraunces-VF.ttf) format('truetype');}`;
   await page.route(/fonts\.googleapis\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', headers: { 'access-control-allow-origin': '*' }, body: css }));
   await page.route(/fonts\.gstatic\.com/, (r) => r.abort());
-  await page.goto(`${base}/game.html`);
+  await page.goto(`${base}/${process.env.GAME || "game.html"}`);
   await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
   const close = async () => { await browser.close(); server.close(); };
   // fast screenshots straight from the compositor (Playwright's own screenshot waits on fonts and extra frames)

@@ -135,7 +135,7 @@ try {
     const click = (sel) => g((sel) => { const b = window.__game.g47.el.querySelector(sel); if (b) b.click(); return !!b; }, sel);
     const pick = (k) => click(`[data-a="pick"][data-k="${k}"]`), tab = (k) => click(`[data-a="tab"][data-k="${k}"]`), buy = () => click('[data-a="buy"]');
     const plan = { 0: () => g(() => window.__game.mod47Open()), 28: () => pick('yellow'), 46: () => pick('red'), 64: () => buy(), 82: () => tab('p'), 92: () => pick('wave'), 110: () => pick('flame'), 128: () => buy(),
-      146: () => tab('r'), 156: () => pick('dog'), 174: () => pick('heart'), 192: () => pick('robin'), 210: () => buy() };
+      146: () => tab('r'), 156: () => pick('dog'), 174: () => pick('cavis'), 192: () => pick('robin'), 210: () => buy() };     // v0.88: dinosaur, burger, bubble tea
     await A.rec(dir('mod'), 262, async (i) => { if (plan[i]) say(i, await plan[i]()); return 2; });
     say('eq', JSON.stringify(await g(() => window.__game.mod47.eq)));
     await g(() => window.__game.mod47Close()); await A.skip(1);
