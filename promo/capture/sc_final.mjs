@@ -18,8 +18,8 @@ try {
     await g(() => { GP.place(1.7, 108, 0); GP.sigPhase(1); });
     say('gap', await A.gap(1.7, 108)); await g(() => GP.sigPhase(1));
     await A.hold('ArrowUp'); await A.skip(1.0);
-    await A.rec(dir('drive'), 390, async (i, st) => {
-      if (i === 150 || i === 285) await A.key.press('KeyV');
+    await A.rec(dir('drive'), 300, async (i, st) => {
+      if (i === 150) await A.key.press('KeyV');
       if (st) await A.hold('ArrowUp', ...A.steerKeys(st, 1.7));
     });
     await A.hold();
@@ -36,9 +36,9 @@ try {
       await A.skip(0.7); s = await A.state();
       if (s.cine && / 1 .+ 2 /.test(s.cine) && !choice) {
         choice = true; say('choice', s.cine.slice(0, 80));
-        await A.rec(dir('red_choice'), 36, () => 2);
+        await A.skip(1.2);
         await A.key.press('Digit1');
-        await A.rec(dir('red_choice'), 50, () => 2);
+        await A.skip(1.7);
       } else if (s.cine) await A.key.press(/ 1 .+ 2 /.test(s.cine) ? 'Digit1' : 'Enter');
       if (s.act && s.act.st === 'ride' && !s.talk && !s.cine) break;
     }
@@ -57,7 +57,6 @@ try {
       return 2;
     });
     s = await A.state(); say('after', s.toast, JSON.stringify(s.sig));
-    await A.rec(dir('red_reply'), 110, () => 2);
   }
   if (name === 'crash') {
     await boot({ theme: 'day', wait: 22 });

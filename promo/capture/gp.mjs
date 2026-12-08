@@ -29,7 +29,7 @@ export async function open({ dsf = 1.5, w = 1280, h = 720 } = {}) {
       const { url, st } = await page.evaluate(([q, sub]) => { if (sub > 1) V.skip(1 / 60, sub - 1); V.step(); return { url: GP.frame(q), st: GP.state() }; }, [q, sub]);
       const id = String(log.length).padStart(5, '0');
       fs.writeFileSync(`${dir}/c_${id}.jpg`, Buffer.from(url.split(',')[1], 'base64'));
-      if (hud) { const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${dir}/h_${id}.png`, Buffer.from(data, 'base64')); }
+      if (hud) { const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: w, height: h, scale: dsf } }); fs.writeFileSync(`${dir}/h_${id}.png`, Buffer.from(data, 'base64')); }
       log.push(st);
       if (i % 30 === 29) console.log(`  ${dir.split('/').pop()} ${log.length} frames, ${(((Date.now() - t0) / (log.length - n0)) | 0)} ms/frame, z ${st.z} ${st.kmh} km/h ${st.toast.slice(0, 24)}`);
     }
