@@ -539,22 +539,22 @@ function endCard(ctx, u) {
   ctx.restore();
 }
 function endPage(ctx, u) {
-  const road = 930;
+  const road = 900;
   // the taxi comes home the other way: right to left
   const cx = lerp(W + 460, -560, E.inOutSine(prog(u, 253.6, 257.4)));
   roadLine(ctx, clamp(cx + 150, 0, W), W, road, C.robin, 10, 10);
-  bigTitle(ctx, u, 248, 440, 240);
-  slideUp(ctx, () => tx(ctx, '這一次，換他們坐進我們的車裡。', W / 2, 590, 58, C.ink, { align: 'center', bold: 0.03 }), 0, 590, 58, E.outQuint(prog(u, 250, 250.9)));
+  bigTitle(ctx, u, 248, 410, 240);
+  slideUp(ctx, () => tx(ctx, '這一次，換他們坐進我們的車裡。', W / 2, 562, 60, C.ink, { align: 'center', bold: 0.03 }), 0, 562, 60, E.outQuint(prog(u, 250, 250.9)));
   const parts = '15 天・16 段故事・1 本留聲手札';
-  slideUp(ctx, () => mtx(ctx, parts, W / 2, 690, 44, C.ink2, { align: 'center', lcolor: C.robin, lw: 700, ls: 1.25, bold: 0.015 }), 0, 690, 50, E.outQuint(prog(u, 252, 252.9)));
+  slideUp(ctx, () => mtx(ctx, parts, W / 2, 664, 46, C.ink2, { align: 'center', lcolor: C.robin, lw: 700, ls: 1.25, bold: 0.015 }), 0, 664, 52, E.outQuint(prog(u, 252, 252.9)));
   if (cx > -450 && cx < W + 550) carSticker(ctx, 'navy_none_taxi_b', cx, road - 8 + 4 * Math.sin(u * TAU * 1.5), 440, { rot: 0.008 * Math.sin(u * TAU * 1.5) });
   // the final hit: the crew, and who made it
   const A = pop(u, 259.62), B = pop(u, 259.92);
   sticker(ctx, 'xun_joy_wave', 280, road - 6, 350, { sx: A.sx, sy: A.sy, rot: -0.03 });
   sticker(ctx, 'robin_laugh_wave', 1640, road - 6, 330, { sx: B.sx, sy: B.sy, rot: 0.03 });
   const kc = springU(u, 260, SPRING.snappy);
-  tx(ctx, 'Cavis Indie Studio', W / 2, 1004, 40, C.ink, { fam: FR, weight: 600, align: 'center', alpha: kc, track: 1 });
-  tx(ctx, '林君潔 × 知更鳥 製作', W / 2, 1052, 34, C.ink2, { align: 'center', alpha: prog(u, 260.4, 261), bold: 0.015 });
+  tx(ctx, 'Cavis Indie Studio', W / 2, 984, 52, C.ink, { fam: FR, weight: 600, align: 'center', alpha: kc, track: 1 });
+  tx(ctx, '林君潔 × 知更鳥 製作', W / 2, 1040, 42, C.ink2, { align: 'center', alpha: prog(u, 260.4, 261), bold: 0.015 });
 }
 
 // ---------------------------------------------------------------- timeline
