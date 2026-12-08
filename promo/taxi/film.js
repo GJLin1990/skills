@@ -65,7 +65,7 @@ function card(ctx, x, y, w, h, color, r = 22) {
 // a plain two-line label used over gameplay: a big tape and a smaller one under it
 function featureLabel(ctx, u, u0, big, small, o = {}) {
   const x = o.x ?? 72, y = o.y ?? 858;
-  if (small) tape(ctx, small, x + 26, y + 78, 40, { bg: o.dark ? C.paper : C.ink, fg: o.dark ? C.navy : C.paper, rot: -0.012, k: tapeK(u, u0 + (o.delay ?? 1.6)), mixed: true, bold: 0.02 });
+  if (small) tape(ctx, small, x + 26, y + 80, 46, { bg: o.dark ? C.paper : C.ink, fg: o.dark ? C.navy : C.paper, rot: -0.012, k: tapeK(u, u0 + (o.delay ?? 1.6)), mixed: true, bold: 0.02 });
   tape(ctx, big, x, y, o.size ?? 104, { bg: o.dark ? C.navy : C.paper, fg: o.dark ? C.paper : C.ink, rot: -0.03, k: tapeK(u, u0 - 0.12), mixed: true, bold: 0.035 });
 }
 
@@ -282,9 +282,9 @@ function chapter(ctx, u, ch) {
   sticker(ctx, `${ch.id}_${face}`, sxp, 1050, 850, { sx: 1 + 0.04 * land - 0.07 * sw, sy: 1 - 0.05 * land + 0.11 * sw, rot: sgn * 0.022 + 0.01 * Math.sin(v * 0.9) });
 
   // the journal page
-  const cw = 800, chh = 860, cx0 = L ? 84 : W - 84 - cw;
+  const cw = 800, chh = 892, cx0 = L ? 84 : W - 84 - cw;
   ctx.save();
-  ctx.translate(cx0 + cw / 2, 110 + chh / 2); ctx.rotate(-sgn * 0.012 + sgn * 0.02 * wobble(v, 1.5, 4.5)); ctx.translate(-cw / 2, -chh / 2);
+  ctx.translate(cx0 + cw / 2, 104 + chh / 2); ctx.rotate(-sgn * 0.012 + sgn * 0.02 * wobble(v, 1.5, 4.5)); ctx.translate(-cw / 2, -chh / 2);
   // index tab behind the page
   const kt = springU(v * M.GRID.period, 0.06, SPRING.bouncy), tabX = cw - 210;
   ctx.fillStyle = C.robin; rrect(ctx, tabX, 20 - 76 * clamp(kt, 0, 1.2), 170, 90, 16); ctx.fill();
@@ -292,7 +292,7 @@ function chapter(ctx, u, ch) {
   card(ctx, 0, 0, cw, chh, col.card, 24);
   // punched holes
   ctx.fillStyle = st ? 'rgba(0,0,0,0.3)' : 'rgba(59,49,66,0.16)';
-  for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(30, 76 + i * 101, 11, 0, TAU); ctx.fill(); }
+  for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(30, 76 + i * 105, 11, 0, TAU); ctx.fill(); }
   const px = 78;
   // day number: the meter rolls from yesterday
   tx(ctx, 'DAY', px + 2, 84, 30, col.sub, { fam: FR, weight: 600, track: 7 });
@@ -312,30 +312,30 @@ function chapter(ctx, u, ch) {
     delay += [...s].length * 0.055 + 0.1;
   });
   // route: a dashed lane line and the taxi making its way along it
-  const ry = 566, kr = E.outCubic(prog(v, 2.4, 3.2));
+  const ry = 562, kr = E.outCubic(prog(v, 2.4, 3.2));
   if (kr > 0) {
-    const a = tw(ctx, ch.from, 38), b = tw(ctx, ch.to, 38), x0 = px + a + 22, x1 = cw - 56 - b - 22;
-    tx(ctx, ch.from, px, ry, 38, col.sub, { alpha: kr, bold: 0.015 });
-    tx(ctx, ch.to, cw - 56, ry, 38, col.text, { align: 'right', alpha: prog(v, 2.9, 3.3), bold: 0.02 });
+    const a = tw(ctx, ch.from, 42), b = tw(ctx, ch.to, 42), x0 = px + a + 22, x1 = cw - 56 - b - 22;
+    tx(ctx, ch.from, px, ry, 42, col.sub, { alpha: kr, bold: 0.015 });
+    tx(ctx, ch.to, cw - 56, ry, 42, col.text, { align: 'right', alpha: prog(v, 2.9, 3.3), bold: 0.02 });
     ctx.save();
     ctx.strokeStyle = col.rule; ctx.lineWidth = 5; ctx.setLineDash([16, 12]); ctx.lineCap = 'butt';
-    ctx.beginPath(); ctx.moveTo(x0, ry - 13); ctx.lineTo(lerp(x0, x1, kr), ry - 13); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, ry - 15); ctx.lineTo(lerp(x0, x1, kr), ry - 15); ctx.stroke();
     ctx.restore();
     const kc = E.inOutSine(prog(v, 3, 7.2));
-    ctx.fillStyle = C.robin; ctx.beginPath(); ctx.arc(lerp(x0, x1, kc), ry - 13, 12, 0, TAU); ctx.fill();
-    ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(lerp(x0, x1, kc), ry - 13, 5, 0, TAU); ctx.fill();
+    ctx.fillStyle = C.robin; ctx.beginPath(); ctx.arc(lerp(x0, x1, kc), ry - 15, 13, 0, TAU); ctx.fill();
+    ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(lerp(x0, x1, kc), ry - 15, 5.5, 0, TAU); ctx.fill();
   }
   // their story in one line
-  ch.line.forEach((ln, i) => slideUp(ctx, () => mtx(ctx, ln, px, 648 + i * 62, 46, col.text, { bold: 0.015 }), px, 648 + i * 62, 46, E.outQuint(prog(v, 3 + i * 0.35, 3.8 + i * 0.35)), cw - px));
+  ch.line.forEach((ln, i) => slideUp(ctx, () => mtx(ctx, ln, px, 654 + i * 72, 56, col.text, { bold: 0.02 }), px, 654 + i * 72, 56, E.outQuint(prog(v, 3 + i * 0.35, 3.8 + i * 0.35)), cw - px));
   // what they ask of the driver
   const kp = springU(u, ch.u0 + 5, SPRING.bouncy);
   if (kp > 0.002) {
-    const wNeed = mtw(ctx, ch.need, 44) + 132, hh = 84;
+    const wNeed = mtw(ctx, ch.need, 48) + 140, hh = 90;
     ctx.save();
-    ctx.translate(px + wNeed / 2, 786); ctx.scale(kp, kp); ctx.translate(-wNeed / 2, -hh / 2);
+    ctx.translate(px + wNeed / 2, 820); ctx.scale(kp, kp); ctx.translate(-wNeed / 2, -hh / 2);
     ctx.fillStyle = C.robin; rrect(ctx, 0, 0, wNeed, hh, hh / 2); ctx.fill();
-    check(ctx, 46, hh / 2, 19, prog(v, 6, 6.5), C.paper);
-    mtx(ctx, ch.need, 86, hh / 2 + 16, 44, C.paper, { bold: 0.03, lw: 700 });
+    check(ctx, 48, hh / 2, 20, prog(v, 6, 6.5), C.paper);
+    mtx(ctx, ch.need, 90, hh / 2 + 17, 48, C.paper, { bold: 0.03, lw: 700 });
     ctx.restore();
   }
   ctx.restore();
