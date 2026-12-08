@@ -89,7 +89,7 @@ function defineClips() {
   CL.crashHit = cH;
   // Sol 改裝坊: every click of the real shop panel lands on a beat
   CL.mod = clip('mod', 128, 144, (u) => kf(u, [[127.5, 0], [128, 6], [129, 31], [130, 49], [131, 67], [132, 85], [133, 95], [134, 113], [135, 131],
-    [136, 149], [137, 159], [138, 177], [140, 195], [141, 213], [144, 258]], E.linear));
+    [136, 149], [137, 159], [138, 177], [139, 186], [140, 195], [141, 213], [144, 258]], E.linear));     // roof: ghost, ramen, burger, bubble tea (bought)
   CL.modrun = clip('modrun', 148, 152, (u) => 20 + (u - 148) * FPB60);
   // typhoon day: chase, then the game's view toggle on beat 196 (cockpit, wipers)
   const sV = findFrame('storm', (s, i, log) => s.view !== log[0].view, 92);
@@ -436,7 +436,7 @@ function modMontage(ctx, u) {
   const [name, label] = MODS[i];
   const k = springU(u, u0 - 0.04, { stiffness: 520, damping: 17 });
   carSticker(ctx, name + '_a', W / 2 - 40, road + 74, 960, { sx: lerp(1.12, 1, k), sy: lerp(0.82, 1, k) });   // lands squashed, springs up
-  tape(ctx, label, W / 2, 968, 60, { align: 'center', rot: i % 2 ? 0.012 : -0.012, k: tapeK(u, u0 - 0.06), mixed: true, bold: 0.03 });
+  tape(ctx, label, W / 2, 968, 60, { align: 'center', rot: i % 2 ? 0.012 : -0.012, k: E.outQuint(prog(u, u0 - 0.08, u0 + 0.1)), mixed: true, bold: 0.03 });     // each car is up for half a beat: the name is there at once
   tape(ctx, '改裝你的小噗噗', 96, 176, 96, { rot: -0.03, k: tapeK(u, 143.9), bg: C.ink, fg: C.paper, bold: 0.035 });
   // the meter counts the outfits
   rollNum(ctx, W - 330, 200, 150, i, i + 1, prog(u, u0 - 0.06, u0 + 0.22), C.robin);
@@ -636,7 +636,7 @@ const HITS = [
   [76, '紅燈', 'thud'], [78, '以辰', 'boing', { pitch: 'E5' }], [80, 'choice card', 'pop', { pitch: 'C5' }], [84, '安全第一 stamp', 'thud'],
   [86, '闖紅燈？', 'tick'], [87.3, 'lamp loupe', 'blip', { pitch: 'C6' }], [90, '碰撞', 'tick'], [92.6, 'bump lamps', 'pop', { pitch: 'C5' }],
   [95.8, 'whip to No.05', 'whoosh', { len: 0.42 }],
-  [128, 'Sol 改裝坊', 'thud'], ...[129, 130, 133, 134, 137, 138, 140].map((b) => [b, 'shop pick', 'click']), ...[131, 135, 141].map((b) => [b, 'bought', 'coins']),
+  [128, 'Sol 改裝坊', 'thud'], ...[129, 130, 133, 134, 137, 138, 139, 140].map((b) => [b, 'shop pick', 'click']), ...[131, 135, 141].map((b) => [b, 'bought', 'coins']),
   [136, 'push to the roof', 'whoosh', { len: 0.5 }],
   ...MODS.map((_, i) => [144 + i * 0.5, `mod ${i + 1}`, 'pop', { pitch: ['C5', 'D5', 'E5', 'G5', 'A5', 'C6', 'D6', 'E6'][i] }]),
   [148, '上路', 'thud'],

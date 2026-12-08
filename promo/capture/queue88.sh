@@ -1,7 +1,7 @@
 #!/bin/bash
 # capture jobs against the v0.88 build (GAME=game88.html), one browser at a time
 cd /tmp/claude-0/s/002681150233/scratchpad/cap
-export GAME=game88.html
+export GAME=${GAME:-game89.html}
 OUT=/home/user/skills/promo/taxi/assets/seq; L=/tmp/claude-0/s/002681150233/scratchpad/rev/fin
 run() { echo "[queue] $(date +%T) start $*" >> $L/queue.log; timeout 4200 "$@" >> $L/queue.log 2>&1; echo "[queue] $(date +%T) end rc=$? $*" >> $L/queue.log; }
 for job in "$@"; do

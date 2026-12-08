@@ -28,11 +28,11 @@ export const TOWN = [
   ['market_day', '東港市場'], ['lib_day', '市立圖書館'], ['port_day', '東港漁港'], ['light_day', '燈塔堤防'],
   ['gym_day', '東港體育館'], ['park_day', '光明公園'], ['chaoxi_day', '潮汐小館'], ['boat_day', '小船屋'],
 ];
-// Sol 改裝坊: the shop's own names for what it sells (v0.88: the dog, robin and logo roof ornaments became
-// a green dinosaur, a large bubble tea and a big burger; their item codes did not change)
+// Sol 改裝坊: the shop's own names for what it sells (v0.89: the dog, heart, robin and logo roof ornaments are now
+// a glowing ghost, a bowl of ramen, a large bubble tea and a big burger; their item codes did not change)
 export const MODS = [
-  ['yellow_none_taxi', '黃色'], ['cream_wave_boat', '奶油白・海浪・小船屋'], ['red_flame_heart', '紅色・火焰・發亮愛心'], ['black_star_cavis', '黑色・小星星・大份可愛漢堡'],
-  ['navy_wave_robin', '海軍藍・海浪・大杯珍珠奶茶'], ['yellow_none_dog', '黃色・綠色恐龍'], ['black_totem_taxi', '黑色・荊棘'], ['cream_star_heart', '奶油白・小星星・發亮愛心'],
+  ['yellow_none_taxi', '黃色'], ['cream_wave_boat', '奶油白・海浪・小船屋'], ['red_flame_heart', '紅色・火焰・日式拉麵'], ['black_star_cavis', '黑色・小星星・大份可愛漢堡'],
+  ['navy_wave_robin', '海軍藍・海浪・大杯珍珠奶茶'], ['yellow_none_dog', '黃色・可愛幽靈'], ['black_totem_taxi', '黑色・荊棘'], ['cream_star_heart', '奶油白・小星星・日式拉麵'],
 ];
 // the typhoon-night rescue's five legs (the game's own mission list, shortened)
 export const RESCUE = ['領救援物資', '送到安養中心', '到漁港接阿海伯', '送到體育館收容所', '回派出所報到'];
