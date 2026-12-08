@@ -94,12 +94,13 @@ function defineClips() {
   // typhoon day: chase, then the game's view toggle on beat 196 (cockpit, wipers)
   const sV = findFrame('storm', (s, i, log) => s.view !== log[0].view, 92);
   CL.storm = clip('storm', 192, 200, (u) => sV + (u - 196) * FPB30);
-  CL.night = clip('night', 200, 208, (u) => 8 + (u - 200) * FPB30 * 2.1);
+  // the rescue run was recorded one frame in four: it plays at twice its speed
+  CL.night = clip('night', 200, 208, (u) => 4 + (u - 200) * FPB30 * 1.05);
   // the last ride
   CL.sea = clip('fin_sea', 232, 236, (u) => 2 + (u - 232) * FPB60);
   CL.win = clip('fin_win', 236, 242, (u) => 2 + (u - 236) * FPB60);
-  CL.two = clip('fin_two', 242, 246, (u) => 2 + (u - 242) * FPB60);
-  CL.sun = clip('fin_sun', 246, 256, (u) => 2 + (u - 246) * FPB60 * 0.82);
+  CL.two = clip('fin_two', 242, 246, (u) => 2 + (u - 242) * FPB30);
+  CL.sun = clip('fin_sun', 246, 250, (u) => 2 + (u - 246) * FPB60 * 0.82);
 }
 
 // ---------------------------------------------------------------- S1 hook: the commission   (u 0..8)
@@ -108,32 +109,32 @@ function hookA(ctx, u) {
   // already slamming on frame 0
   const k0 = springU(u, -0.34, { stiffness: 420, damping: 22 });
   ctx.save();
-  zoomAbout(ctx, lerp(1.5, 1, clamp(k0, 0, 1.1)), 330, 780);
-  tape(ctx, '委託', 96, 820, 170, { rot: -0.045, bold: 0.04, k: 1 });
+  zoomAbout(ctx, lerp(1.5, 1, clamp(k0, 0, 1.1)), 330, 840);
+  tape(ctx, '委託', 96, 884, 170, { rot: -0.045, bold: 0.04, k: 1 });
   ctx.restore();
-  tape(ctx, '#0011', 520, 850, 170, { bg: C.robin, fg: C.paper, rot: 0.03, k: tapeK(u, 0.5), fam: FR, weight: 700, padY: 0.2 });
-  tape(ctx, '委託人：手腕受傷的計程車司機', 122, 962, 48, { bg: C.ink, fg: C.paper, rot: -0.012, k: tapeK(u, 2), bold: 0.02 });
+  tape(ctx, '#0011', 524, 908, 144, { bg: C.robin, fg: C.paper, rot: 0.03, k: tapeK(u, 0.5), fam: FR, weight: 700, padY: 0.2 });
+  tape(ctx, '委託人：手腕受傷的計程車司機', 122, 1022, 48, { bg: C.ink, fg: C.paper, rot: -0.012, k: tapeK(u, 2), bold: 0.02 });
 }
 function hookB(ctx, u) {
   if (!drawClip(ctx, CL.hookB, u, { hud: 0 })) fill(ctx, C.navy);
   const k0 = springU(u, 3.7, { stiffness: 420, damping: 22 });
   ctx.save();
-  zoomAbout(ctx, lerp(1.4, 1, clamp(k0, 0, 1.1)), 480, 780);
-  tape(ctx, '代開計程車', 96, 820, 150, { rot: -0.04, bold: 0.04, k: 1 });
+  zoomAbout(ctx, lerp(1.4, 1, clamp(k0, 0, 1.1)), 480, 840);
+  tape(ctx, '代開計程車', 96, 880, 150, { rot: -0.04, bold: 0.04, k: 1 });
   ctx.restore();
   // the meter counts up to fifteen days
   const n = Math.round(lerp(1, 15, E.outCubic(prog(u, 4.5, 6))));
   const kx = tapeK(u, 4.5);
   if (kx > 0.002) {
     ctx.save();
-    ctx.translate(1010, 850); ctx.rotate(0.03); ctx.scale(clamp(kx, 0, 1.2), 1 + 0.12 * wobble(u - 6, 2.4, 6));
+    ctx.translate(1010, 910); ctx.rotate(0.03); ctx.scale(clamp(kx, 0, 1.2), 1 + 0.12 * wobble(u - 6, 2.4, 6));
     ctx.fillStyle = 'rgba(59,49,66,0.22)'; rrect(ctx, 5, -170 + 9, 470, 218, 9); ctx.fill();
     ctx.fillStyle = C.robin; rrect(ctx, 0, -170, 470, 218, 9); ctx.fill();
     tx(ctx, String(n).padStart(2, '0'), 150, 0, 190, C.paper, { fam: FR, weight: 700, align: 'center' });
     tx(ctx, '天', 300, -6, 150, C.paper, { bold: 0.04 });
     ctx.restore();
   }
-  tape(ctx, '司機休養的半個月，換我們出車', 122, 962, 48, { bg: C.ink, fg: C.paper, rot: -0.012, k: tapeK(u, 6), bold: 0.02 });
+  tape(ctx, '司機休養的半個月，換我們出車', 122, 1022, 48, { bg: C.ink, fg: C.paper, rot: -0.012, k: tapeK(u, 6), bold: 0.02 });
 }
 
 // ---------------------------------------------------------------- S2 the crew   (u 8..12)
@@ -201,7 +202,7 @@ function bigTitle(ctx, u, u0, base, size, cx = W / 2) {
   const str = '計程留聲車', L = layout(ctx, str, F(size), size * 0.04);
   const x0 = cx - L.width / 2;
   L.glyphs.forEach((g, i) => {
-    const ui = u0 + i * 0.25 - 0.13, k = springU(u, ui, { stiffness: 300, damping: 17 });
+    const ui = u0 + i * 0.25 - 0.34, k = springU(u, ui, { stiffness: 300, damping: 17 });   // lands on u0 + i/4
     if (k <= 0.002) return;
     const q = 0.2 * wobble(u - ui - 0.22, 2.1, 5.5) * clamp((u - ui) * 6);
     gl(ctx, g.ch, x0 + g.cx, base - (1 - Math.min(k, 1.06)) * 640, size, i === 2 || i === 3 ? C.robin : C.ink, 1 + q, 1 - q, (1 - k) * (i % 2 ? 0.12 : -0.12), 0.04);
@@ -212,33 +213,44 @@ function title(ctx, u) {
   paper(ctx);
   const road = 916;
   // the taxi crosses once and lays the road line behind it
-  const cx = lerp(-460, W + 560, prog(u, 20.8, 24.4));
+  const cx = lerp(-460, W + 560, prog(u, 24, 27.6));
   roadLine(ctx, 0, clamp(cx - 150, 0, W), road, C.robin, 10, 10);
-  bigTitle(ctx, u, 16, 420, 260);
+  bigTitle(ctx, u, 16, 400, 260);
   // 15 天・16 段故事・1 本留聲手札
   const parts = [['15', ' 天'], ['16', ' 段故事'], ['1', ' 本留聲手札']];
   let widths = parts.map(([n, s]) => tw(ctx, n, 96, { fam: FR, weight: 700 }) + tw(ctx, s, 56)), gap = 70;
   let x = (W - widths.reduce((a, b) => a + b, 0) - gap * 2) / 2;
   parts.forEach(([n, s], i) => {
-    const k = springU(u, 20 + i * 0.5, SPRING.bouncy);
+    const k = springU(u, 17.9 + i * 0.5, SPRING.bouncy);
     if (k > 0.002) {
       ctx.save();
-      ctx.translate(x + widths[i] / 2, 580); ctx.scale(k, k); ctx.translate(-widths[i] / 2, 0);
+      ctx.translate(x + widths[i] / 2, 548); ctx.scale(k, k); ctx.translate(-widths[i] / 2, 0);
       tx(ctx, n, 0, 0, 96, C.robin, { fam: FR, weight: 700 });
       tx(ctx, s, tw(ctx, n, 96, { fam: FR, weight: 700 }), -4, 56, C.ink, { bold: 0.025 });
       ctx.restore();
     }
-    if (i < 2) { const kd = springU(u, 20.3 + i * 0.5, SPRING.snappy); ctx.fillStyle = C.ink2; ctx.beginPath(); ctx.arc(x + widths[i] + gap / 2, 560, 7 * clamp(kd), 0, TAU); ctx.fill(); }
+    if (i < 2) { const kd = springU(u, 18.2 + i * 0.5, SPRING.snappy); ctx.fillStyle = C.ink2; ctx.beginPath(); ctx.arc(x + widths[i] + gap / 2, 528, 7 * clamp(kd), 0, TAU); ctx.fill(); }
     x += widths[i] + gap;
   });
   // the game's premise, in its own words
-  slideUp(ctx, () => tx(ctx, '以前是我們走進別人的生活。', W / 2, 700, 52, C.ink2, { align: 'center', bold: 0.015 }), 0, 700, 52, E.outQuint(prog(u, 24, 24.8)));
-  slideUp(ctx, () => tx(ctx, '這一次，換他們坐進我們的車裡。', W / 2, 782, 60, C.ink, { align: 'center', bold: 0.035 }), 0, 782, 60, E.outQuint(prog(u, 26, 26.8)));
+  slideUp(ctx, () => tx(ctx, '以前是我們走進別人的生活。', W / 2, 656, 52, C.ink2, { align: 'center', bold: 0.015 }), 0, 656, 52, E.outQuint(prog(u, 20, 20.8)));
+  slideUp(ctx, () => tx(ctx, '這一次，換他們坐進我們的車裡。', W / 2, 738, 60, C.ink, { align: 'center', bold: 0.035 }), 0, 738, 60, E.outQuint(prog(u, 22, 22.8)));
   if (cx > -450 && cx < W + 550) carSticker(ctx, 'navy_none_taxi_b', cx, road - 8 + 4 * Math.sin(u * TAU * 1.5), 520, { rot: 0.008 * Math.sin(u * TAU * 1.5) });
   // the two of them, waiting at the kerb
-  const A = pop(u, 28), B = pop(u, 28.5);
+  const A = pop(u, 27.9), B = pop(u, 28.4), hop = Math.abs(wobble(u - 30, 2.2, 5));
   sticker(ctx, 'xun_joy_wave', 220, road - 6, 300, { sx: A.sx, sy: A.sy, rot: -0.03 });
-  sticker(ctx, 'robin_laugh_wave', 400, road - 6, 276, { sx: B.sx, sy: B.sy, rot: 0.03 });
+  sticker(ctx, 'robin_laugh_wave', 400, road - 6 - 26 * hop, 276, { sx: B.sx, sy: B.sy * (1 + 0.06 * hop), rot: 0.03 });
+  // 羅賓 calls the start (her line when the meter first runs)
+  const kb = springU(u, 29.92, SPRING.bouncy);
+  if (kb > 0.002) {
+    ctx.save();
+    ctx.translate(530, 868); ctx.scale(kb, kb); ctx.rotate(-0.03);
+    ctx.fillStyle = 'rgba(59,49,66,0.2)'; rrect(ctx, 6, -84, 330, 124, 40); ctx.fill();
+    ctx.fillStyle = C.robin; rrect(ctx, 0, -94, 330, 124, 40); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(30, -70); ctx.lineTo(-52, -112); ctx.lineTo(8, -20); ctx.fill();    // tail up to 羅賓
+    tx(ctx, '出發囉～', 165, -12, 62, C.paper, { align: 'center', bold: 0.035 });
+    ctx.restore();
+  }
   tape(ctx, 'Cavis Indie Studio  Project 03', W - 96, 1010, 34, { align: 'right', bg: C.ink, fg: C.paper, k: tapeK(u, 28), fam: FR, weight: 600, bold: 0, rot: -0.01 });
 }
 
@@ -289,28 +301,29 @@ function chapter(ctx, u, ch) {
   if (st) tape(ctx, ch.storm, px + nw + 30, 116, 34, { bg: C.robin, fg: C.paper, rot: 0.02, k: tapeK(u, ch.u0 + 0.9), bold: 0.03 });
   // what they said (the journal's own chapter title), opening bracket hung in the margin
   const lines = ch.title, n = lines.length;
-  const size = Math.min(n === 1 ? 108 : 96, ...lines.map((ln, i) => K.fitSize(ctx, ln + (i === n - 1 ? '」' : ''), 400, HN, cw - px - 58, 200)));
+  const tx0 = px + 30;      // the opening bracket hangs left of the text column, clear of the punched holes
+  const size = Math.min(n === 1 ? 108 : 96, ...lines.map((ln, i) => K.fitSize(ctx, ln + (i === n - 1 ? '」' : ''), 400, HN, cw - tx0 - 50, 200)));
   const lh = size * 1.24, b0 = n === 1 ? 402 : 352;
   let delay = 0;
   lines.forEach((ln, i) => {
     const s = ln + (i === n - 1 ? '」' : '');
-    if (i === 0) typeUp(ctx, '「', px - size * 0.97, b0, size, C.robin, u, ch.u0 + 0.95, { bold: 0.035 });
-    typeUp(ctx, s, px, b0 + i * lh, size, col.text, u, ch.u0 + 1 + delay, { per: 0.055, bold: 0.035 });
+    if (i === 0) typeUp(ctx, '「', tx0 - size * 0.97, b0, size, C.robin, u, ch.u0 + 0.95, { bold: 0.035 });
+    typeUp(ctx, s, tx0, b0 + i * lh, size, col.text, u, ch.u0 + 1 + delay, { per: 0.055, bold: 0.035 });
     delay += [...s].length * 0.055 + 0.1;
   });
   // route: a dashed lane line and the taxi making its way along it
   const ry = 566, kr = E.outCubic(prog(v, 2.4, 3.2));
   if (kr > 0) {
-    const a = tw(ctx, ch.from, 32), b = tw(ctx, ch.to, 32), x0 = px + a + 22, x1 = cw - 56 - b - 22;
-    tx(ctx, ch.from, px, ry, 32, col.sub, { alpha: kr, bold: 0.015 });
-    tx(ctx, ch.to, cw - 56, ry, 32, col.text, { align: 'right', alpha: prog(v, 2.9, 3.3), bold: 0.02 });
+    const a = tw(ctx, ch.from, 38), b = tw(ctx, ch.to, 38), x0 = px + a + 22, x1 = cw - 56 - b - 22;
+    tx(ctx, ch.from, px, ry, 38, col.sub, { alpha: kr, bold: 0.015 });
+    tx(ctx, ch.to, cw - 56, ry, 38, col.text, { align: 'right', alpha: prog(v, 2.9, 3.3), bold: 0.02 });
     ctx.save();
     ctx.strokeStyle = col.rule; ctx.lineWidth = 5; ctx.setLineDash([16, 12]); ctx.lineCap = 'butt';
-    ctx.beginPath(); ctx.moveTo(x0, ry - 11); ctx.lineTo(lerp(x0, x1, kr), ry - 11); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, ry - 13); ctx.lineTo(lerp(x0, x1, kr), ry - 13); ctx.stroke();
     ctx.restore();
     const kc = E.inOutSine(prog(v, 3, 7.2));
-    ctx.fillStyle = C.robin; ctx.beginPath(); ctx.arc(lerp(x0, x1, kc), ry - 11, 11, 0, TAU); ctx.fill();
-    ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(lerp(x0, x1, kc), ry - 11, 4.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = C.robin; ctx.beginPath(); ctx.arc(lerp(x0, x1, kc), ry - 13, 12, 0, TAU); ctx.fill();
+    ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(lerp(x0, x1, kc), ry - 13, 5, 0, TAU); ctx.fill();
   }
   // their story in one line
   ch.line.forEach((ln, i) => slideUp(ctx, () => mtx(ctx, ln, px, 648 + i * 62, 46, col.text, { bold: 0.015 }), px, 648 + i * 62, 46, E.outQuint(prog(v, 3 + i * 0.35, 3.8 + i * 0.35)), cw - px));
@@ -427,19 +440,22 @@ function modRun(ctx, u) {
 function stormDay(ctx, u) {
   const paint = (c) => { if (!drawClip(c, CL.storm, u, { hud: 1 })) fill(c, C.navy2); };
   paint(ctx);
-  featureLabel(ctx, u, 192, '颱風天', u < 196 ? '陣風會把車吹歪，方向盤抓穩' : '切到車內，雨刷照樣得開', { dark: true, delay: u < 196 ? 1.4 : 4.1, x: 80 });
+  featureLabel(ctx, u, 192, '颱風天', u < 196 ? '風雨交加，路面又濕又滑' : '切到車內，羅賓幫你開好雨刷', { dark: true, delay: u < 196 ? 1.4 : 4.1, x: 80 });
 }
 function stormNight(ctx, u) {
-  if (!drawClip(ctx, CL.night, u, { hud: 1 })) fill(ctx, C.navy2);
+  const paint = (c) => { if (!drawClip(c, CL.night, u, { hud: 1 })) fill(c, C.navy2); };
+  paint(ctx);
+  // the game's own mission bar: leg, countdown, distance
+  loupe(ctx, paint, [572, 76, 776, 52], [420, 168, 1080], loupeK(u, 200.5, 208), { rot: -0.008, r: 22 });
   // the mission's five legs
   RESCUE.forEach((t, i) => {
     const k = tapeK(u, 201 + i);
     if (k <= 0.002) return;
-    const y = 330 + i * 92, x = 1340;
+    const y = 400 + i * 92, x = 1340;
     tape(ctx, `${i + 1}`, x, y, 46, { bg: C.robin, fg: C.paper, fam: FR, weight: 700, bold: 0, k, padX: 0.5 });
     tape(ctx, t, x + 74, y, 46, { bg: C.paper, fg: C.navy, k: tapeK(u, 201.1 + i), bold: 0.025, rot: 0.006 * (i - 2) });
   });
-  featureLabel(ctx, u, 200, '颱風夜救援', '倒下的路樹、積水，倒數計時', { dark: true, x: 80, delay: 1 });
+  featureLabel(ctx, u, 200, '颱風夜救援', '強陣風、倒下的路樹、積水，倒數計時', { dark: true, delay: 1 });
 }
 
 // ---------------------------------------------------------------- S9 everyone we drove   (u 216..224)
@@ -468,10 +484,11 @@ function lastRide(ctx, u) {
   g.addColorStop(0, 'rgba(31,41,64,0)'); g.addColorStop(1, 'rgba(31,41,64,0.62)');
   ctx.fillStyle = g; ctx.fillRect(0, H - 420, W, 420);
   if (u < 236) {
-    tx(ctx, 'DAY', 100, 842, 34, C.paper, { fam: FR, weight: 600, track: 8 });
-    rollNum(ctx, 96, 990, 170, 14, 15, prog(u, 231.9, 232.7), C.paper);
-    tape(ctx, '最後一趟', 330, 902, 84, { bg: C.robin, fg: C.paper, rot: -0.025, k: tapeK(u, 232.4), bold: 0.035 });
-    tape(ctx, '委託人阿祥哥養好傷了，這次換他坐後座', 334, 990, 46, { rot: 0.008, k: tapeK(u, 233.5), bold: 0.02 });
+    tx(ctx, 'DAY', 100, 812, 34, C.paper, { fam: FR, weight: 600, track: 8 });
+    rollNum(ctx, 96, 960, 170, 14, 15, prog(u, 231.9, 232.7), C.paper);
+    tape(ctx, '最後一趟', 330, 866, 84, { bg: C.robin, fg: C.paper, rot: -0.025, k: tapeK(u, 232.4), bold: 0.035 });
+    tape(ctx, '委託人阿祥哥養好了傷', 334, 946, 44, { rot: 0.008, k: tapeK(u, 233.4), bold: 0.02 });
+    tape(ctx, '這一次，換他坐進後座', 334, 1010, 44, { rot: -0.006, k: tapeK(u, 234.2), bold: 0.02 });
   } else if (u < 242) {
     LAST.quote.forEach((ln, i) => typeUp(ctx, (i === 0 ? '「' : '') + ln + (i === 1 ? '」' : ''), i === 0 ? 96 : 96 + 66 * 0.62, 880 + i * 92, 66, C.paper, u, 236.3 + i * 1.5, { per: 0.07, bold: 0.03 }));
     tape(ctx, LAST.nick, 1560, 300, 60, { rot: 0.03, k: tapeK(u, 236.6), bold: 0.03 });
@@ -577,9 +594,10 @@ const HITS = [
   ...TOWN.map((_, i) => [12 + i * 0.5, `photo ${i + 1}`, 'click']),
   [15.7, 'photos scatter', 'whoosh', { len: 0.5, from: 500, to: 2600 }],
   ...[0, 1, 2, 3, 4].map((i) => [16 + i * 0.25, `title glyph ${i + 1}`, 'pop', { pitch: ['C5', 'E5', 'G5', 'A5', 'C6'][i] }]),
-  [20, '15 天', 'bell', { pitch: 'G5' }], [20.5, '16 段故事', 'bell', { pitch: 'A5' }], [21, '1 本手札', 'bell', { pitch: 'C6' }],
-  [22.5, 'taxi crosses', 'whoosh', { len: 1.2, from: 300, to: 1200, pan: 0 }],
-  [24, 'premise 1', 'tick'], [26, 'premise 2', 'tick'], [28, 'crew at the kerb', 'pop', { pitch: 'E5' }], [28.5, '羅賓 waves', 'pop', { pitch: 'A5' }],
+  [18, '15 天', 'bell', { pitch: 'G5' }], [18.5, '16 段故事', 'bell', { pitch: 'A5' }], [19, '1 本手札', 'bell', { pitch: 'C6' }],
+  [20, 'premise 1', 'tick'], [22, 'premise 2', 'tick'],
+  [25.8, 'taxi crosses', 'whoosh', { len: 1.3, from: 300, to: 1200, pan: 0 }],
+  [28, 'crew at the kerb', 'pop', { pitch: 'E5' }], [28.5, '羅賓 waves', 'pop', { pitch: 'A5' }], [30, '出發囉', 'boing', { pitch: 'E5' }],
   ...CHAPTERS.flatMap((ch) => [
     [ch.u0 - 0.2, `whip to No.${ch.no}`, 'whoosh', { len: 0.42, pan: ch.side === 'L' ? -0.3 : 0.3 }],
     [ch.u0, `No.${ch.no} meter rolls`, 'click'],
@@ -613,11 +631,13 @@ for (const s of stk) images['s_' + s] = `assets/stk/${s}.png`;
 for (const c of ['navy_none_taxi_b', ...MODS.map((m) => m[0] + '_a')]) images['c_' + c] = `assets/car/${c}.png`;
 
 const FOOTAGE = [[0, 8], [64, 96], [128, 144], [148, 152], [192, 208], [232, 250]];
+const WHIPS = SC.filter((s) => Array.isArray(s.out)).map((s) => [s.u1 - 0.5, s.u1 + 0.2]);
 await M.film({
   fonts: [F(100, HN), F(100, FR, 600), F(100, FR, 700)],
   images,
   hits: HITS,
-  samples: (t) => { const u = M.U(t); return FOOTAGE.some(([a, b]) => u >= a - 0.5 && u < b + 0.2) ? 8 : 12; },
+  // sub-frame samples: many across a whip (the whole frame travels ~400 px a frame at its peak), few elsewhere
+  samples: (t) => { const u = M.U(t); return WHIPS.some(([a, b]) => u >= a && u < b) ? 28 : FOOTAGE.some(([a, b]) => u >= a - 0.5 && u < b + 0.2) ? 8 : 10; },
   async init(ctx, IMG) {
     const meta = await (await fetch('assets/stk/meta.json')).json();
     try { const cm = await (await fetch('assets/car/meta.json')).json(); for (const k in cm) meta['car_' + k] = cm[k]; } catch { console.error('car cut-outs missing'); }

@@ -63,17 +63,20 @@ try {
     // 1) running a red light with nobody in the back
     await g(() => { GP.place(1.7, 24, 0); GP.sigPhase(19.5); });
     await A.hold('ArrowUp'); await A.skip(2.0);
+    // the approach is driven unrecorded; the take starts just short of the stop line (z -6.3)
+    let st0 = await A.run(120, async (i, st) => { await A.hold('ArrowUp', ...A.steerKeys(st, 1.7)); return st.z > -5.0; });
+    say('take from z', st0.z, st0.kmh, 'km/h');
     let hitAt = -1;
-    await A.rec(dir('redcam'), 200, async (i, st) => {
+    await A.rec(dir('redcam'), 90, async (i, st) => {
       if (!st) return 2;
       await A.hold('ArrowUp', ...A.steerKeys(st, 1.7));
       if (st.red > 0 && hitAt < 0) { hitAt = i; say('camera at', i, 'z', st.z); }
-      if (hitAt >= 0 && i - hitAt > 78) return false;
+      if (hitAt >= 0 && i - hitAt > 42) return false;
       return 2;
     });
     await A.hold(); await A.skip(6);
     // 2) the lamp post
-    for (const [tag, pre] of [['crash', 0], ['crash2', 4]]) {
+    for (const [tag, pre] of [['crash', 0]]) {
       if (pre) await g((b) => { window.__game.rule38.bump = b; }, pre);
       await g(() => GP.place(4.6, 70, 0));
       await A.hold('ArrowUp'); await A.skip(1.5);
@@ -83,21 +86,22 @@ try {
         if (b0 === null) b0 = st.bump;
         if (at < 0 && st.bump > b0) { at = i; say(tag, 'impact at', i, st.toast); await A.hold(); }
         else if (at < 0) await A.hold('ArrowUp', ...(i >= 21 ? ['ArrowRight'] : []));
-        if (at >= 0 && i - at > 78) return false;
+        if (at >= 0 && i - at > 52) return false;
         return 2;
       });
       await A.hold(); await A.skip(5);
     }
   }
   if (name === 'storm') {
-    await boot({ day: 13 });
-    await g(() => { window.__game.rain41Mode('on', true); });
+    // typhoon day: full rain on a grey afternoon (rain only builds while frames are drawn, so it is set outright)
+    await boot({ day: 13, theme: 'day' });
+    await g(() => { window.__game.rain41Force(1); });
     await A.skip(14);
-    await g(() => GP.place(117.8, 78, 0));
+    await g(() => { window.__game.rain41Force(1); GP.place(117.8, 78, 0); });
     say('gap', await A.gap(117.8, 78, -1, 90), JSON.stringify(await g(() => { const R = window.__game.rain41; return { k: R.k, mode: R.mode }; })));
     await A.hold('ArrowUp'); await A.skip(1.0);
-    await A.rec(dir('storm'), 170, async (i, st) => {
-      if (i === 92) await A.key.press('KeyV');
+    await A.rec(dir('storm'), 100, async (i, st) => {
+      if (i === 50) await A.key.press('KeyV');
       if (st) await A.hold('ArrowUp', ...A.steerKeys(st, 117.8));
       return 2;
     });
@@ -110,12 +114,13 @@ try {
     say('st62', await g(() => { const S = window.__game.st62; return JSON.stringify({ on: S.on, leg: S.leg, left: S.left, obs: (S.obs || []).length, flood: (S.flood || []).length }); }));
     await g(() => GP.place(1.7, 116, 0));
     await A.hold('ArrowUp'); await A.skip(1.3);
-    await A.rec(dir('night'), 210, async (i, st) => {
-      if (!st) return 2;
+    // every recorded frame covers four game frames: the film plays this run at twice its speed
+    await A.rec(dir('night'), 104, async (i, st) => {
+      if (!st) return 4;
       const xT = st.z < 96 && st.z > 61 ? -2.0 : 1.7;
       const fast = st.kmh > (st.z < 100 && st.z > 60 ? 30 : 44);
       await A.hold(...(fast ? [] : ['ArrowUp']), ...A.steerKeys(st, xT));
-      return 2;
+      return 4;
     });
     await A.hold();
   }

@@ -9,31 +9,31 @@ with the real HUD as a separate layer. Type: Huninn (the game's UI face) + Fraun
 
 | # | beats | time | shot | on screen (asset) | motion | out (transition) | sound (hits) |
 |---|-------|------|------|-------------------|--------|------------------|--------------|
-| 1 | 0-4 | 0.0-1.5 | Hook: the blue taxi on the coast road | `seq/hook` (clean dusk tracking shot) + 「委託 #0011」 stamp | footage already moving on frame 0; stamp slams, glyphs settle | type block wipes left | impact @0, turn-signal ticks |
-| 2 | 4-8 | 1.5-3.0 | The job | same footage, slower; 「代開計程車　半個月」 | line slides up behind a mask, numerals count | push in on the roof sign | pop @4, tick @6 |
-| 3 | 8-12 | 3.0-4.5 | The crew | `figs/xun_*`, `figs/robin_*` on paper, name tags 代班司機 尋介 / 副駕駛 羅賓 | two stickers spring up, face swap joy on 10 | paper tears right | pop @8, pop @9 |
-| 4 | 12-16 | 4.5-6.0 | 東港 in eight cuts | `plates/*_day` strips (market, lib, port, light, gym, park, chaoxi, boat) | vertical strips whip in two per beat | strips close into the title | whoosh x4, riser |
-| 5 | 16-32 | 6.0-12.0 | Title | 計程留聲車 set in Huninn, `car/navy_*` cut-out, 「15 天・16 段故事・1 本留聲手札」 | glyph-by-glyph drop with squash, taxi drives across and leaves the yellow centre line | yellow line carries into chapter 1 | impact @16, bell @20, pops |
-| 6 | 32-64 | 12.0-24.0 | Chapters 01-04 (8 beats each) | plate + sticker cut-out + DAY numeral + nick + quote + one line + request | panel springs from the side, numeral flips, quote types on, face swap on beat 4 | whip pan, alternating sides | chime @0, pop @2, tick @4 per chapter |
-| 7 | 64-70 | 24.0-26.25 | 車外視角 | `seq/drive` frames 0-150 + HUD layer | speed ramp into the beat, HUD assembles from the edges, label 「車外視角」 | V key press punches to cockpit | whoosh @64, thud @64 |
-| 8 | 70-76 | 26.25-28.5 | 車內視角 | `seq/drive` frames 150-285 | cut on the game's own view toggle; label 「車內視角」, call-out on the dashboard | hard cut on downbeat | tick @70 |
-| 9 | 76-86 | 28.5-32.25 | 紅燈: 以辰's request | `seq/red` (stop at the line, choice card), `figs/m02_worry` | footage decelerates with the music; card zooms forward; answer 「安全第一，等綠燈」 stamps | card flips away | brake @76, ticks 80-84, bell @84 |
-| 10 | 86-90 | 32.25-33.75 | 闖紅燈 → 被拍 | `seq/redcam` + toast 「闖紅燈被拍到了（檢舉 1/3）」 | one white camera flash (the game's own), lamp row 🚦 call-out | whip right | shutter @87 |
-| 11 | 90-96 | 33.75-36.0 | 碰撞 | `seq/crash` + HUD lamps, 「咚！撞到路燈了」 | run-up, impact on 92 with frame shake, bump lamp 1/6 enlarges, 「六格全亮 → 回阿成車行修車」 | lamp row slides out as panel of ch05 slides in | whoosh @90, impact @92 |
-| 12 | 96-128 | 36.0-48.0 | Chapters 05-08 | as shot 6, mirrored order | same system, new plates and palettes | taxi cut-out drives across as a wipe | chime per chapter |
-| 13 | 128-136 | 48.0-51.0 | Sol 改裝坊 | `seq/mod` (real shop panel: colour → pattern) | panel clicks land on beats (time-remapped), label 「用乘客的信任 ♥ 換改裝」 | cut on beat | pop per click |
-| 14 | 136-144 | 51.0-54.0 | Roof ornaments | `seq/mod` (roof: heart → robin), buy | same, counter ♥30 → 20 | car pushes forward | pop per click, bell on buy |
-| 15 | 144-152 | 54.0-57.0 | Modded cars montage + on the road | `car/*` combos (18) on colour fields, then `seq/modrun` | one combo per half-beat, last one drives off as footage | whip into ch09 | ticks, whoosh @148 |
-| 16 | 152-176 | 57.0-66.0 | Chapters 09-11 | as shot 6 | softer melody; wind starts under 11 | sky darkens across the cut | chime per chapter |
-| 17 | 176-192 | 66.0-72.0 | Chapters 12-13: typhoon eve, typhoon day | dark navy cards, `plates/chaoxi_dusk`, `plates/haori_night` | half-time; rain streaks drawn as lines across the plate | lightning-free hard cut on thunder | sub drop @176, thunder @192 |
-| 18 | 192-200 | 72.0-75.0 | 颱風天 | `seq/storm` (chase, then cockpit with wipers) | label 「颱風天」, toast 「陣風！方向盤抓穩」 call-out | cut on beat 200 | thunder @192, @200 |
-| 19 | 200-208 | 75.0-78.0 | 颱風夜救援 | `seq/night` + mission HUD | five legs tick down the side ①-⑤, fallen tree swerve | wipe by the rain | toms, tick per leg |
-| 20 | 208-216 | 78.0-81.0 | Chapter 14: after the storm | `plates/care_day`, `figs/m16_*` | light returns; card back to paper | hold, then lift | bell @208 |
-| 21 | 216-224 | 81.0-84.0 | Everyone we drove | 15 faces fill a grid two per beat, 「這半個月，好像把整個東港都載過一遍了。」 | grid populates on the snare roll | grid compresses to one line | pops, riser |
-| 22 | 224-232 | 84.0-87.0 | Chapter 15 | as shot 6, `plates/boat_dusk` | full band, key lift | whip | chime, impact @224 |
-| 23 | 232-248 | 87.0-93.0 | Chapter 16: the last ride | `seq/finale` (阿祥 and 阿祥嫂 in the back seat, sunset coast) + quote | quote types on across two bars, footage in slow motion | push to white paper | bell @232, pops |
-| 24 | 248-264 | 93.0-100.0 | End card | title, tagline 「這一次，換他們坐進我們的車裡。」, credit `Cavis Indie Studio｜林君潔 × 知更鳥 製作`, face row | title lands on 248, taxi drives off on 256, holds 3 s | none | impact @248, bell @260 |
+| 1 | 0-4 | 0.0-1.5 | Hook: the blue taxi on 中正路 | `seq/hook_a` (clean low tracking shot, no HUD) + tapes 「委託」「#0011」「委託人：手腕受傷的計程車司機」 | footage already moving on frame 0; 「委託」 slams from 1.5x | cut on the downbeat | thud @0, pop @0.5, tick @2 |
+| 2 | 4-8 | 1.5-3.0 | The job | `seq/hook_b` (the game's own high shot down the street) + 「代開計程車」, meter counting 01-15 天 | tape slams, numerals count up and wobble on 6 | whip left | thud @4, bell @6 |
+| 3 | 8-12 | 3.0-4.5 | The crew | stickers `xun_*`, `robin_*` on paper, name tapes 代班司機 尋介 / 副駕駛 羅賓, 羅賓's opening line in a bubble | two stickers pop with squash, face swap + burst on 10 | whip up | pop @8, @9, tok @10 |
+| 4 | 12-16 | 4.5-6.0 | 東港 in eight photographs | `plates/*_day` as polaroids, header 「東港」 in the lane between the rows | one photo per half-beat, each lands from 1.5x | photos scatter outward to reveal the title | click x8, whoosh |
+| 5 | 16-32 | 6.0-12.0 | Title | 計程留聲車 in Huninn, 「15 天・16 段故事・1 本留聲手札」, the game's premise in two lines, `car/navy_none_taxi_b`, the crew at the kerb | glyph-by-glyph drop with squash; the taxi crosses and lays the double road line | whip left | pops @16.., bells @20-21, whoosh @22.5 |
+| 6 | 32-64 | 12.0-24.0 | Rides 01-04 (8 beats each) | plate + passenger sticker + journal page: DAY meter, nick tape, what they said, route, one line, what they ask | meter rolls from yesterday, title types on, route dot travels, face swap + burst on beat 4, request pill + check on 5-6 | whip pan, alternating sides | whoosh, click, type, pop, blip per ride |
+| 7 | 64-70 | 24.0-26.25 | 車外視角 | `seq/drive` 15-150 + real HUD | HUD assembles from the edges; loupe on the speed read-out | cut on the game's own V-key toggle | thud @64, pop @66.5 |
+| 8 | 70-76 | 26.25-28.5 | 車內視角 | `seq/drive` 150-250 | loupe on the dashboard's own speed display | cut | click @70, pop @72 |
+| 9 | 76-86 | 28.5-32.25 | 紅燈 | `seq/red` (brake to the line, 以辰's plea, the game's choice card, the answer), `m02_worry` → `m02_joy` | time-remapped so stop / card / answer land on 78 / 80 / 84; push in on the card; 「安全第一」 stamp | cut | thud @76, boing @78, pop @80, thud @84 |
+| 10 | 86-90 | 32.25-33.75 | 闖紅燈 → 被拍到了 | `seq/redcam` (the game's own camera flash and toast) | flash on 87, loupe on the report lamps | cut | tick @86, blip @87.3 |
+| 11 | 90-96 | 33.75-36.0 | 碰撞 | `seq/crash` + HUD lamps | run-up at 1.25x, impact on 92 with frame shake and 「咚！」, loupe on the six bump lamps | whip left | tick @90, pop @92.6 |
+| 12 | 96-128 | 36.0-48.0 | Rides 05-08 | as shot 6 | same system, new plates | cut into the shop | per ride |
+| 13 | 128-144 | 48.0-54.0 | Sol 改裝坊 | `seq/mod`: the real shop panel, colour → pattern → roof ornament | every click of the panel lands on a beat; slow push on the car, then up to the roof; shelf tapes light in turn; loupe on the 信任 counter | cut | click per pick, coins per purchase |
+| 14 | 144-148 | 54.0-55.5 | Eight cars | `car/*_a` cut-outs on the orange paper | one car per half-beat, slides through on the road line | cut | pop x8 rising |
+| 15 | 148-152 | 55.5-57.0 | 改裝好，上路！ | `seq/modrun` (the car just bought, on the road) | HUD assembles | whip left | thud @148 |
+| 16 | 152-176 | 57.0-66.0 | Rides 09-11 | as shot 6 | | whip (last one up) | per ride |
+| 17 | 176-192 | 66.0-72.0 | Rides 12-13: 颱風前夕, 颱風天 | navy journal pages, dusk / night plates, drawn rain | half-time | cut | per ride |
+| 18 | 192-200 | 72.0-75.0 | 颱風天 | `seq/storm` (chase, then the game's view toggle to the cockpit on 196) | label swaps on the toggle | cut | sub @192, click @196 |
+| 19 | 200-208 | 75.0-78.0 | 颱風夜救援 | `seq/night` at 2x + mission HUD | the mission's five legs tick down the right side, one per beat | whip up | sub @200, blip per leg |
+| 20 | 208-216 | 78.0-81.0 | Ride 14 | as shot 6, back on paper | | whip up | per ride |
+| 21 | 216-224 | 81.0-84.0 | Everyone we drove | 16 head badges fill a grid, four per beat; 羅賓's line from the ending | badges pop on sixteenths, then the line types on | whip left | pop x16 rising, type |
+| 22 | 224-232 | 84.0-87.0 | Ride 15 | as shot 6, `plates/boat_dusk` | | cut | per ride |
+| 23 | 232-247 | 87.0-92.7 | Ride 16: the last ride | `seq/fin_sea`, `fin_win`, `fin_two`, `fin_sun` (the game's own ending cameras, the client and his wife in the back seat) | DAY 15 meter, 阿祥哥's line types on over the window shot, then 尋介 and 羅賓's closing lines | the closing shot opens to paper through its own sun | bell @232, type @236.3, tick @242 |
+| 24 | 247-264 | 92.7-100.0 | End card | title, 「這一次，換他們坐進我們的車裡。」, 「15 天・16 段故事・1 本留聲手札」, the taxi, the crew, `Cavis Indie Studio` / 林君潔 × 知更鳥 製作 | title lands on 248, taxi drives off 254-257, crew pops on 260, holds 1.5 s | none | swell, impact @248, bell @260 |
 
 Formats: 16x9 only (the game's own aspect; the gameplay recordings are 1920x1080).
 
-Longest gap without a new event: beats 236-244 (3.0 s), the quote over the last ride, on purpose.
+Longest gap without a new event: beats 238-242 (1.5 s), 阿祥哥's line held over the window shot, on purpose.

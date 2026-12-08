@@ -11,6 +11,8 @@ export async function open({ dsf = 1.5, w = 1280, h = 720 } = {}) {
   A.state = () => page.evaluate(() => GP.state());
   A.step = (n = 1) => page.evaluate((n) => V.step(1 / 60, n), n);
   A.skip = async (sec) => { let n = Math.round(sec * 60), r; while (n > 0) { const k = Math.min(n, 120); r = await page.evaluate((k) => V.skip(1 / 60, k), k); n -= k; } return r; };
+  // drive without recording: each(i, state) sets the keys, then `sub` game frames pass undrawn
+  A.run = async (n, each, sub = 2) => { let st = await A.state(); for (let i = 0; i < n; i++) { if ((await each(i, st)) === false) break; st = await page.evaluate((k) => { V.skip(1 / 60, k); return GP.state(); }, sub); } return st; };
   A.key = { down: (k) => page.keyboard.down(k), up: (k) => page.keyboard.up(k), press: (k) => page.keyboard.press(k) };
   // true composite still (slow path; previews only)
   A.still = async (file) => { await page.evaluate(() => { GP.split(false); V.step(); }); return s.snap(file, 88); };
@@ -26,11 +28,14 @@ export async function open({ dsf = 1.5, w = 1280, h = 720 } = {}) {
       let sub = 1;
       if (each) { const r = await each(i, log[log.length - 1]); if (r === false) break; if (typeof r === 'number') sub = r; }
       // sub = 2 records every other game frame (30 fps) for mostly static interface moments
+      // sub = 4 (15 fps): the controller gets a second look half-way through the step
+      if (sub >= 4 && each) { const mid = await page.evaluate((k) => { V.skip(1 / 60, k); return GP.state(); }, sub / 2); await each(i + 0.5, mid); sub -= sub / 2; }
       const { url, st } = await page.evaluate(([q, sub]) => { if (sub > 1) V.skip(1 / 60, sub - 1); V.step(); return { url: GP.frame(q), st: GP.state() }; }, [q, sub]);
       const id = String(log.length).padStart(5, '0');
       fs.writeFileSync(`${dir}/c_${id}.jpg`, Buffer.from(url.split(',')[1], 'base64'));
       if (hud) { const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: w, height: h, scale: dsf } }); fs.writeFileSync(`${dir}/h_${id}.png`, Buffer.from(data, 'base64')); }
       log.push(st);
+      if (i % 4 === 3) await cdp.send('HeapProfiler.collectGarbage');     // canvas read-backs pile up otherwise (tens of MB a frame)
       if (i % 30 === 29) console.log(`  ${dir.split('/').pop()} ${log.length} frames, ${(((Date.now() - t0) / (log.length - n0)) | 0)} ms/frame, z ${st.z} ${st.kmh} km/h ${st.toast.slice(0, 24)}`);
     }
     await page.evaluate(() => GP.split(false));
