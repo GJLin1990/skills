@@ -61,7 +61,7 @@ try {
     });
     s = await A.state(); say('after', s.toast, JSON.stringify(s.sig));
   }
-  if (name === 'crash') {
+  if (name === 'crash' || name === 'redcam') {
     await boot({ theme: 'day', wait: 22 });
     // 1) running a red light with nobody in the back
     await g(() => { GP.place(1.7, 24, 0); GP.sigPhase(19.5); });
@@ -79,7 +79,7 @@ try {
     });
     await A.hold(); await A.skip(6);
     // 2) the lamp post
-    for (const [tag, pre] of [['crash', 0]]) {
+    for (const [tag, pre] of name === 'crash' ? [['crash', 0]] : []) {
       if (pre) await g((b) => { window.__game.rule38.bump = b; }, pre);
       await g(() => GP.place(4.6, 70, 0));
       await A.hold('ArrowUp'); await A.skip(1.5);
@@ -100,9 +100,10 @@ try {
     await boot({ day: 13, theme: 'day' });
     await g(() => { window.__game.rain41Force(1); });
     await A.skip(14);
-    await g(() => { window.__game.rain41Force(1); GP.place(117.8, 78, 0); });
-    say('gap', await A.gap(117.8, 78, -1, 90), JSON.stringify(await g(() => { const R = window.__game.rain41; return { k: R.k, mode: R.mode }; })));
-    await A.hold('ArrowUp'); await A.skip(1.0);
+    await g(() => { window.__game.rain41Force(1); GP.place(117.8, 100, 0); });
+    say('gap', await A.gap(117.8, 100, -1, 40), JSON.stringify(await g(() => { const R = window.__game.rain41; return { k: R.k, mode: R.mode }; })));
+    await g(() => { window.__game.rain41Force(1); });
+    await A.hold('ArrowUp'); await A.skip(1.6);
     await A.rec(dir('storm'), 100, async (i, st) => {
       if (i === 50) await A.key.press('KeyV');
       if (st) await A.hold('ArrowUp', ...A.steerKeys(st, 117.8));

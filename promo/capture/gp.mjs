@@ -52,10 +52,11 @@ export async function open({ dsf = 1.5, w = 1280, h = 720 } = {}) {
     return err > 0.012 ? ['ArrowRight'] : err < -0.012 ? ['ArrowLeft'] : [];
   };
   // wait (in game time) until the lane ahead is clear of traffic
-  A.gap = async (x, z, dir = -1, need = 70) => {
+  // (and of anything close behind: a van on the taxi's tail fills the chase camera)
+  A.gap = async (x, z, dir = -1, need = 70, back = 45) => {
     for (let k = 0; k < 14; k++) {
       const cars = await page.evaluate(() => GP.traffic());
-      const near = cars.filter((c) => Math.abs(c.x - x) < 2.3 && (c.z - z) * dir > -6 && (c.z - z) * dir < need);
+      const near = cars.filter((c) => Math.abs(c.x - x) < 2.3 && (c.z - z) * dir > -back && (c.z - z) * dir < need);
       if (!near.length) return k;
       await A.skip(2.5);
     }

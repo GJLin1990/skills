@@ -26,7 +26,7 @@ if (part === 'all' || part === 'iso') {
   // CARS="navy_none_taxi:b yellow_none_taxi:a" limits the set (default: every combo from three sides)
   const only = (process.env.CARS || '').split(' ').filter(Boolean);
   for (const [c, p, r] of COMBOS) {
-    for (const [an, deg] of [['a', 38], ['b', 90], ['c', -40]]) {
+    for (const [an, deg] of [['a', 38], ['b', 90], ['c', -40], ['d', -90]]) {
       if (only.length && !only.includes(`${c}_${p}_${r}:${an}`)) continue;
       const url = await page.evaluate(({ c, p, r, deg }) => {
         const g = C.g; g.mod47Apply({ c, p, r });
