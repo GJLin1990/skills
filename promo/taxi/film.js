@@ -233,8 +233,8 @@ function title(ctx, u) {
     x += widths[i] + gap;
   });
   // the game's premise, in its own words
-  slideUp(ctx, () => tx(ctx, '以前是我們走進別人的生活。', W / 2, 656, 52, C.ink2, { align: 'center', bold: 0.015 }), 0, 656, 52, E.outQuint(prog(u, 20, 20.8)));
-  slideUp(ctx, () => tx(ctx, '這一次，換他們坐進我們的車裡。', W / 2, 738, 60, C.ink, { align: 'center', bold: 0.035 }), 0, 738, 60, E.outQuint(prog(u, 22, 22.8)));
+  slideUp(ctx, () => tx(ctx, '以前是我們走進別人的生活。', W / 2, 644, 56, C.ink2, { align: 'center', bold: 0.015 }), 0, 644, 56, E.outQuint(prog(u, 20, 20.8)));
+  slideUp(ctx, () => tx(ctx, '這一次，換他們坐進我們的車裡。', W / 2, 736, 68, C.ink, { align: 'center', bold: 0.035 }), 0, 736, 68, E.outQuint(prog(u, 22, 22.8)));
   if (cx > -450 && cx < W + 550) carSticker(ctx, 'navy_none_taxi_d', cx, road - 8 + 4 * Math.sin(u * TAU * 1.5), 450, { rot: 0.008 * Math.sin(u * TAU * 1.5) });
   // the two of them, waiting at the kerb
   const A = pop(u, 27.9), B = pop(u, 28.4), hop = Math.abs(wobble(u - 30, 2.2, 5));
@@ -283,7 +283,7 @@ function chapter(ctx, u, ch) {
   progressDots(ctx, ch.idx, v);
 
   // the passenger
-  const sxp = L ? 1530 : 390, face = v < 4 ? ch.faces[0] : ch.faces[1];
+  const sxp = L ? (close ? 1490 : 1530) : (close ? 430 : 390), face = v < 4 ? ch.faces[0] : ch.faces[1];
   const land = wobble(v, 2.0, 5), sw = wobble(v - 4, 2.3, 5);
   if (close) burst(ctx, sxp, 440, 330, 480, 14, prog(v, 4, 4.9), C.paper, 12, 0.2);
   else burst(ctx, sxp, 400, 210, 330, 12, prog(v, 4, 4.9), C.paper, 10, 0.2);

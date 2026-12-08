@@ -29,3 +29,27 @@ Worst three (most damaging first):
 
 Checks failed: matches the approved shot list (guidance still on in four shots).
 Verdict: ANOTHER ROUND
+
+## Round 2
+| hook | read | motion | variety | brand | sync | min |
+|  8   |  8   |   8    |    8    |   7   |  8   |  7  |
+
+- Hook: unchanged; frame 0 is the taxi with the headline tape already on it.
+- Read: journal pages and labels read on the phone sheet; the title's two premise lines and the end credits were the smallest type left.
+- Motion: the strips across 39.7-40.3 (wide to close-up) and 215.6-216.4 (into the album) are pans with both shots on screen; the album's downbeat frame is now a full page of slots.
+- Variety: wide / close / close / wide across the rides; four layouts in rotation, the typhoon pair on navy.
+- Brand: red light, camera, collision, typhoon day, shop and the driving views are guide-free; 148-152 and 200-208 are still waiting for their retakes.
+- Sync: picture hits unchanged since the last `sync.py` run (144 of 175 within 20 ms; the rest have no sharp onset).
+
+Worst three (most damaging first):
+1. [beats 148-152, 200-208] The last two takes (the modded car on the road, the typhoon-night rescue) are not in yet ->
+   two holes in the cut -> FIX: finish the guide-free recordings, wire them in, re-measure the mission-bar loupe
+   rectangle in `stormNight()` against the new take.
+2. [beats 104-120] Two close-ups run out of frame: 高阿伯's glasses at the left edge, 書妍's hair at the right ->
+   reads as a cropping mistake -> FIX: close-ups sit 40 px further in (`sxp` 430 / 1490).
+3. [beats 20-32, 260-264, phone] The premise lines under the title (52 / 60 px) and the credits (40 / 34 px) fall under
+   6 px on the phone sheet -> the game's one-sentence pitch and who made it are the lines people should leave with ->
+   FIX: premise 56 / 68 px; credits 52 / 42 px with the end-card block moved up 30 px (road 900) to keep the bottom margin.
+
+Checks failed: none new; shot list updated for the album and the close-ups.
+Verdict: ANOTHER ROUND
