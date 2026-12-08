@@ -39,7 +39,7 @@
     else g.nav79Tick = function () { for (const m of [this.nav79m, this.nav70m]) m && (m.visible = false); N.mini = null; };
     g.nav79Tip = 1;
     // toasts that coach the player (where to pull over, how to read the line) are dropped; event toasts stay
-    if (!g.hud.__toast) { const T0 = (g.hud.__toast = g.hud.toast.bind(g.hud)); g.hud.toast = (e, t) => (GP.coach && /停到.{0,3}旁邊|跟著路上|路線指引/.test(e) ? undefined : T0(e, t)); }
+    if (!g.hud.__toast) { const T0 = (g.hud.__toast = g.hud.toast.bind(g.hud)); g.hud.toast = (e, t) => (GP.coach && /停到.{0,3}旁邊|跟著路上|路線指引|想要有人帶路/.test(e) ? undefined : T0(e, t)); }
     GP.coach = !on;
     let s = document.getElementById('gp-guides');
     if (!on && !s) { s = document.createElement('style'); s.id = 'gp-guides'; s.textContent = '.farechip,.glass.hint,.k72hint,.k77hint{display:none!important}'; document.head.appendChild(s); }

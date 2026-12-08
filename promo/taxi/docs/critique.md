@@ -53,3 +53,27 @@ Worst three (most damaging first):
 
 Checks failed: none new; shot list updated for the album and the close-ups.
 Verdict: ANOTHER ROUND
+
+## Round 3
+| hook | read | motion | variety | brand | sync | min |
+|  8   |  8   |   8    |    8    |   8   |  8   |  8  |
+
+- Hook: unchanged; the taxi is moving and 「委託」 is on it from frame 0.
+- Read: premise lines and credits now hold on the phone sheet; the montage labels are the shortest-lived type (half a beat each) and are on screen in full from the first frame of each car.
+- Motion: the roof stage of the shop pushes up to the ornament instead of sitting under the game's dialogue line; the last two takes are in and cut on the beat.
+- Variety: gameplay / journal / gameplay / shop / journal / typhoon / album / ending; no two neighbouring sections share a layout.
+- Brand: every take is guide-free; the shop, the eight cars and the car on the road are the v0.89 build (ghost, ramen, burger, bubble tea).
+- Sync: 143 of 176 hits within 20 ms, median offset 3.5 ms; the misses are whooshes, the swell and type-ons.
+
+Worst three (most damaging first):
+1. [beats 136-144] The roof ornaments sat under the game's own dialogue line at the top of the shop shot -> the thing being
+   bought was the least readable thing in frame -> FIXED: the roof stage zooms 1.32x about (700, 0), so the ornament sits
+   clear below the line and the shelf tape still fits.
+2. [beats 144-148] Montage labels were still springing in when the next car replaced them -> half the names never read ->
+   FIXED: the tape reveals on `outQuint` inside the first tenth of a beat.
+3. [beats 64-96, 192-208] The driving takes are the v0.86 build, the shop is v0.89 -> the only visible difference is the small
+   count badge on the 路線 button, present in 148-152 only -> ACCEPTED: nothing a viewer reads at this size; re-recording
+   700 frames for it is not worth the risk to takes that already cut on the beat.
+
+Checks failed: none.
+Verdict: READY

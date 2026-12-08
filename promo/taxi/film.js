@@ -412,8 +412,9 @@ function crash(ctx, u) {
 // ---------------------------------------------------------------- S7 Sol 改裝坊   (u 128..152)
 function modShop(ctx, u) {
   // a slow push on the car, then up to the roof for the ornaments; the shop's own panel stays where the game puts it
-  const kr = springU(u, 136, SPRING.gentle), z = Math.exp(Math.log(1.05) * prog(u, 128, 136) + Math.log(1.2) * kr);
-  const cam = (c) => zoomAbout(c, z, lerp(640, 700, clamp(kr)), lerp(540, 330, clamp(kr)));
+  // (the roof stage pushes in about the top edge, so the ornament sits clear below the game's dialogue line)
+  const kr = springU(u, 136, SPRING.gentle), z = Math.exp(Math.log(1.05) * prog(u, 128, 136) + Math.log(1.32) * kr);
+  const cam = (c) => zoomAbout(c, z, lerp(640, 700, clamp(kr)), lerp(540, 0, clamp(kr)));
   const paint = (c) => { if (!drawClip(c, CL.mod, u, { hud: 1, cam })) fill(c, C.navy); };
   paint(ctx);
   // the three shelves of the shop, the open one lit
