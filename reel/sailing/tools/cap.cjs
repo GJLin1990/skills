@@ -15,7 +15,7 @@ const part=opt('part',null);
     const t0=Date.now();
     const dir=scout?OUT:path.join(OUT,s.id);fs.mkdirSync(dir,{recursive:true});
     await p.evaluate(s=>{
-      window.__pump=false;window.__camHook=null;
+      window.__pump=false;window.__camHook=null;window.__noFade=!!s.nofade;
       __ev(`S=fresh();S.ch=${s.ch};S.unlocked=10;S.stage='${s.stage}';S.flags=${JSON.stringify(s.flags||{})};CINE=null;try{loadScene('${s.scene}');}catch(e){console.error('load',e.message)}mode='play';ovlOpen=false;for(const m of markers)m.cond=()=>false;`);
       if(s.p===null)__ev('P.c.visible=false;P.x=999;P.z=999;');
       else if(s.p)__ev(`P.x=${s.p[0]};P.z=${s.p[1]};P.ry=${s.p[2]||0};P.c.visible=true;`);
@@ -27,6 +27,7 @@ const part=opt('part',null);
         let tx0=tx,tz0=tz,yaw0=yaw;if(s.rel){const q=__ev('[P.x,P.z,VOY.h]');const c=Math.cos(q[2]),sn=Math.sin(q[2]);tx0=q[0]+c*tx+sn*tz;tz0=q[1]-sn*tx+c*tz;yaw0=yaw+q[2]+Math.PI/2;}
         const cp=Math.cos(pitch),sp=Math.sin(pitch);cam.position.set(tx0+Math.sin(yaw0)*dist*cp,ty+dist*sp,tz0+Math.cos(yaw0)*dist*cp);cam.lookAt(tx0,ty,tz0);if(s.far){cam.far=s.far;}
         const fov=L(a.fov||s.fov||48,b.fov||s.fov||48,t);if(Math.abs(cam.fov-fov)>1e-3){cam.fov=fov;cam.updateProjectionMatrix();}
+        if(s.show)try{__ev('for(const n of npcs)if('+JSON.stringify(s.show)+'.includes(n.name)){n.c.visible=true;n.c.traverse(o=>{o.visible=true;});}');}catch(e){}
         if(!s.rel)try{__ev('CINE={x:'+(s.focus?s.focus[0]:tx)+',z:'+(s.focus?s.focus[1]:tz)+'}');}catch(e){}
       };
     },s);

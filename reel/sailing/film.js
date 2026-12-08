@@ -1,5 +1,5 @@
 // 航進人海 宣傳動畫: a pure function of time. window.seek(t) paints frame t (lib/motion.js).
-// Timing is in beats (u) on the measured 124 BPM grid; docs/shotlist.md is the plan this follows.
+// Timing is in beats (u) on the measured beat grid (beats.json); docs/shotlist.md is the plan this follows.
 // Every picture of the game is the game: 60 fps plates captured from the real build, its own
 // art cards, its own job slips, its own cast (assets/). Type and paper props are ours.
 import * as M from './lib/motion.js';
@@ -13,25 +13,26 @@ const CUTS = ['me', 'me_r', 'me_wave', 'robin', 'robin_l', 'robin_wave', 'cat', 
   'yixiu', 'yixiu_joy', 'liu', 'an', 'chen', 'huang', 'qing', 'qing_joy', 'zihao', 'peishan', 'zhou', 'qmom', 'librarian', 'uncle', 'anC',
   'xie7', 'lan7', 'john7', 'hai7', 'qin7', 'adi7', 'zhu7', 'xu8', 'adi8', 'boss8', 'zhao8', 'cai8', 'li8', 'lin8', 'zhou9', 'xiang9', 'wen9', 'bear9', 'yu9', 'qi9'];
 const ARTS = ['c_count', 'c_scale', 'r_menu', 'i_rcA', 'y_complaint', 'q_group', 'i_letter', 'k_seat', 'i_robin6', 'x_photo', 'x_ferry', 'i_letter7',
-  'n_wang', 'n_lin', 'n_zhao', 'i_badge9', 'i_dolls10', 's_receipt', 's_photo', 'i_card', 's_cranes', 'i_bookmark', 's_robin6', 's_chop', 's_grp8', 's_paint9'];
+  'n_wang', 'n_lin', 'n_zhao', 's_receipt', 's_photo', 'i_card', 's_cranes', 'i_bookmark', 's_robin6', 's_chop', 's_grp8', 's_paint9'];
 const images = { brand: 'assets/ui/brand.png', logo: 'assets/logo/cavis_bold_white.svg' };
 CUTS.forEach((k) => { images['cut_' + k] = `assets/cut/${k}.png`; });
 ARTS.forEach((k) => { images['art_' + k] = `assets/art/${k}.jpg`; });
 for (let n = 1; n <= 10; n++) images['job' + n] = `assets/ui/job${String(n).padStart(2, '0')}.png`;
 
 // ---------------------------------------------------------------- the ten commissions (the game's own words)
+// In every title the animal is the orange word.
 const NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 const CH = [
   { n: 1, a: 'c1a_gate', b: 'c1b_zhang', title: ['老鼠在哪裡？'], loc: '東港市場', style: 'scurry', accent: [0, 1] },
-  { n: 2, a: 'c2a_cafe', b: 'c2b_kui', title: ['鑲金的', '墨魚燉飯'], loc: '潮汐小館', style: 'drop', accent: [0, 1] },
+  { n: 2, a: 'c2a_cafe', b: 'c2b_kui', title: ['鑲金的', '墨魚燉飯'], loc: '潮汐小館', style: 'drop', accent: [3, 4] },
   { n: 3, a: 'c3a_store', b: 'c3b_yixiu', title: ['紙做的老虎'], loc: '好日便利商店', style: 'roar', accent: [3, 4] },
-  { n: 4, a: 'c4a_campus', b: 'c4b_qing', title: ['雞群的白鶴'], loc: '濱海大學', style: 'flock', accent: [3, 4], fill: C.ink, stroke: C.paper, accentFill: '#FFFFFF', accentStroke: C.ink },
+  { n: 4, a: 'c4a_campus', b: 'c4b_qing', title: ['雞群的白鶴'], loc: '濱海大學', style: 'flock', accent: [3, 4] },
   { n: 5, a: 'c5a_lib', b: 'c5b_robin', title: ['書中聞啼鳥'], loc: '市立圖書館', style: 'typeV', accent: [4], vertical: true },
   { n: 6, a: 'v3_island', b: 'c6b_deck', title: ['亂點', '鴛鴦譜'], loc: '彼岸小島', style: 'bob', accent: [2, 3] },
   { n: 7, a: 'c7a_west', b: 'c7b_crab', title: ['螃蟹真的會', '共進退嗎？'], loc: '西港・蟹撈粄', style: 'crab', accent: [0, 1], size: 172 },
-  { n: 8, a: 'c8a_rain', b: 'c8b_hall', title: ['52赫茲的', '鯨魚們'], loc: '聽濤安養院', style: 'sonar', accent: [0, 1] },
-  { n: 9, a: 'c9a_wide', b: 'c9b_robin', title: ['風捎來鳥啼聲'], loc: '雲端 Cloud', style: 'wind', accent: [3, 4] },
-  { n: 10, a: 'c10a_party', b: 'c10b_table', title: ['最忠實的朋友'], loc: '彼岸小島', style: 'puzzle', accent: [5] },
+  { n: 8, a: 'c8a_rain', b: 'c8b_hall', title: ['52赫茲的', '鯨魚們'], loc: '聽濤安養院', style: 'sonar', accent: [5, 6] },
+  { n: 9, a: 'c9a_wide', b: 'c9b_robin', title: ['風捎來鳥啼聲'], loc: '雲端 Cloud', style: 'wind', accent: [3] },
+  { n: 10, a: 'v10_night', teaser: true },   // the last commission is a surprise: no place, no title, no client
 ];
 CH.forEach((c) => { c.u0 = 16 + 8 * (c.n - 1); });
 const U_FIN = 96, U_CROWD = 104, U_END = 112;
@@ -42,8 +43,9 @@ function setupUses() {
   USE.v5 = { k: 'v5_harbor', u0: 8, f0: 0, rate: 1, ua: 7.9, ub: 11.05 };
   USE.two = { k: 'i2_two', u0: 11, f0: 58, rate: 1, ua: 10.3, ub: 13.55 };
   for (const c of CH) {
+    if (c.teaser) { USE['a' + c.n] = { k: c.a, u0: c.u0 - 1, f0: 0, rate: 1, ua: c.u0 - 1.1, ub: c.u0 + 8.05 }; continue; }   // one long take
     USE['a' + c.n] = { k: c.a, u0: c.u0 - 1, f0: 0, rate: 1, ua: c.u0 - 1.1, ub: c.u0 + 4.02 };
-    USE['b' + c.n] = { k: c.b, u0: c.u0 + 4, f0: 6, rate: 1, ua: c.u0 + 3.95, ub: c.u0 + (c.n === 10 ? 16.05 : 8.05) };
+    USE['b' + c.n] = { k: c.b, u0: c.u0 + 4, f0: 6, rate: 1, ua: c.u0 + 3.95, ub: c.u0 + 8.05 };
   }
   USE.end = { k: 'o2_cockpit', u0: U_END, f0: 0, rate: 1, ua: U_END - 0.05, ub: 126 };
 }
@@ -60,7 +62,7 @@ const HITS = [
   [6, 'underline wave', 'whoosh', { len: 0.35, from: 900, to: 2600, gain: 0.18 }],
   [8, 'cut: harbour', 'thud'], [8.1, '一艘小船屋', 'pop', { pitch: 'A4' }],
   [11, 'whip to the two', 'whoosh', { len: 0.45, from: 500, to: 2400, pan: 0.3 }],
-  [11.6, 'tag 尋介', 'tok', { pitch: 'D5', pan: -0.3 }], [12.1, 'tag 羅賓', 'tok', { pitch: 'A5', pan: 0.3 }],
+  [11.6, 'tag 尋介', 'tok', { pitch: 'D5', pan: 0.3 }], [12.1, 'tag 羅賓', 'tok', { pitch: 'A5', pan: -0.3 }],
   [13.5, 'cards scene', 'whoosh', { len: 0.4, from: 1800, to: 500 }],
   ...Array.from({ length: 10 }, (_, i) => [13.32 + i * 0.13, 'job card ' + (10 - i), 'click', { gain: 0.2, pan: 0.25 }]),
   [14.75, 'ten jobs are ten stories', 'bell', { pitch: 'A5', gain: 0.22 }], [15.2, '接下委託', 'blip', { pitch: 'A6' }], [15.3, 'through the button', 'riser', { len: 0.3, gain: 0.25 }],
@@ -94,13 +96,14 @@ const HITS = [
   [76, 'ch8 shot B', 'tick'], [76.6, 'note', 'tick'], [77.2, 'note', 'tick'], [77.8, 'note', 'tick'],
   [79.5, 'echo opens', 'swell', { len: 0.7, gain: 0.26 }],
   [80, 'ch9 雲端', 'impact', { gain: 0.5 }], [80.2, 'wind', 'whoosh', { len: 0.5, from: 600, to: 2800, gain: 0.2 }],
-  [84, 'ch9 shot B', 'click'], [84.5, 'job #0009', 'thud', { gain: 0.32 }], [86, 'badge', 'thud', { gain: 0.24 }], [86.5, 'echo ring', 'blip', { pitch: 'D6', gain: 0.16 }],
+  [84, 'ch9 shot B', 'click'], [84.5, 'job #0009', 'thud', { gain: 0.32 }], [86.5, 'echo ring from 迴響', 'blip', { pitch: 'D6', gain: 0.16 }], [86.75, 'echo', 'blip', { pitch: 'D6', gain: 0.1 }], [87, 'echo', 'blip', { pitch: 'D6', gain: 0.06 }],
   [87.5, 'clock sweeps', 'whoosh', { len: 0.6, from: 500, to: 2200, gain: 0.22 }],
-  [88, 'ch10 尾牙', 'thud'], [88.2, 'puzzle clicks', 'type', { len: 0.7, n: 6, gain: 0.18 }],
-  [92, 'ch10 shot B', 'click'], [92.5, 'job #0010', 'thud', { gain: 0.32 }], [94, 'dolls', 'thud', { gain: 0.24 }],
-  [95.5, 'becomes a print', 'whoosh', { len: 0.6, from: 2000, to: 500, gain: 0.22 }],
+  [88, 'ch10, sealed', 'thud'], [88, '？', 'boing', { pitch: 'E5', gain: 0.22 }], [88.5, '？？', 'boing', { pitch: 'G5', gain: 0.2 }], [89, '？？？', 'boing', { pitch: 'B5', gain: 0.18 }],
+  [91.7, 'the slate drops away', 'whoosh', { len: 0.4, from: 1800, to: 500, gain: 0.16 }],
+  [92.5, 'job #0010, inked out', 'thud', { gain: 0.32 }], [94, 'stamped ？', 'thud', { gain: 0.26 }],
+  [95.3, 'through the slip', 'whoosh', { len: 0.6, from: 500, to: 2000, gain: 0.22 }],
   ...Array.from({ length: 9 }, (_, i) => [96 + i * 0.5, 'souvenir ' + (i + 1), 'thud', { gain: 0.3, pitch: 130 + (i % 3) * 20, pan: (i % 5 - 2) * 0.25 }]),
-  [100.5, '十件委託 十樣紀念品', 'bell', { pitch: 'D6', gain: 0.22 }], [102.1, 'roll call along the shelf', 'type', { len: 0.55, n: 10, gain: 0.13 }],
+  [100.5, 'the tenth stays a secret', 'boing', { pitch: 'E5', gain: 0.2 }], [100.5, '十件委託 十樣紀念品', 'bell', { pitch: 'D6', gain: 0.22 }], [102.1, 'roll call along the shelf', 'type', { len: 0.55, n: 10, gain: 0.13 }],
   [103.6, 'push to the crowd', 'whoosh', { len: 0.5, from: 500, to: 2200 }],
   [104, 'crowd rises', 'impact', { gain: 0.45 }], [104.4, 'crowd pops', 'type', { len: 1.2, n: 22, gain: 0.14 }],
   [104.3, 'every one of them', 'pop', { pitch: 'G5' }], [105.1, 'names, one by one', 'type', { len: 5.2, n: 41, gain: 0.1 }], [106.5, 'has a story', 'pop', { pitch: 'B5' }],
@@ -210,9 +213,21 @@ function sceneTwo(ctx, u) {
     ctx.fillStyle = dot; ctx.beginPath(); ctx.arc(align === 'right' ? 26 : -26, 0, 13 * k, 0, TAU); ctx.fill();
     ctx.restore();
   };
-  tag('尋介', 640, 330, 11.6, 'right', '#2F5D50');
-  tag('羅賓', 1290, 300, 12.1, 'left', C.accent);
+  tag('尋介', 1590, 330, 11.6, 'left', '#2F5D50');
+  tag('羅賓', 400, 250, 12.1, 'right', C.accent);
 }
+// The real #0010 slip with everything that would give the last chapter away inked out (title, client, brief, fee).
+let JOB10R = null;
+function sealedSlip(IMG) {
+  if (!JOB10R && IMG.job10) {
+    const im = IMG.job10, cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+    const g = cv.getContext('2d'); g.drawImage(im, 0, 0); g.fillStyle = C.ink;
+    for (const [x, y, w, h] of [[40, 104, 110, 58], [178, 164, 80, 42], [42, 228, 706, 46], [42, 291, 626, 46], [198, 382, 120, 48]]) { rrect(g, x, y, w, h, 9); g.fill(); }
+    JOB10R = cv;
+  }
+  return JOB10R;
+}
+
 // ---------------------------------------------------------------- S4  十件委託   (u 13.5..16)
 // The real job slips from the game's 小船屋 site, #0010 at the bottom of the pile, #0001 on top.
 const CARD = { w: 960, cx: 1345, cy: 650, step: 47 };
@@ -225,7 +240,7 @@ function sceneCards(ctx, u, IMG) {
     const t0 = 13.22 + (10 - n) * 0.13, k = springU(u, t0, { stiffness: 300, damping: 24 });
     if (k <= 0.005) continue;
     if (u >= t0 + 0.08) landed++;
-    const im = IMG['job' + n];
+    const im = n === 10 ? sealedSlip(IMG) : IMG['job' + n];
     const jx = n === 1 ? 0 : (hash01(n, 4) - 0.5) * 34, rot = n === 1 ? 0 : (hash01(n, 6) - 0.5) * 0.045;
     const top = CARD.cy - (630 * cardK) / 2 - (n - 1) * CARD.step;       // every slip's top edge steps up the pile
     const h = im ? CARD.w * im.height / im.width : 300;
@@ -273,7 +288,6 @@ const STYLES = {
   },
   sonar: (gi, b) => { const k = springU(b, -0.1 + gi * 0.07, SPRING.gentle); if (k <= 0.01) return null; const s = 1 + 0.13 * bump(b, 1.5 + gi * 0.16, 0.45) + 0.13 * bump(b, 3 + gi * 0.16, 0.45); return { dy: -(1 - k) * 220, sx: s, sy: s }; },
   wind: (gi, b) => { const k = springU(b, -0.1 + gi * 0.08, { stiffness: 140, damping: 11 }); if (k <= 0.01) return null; return { dx: -(1 - k) * 900, dy: -(1 - k) * 130 * Math.sin(gi + 1), rot: -(1 - k) * 1.2 + 0.05 * Math.sin(b * 3 + gi) * Math.exp(-b * 0.5) }; },
-  puzzle: (gi, b) => { const t0 = -0.1 + gi * 0.12, k = springU(b, t0, SPRING.snappy); if (k <= 0.01) return null; const a = hash01(gi, 12) * TAU, s = 1 + 0.14 * wobble(b - (t0 + 0.22), 3, 7); return { dx: Math.cos(a) * (1 - k) * 700, dy: Math.sin(a) * (1 - k) * 500, rot: (1 - k) * (gi % 2 ? 1.57 : -1.57), sx: s, sy: s }; },
 };
 function slate(ctx, b, c) {
   const size = c.size || 190, lead = size * 1.13, st = STYLES[c.style];
@@ -313,6 +327,7 @@ function tossSlip(ctx, im, b, t0, cx, cy, w, rot, from = [900, -200], o = {}) {
   slip(ctx, im, cx + from[0] * (1 - k), cy + from[1] * (1 - k), w * lerp(1.2, 1, k), rot + (1 - k) * 0.3, o);
 }
 const CAP = { x: 104, y: 948, size: 86 };
+const R9 = { x: 900, y: 190 };   // where 迴響 sits on the slide in the chapter 9 plate
 
 // what each second shot adds: one line in the game's words, the game's own evidence, one idea in motion
 const BAR_A = {
@@ -361,7 +376,7 @@ const BAR_B = {
   },
   2: (ctx, b, IMG) => {
     toss(ctx, IMG.art_r_menu, b, 4.6, 400, 300, 540, -0.07, [-700, -400]);
-    toss(ctx, IMG.art_i_rcA, b, 5.3, 800, 230, 400, 0.08, [-300, -600]);
+    toss(ctx, IMG.art_i_rcA, b, 5.3, 800, 205, 400, 0.08, [-300, -600]);
     // the price on the menu, and the price on the bill
     const kd = springU(b, 5.3, SPRING.bouncy);
     if (kd > 0.01) {
@@ -390,8 +405,8 @@ const BAR_B = {
     caption(ctx, b, 4.25, '那天到底發生了什麼事。', CAP.x, CAP.y, CAP.size, { name: '怡秀', faces: [IMG.cut_yixiu] });
   },
   4: (ctx, b, IMG) => {
-    toss(ctx, IMG.art_q_group, b, 4.6, 396, 262, 500, -0.06, [-700, -400]);
-    toss(ctx, IMG.art_i_letter, b, 5.4, 760, 200, 380, 0.07, [-300, -600]);
+    toss(ctx, IMG.art_q_group, b, 4.6, 380, 205, 460, -0.06, [-700, -400]);
+    toss(ctx, IMG.art_i_letter, b, 5.4, 740, 178, 360, 0.07, [-300, -600]);
     // thirty-five in the group. Then thirty-four.
     const x0 = 1320, y0 = 560, gap = 70;
     for (let j = 0; j < 5; j++) for (let i = 0; i < 7; i++) {
@@ -403,18 +418,18 @@ const BAR_B = {
     caption(ctx, b, 4.25, '問她，她就把房門關上。', W - CAP.x, CAP.y, CAP.size, { name: '晴暄媽媽', align: 'right', faces: [IMG.cut_qmom] });
   },
   5: (ctx, b, IMG) => {
-    tossSlip(ctx, IMG.job5, b, 4.5, 1380, 250, 940, 0.035, [1100, -100], { crop: [0, 0, 2022, 410] });
+    tossSlip(ctx, IMG.job5, b, 4.5, 1380, 212, 940, 0.035, [1100, -100], { crop: [0, 0, 2022, 410] });
     // the only clue: a call number
     [['435.2', 430], ['8337', 620]].forEach(([str, y], li) => stickerLine(ctx, str, 112, y, 178, { family: UI, weight: 400, fill: C.accent, swk: 0.055, track: 4,
       tf: (i) => { const t0 = 5.5 + li * 0.5 + i * 0.09; if (b < t0) return null; const k = springU(b, t0, SPRING.snappy); return { sx: lerp(1.5, 1, k), sy: lerp(1.5, 1, k) }; } }));
     caption(ctx, b, 4.3, '請替我找回一個遲到了很久的答案。', CAP.x, CAP.y, 74, { name: '（沒有署名）', tabColor: C.ink2, faces: [null], faceBg: C.ink2 });
   },
   6: (ctx, b, IMG) => {
-    toss(ctx, IMG.art_k_seat, b, 4.6, 1500, 300, 560, 0.06);
-    toss(ctx, IMG.art_i_robin6, b, 5.4, 1130, 215, 380, -0.08, [300, -600]);
+    toss(ctx, IMG.art_k_seat, b, 4.6, 410, 290, 540, -0.06, [-700, -400]);
+    toss(ctx, IMG.art_i_robin6, b, 5.4, 1570, 290, 400, 0.07, [600, -400]);
     for (let i = 0; i < 6; i++) {   // somebody drew hearts on the seat cards
       const t0 = 5.5 + i * 0.5, p = prog(b, t0, t0 + 2.2); if (p <= 0 || p >= 1) continue;
-      const k = springU(b, t0, SPRING.bouncy), x = 1500 + (hash01(i, 31) - 0.5) * 520 + Math.sin(b * 2 + i) * 22, y = 620 - p * 420;
+      const k = springU(b, t0, SPRING.bouncy), x = 430 + (hash01(i, 31) - 0.5) * 520 + Math.sin(b * 2 + i) * 22, y = 620 - p * 420;
       ctx.save(); ctx.globalAlpha = 1 - E.inCubic(p); heart(ctx, x, y, 110 * k * (0.7 + hash01(i, 32) * 0.6), C.accent, Math.sin(b * 2 + i) * 0.2); ctx.restore();
     }
     caption(ctx, b, 4.25, '二樓的房間看得到海喔！', CAP.x, CAP.y, CAP.size, { name: '晴暄媽媽', faces: [IMG.cut_qmom] });
@@ -422,27 +437,21 @@ const BAR_B = {
   7: (ctx, b, IMG) => {
     toss(ctx, IMG.art_i_letter7, b, 4.6, 400, 290, 520, -0.07, [-700, -400]);
     toss(ctx, IMG.art_x_photo, b, 5.3, 1500, 300, 540, 0.06);
-    toss(ctx, IMG.art_x_ferry, b, 6.0, 1180, 560, 440, -0.05, [600, 500]);
+    toss(ctx, IMG.art_x_ferry, b, 6.0, 950, 205, 400, -0.04, [0, -700]);
     caption(ctx, b, 4.25, '請把這封信親手交給他。', CAP.x, CAP.y, CAP.size, { name: '約翰', faces: [IMG.cut_john7] });
   },
   8: (ctx, b, IMG) => {
     toss(ctx, IMG.art_n_wang, b, 4.6, 1480, 310, 500, 0.05);
-    toss(ctx, IMG.art_n_lin, b, 5.2, 1090, 230, 400, -0.07, [300, -600]);
+    toss(ctx, IMG.art_n_lin, b, 5.2, 1040, 185, 360, -0.07, [300, -600]);
     toss(ctx, IMG.art_n_zhao, b, 5.8, 1640, 640, 400, -0.04, [600, 400]);
     wave52(ctx, b, 560, 5.6);
     caption(ctx, b, 4.25, '今天，有人聽我們說了。', CAP.x, CAP.y, CAP.size, { name: '聽濤安養院', faces: [IMG.cut_lin8, IMG.cut_zhao8, IMG.cut_li8] });
   },
   9: (ctx, b, IMG) => {
-    // this time the client is him
-    for (let i = 0; i < 3; i++) { const p = prog(b, 6.5 + i * 0.25, 7.6 + i * 0.25); if (p <= 0 || p >= 1) continue; ctx.save(); ctx.strokeStyle = C.accent; ctx.globalAlpha = 1 - p; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(980, 640, 150 + E.outCubic(p) * 620, 0, TAU); ctx.stroke(); ctx.restore(); }
-    tossSlip(ctx, IMG.job9, b, 4.45, 1330, 300, 1040, 0.03, [1100, -100]);
-    toss(ctx, IMG.art_i_badge9, b, 6.0, 420, 330, 420, -0.08, [-700, -300]);
+    // 迴響: every word said gets an echo. The rings open from the word on her slide; this time the client is him.
+    for (let i = 0; i < 3; i++) { const p = prog(b, 6.5 + i * 0.25, 7.6 + i * 0.25); if (p <= 0 || p >= 1) continue; ctx.save(); ctx.strokeStyle = C.accent; ctx.globalAlpha = 1 - p; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(R9.x, R9.y, 120 + E.outCubic(p) * 640, 0, TAU); ctx.stroke(); ctx.restore(); }
+    tossSlip(ctx, IMG.job9, b, 4.45, 430, 168, 760, -0.03, [-1100, -100], { crop: [0, 0, 1100, 400] });
     caption(ctx, b, 5.0, '今晚，請準時回家吃飯。', W - CAP.x, CAP.y, CAP.size, { name: '尋介', align: 'right', tabColor: '#2F5D50', faces: [IMG.cut_me] });
-  },
-  10: (ctx, b, IMG) => {
-    tossSlip(ctx, IMG.job10, b, 4.45, 1330, 290, 1040, -0.025, [1100, -100]);
-    toss(ctx, IMG.art_i_dolls10, b, 6.0, 420, 330, 460, -0.07, [-700, -300]);
-    caption(ctx, b, 5.0, '一個陪一個，才不會孤單。', CAP.x, CAP.y, CAP.size, { name: '大家', faces: [IMG.cut_zhang, IMG.cut_yixiu_joy, IMG.cut_qing_joy, IMG.cut_john7] });
   },
 };
 function chapter(c) {
@@ -460,33 +469,61 @@ function chapter(c) {
   };
 }
 
+// ---------------------------------------------------------------- chapter ten keeps its secret   (u 88..96)
+// One long take: the houseboat sailing on into the night. No place, no title, no client. The slip stays sealed.
+const SEAL = { x: 1330, y: 250, w: 1040, rot: -0.025 };
+const SEAL_RECT = [SEAL.x - SEAL.w / 2, SEAL.y - SEAL.w * 504 / 2022 / 2, SEAL.w, SEAL.w * 504 / 2022];
+function chapterTen(c) {
+  const TILT = [-0.07, 0.05, -0.03];
+  return (ctx, u, IMG) => {
+    const b = u - c.u0, x = 110, y = 955, size = 236, yTop = y - size * 0.98;
+    plate(ctx, 'a' + c.n, u, { zoom: punch(u, c.u0, 0.035) });
+    // the slate: a number and a chapter, and where the title should be, three question marks, one to a half beat
+    if (b < 4.3) {
+      stickerLine(ctx, '？？？', x, y, size, { track: 6, accent: true, tf: (i) => {
+        const k = springU(b, -0.08 + i * 0.5, SPRING.bouncy); if (k <= 0.01) return null;
+        const o = E.inCubic(prog(b, 3.6 + i * 0.07, 3.98 + i * 0.07)), nod = Math.sin(b * Math.PI * 0.5 + i * 1.1);
+        return { sx: k, sy: k, rot: TILT[i] + nod * 0.06 + o * (i % 2 ? 0.5 : -0.5), dy: nod * 6 + o * 460 };
+      } });
+      const kc = springU(b, -0.12, SPRING.bouncy), kl = springU(b, 0.2, SPRING.snappy), oc = E.inCubic(prog(b, 3.55, 3.95)) * 1000;
+      if (kc > 0.01) {
+        const w = chip(ctx, '#0010', x + 4 - oc, yTop - 50, 78, { sx: kc, sy: kc, bold: true });
+        if (kl > 0.01) chip(ctx, '第十章', x + 4 + w + 22 - (1 - kl) * 60 - oc, yTop - 50, 74, { bg: C.paper, fg: C.ink, ring: C.ink, family: DISPLAY, weight: 700, alpha: clamp(kl * 2) });
+      }
+    }
+    // the slip itself, inked out, and stamped
+    tossSlip(ctx, sealedSlip(IMG), b, 4.45, SEAL.x, SEAL.y, SEAL.w, SEAL.rot, [1100, -100]);
+    const ks = springU(b, 5.95, { stiffness: 260, damping: 15 });
+    if (ks > 0.01) sticker(ctx, '？', SEAL.x + 250, SEAL.y + 150, 330, { fill: C.accent, sx: lerp(2.4, 1, ks), sy: lerp(2.4, 1, ks), rot: 0.2 + Math.sin(b * 1.7) * 0.03, alpha: clamp(ks * 4) });
+    caption(ctx, b, 4.6, '最後一件委託，留給你親自打開。', CAP.x, CAP.y, CAP.size);
+  };
+}
+
 // ---------------------------------------------------------------- finale 1  紀念品   (u 96..104)
 // Every commission leaves one thing on the shelf. These are the game's own souvenir cards.
 const SOUV = ['s_receipt', 's_photo', 'i_card', 's_cranes', 'i_bookmark', 's_robin6', 's_chop', 's_grp8', 's_paint9'];
 const slot = (n) => { const i = (n - 1) % 5, j = Math.floor((n - 1) / 5); return [234 + i * 363, 470 + j * 345, 322, (hash01(n, 41) - 0.5) * 0.09]; };
-const SLOT10 = slot(10);
+let QCARD = null;
+function secretCard() {   // the tenth souvenir: same print, nothing on it but a question mark
+  if (!QCARD) {
+    QCARD = document.createElement('canvas'); QCARD.width = 1200; QCARD.height = 900;
+    const g = QCARD.getContext('2d'); g.fillStyle = '#F1E7D6'; g.fillRect(0, 0, 1200, 900);
+    sticker(g, '？', 600, 690, 640, { fill: C.accent, rot: 0.06 });
+  }
+  return QCARD;
+}
 function sceneSouv(ctx, u, IMG) {
   fill(ctx, C.cream);
   const z = 1 + 0.03 * prog(u, U_FIN, U_CROWD);
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
   for (let n = 1; n <= 10; n++) {
-    const [x, y0, w, rot] = slot(n), t0 = n === 10 ? U_FIN - 5 : U_FIN + (n - 1) * 0.5 - 0.06;
+    const [x, y0, w, rot] = slot(n), t0 = U_FIN + (n - 1) * 0.5 - 0.06;
     const k = springU(u, t0, { stiffness: 320, damping: 22 });
     if (k <= 0.005) continue;
     const beat = 0.012 * Math.sin((u + n * 0.37) * Math.PI), lift = bump(u, U_FIN + 6.05 + n * 0.115, 0.3);   // a roll call runs along the shelf
     const s = lerp(1.9, 1, k) * (1 + 0.08 * lift), r = rot + (1 - k) * (n % 2 ? 0.5 : -0.5) + beat + lift * (n % 2 ? 0.035 : -0.035), y = y0 - lift * 34;
-    if (n === 10) {   // the last print is the night we just left
-      const im = pget(USE.b10.k, pframe(USE.b10, u));
-      const b = w * 0.05, hh = w * 9 / 16;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.scale(1 + 0.08 * lift, 1 + 0.08 * lift);
-      dropShadow(ctx, -w / 2 - b, -hh / 2 - b, w + b * 2, hh + b * 2, 6, 10, 0.24);
-      ctx.fillStyle = '#FFFDF8'; ctx.fillRect(-w / 2 - b, -hh / 2 - b, w + b * 2, hh + b * 2);
-      if (im) ctx.drawImage(im, -w / 2, -hh / 2, w, hh);
-      ctx.restore();
-    } else {
-      const im = IMG['art_' + SOUV[n - 1]];
-      photo(ctx, im, x, y - (1 - k) * 120, (w + w * 0.09) * s, r, n === 5 ? { crop: [30, 200, 720, 540] } : {});
-    }
+    const im = n === 10 ? secretCard() : IMG['art_' + SOUV[n - 1]];
+    photo(ctx, im, x, y - (1 - k) * 120, (w + w * 0.09) * s, r, n === 5 ? { crop: [30, 200, 720, 540] } : {});
     const kc = springU(u, t0 + 0.12, SPRING.bouncy);
     if (kc > 0.01) chip(ctx, '#' + String(n).padStart(4, '0'), x, y + 150, 46, { align: 'center', sx: kc, sy: kc, bold: true });
   }
@@ -620,7 +657,7 @@ function sceneEnd(ctx, u, IMG) {
 // ---------------------------------------------------------------- the cut
 const SEG = [
   { u0: 0, draw: sceneSea }, { u0: 4, draw: sceneTitle }, { u0: 8, draw: sceneHarbor }, { u0: 11, draw: sceneTwo }, { u0: 13.5, draw: sceneCards },
-  ...CH.map((c) => ({ u0: c.u0, draw: chapter(c) })),
+  ...CH.map((c) => ({ u0: c.u0, draw: c.teaser ? chapterTen(c) : chapter(c) })),
   { u0: U_FIN, draw: sceneSouv }, { u0: U_CROWD, draw: sceneCrowd }, { u0: U_END, draw: sceneEnd },
 ];
 // transition INTO segment i, ending on its downbeat: [segment index, length in beats, fn]
@@ -629,7 +666,7 @@ const TRANS = new Map([
   [3, [0.6, TR.whip(1)]], [4, [0.45, TR.push()]], [5, [0.7, TR.portal(BTN)]],
   [6, [0.6, TR.whip(1)]], [7, [0.7, TR.feed()]], [8, [0.8, TR.tiles(4, 3)]], [9, [0.9, TR.slant(craneLead)]], [10, [0.8, TR.book()]],
   [11, [1.0, TR.wave()]], [12, [0.9, TR.rain(24)]], [13, [0.8, TR.echo(W / 2, H / 2)]], [14, [0.8, TR.clock()]],
-  [15, [0.8, TR.print(SLOT10[0], SLOT10[1], SLOT10[2], SLOT10[3])]], [16, [0.5, TR.push()]],
+  [15, [0.8, TR.portal(SEAL_RECT)]], [16, [0.5, TR.push()]],
 ]);
 function draw(ctx, u, t, IMG) {
   let i = SEG.length - 1;

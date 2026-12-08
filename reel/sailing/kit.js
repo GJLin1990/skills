@@ -261,7 +261,9 @@ export const TR = {
     const s = Math.exp(lerp(0, Math.log(W / bw), e));
     const cx = lerp(bx + bw / 2, W / 2, e), cy = lerp(by + bh / 2, H / 2, e);
     const rw = bw * s, rh = lerp(bh * s, H, e);
-    ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-(bx + bw / 2), -(by + bh / 2)); A(ctx); ctx.restore();
+    // A zooms about the rectangle, clamped so it always covers the frame (a rectangle near an edge would otherwise pull A off it)
+    const ax = Math.min(0, Math.max(W - s * W, cx - s * (bx + bw / 2))), ay = Math.min(0, Math.max(H - s * H, cy - s * (by + bh / 2)));
+    ctx.save(); ctx.translate(ax, ay); ctx.scale(s, s); A(ctx); ctx.restore();
     ctx.save(); rrect(ctx, cx - rw / 2, cy - rh / 2, rw, rh, lerp(bh * 0.45, 0, E.inQuad(p)) * s * (1 - e) + 0.01); ctx.clip();
     const sb = lerp(1.25, 1, e); ctx.translate(W / 2, H / 2); ctx.scale(sb, sb); ctx.translate(-W / 2, -H / 2); B(ctx); ctx.restore();
   },

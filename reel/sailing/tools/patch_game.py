@@ -19,5 +19,7 @@ fonts='''<style>
 rep('<title>航進人海</title>','<title>航進人海</title>'+fonts)
 rep("window.__booted=1;\nrequestAnimationFrame(frame);","window.__ev=function(__c){return eval(__c);};\nwindow.__booted=1;\nrequestAnimationFrame(frame);")
 rep("clayTick();dcGuard();idleTick();c4Tick();fxRender(dt);","clayTick();dcGuard();idleTick();c4Tick();if(window.__camHook)window.__camHook(camera,T,dt);fxRender(dt);")
+# capture can ask scenery not to fade out when it stands between the camera and the focus point
+rep("const tg=hide()?low:1;","const tg=(!window.__noFade&&hide())?low:1;")
 open(dst,'w',encoding='utf8').write(s)
 print('patched ->',dst,len(s))
