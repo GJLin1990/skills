@@ -261,7 +261,7 @@ const HUD_PARTS = [
   [0, 0, 720, 160, -1, -0.3, 0.0],       // status icons + speed
   [1540, 0, 380, 280, 0.6, -1, 0.12],    // minimap
   [380, 160, 1160, 200, 0, -0.5, 0.3],   // the line being spoken
-  [0, 900, 1440, 180, -0.3, 1, 0.2],     // fuel, destination, lamps, key hints
+  [0, 900, 1440, 180, -0.3, 1, 0.2],     // fuel and lamps (the takes are recorded with the game's guidance off)
 ];
 function drawHud(ctx, hb, k) {
   if (k >= 0.999) { ctx.drawImage(hb, 0, 0, W, H); return; }

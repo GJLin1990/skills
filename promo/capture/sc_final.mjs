@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { open } from './gp.mjs';
 const name = process.argv[2], root = process.argv[3];
 const A = await open({ dsf: 1.5 });
+console.log(`[${name}] guides`, JSON.stringify(await A.ev(() => GP.guides(false))));
 const g = (fn, arg) => A.ev(fn, arg);
 const say = (...a) => console.log(`[${name}]`, ...a);
 const boot = async ({ day, theme, wait = 0 } = {}) => {
@@ -18,7 +19,7 @@ try {
     await g(() => { GP.place(1.7, 108, 0); GP.sigPhase(1); });
     say('gap', await A.gap(1.7, 108)); await g(() => GP.sigPhase(1));
     await A.hold('ArrowUp'); await A.skip(1.0);
-    await A.rec(dir('drive'), 300, async (i, st) => {
+    await A.rec(dir('drive'), 256, async (i, st) => {
       if (i === 150) await A.key.press('KeyV');
       if (st) await A.hold('ArrowUp', ...A.steerKeys(st, 1.7));
     });
@@ -45,15 +46,17 @@ try {
     say('ride', JSON.stringify(s.act)); await A.skip(2.2);
     await g(() => { GP.place(1.7, 36, 0); GP.sigPhase(18.2); });
     await A.hold('ArrowUp'); await A.skip(1.2);
+    // the first stretch of the approach is driven unrecorded (the film picks the take up about 1 s before the stop)
+    await A.run(80, async (i, st) => { await A.hold('ArrowUp', ...A.steerKeys(st, 1.7)); return st.z > 17.5; });
     let mode = 'go', cardAt = -1, pickAt = -1;
-    await A.rec(dir('red'), 320, async (i, st) => {
+    await A.rec(dir('red'), 200, async (i, st) => {
       if (!st) return 2;
       const v = st.kmh / 3.6, d = st.z - (-6.3);
       if (mode === 'go') { if (d <= v * v / (2 * 6.5) + 0.9) mode = 'brake'; await A.hold(...(mode === 'go' ? ['ArrowUp'] : ['ArrowDown']), ...A.steerKeys(st, 1.7)); }
       else if (mode === 'brake') { if (st.kmh < 0.6) { mode = 'wait'; await A.hold(); } }
       else if (mode === 'wait') { if (st.safe && cardAt < 0) { cardAt = i; say('card at', i); } if (cardAt >= 0 && i - cardAt >= 42) { await A.key.press('Digit1'); mode = 'pick'; pickAt = i; } }
-      else if (mode === 'pick') { if (i === pickAt + 2 && st.safe) { say('key did not pick, calling game'); await g(() => window.__game.safe38Pick(1)); } if (i - pickAt > 118) return false; }
-      if (i > 170 && cardAt < 0) { say('no card'); return false; }
+      else if (mode === 'pick') { if (i === pickAt + 2 && st.safe) { say('key did not pick, calling game'); await g(() => window.__game.safe38Pick(1)); } if (i - pickAt > 34) return false; }
+      if (i > 130 && cardAt < 0) { say('no card'); return false; }
       return 2;
     });
     s = await A.state(); say('after', s.toast, JSON.stringify(s.sig));
@@ -135,11 +138,15 @@ try {
     await A.rec(dir('mod'), 262, async (i) => { if (plan[i]) say(i, await plan[i]()); return 2; });
     say('eq', JSON.stringify(await g(() => window.__game.mod47.eq)));
     await g(() => window.__game.mod47Close()); await A.skip(1);
-    // the modified car out on the road
+  }
+  if (name === 'modrun') {
+    // the modified car out on the road (the look the shop take ends with)
+    await boot({ theme: 'day', wait: 26 });
+    say('eq', await g(() => { const G = window.__game; G.mod47.eq = { c: 'red', p: 'flame', r: 'robin' }; G.mod47Apply(G.mod47.eq); return JSON.stringify({ shop: !!G.g47, eq: G.mod47.eq }); }));
     await g(() => { GP.place(1.7, 108, 0); GP.sigPhase(1); });
     say('gap', await A.gap(1.7, 108)); await g(() => GP.sigPhase(1));
     await A.hold('ArrowUp'); await A.skip(1.6);
-    await A.rec(dir('modrun'), 210, async (i, st) => { if (st) await A.hold('ArrowUp', ...A.steerKeys(st, 1.7)); });
+    await A.rec(dir('modrun'), 124, async (i, st) => { if (st) await A.hold('ArrowUp', ...A.steerKeys(st, 1.7)); });
     await A.hold();
   }
 } catch (e) { say('ERROR', e.stack || e.message); }

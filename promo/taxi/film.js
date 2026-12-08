@@ -419,17 +419,20 @@ function modShop(ctx, u) {
   featureLabel(ctx, u, 128, 'Sol 改裝坊', '用乘客給的信任，換一身新造型', { y: 930, size: 116, delay: 3 });
 }
 function modMontage(ctx, u) {
-  paper(ctx, C.robin2, 'rgba(226,104,58,0.16)');
+  // one car, eight outfits: it changes clothes on every half-beat
+  const i = clamp(Math.floor((u - 144) * 2 + 1e-6), 0, MODS.length - 1), u0 = 144 + i * 0.5;
+  const alt = Math.floor(i / 2) % 2 === 1;
+  paper(ctx, alt ? C.paper : C.robin2, alt ? undefined : 'rgba(226,104,58,0.16)');
   const road = 800;
   roadLine(ctx, 0, W, road + 10, C.robin, 10, 10);
-  MODS.forEach(([name, label], i) => {
-    const u0 = 144 + i * 0.5, kin = springU(u, u0 - 0.08, { stiffness: 340, damping: 22 }), kout = E.inCubic(prog(u, u0 + 0.42, u0 + 0.62));
-    if (kin <= 0.002 || kout >= 1) return;
-    const x = W / 2 + (1 - kin) * 1500 - kout * 1500;
-    carSticker(ctx, name + '_a', x, road + 70, 900, { rot: -0.01 * (1 - kin) * 6 });
-    if (kout < 0.3) tape(ctx, label, W / 2, 960, 58, { align: 'center', rot: i % 2 ? 0.012 : -0.012, k: tapeK(u, u0), mixed: true, bold: 0.03 });
-  });
-  tape(ctx, '改裝你的小噗噗', 96, 170, 96, { rot: -0.03, k: tapeK(u, 143.9), bg: C.ink, fg: C.paper, bold: 0.035 });
+  const [name, label] = MODS[i];
+  const k = springU(u, u0 - 0.04, { stiffness: 520, damping: 17 });
+  carSticker(ctx, name + '_a', W / 2 - 40, road + 74, 960, { sx: lerp(1.12, 1, k), sy: lerp(0.82, 1, k) });   // lands squashed, springs up
+  tape(ctx, label, W / 2, 968, 60, { align: 'center', rot: i % 2 ? 0.012 : -0.012, k: tapeK(u, u0 - 0.06), mixed: true, bold: 0.03 });
+  tape(ctx, '改裝你的小噗噗', 96, 176, 96, { rot: -0.03, k: tapeK(u, 143.9), bg: C.ink, fg: C.paper, bold: 0.035 });
+  // the meter counts the outfits
+  rollNum(ctx, W - 330, 200, 150, i, i + 1, prog(u, u0 - 0.06, u0 + 0.22), C.robin);
+  tx(ctx, '/ 08', W - 150, 196, 60, C.ink2, { fam: FR, weight: 600 });
 }
 function modRun(ctx, u) {
   if (!drawClip(ctx, CL.modrun, u, { hud: hudIn(u, 148) })) fill(ctx, C.navy);

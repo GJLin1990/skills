@@ -31,4 +31,17 @@
   // layer split for recording: WebGL canvas hidden so screenshots hold only the DOM HUD on a transparent page
   GP.split = (on) => { const c = g.renderer.domElement; c.style.visibility = on ? 'hidden' : ''; for (const e of [document.documentElement, document.body]) e.style.background = on ? 'transparent' : ''; };
   GP.frame = (q = 0.92) => g.renderer.domElement.toDataURL('image/jpeg', q);
+  // No guidance in the promo footage: the flowing route line (on the road, the minimap and the dash screen) is never
+  // drawn, and the two bottom read-outs that tell the player where to go and which keys to press stay out of the HUD.
+  GP.guides = (on) => {
+    const N = ev('NAV79');
+    if (on) delete g.nav79Tick;
+    else g.nav79Tick = function () { for (const m of [this.nav79m, this.nav70m]) m && (m.visible = false); N.mini = null; };
+    g.nav79Tip = 1;
+    let s = document.getElementById('gp-guides');
+    if (!on && !s) { s = document.createElement('style'); s.id = 'gp-guides'; s.textContent = '.farechip,.glass.hint,.k72hint,.k77hint{display:none!important}'; document.head.appendChild(s); }
+    if (on && s) s.remove();
+    return { line: !g.hasOwnProperty('nav79Tick'), chip: !!document.querySelector('.farechip'), hint: !!document.querySelector('.glass.hint') };
+  };
+  GP.guides(false);
 })();
