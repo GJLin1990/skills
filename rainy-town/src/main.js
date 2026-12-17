@@ -6,7 +6,7 @@ import { Batcher } from './lib/geo.js';
 import { RNG, clamp, lerp, smoothstep } from './lib/util.js';
 import { installFog, createSky, createMountains, FOG_COLOR } from './fx/atmosphere.js';
 import { createWetSystem } from './fx/wet.js';
-import { createRain, createMist } from './fx/rain.js';
+import { createRain, createMist, createHalos, createDrips } from './fx/rain.js';
 import { createSteam } from './fx/steam.js';
 import { createPost } from './fx/post.js';
 import { createFlora } from './world/flora.js';
@@ -17,12 +17,13 @@ import { createFurniture } from './world/furniture.js';
 import { createStalls } from './world/stalls.js';
 import { createVehicles } from './world/vehicles.js';
 import { createCast } from './world/cast.js';
+import { createPeople } from './world/people.js';
 
 const q = new URLSearchParams(location.search);
 const SHOT = q.has('shot');
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 const QUALITY = q.get('q') || (TOUCH ? 'medium' : 'high');
-const Q = { high: { dpr: 1.5, refl: 0.5, shadow: 2048, rain: 15000, ao: true, lights: 8 }, medium: { dpr: 1.25, refl: 0.4, shadow: 1536, rain: 6000, ao: true, lights: 6 }, low: { dpr: 1, refl: 0.33, shadow: 1024, rain: 4000, ao: false, lights: 4 } }[QUALITY] || {};
+const Q = { high: { dpr: 1.5, refl: 0.5, shadow: 2048, rain: 15000, ao: true, lights: 8, people: 20, shadowEvery: 1 }, medium: { dpr: 1.25, refl: 0.4, shadow: 1536, rain: 8000, ao: true, lights: 6, people: 14, shadowEvery: 2 }, low: { dpr: 1, refl: 0.33, shadow: 1024, rain: 4500, ao: false, lights: 4, people: 9, shadowEvery: 3 } }[QUALITY] || {};
 const flags = { rain: !q.has('norain'), ao: !q.has('noao') && Q.ao, bloom: !q.has('nobloom'), refl: !q.has('norefl'), smaa: !q.has('nosmaa'), people: !q.has('nopeople') };
 
 const VIEWS = {
@@ -84,6 +85,10 @@ async function boot() {
   const rain = createRain(wet.uniforms, { count: Q.rain }); if (flags.rain) scene.add(rain.group);
   const mist = createMist({}); if (flags.rain) scene.add(mist.group);
   const steam = createSteam(town.steam); scene.add(steam.mesh);
+  const dripLines = []; for (const side of ['L', 'R']) for (const l of town.lots[side]) { if (l.spec.far) continue; const sx = l.side; const a = l.awning;
+    const x = a ? sx * (ROAD - a.out) : sx * (ROAD - 0.02), y = a ? a.y - 0.24 : DIM.H0 - 0.64; dripLines.push({ a: new THREE.Vector3(x, y, l.z0 - 0.15), b: new THREE.Vector3(x, y, l.z1 + 0.15) }); }
+  const drips = createDrips(dripLines, { perMeter: QUALITY === 'high' ? 3.4 : 2 }); if (flags.rain) scene.add(drips.mesh);
+  const halos = createHalos(town.lanterns.map(p => ({ pos: p, color: [1.0, 0.56, 0.22], size: 1.5 }))); scene.add(halos.points);
 
   // ---- warm local lights: a small pool of point lights that follows the nearest lanterns / shops ----
   const PL = Number(q.get('pl') ?? 7);
@@ -111,11 +116,11 @@ async function boot() {
   if (q.get('bloom')) post.bloomPass.strength = Number(q.get('bloom')); if (q.get('bth')) post.bloomPass.threshold = Number(q.get('bth')); if (q.get('aoi')) post.n8.configuration.intensity = Number(q.get('aoi'));
 
   // ---- people ----
-  const cast = createCast({ scene, mat, town, enabled: flags.people, count: QUALITY === 'low' ? 10 : 20 });
+  const cast = createCast({ scene, mat, town, enabled: flags.people, count: Q.people, createPeople });
   const player = cast.player;
 
   // ---- camera rig & controls ----
-  const P = { pos: new THREE.Vector3(0.15, 0, 4.6), yaw: Math.PI, speed: 0, run: false };
+  const P = { pos: new THREE.Vector3(-0.55, 0, 4.4), yaw: Math.PI, speed: 0, run: false };
   const rig = { yaw: Math.PI, pitch: 0.035, dist: 5.0, shoulder: 0.95 };
   const input = { x: 0, y: 0, keys: new Set(), drag: null, stick: null };
   let mode = SHOT ? 'free' : 'title'; let time = Number(q.get('t') || 0), started = false, blend = 0;
@@ -150,47 +155,60 @@ async function boot() {
     P.pos.y = lerp(P.pos.y, groundY(P.pos.x, P.pos.z), Math.min(1, dt * 12));
     if (player) { player.root.position.copy(P.pos); player.root.rotation.y = P.yaw; player.update(dt, P.speed); }
   }
-  function rigPose(outPos, outLook) {
+  const rigCur = { shoulder: rig.shoulder, dist: rig.dist };
+  function rigPose(outPos, outLook, dt = 0.016) {
+    const pPlaza = P.pos.z < town.PLAZA.z0 && P.pos.z > town.PLAZA.z1, pAlley = P.pos.z < town.ALLEY.z0 && P.pos.z > town.ALLEY.z1;
+    const inArcade = Math.abs(P.pos.x) > ROAD + 0.25 && !pPlaza && !pAlley, tight = inArcade || (pAlley && P.pos.x < -ROAD);
+    rigCur.shoulder = lerp(rigCur.shoulder, tight ? 0.28 : rig.shoulder, Math.min(1, dt * 3)); rigCur.dist = lerp(rigCur.dist, tight ? Math.min(rig.dist, 3.5) : rig.dist, Math.min(1, dt * 3));
     const cp = Math.cos(rig.pitch), sp = Math.sin(rig.pitch); _look.set(Math.sin(rig.yaw) * cp, -sp, Math.cos(rig.yaw) * cp); _right.set(-Math.cos(rig.yaw), 0, Math.sin(rig.yaw));
-    _tgt.copy(P.pos).add(new THREE.Vector3(0, 1.62, 0)).addScaledVector(_right, rig.shoulder);
-    outPos.copy(_tgt).addScaledVector(_look, -rig.dist); outPos.y += 0.42;
-    // keep the camera out of walls and ceilings
+    _tgt.copy(P.pos).add(new THREE.Vector3(0, 1.62, 0)).addScaledVector(_right, rigCur.shoulder);
+    outPos.copy(_tgt).addScaledVector(_look, -rigCur.dist); outPos.y += 0.42;
+    // keep the camera out of walls, columns and ceilings
     const inPlaza = outPos.z < town.PLAZA.z0 && outPos.z > town.PLAZA.z1, inAlley = outPos.z < town.ALLEY.z0 && outPos.z > town.ALLEY.z1;
-    const lim = ROAD + DIM.ARC - 0.3; outPos.x = clamp(outPos.x, inAlley ? -ROAD - 27 : -lim, inPlaza ? ROAD + 11 : lim);
-    outPos.y = clamp(outPos.y, 0.5, Math.abs(outPos.x) > ROAD - 0.2 && !inPlaza && !inAlley ? 2.95 : 9);
+    const lim = ROAD + DIM.ARC - 0.35;
+    if (inArcade) { const sgn = Math.sign(P.pos.x); outPos.x = sgn * clamp(Math.abs(outPos.x), ROAD + 0.85, lim); }
+    else outPos.x = clamp(outPos.x, inAlley ? -ROAD - 27 : -(ROAD - 0.5), inPlaza ? ROAD + 11 : ROAD - 0.5);
+    if (pAlley && P.pos.x < -ROAD - 0.5) outPos.z = clamp(outPos.z, town.ALLEY.z1 + 0.45, town.ALLEY.z0 - 0.45);
+    outPos.y = clamp(outPos.y, 0.5, inArcade ? 2.9 : 9);
     outLook.copy(_tgt).addScaledVector(_look, 12);
   }
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), rp = new THREE.Vector3(), rl = new THREE.Vector3();
   function updateCamera(dt) {
     if (mode === 'free') { camPos.copy(freeView.pos); camLook.copy(freeView.look); camera.fov = freeView.fov; }
     else {
-      rigPose(rp, rl);
+      rigPose(rp, rl, dt);
       if (mode === 'title') { const s = Math.sin(time * 0.11); camPos.set(VIEWS.hero.pos[0] + s * 0.25, VIEWS.hero.pos[1] + Math.sin(time * 0.17) * 0.06, VIEWS.hero.pos[2] - 0.0); camLook.fromArray(VIEWS.hero.look); camLook.x += s * 0.6; camera.fov = 50; }
       else { blend = Math.min(1, blend + dt * 0.55); const k = smoothstep(0, 1, blend); _cam.fromArray(VIEWS.hero.pos); camPos.lerpVectors(_cam, rp, k); _cam.fromArray(VIEWS.hero.look); camLook.lerpVectors(_cam, rl, k); camera.fov = lerp(50, 52, k); }
     }
+    if (camera.aspect < 1.25) camera.fov = Math.min(88, 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * 1.25 / camera.aspect) * 180 / Math.PI);   // keep the street's width on tall screens
     camera.position.copy(camPos); camera.lookAt(camLook); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
 
   // ---- frame ----
-  const hiddenInReflection = [...wetMeshes, rain.group, mist.group, steam.mesh];
+  const alwaysHidden = [...wetMeshes, rain.group, mist.group, steam.mesh, drips.mesh];
+  const solidMeshes = staticMeshes.filter(m => !m.material.userData.wet); let frame = 0; const _c = new THREE.Vector3();
   function step(dt) {
     time += dt;
     updatePlayer(dt); cast.update(dt, time, camera); updateCamera(dt);
     focus.copy(mode === 'free' ? camera.position : P.pos); if (mode === 'free') { camera.getWorldDirection(_look); focus.addScaledVector(_look, 9); focus.y = 0; }
     updateLights(dt);
     key.target.position.set(focus.x * 0.5, 0, focus.z - 6); key.position.copy(key.target.position).addScaledVector(KEY_DIR, 90); key.target.updateMatrixWorld();
-    sky.update(time); mountains.update(time); flora.update(time); rain.update(time); mist.update(time, camera); steam.update(time); wet.update(time);
+    sky.update(time); mountains.update(time); flora.update(time); rain.update(time); drips.update(time); mist.update(time, camera); steam.update(time); wet.update(time);
   }
   renderer.info.autoReset = false;
   function render() {
     renderer.info.reset();
-    renderer.shadowMap.needsUpdate = true;
-    wet.render(scene, camera, hiddenInReflection, 0);
+    if (frame++ % Q.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+    // distance culling: far blocks are lost in the mist anyway, and reflections need even less
+    const hidden = alwaysHidden.slice(); const cp = camera.position;
+    for (const m of solidMeshes) { const d = _c.copy(m.geometry.boundingSphere.center).sub(cp).length() - m.geometry.boundingSphere.radius; m.visible = d < 210; if (d > 62) hidden.push(m); }
+    for (const w of cast.walkers) if (w.person.root.position.distanceToSquared(cp) > 38 * 38) hidden.push(w.person.root);
+    wet.render(scene, camera, hidden, 0);
     post.render(time);
   }
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    const s = renderer.getDrawingBufferSize(new THREE.Vector2()); post.setSize(s.x, s.y); wet.setSize(s.x, s.y);
+    const s = renderer.getDrawingBufferSize(new THREE.Vector2()); post.setSize(s.x, s.y); wet.setSize(s.x, s.y); halos.setScale(s.y, camera.fov);
   }
   addEventListener('resize', resize); resize();
 
@@ -201,7 +219,7 @@ async function boot() {
   window.__game = {
     renderFrames: async (n = 1, dt = 1 / 30) => { for (let i = 0; i < n; i++) { step(dt); render(); } },
     setView, setTime: (t) => { time = t; },
-    setPlayer: (x, z, yaw) => { P.pos.set(x, groundY(x, z), z); if (yaw !== undefined) { P.yaw = yaw; rig.yaw = yaw; } },
+    setPlayer: (x, z, yaw) => { P.pos.set(x, groundY(x, z), z); if (yaw !== undefined) { P.yaw = yaw; rig.yaw = yaw; } rigPose(rp, rl, 10); },
     play: () => { mode = 'play'; blend = 1; }, rig, post, wet, rain, scene, camera, renderer, town, key, hemi, mat, atlas, P,
     info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, staticTris: Math.round(B.tris), pages: atlas.pages.length, lights: anchors.length }),
   };
@@ -209,14 +227,36 @@ async function boot() {
   // ---- flow: studio splash -> title page -> play ----
   const $ = (id) => document.getElementById(id);
   let last = performance.now(), running = false;
-  function loop(now) { if (!running) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); render(); requestAnimationFrame(loop); }
+  // adaptive resolution: trade pixels for a steady frame rate on slower GPUs
+  let scale = 1, acc = 0, accN = 0;
+  function adapt(ms) {
+    acc += ms; accN++; if (accN < 45) return; const avg = acc / accN; acc = 0; accN = 0;
+    const prev = scale; const floor = Math.max(0.6, 0.8 / dpr); if (avg > 34) scale = Math.max(floor, scale * 0.88); else if (avg < 20 && scale < 1) scale = Math.min(1, scale * 1.07);
+    if (Math.abs(scale - prev) > 0.01) { renderer.setPixelRatio(dpr * scale); resize(); }
+  }
+  function loop(now) { if (!running) return; const ms = now - last; const dt = Math.min(0.05, ms / 1000); last = now; step(dt); render(); if (started) adapt(ms); requestAnimationFrame(loop); }
   const run = () => { if (running) return; running = true; last = performance.now(); requestAnimationFrame(loop); };
   if (SHOT) { window.CavisSplash && window.CavisSplash.kill(); if (q.has('play')) { mode = 'play'; blend = 1; } if (q.has('title')) { $('title').classList.remove('hidden'); $('title').classList.add('show'); } window.__ready = true; return; }
   if (TOUCH) { document.body.classList.add('touch'); $('hint-desktop').textContent = '左下搖桿　移動　・　滑動畫面　轉動視角'; }
   if (window.CavisSplash) await window.CavisSplash.play();
   run(); $('title').classList.remove('hidden'); requestAnimationFrame(() => $('title').classList.add('show'));
+  // rain ambience, synthesised: filtered noise for the downpour plus a softer patter layer
+  const audio = { ctx: null, gain: null, on: true };
+  function startAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC || audio.ctx) return; const ac = new AC(); audio.ctx = ac;
+      const len = ac.sampleRate * 4, buf = ac.createBuffer(2, len, ac.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); let b0 = 0, b1 = 0, b2 = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.16; } }
+      const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7200;
+      const low = ac.createBiquadFilter(); low.type = 'bandpass'; low.frequency.value = 240; low.Q.value = 0.6; const lowG = ac.createGain(); lowG.gain.value = 0.5;
+      audio.gain = ac.createGain(); audio.gain.gain.value = 0; src.connect(hp); hp.connect(lp); lp.connect(audio.gain); src.connect(low); low.connect(lowG); lowG.connect(audio.gain); audio.gain.connect(ac.destination); src.start();
+      audio.gain.gain.linearRampToValueAtTime(0.5, ac.currentTime + 2.5);
+    } catch (e) { /* sound is optional */ }
+  }
+  $('snd').addEventListener('click', () => { audio.on = !audio.on; $('snd').textContent = audio.on ? '雨聲　開' : '雨聲　關'; $('snd').setAttribute('aria-pressed', String(audio.on)); if (!audio.ctx && audio.on) startAudio(); if (audio.gain) audio.gain.gain.setTargetAtTime(audio.on ? 0.5 : 0, audio.ctx.currentTime, 0.2); });
   const begin = () => {
-    if (started) return; started = true; mode = 'play'; blend = 0; $('title').classList.add('leave'); setTimeout(() => $('title').classList.add('hidden'), 950);
+    if (started) return; started = true; startAudio(); mode = 'play'; blend = 0; $('title').classList.add('leave'); setTimeout(() => $('title').classList.add('hidden'), 950);
     $('hud').classList.remove('hidden'); requestAnimationFrame(() => $('hud').classList.add('show')); setTimeout(() => { $('tip').style.opacity = 0; }, 9000);
   };
   $('start').addEventListener('click', begin);
@@ -237,9 +277,16 @@ async function boot() {
   const up = (e) => { if (input.stick === e.pointerId) { input.stick = null; input.x = input.y = 0; knob.style.transform = ''; } if (input.drag && input.drag.id === e.pointerId) input.drag = null; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', (e) => { rig.dist = clamp(rig.dist + e.deltaY * 0.003, 2.6, 7.5); e.preventDefault(); }, { passive: false });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) running = false; else run(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { running = false; if (audio.ctx) audio.ctx.suspend(); } else { run(); if (audio.ctx && audio.on) audio.ctx.resume(); } });
   // keep the walker's place across a hot reload of the page
-  try { const hot = window.claude && window.claude.hot; if (hot) { hot.snapshot(() => ({ x: P.pos.x, z: P.pos.z, yaw: P.yaw, cy: rig.yaw, started })); const d = hot.data; if (d && d.started) { P.pos.set(d.x, 0, d.z); P.yaw = d.yaw; rig.yaw = d.cy; } } } catch (e) { /* optional */ }
+  try {
+    const hot = window.claude && window.claude.hot;
+    if (hot) {
+      const restore = (d) => { if (d && d.started) { P.pos.set(d.x, 0, d.z); P.yaw = d.yaw; rig.yaw = d.cy; } };
+      hot.snapshot(() => ({ x: P.pos.x, z: P.pos.z, yaw: P.yaw, cy: rig.yaw, started }));
+      if (hot.ready) hot.ready(restore); else restore(hot.data);
+    }
+  } catch (e) { /* optional */ }
   window.__ready = true;
 }
 

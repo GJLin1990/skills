@@ -135,3 +135,52 @@ export function createMist({ count = 26, area = { x: [-16, 16], z: [-120, 14] } 
     },
   };
 }
+
+// Soft halos around lanterns and lamps: light scattering in the wet air. One additive point cloud.
+export function createHalos(items) {  // items: [{ pos: Vector3, color: [r,g,b], size }]
+  const n = items.length; const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n);
+  items.forEach((it, i) => { pos.set([it.pos.x, it.pos.y, it.pos.z], i * 3); col.set(it.color, i * 3); size[i] = it.size || 1.5; });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uScale: { value: 800 }, uIntensity: { value: 0.3 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    vertexShader: /* glsl */`
+      attribute vec3 color; attribute float aSize; uniform float uScale; varying vec3 vCol; varying float vFade;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; float d = max(0.5, -mv.z);
+        gl_PointSize = min(380.0, aSize * (1.0 + d * 0.018) * uScale / d); vCol = color;
+        vFade = smoothstep(1.5, 6.0, d) * (0.45 + 0.55 * smoothstep(6.0, 45.0, d)) * (1.0 - smoothstep(110.0, 170.0, d)); }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vCol; varying float vFade; uniform float uIntensity;
+      void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 2.4); gl_FragColor = vec4(vCol * a * vFade * uIntensity, 1.0); }`,
+  });
+  const points = new THREE.Points(g, mat); points.frustumCulled = false; points.renderOrder = 17; points.name = 'halos';
+  return { points, setScale(h, fovDeg) { mat.uniforms.uScale.value = h / (2 * Math.tan(fovDeg * Math.PI / 360)); }, material: mat };
+}
+
+// Water dripping off awning and arcade edges: short streaks that accelerate under gravity along given edge lines.
+export function createDrips(lines, { perMeter = 3.2, max = 1400 } = {}) {  // lines: [{ a: Vector3, b: Vector3 }]
+  const total = lines.reduce((s, l) => s + l.a.distanceTo(l.b), 0); const n = Math.max(1, Math.min(max, Math.round(total * perMeter)));
+  const base = new THREE.PlaneGeometry(1, 1); base.translate(0, 0.5, 0);
+  const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
+  const org = new Float32Array(n * 3), seed = new Float32Array(n * 2); let k = 0;
+  for (const l of lines) { const m = Math.round(n * l.a.distanceTo(l.b) / Math.max(total, 1e-3)); for (let i = 0; i < m && k < n; i++, k++) { const t = Math.random(); org[k * 3] = l.a.x + (l.b.x - l.a.x) * t; org[k * 3 + 1] = l.a.y + (l.b.y - l.a.y) * t; org[k * 3 + 2] = l.a.z + (l.b.z - l.a.z) * t; seed[k * 2] = Math.random(); seed[k * 2 + 1] = Math.random(); } }
+  g.setAttribute('aOrg', new THREE.InstancedBufferAttribute(org, 3)); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 2)); g.instanceCount = k;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0.82, 0.88, 0.94) } }, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      attribute vec3 aOrg; attribute vec2 aSeed; uniform float uTime; varying float vA; varying vec2 vUv;
+      void main(){
+        float T = sqrt(2.0 * max(aOrg.y, 0.1) / 9.8); float period = T + 0.25 + aSeed.y * 1.3;
+        float tt = mod(uTime + aSeed.x * 7.0, period); float fall = 0.5 * 9.8 * tt * tt; float v = 9.8 * tt;
+        vec3 p = aOrg - vec3(0.0, fall, 0.0); float len = 0.05 + v * 0.028;
+        vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - p));
+        vec3 pos = p + vec3(0.0, position.y * len, 0.0) + side * position.x * 0.014;
+        float dist = distance(cameraPosition, p);
+        vA = step(0.0, p.y) * step(tt, T) * smoothstep(42.0, 18.0, dist) * smoothstep(0.8, 2.5, dist);
+        vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(pos, 1.0);
+        if (vA < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`varying float vA; varying vec2 vUv; uniform vec3 uColor; void main(){ float a = (1.0 - abs(vUv.x * 2.0 - 1.0)) * smoothstep(0.0, 0.3, vUv.y) * vA * 0.7; if (a < 0.01) discard; gl_FragColor = vec4(uColor, a); }`,
+  });
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 20; mesh.name = 'drips';
+  return { mesh, update(t) { mat.uniforms.uTime.value = t; } };
+}

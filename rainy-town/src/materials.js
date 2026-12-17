@@ -45,14 +45,14 @@ function finishSet(set, { seed = 1, amp = 0.07, scale = 3, normal = 1.6, strokeA
 function paintConcrete(size, seed) {
   const c = makeCanvas(size), hc = makeCanvas(size); const ctx = c.getContext('2d');
   ctx.fillStyle = 'rgb(232,230,224)'; ctx.fillRect(0, 0, size, size);
-  mottle(c, { amp: 0.11, scale: 3, oct: 5, seed, grain: 0.035, warm: 0.03 });
+  mottle(c, { amp: 0.075, scale: 3, oct: 5, seed, grain: 0.03, warm: 0.025 });
   const rng = new RNG(seed);
-  strokes(c, rng, { count: 260, color: r => (r.chance(0.55) ? 'rgb(250,248,240)' : 'rgb(96,104,110)'), alpha: 0.07, len: [40, 160], wid: [8, 30] });
+  strokes(c, rng, { count: 200, color: r => (r.chance(0.55) ? 'rgb(250,248,240)' : 'rgb(120,128,132)'), alpha: 0.05, len: [40, 160], wid: [10, 34] });
   // faint vertical weather streaks
   strokes(c, rng, { count: 40, color: () => 'rgb(70,78,80)', alpha: 0.06, len: [120, 300], wid: [4, 12], angle: Math.PI / 2, spread: 0.08 });
   // hairline cracks
-  ctx.strokeStyle = 'rgba(70,70,70,0.35)'; ctx.lineWidth = 1;
-  for (let k = 0; k < 5; k++) { let x = rng.range(0, size), y = rng.range(0, size); ctx.beginPath(); ctx.moveTo(x, y); for (let s = 0; s < 14; s++) { x += rng.range(-14, 14); y += rng.range(4, 18); ctx.lineTo(x, y); } ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(90,90,90,0.16)'; ctx.lineWidth = 1;
+  for (let k = 0; k < 2; k++) { let x = rng.range(0, size), y = rng.range(0, size); ctx.beginPath(); ctx.moveTo(x, y); for (let s = 0; s < 14; s++) { x += rng.range(-14, 14); y += rng.range(4, 18); ctx.lineTo(x, y); } ctx.stroke(); }
   paintPixels(hc, (u, v) => { const n = fbm(u * 24, v * 24, 3, seed + 3, 24); const g = 120 + n * 110; return [g, g, g]; });
   return { c, hc };
 }

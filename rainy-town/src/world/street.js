@@ -152,7 +152,7 @@ export function buildTown(env) {
   for (let i = 0; i < 9; i++) pq('white', 3.2, 0.42, -3.2 + i * 0.8, -11.2, Math.PI / 2);     // zebra crossing before the temple square
   for (let i = 0; i < 9; i++) pq('white', 3.2, 0.42, -3.2 + i * 0.8, -55.5, Math.PI / 2);
   pq('white', 3.6, 0.32, 2.0, -8.6); pq('white', 3.6, 0.32, -2.0, -14.0);
-  pq('man', 1.5, 2.3, 2.1, -3.0, Math.PI); pq('man', 1.5, 2.3, -2.1, -19.5, 0); pq('man', 1.5, 2.3, 2.1, -47, Math.PI);
+  pq('man', 1.5, 2.3, 2.1, -3.0, 0); pq('man', 1.5, 2.3, -2.1, -19.5, Math.PI); pq('man', 1.5, 2.3, 2.1, -47, 0);
   for (const [x, z] of [[-1.3, 9.5], [1.6, -6.2], [-0.8, -24], [2.2, -33], [-1.9, -41], [0.9, -62], [-1.2, -80]]) pq('manhole', 0.82, 0.82, x, z, rng.range(0, 6));
   for (const [x, z] of [[2.9, 6.5], [-2.9, -15], [3.1, -37], [-3.0, -70]]) pq('cover', 0.6, 0.6, x, z);
   for (const [x, z, w, d] of [[1.4, 13, 2.2, 4.5], [-1.8, 1.5, 1.6, 6], [0.6, -17, 3, 2.2], [-2.0, -29, 1.8, 5], [1.9, -44, 2.4, 3.2], [-0.7, -66, 2.6, 4.4], [1.5, -90, 2.2, 6]]) pq('patch', w, d, x, z, 0, 0xffffff);
@@ -254,7 +254,7 @@ export function buildTown(env) {
   }
 
   // ================= lantern strings across the street =================
-  const facadeY = (side, z) => { const lot = lots[side < 0 ? 'L' : 'R'].find(l => z <= l.z0 && z >= l.z1); return lot ? Math.min(lot.top + 0.6, 7.4) : null; };
+  const facadeY = (side, z) => { const lot = lots[side < 0 ? 'L' : 'R'].find(l => z <= l.z0 && z >= l.z1); return lot ? Math.min(lot.top + 0.5, 6.5) : null; };
   let si = 0;
   for (let z = 16.5; z > -104; z -= 6.4) {
     if (Math.abs(z - GATE_Z) < 3) continue;
@@ -262,9 +262,9 @@ export function buildTown(env) {
     let a = [-ROAD + 0.02, (yl || 6.6), z], b = [ROAD - 0.02, (yr || 6.6), z + (si % 2 ? 0.8 : -0.8)];
     if (!yl) { if (F.addStreetLamp === undefined) { } a = [-ROAD + 0.2, 6.4, z]; put(mat.metal, cylB(0.05, 0.07, 6.5, 8), a[0], 0, z, 0x4a5054); }
     if (!yr) { b = [ROAD - 0.2, 6.4, b[2]]; put(mat.metal, cylB(0.05, 0.07, 6.5, 8), b[0], 0, b[2], 0x4a5054); out.colliders.push({ x: b[0], z: b[2], r: 0.25 }); }
-    const ls = L.addString(a, b, { n: 7, sag: 1.0, seed: si, kinds: si % 3 === 0 ? ['bird', '雨', 'bird', '福'] : ['雨', 'bird', '雨', '福'] });
+    const ls = L.addString(a, b, { n: 7, sag: 1.35, size: 1.22, seed: si, kinds: si % 3 === 0 ? ['bird', '雨', 'bird', '福'] : ['雨', 'bird', '雨', '福'] });
     out.lanterns.push(...ls);
-    if (si % 2 === 0) out.lights.push({ pos: new THREE.Vector3(0, 4.9, z), color: [1.0, 0.56, 0.26], intensity: 1.0, distance: 13, kind: 'lantern' });
+    if (si % 2 === 0) out.lights.push({ pos: new THREE.Vector3(0, 4.3, z), color: [1.0, 0.56, 0.26], intensity: 1.15, distance: 13, kind: 'lantern' });
   }
   // a second, lower row of lanterns under the arcade edge of the busiest shops
   for (const info of out.shops) { if (info.spec.far) continue; const sx = info.side; const n = 3; for (let i = 0; i < n; i++) { const z = info.z1 + (info.z0 - info.z1) * (i + 0.5) / n; out.lanterns.push(L.addLantern(sx * (ROAD + 0.28), H0 - 0.64, z, { kind: i % 2 ? 'bird' : '雨', size: 0.86 })); } }
@@ -285,11 +285,11 @@ export function buildTown(env) {
     const r = atlas.add(520, 300, (ctx, w, h) => BACKDROPS.temple(ctx, w, h, new RNG(3)), ''); tp(atlas.lit(r), atlas.quad(r, 5.2, 3.0), 0, ph + 1.5, -3.2, [0.9, 0.8, 0.7], 0, false);
     tp(mat.wood, boxB(2.4, 0.95, 0.9, 1), 0, ph, -1.6, 0x8a2a1c);
     tp(mat.paint, box(tw + 0.8, 0.4, 0.4), 0, ph + 4.0, 1.7, 0xb3261e); tp(mat.paint, box(tw + 0.4, 0.28, 0.3), 0, ph + 3.55, 1.7, 0x2f8f7a);
-    const pr = addSign(atlas, 2.6, 0.95, { text: '雨師宮', bg: '#17263a', fg: '#f3d27a', accent: '#f3d27a', font: 'kai', vertical: false }, 190);
-    tp(mat.paint, box(2.8, 1.12, 0.12), 0, ph + 3.5, 0.2, 0x7a1a12); tp(atlas.lit(pr), atlas.quad(pr, 2.6, 0.95), 0, ph + 3.5, 0.27, [1.1, 1.1, 1.1], 0, false);
+    const pr = addSign(atlas, 3.4, 1.15, { text: '雨師宮', bg: '#17263a', fg: '#f3d27a', accent: '#f3d27a', font: 'kai', vertical: false }, 190);
+    tp(mat.paint, box(3.6, 1.32, 0.12), 0, ph + 3.45, 0.2, 0x7a1a12); tp(atlas.lit(pr), atlas.quad(pr, 3.4, 1.15), 0, ph + 3.45, 0.27, [1.15, 1.15, 1.15], 0, false);
     for (const [x, t] of [[-1.7, '雨潤千家'], [1.7, '師恩萬戶']]) { const cr = kit.couplet(t); tp(atlas.matte(cr), atlas.quad(cr, 0.3, 1.7), x, ph + 2.2, 1.7 + 0.27, null, 0, false); }
     addRoof(env, base.clone().multiply(M(0, 0, -td / 2 + 0.85)), { w: tw, d: td + 1.7, y: ph + 4.25, rise: 2.1, upturn: 1.5, over: 0.9, tone: 0xd0672c });
-    for (const x of [-3.2, 0, 3.2]) { const p = kit.world(base, x, ph + 3.7, 2.1); out.lanterns.push(L.addLantern(p.x, p.y, p.z, { kind: 'red', size: 2.1, boost: 1.9, drop: 0.2 })); }
+    for (const x of [-3.2, 3.2]) { const p = kit.world(base, x, ph + 3.7, 2.1); out.lanterns.push(L.addLantern(p.x, p.y, p.z, { kind: 'red', size: 2.1, boost: 1.9, drop: 0.2 })); }
     out.lights.push({ pos: kit.world(base, 0, 3.0, 3.2), color: [1.0, 0.52, 0.26], intensity: 1.5, distance: 16, kind: 'temple' });
     // incense burner in the square
     const cz = kit.world(base, 0, 0, 6.2); const lg = new THREE.LatheGeometry([[0.0, 0.55], [0.42, 0.6], [0.6, 0.95], [0.56, 1.25], [0.66, 1.32], [0.6, 1.36], [0.0, 1.3]].map(p => new THREE.Vector2(p[0], p[1])), 14);
@@ -362,6 +362,10 @@ export function buildTown(env) {
   // the far side of the square and the end of the alley: more town, and trees to close the view
   for (let i = 0; i < 6; i++) { const sp = [rightRow[0], leftRow[4], rightRow[2], leftRow[7], rightRow[11], leftRow[10]][i]; kit.addShophouse(M(ROAD + 34.5, 0, PLAZA.z0 + 4.6 - i * 5.4, -Math.PI / 2), { ...sp, w: 5.4, seed: 1200 + i, far: true, awning: undefined, tenant: undefined }); }
   for (const [x, z, h, sd] of [[ROAD + 29, PLAZA.z0 + 1, 10, 51], [ROAD + 30.5, TZ - 7, 11, 52], [ROAD + 30, TZ + 6.5, 12, 53], [ROAD + 29.5, PLAZA.z1 - 1.5, 10.5, 54], [ROAD + 27.5, TZ, 13, 55]]) flora.addTree(B, x, z, { h, spread: 4.6, seed: sd, tone: sd % 2 ? 0x7ea374 : 0x86ac7a, trunk: 0.24, dense: 1.2 });
+  // rows closing the two long sides of the square
+  for (let i = 0; i < 4; i++) { const sa = [leftRow[2], rightRow[4], leftRow[11], rightRow[9]][i], sb = [rightRow[5], leftRow[8], rightRow[12], leftRow[1]][i];
+    kit.addShophouse(M(ROAD + 14.2 + i * 5.4, 0, PLAZA.z1 - 0.2, 0), { ...sa, w: 5.4, seed: 1400 + i, far: true, awning: undefined, tenant: undefined });
+    kit.addShophouse(M(ROAD + 14.2 + i * 5.4, 0, PLAZA.z0 + 0.2, Math.PI), { ...sb, w: 5.4, seed: 1450 + i, far: true, awning: undefined, tenant: undefined }); }
   for (let i = 0; i < 2; i++) kit.addShophouse(M(-ROAD - 31, 0, ALLEY.z0 + 0.6 - i * 5.4, Math.PI / 2), { ...leftRow[7 - i * 3], w: 5.4, seed: 1300 + i, far: true, awning: undefined, tenant: undefined });
 
   out.kit = kit; out.L = L; out.lots = lots; out.put = put; out.gm = gm; out.PLAZA = PLAZA; out.ALLEY = ALLEY; out.GATE_Z = GATE_Z; out.BAN = BAN;

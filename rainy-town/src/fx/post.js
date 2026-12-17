@@ -10,7 +10,7 @@ const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uExposure: { value: 1.0 }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
     uShadowTint: { value: new THREE.Vector3(0.40, 0.52, 0.58) }, uHighTint: { value: new THREE.Vector3(0.60, 0.53, 0.42) },
-    uContrast: { value: 0.28 }, uVibrance: { value: 0.32 }, uVignette: { value: 0.30 }, uGrain: { value: 0.016 }, uFade: { value: 1.0 },
+    uContrast: { value: 0.3 }, uVibrance: { value: 0.42 }, uVignette: { value: 0.30 }, uGrain: { value: 0.016 }, uFade: { value: 1.0 },
   },
   vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
@@ -46,7 +46,7 @@ export function createPost(renderer, scene, camera, { ao = true, smaa = true, bl
   composer.setPixelRatio(1); composer.setSize(size.x, size.y);
   const n8 = new N8AOPass(scene, camera, size.x, size.y);
   const cfg = n8.configuration;
-  cfg.aoRadius = 1.6; cfg.distanceFalloff = 1.0; cfg.intensity = ao ? 3.2 : 0; cfg.aoSamples = 12; cfg.denoiseSamples = 6; cfg.denoiseRadius = 10;
+  cfg.aoRadius = 1.3; cfg.distanceFalloff = 1.0; cfg.intensity = ao ? 2.4 : 0; cfg.aoSamples = 12; cfg.denoiseSamples = 6; cfg.denoiseRadius = 10;
   cfg.halfRes = true; cfg.gammaCorrection = false; cfg.color = new THREE.Color(0.02, 0.035, 0.06); cfg.screenSpaceRadius = false;
   composer.addPass(n8);
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.4, 0.72, 1.0);

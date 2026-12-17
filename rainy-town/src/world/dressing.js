@@ -112,6 +112,15 @@ export function dressTown(env, town) {
   for (let i = 0; i < 6; i++) { const z = town.PLAZA.z0 - 3.6 - i * 3.6; if (Math.abs(z - (town.PLAZA.z0 + town.PLAZA.z1) / 2) < 3.2) continue; flora.addPot(B, ROAD + 0.55, 0, z, { kind: i % 2 ? 'yellow' : 'bougainvillea', s: 2.0, pot: 0x8f8d84, seed: 200 + i }); town.colliders.push({ x: ROAD + 0.55, z, r: 0.45 }); }
   for (let i = 0; i < 40; i++) { const side = rng.sign(), z = rng.range(-100, 20); flora.clump(side * (ROAD - 0.08), 0.05, z, 0.14, { n: 3, kind: 'fern', tone: 0x9dbd83, size: 0.3, sway: 0.25, rng, squash: 0.5, shadeMin: 0.8 }); }
 
+  // ---------- the back alley ----------
+  { const A = town.ALLEY; const zl = A.z0 - 0.35, zr = A.z1 + 0.35;
+    for (let i = 0; i < 9; i++) { const x = -ROAD - 4.2 - i * 1.9 - rng.range(0, 0.6); flora.addPot(B, x, 0, i % 2 ? zl : zr, { kind: rng.pick(KINDS), s: rng.range(0.9, 1.6), pot: rng.pick(POTS), seed: 300 + i }); }
+    call(V, 'addScooter', B, M(-ROAD - 6.4, 0, zr + 0.35, 0.15), { parked: true, color: 0x9aa3a6, style: 'classic', helmet: 'seat', helmetColor: 0xb3261e, seed: 91 });
+    call(V, 'addBicycle', B, M(-ROAD - 9.6, 0, zl - 0.3, -0.1), { parked: true, color: 0x39424a, seed: 9 });
+    call(S, 'addCrate', B, M(-ROAD - 3.2, 0, zr + 0.05), { stack: 3, color: 0x2f8f4e, seed: 31 }); call(S, 'addGasCylinder', B, M(-ROAD - 3.9, 0, zl - 0.0), {}); call(S, 'addGasCylinder', B, M(-ROAD - 4.3, 0, zl + 0.02), {});
+    call(S, 'addBucket', B, M(-ROAD - 7.5, 0, zl - 0.05), { color: 0x2a5fa8 }); call(S, 'addCardboardBoxes', B, M(-ROAD - 12.5, 0, zr + 0.1, 0.3), { n: 4, seed: 15 });
+    flora.addDrift([-ROAD - 14, 2.6, zl + 0.1], [-ROAD - 18, 3.0, zl + 0.1], { r: 0.55, n: 6, per: 14, size: 0.5, seed: 41 });
+  }
   // ---------- where people walk ----------
   town.walkLanes.push(
     { x: -ROAD - 1.75, y: CURB, z0: 20, z1: -100, w: 0.5 }, { x: -ROAD - 1.1, y: CURB, z0: 16, z1: -46, w: 0.3 },

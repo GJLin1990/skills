@@ -1,0 +1,32 @@
+// End-to-end flow check: studio splash -> title page -> start -> walk. Saves a few screenshots.
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const mobile = process.argv.includes('--mobile');
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await browser.newContext(mobile ? { ...devices['iPhone 13 landscape'] } : { viewport: { width: 1280, height: 720 } });
+const page = await ctx.newPage(); const log = [];
+page.on('console', m => { if (m.type() === 'error') log.push('[error] ' + m.text()); });
+page.on('pageerror', e => log.push('[pageerror] ' + e.message));
+await page.goto('http://localhost:5173/index.html?q=low');
+const cls = () => page.evaluate(() => { const e = document.getElementById('cavis-splash'); return e ? e.className || '(no class)' : 'removed'; });
+console.log('splash at load:', await cls());
+await page.waitForFunction(() => window.__game, null, { timeout: 240000 });
+await page.waitForTimeout(800); console.log('splash after game built:', await cls());
+await page.screenshot({ path: path.join(root, 'shots/flow-1-splash.png') });
+await page.mouse.click(200, 200); await page.waitForTimeout(1200); console.log('splash after tap:', await cls());
+await page.screenshot({ path: path.join(root, 'shots/flow-2-logo.png') });
+await page.waitForFunction(() => !document.getElementById('cavis-splash'), null, { timeout: 30000 }).catch(() => log.push('splash never removed'));
+console.log('splash end:', await cls());
+await page.waitForTimeout(2500);
+console.log('title visible:', await page.evaluate(() => document.getElementById('title').className));
+await page.screenshot({ path: path.join(root, `shots/flow-3-title${mobile ? '-m' : ''}.png`) });
+await page.click('#start'); await page.waitForTimeout(3000);
+if (!mobile) { await page.keyboard.down('KeyW'); await page.waitForTimeout(4000); await page.keyboard.up('KeyW'); }
+console.log('player after walking:', await page.evaluate(() => ({ x: +window.__game.P.pos.x.toFixed(2), z: +window.__game.P.pos.z.toFixed(2) })));
+await page.screenshot({ path: path.join(root, `shots/flow-4-play${mobile ? '-m' : ''}.png`) });
+console.log(log.length ? log.join('\n') : 'no console errors');
+await browser.close();
