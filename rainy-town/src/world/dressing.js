@@ -26,7 +26,9 @@ export function dressTown(env, town) {
     }
     return info;
   };
-  cart('wheelcake', -ROAD + 1.0, 4.4, Math.PI / 2);
+  cart('cottoncandy', -ROAD + 1.0, 5.3, Math.PI / 2);
+  cart('tanghulu', ROAD - 1.0, 4.4, -Math.PI / 2);
+  cart('wheelcake', -ROAD + 1.0, 1.7, Math.PI / 2);
   cart('bubbletea', -ROAD + 1.0, -6.3, Math.PI / 2);
   cart('sausage', ROAD - 1.0, -0.9, -Math.PI / 2);
   cart('scallion', -ROAD + 1.0, -21.6, Math.PI / 2);
@@ -79,8 +81,8 @@ export function dressTown(env, town) {
       town.colliders.push({ x, z, r: 0.42 });
     }
   };
-  scooterRow(-1, 19.5, 7.0); scooterRow(-1, 1.6, -3.6); scooterRow(-1, -9.0, -9.9); scooterRow(-1, -15.4, -19.2); scooterRow(-1, -24.4, -46); scooterRow(-1, -57, -64); scooterRow(-1, -68.5, -100, 0.9);
-  scooterRow(1, 13.5, 11.2); scooterRow(1, 7.6, 1.2); scooterRow(1, -3.2, -7.6); scooterRow(1, -41.2, -43); scooterRow(1, -55.2, -99, 0.9);
+  scooterRow(-1, 19.5, 7.2); scooterRow(-1, -0.2, -3.6); scooterRow(-1, -9.0, -9.9); scooterRow(-1, -15.4, -19.2); scooterRow(-1, -24.4, -46); scooterRow(-1, -57, -64); scooterRow(-1, -68.5, -100, 0.9);
+  scooterRow(1, 13.5, 11.2); scooterRow(1, 2.8, 1.0); scooterRow(1, -3.2, -7.6); scooterRow(1, -41.2, -43); scooterRow(1, -55.2, -99, 0.9);
   // the little blue truck, a taxi and two bicycles
   call(V, 'addTruck', B, M(ROAD - 1.25, 0, 17.6, Math.PI), { cargo: 'crates', lettering: '順發貨運', seed: 3 }); town.colliders.push({ x: ROAD - 1.25, z: 17.6, r: 1.5 }, { x: ROAD - 1.25, z: 19.4, r: 1.3 }, { x: ROAD - 1.25, z: 15.9, r: 1.3 });
   call(V, 'addCar', B, M(-ROAD + 1.3, 0, -12.3, 0), { taxi: true, lightsOn: false, seed: 5 }); town.colliders.push({ x: -ROAD + 1.3, z: -12.3, r: 1.4 }, { x: -ROAD + 1.3, z: -10.6, r: 1.2 }, { x: -ROAD + 1.3, z: -14.0, r: 1.2 });

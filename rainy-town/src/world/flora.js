@@ -1,7 +1,8 @@
 // Trees and plants: bark goes to the static batch, foliage is one wind-animated mesh of painted leaf cards
 // whose normals point away from each clump's centre (soft, brush-painted shading instead of flat cards).
 import * as THREE from 'three';
-import { RNG, TAU, lerp } from '../lib/util.js';
+import { RNG, TAU, lerp, fbm, smoothstep } from '../lib/util.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCanvas } from '../lib/tex.js';
 import { loft, ringXZ, tint, gradY, cylB, toColor } from '../lib/geo.js';
 
@@ -59,6 +60,42 @@ export function createFlora(mat, { chunk = 24 } = {}) {
   material.onBeforeCompile = (shader) => { inject(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/gl_FrontFacing \? 1\.0 : - 1\.0/g, '1.0')); };
   const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.42 }); depthMaterial.onBeforeCompile = inject;
 
+  // chunky, rounded canopy lumps (the hand-made toy-diorama look): shaded by vertex colour, swaying as whole lumps
+  const blobMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }); blobMaterial.name = 'foliageBlob';
+  blobMaterial.onBeforeCompile = (shader) => { inject(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.03;'); };
+  const blobDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); blobDepth.onBeforeCompile = inject;
+  const icoBase = (d) => mergeVertices(new THREE.IcosahedronGeometry(1, d).deleteAttribute('normal').deleteAttribute('uv'));
+  const BLOB_HI = icoBase(2), BLOB_LO = icoBase(1);
+  const blobChunks = new Map();
+  const blobBucket = (z) => { const k = Math.floor(z / chunk); if (!blobChunks.has(k)) blobChunks.set(k, { pos: [], nor: [], col: [], sway: [], idx: [] }); return blobChunks.get(k); };
+  const _bv = new THREE.Vector3(), _bn = new THREE.Vector3();
+  // one lump. light: how much the top catches the sky; tone: base colour
+  function blob(x, y, z, r, { tone = 0x5f9a4c, rng, sway = 0.4, squash = 0.86, light = 1, rough = 0.22, top = 0xb9da7a } = {}) {
+    const bk = blobBucket(z); const base = bk.pos.length / 3; const seed = rng.int(1, 9999); const ph = rng.range(0, 40);
+    const BLOB_BASE = r > 0.75 ? BLOB_HI : BLOB_LO; const pos = BLOB_BASE.attributes.position; const g = new THREE.BufferGeometry(); const arr = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) { _bv.fromBufferAttribute(pos, i).normalize(); const n = fbm(_bv.x * 1.9 + seed * 0.013, _bv.y * 1.9 + _bv.z * 1.4, 3, seed); const d = r * (1 - rough + rough * 2 * n); arr[i * 3] = _bv.x * d; arr[i * 3 + 1] = _bv.y * d * squash; arr[i * 3 + 2] = _bv.z * d; }
+    g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); g.setIndex(BLOB_BASE.index); g.computeVertexNormals();
+    const nor = g.attributes.normal; const c0 = toColor(tone), cTop = toColor(top), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      _bv.fromBufferAttribute(g.attributes.position, i); _bn.fromBufferAttribute(nor, i);
+      const dir = _bv.clone().normalize(); _bn.lerp(dir, BLOB_BASE === BLOB_HI ? 0.45 : 0.7).normalize();
+      const up = smoothstep(-0.75, 0.9, dir.y); const k = lerp(0.3, 1.15, up) * (0.92 + 0.16 * fbm(dir.x * 4 + seed, dir.z * 4 + dir.y * 3, 2, seed + 3));
+      c.copy(c0).multiplyScalar(k).lerp(cTop, Math.max(0, up - 0.62) * 0.9 * light);
+      bk.pos.push(x + _bv.x, y + _bv.y, z + _bv.z); bk.nor.push(_bn.x, _bn.y, _bn.z); bk.col.push(c.r, c.g, c.b); bk.sway.push(sway, ph, 0.15);
+    }
+    for (let i = 0; i < BLOB_BASE.index.count; i++) bk.idx.push(base + BLOB_BASE.index.getX(i));
+    g.dispose();
+  }
+  // a cauliflower canopy mass: one big lump with smaller lumps bulging out of its upper half
+  function blobCluster(x, y, z, r, { tone, rng, sway = 0.45, flowers = 0, flowerTone = 0xc8283c, top = 0x9cc86a } = {}) {
+    // a heap of separate rounded leaf masses, each lit from above and dark underneath, stacked like clouds
+    const n = 6 + Math.floor(r * 2.2); const base = toColor(tone);
+    blob(x, y - r * 0.1, z, r * 0.62, { tone: base.clone().multiplyScalar(0.8), rng, sway, top, light: 0.4 });
+    for (let i = 0; i < n; i++) { const a = rng.range(0, TAU), el = rng.range(-0.35, 1.2), d = r * rng.range(0.45, 0.72); const rr = r * rng.range(0.36, 0.52);
+      blob(x + Math.cos(a) * Math.cos(el) * d, y + Math.sin(el) * d * 0.8, z + Math.sin(a) * Math.cos(el) * d, rr, { tone: base.clone().offsetHSL(rng.range(-0.015, 0.015), rng.range(-0.04, 0.04), rng.range(-0.04, 0.03)), rng, sway, top, rough: 0.16 }); }
+    for (let i = 0; i < flowers; i++) { const a = rng.range(0, TAU), el = rng.range(0.0, 1.2), d = r * rng.range(0.78, 0.98);
+      blob(x + Math.cos(a) * Math.cos(el) * d, y + Math.sin(el) * d * 0.82, z + Math.sin(a) * Math.cos(el) * d, r * rng.range(0.2, 0.3), { tone: toColor(flowerTone).clone().offsetHSL(rng.range(-0.02, 0.02), 0, rng.range(-0.04, 0.05)), rng, sway, top: 0xff7a8a, rough: 0.3, light: 0.8 }); }
+  }
   const chunks = new Map();
   const bucket = (z) => { const k = Math.floor(z / chunk); if (!chunks.has(k)) chunks.set(k, { pos: [], nor: [], uv: [], col: [], sway: [] }); return chunks.get(k); };
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -103,7 +140,7 @@ export function createFlora(mat, { chunk = 24 } = {}) {
   }
 
   // Broadleaf street tree (camphor / autumn maple feel).
-  function addTree(B, x, z, { h = 7, spread = 3.2, seed = 1, tone = 0xa6c98e, trunk = 0.17, lean = 0.2, dense = 1 } = {}) {
+  function addTree(B, x, z, { h = 7, spread = 3.2, seed = 1, tone = 0x3d7a3c, trunk = 0.17, lean = 0.2, dense = 1, blossom = 0 } = {}) {
     const rng = new RNG(seed); const th = h * rng.range(0.4, 0.48); const lx = rng.range(-lean, lean), lz = rng.range(-lean, lean);
     const top = [x + lx, th, z + lz];
     limb(B, [{ p: [x, -0.05, z], r: trunk * 1.5 }, { p: [x + lx * 0.2, 0.35, z + lz * 0.2], r: trunk * 1.08 }, { p: [x + lx * 0.6, th * 0.6, z + lz * 0.6], r: trunk * 0.92 }, { p: top, r: trunk * 0.8 }], 9, 0xd8d2c8);
@@ -114,13 +151,14 @@ export function createFlora(mat, { chunk = 24 } = {}) {
       limb(B, [{ p: top, r: trunk * 0.55 }, { p: mid, r: trunk * 0.36 }, { p: tip, r: trunk * 0.16 }], 6, 0xd8d2c8); tips.push(tip, mid);
     }
     tips.push([top[0], h * 0.92, top[2]]);
-    const baseCol = toColor(tone);
-    for (const t of tips) { const c = baseCol.clone().offsetHSL(rng.range(-0.015, 0.02), rng.range(-0.05, 0.05), rng.range(-0.03, 0.03));
-      clump(t[0], t[1] + 0.3, t[2], spread * rng.range(0.42, 0.6), { n: Math.round(38 * dense), tone: c, size: 0.9, sway: 0.55 + (t[1] - th) / (h - th) * 0.6, rng, shadeMin: 0.5 }); }
+    const baseCol = toColor(tone); const flowers = blossom ? 4 : 0;
+    tips.forEach((t, i) => { const c = baseCol.clone().offsetHSL(rng.range(-0.015, 0.02), rng.range(-0.04, 0.04), rng.range(-0.03, 0.03)); const r = spread * rng.range(0.3, 0.4) * (i === tips.length - 1 ? 1.15 : 1); const sw = 0.4 + (t[1] - th) / (h - th) * 0.4;
+      blobCluster(t[0], t[1] + 0.25, t[2], r, { tone: c, rng, sway: sw, flowers, flowerTone: blossom });
+      clump(t[0], t[1] + 0.25, t[2], r * 1.12, { n: Math.round(7 * dense), tone: c.clone().multiplyScalar(1.05), size: 0.7, sway: sw + 0.15, rng, shadeMin: 0.55 }); });
     return { top };
   }
   // The old banyan of the temple square: several fused trunks, a wide canopy and hanging aerial roots.
-  function addBanyan(B, x, z, { h = 11, spread = 7.5, seed = 5, tone = 0x86ab78 } = {}) {
+  function addBanyan(B, x, z, { h = 11, spread = 7.5, seed = 5, tone = 0x447a3e } = {}) {
     const rng = new RNG(seed); const th = 3.4; const tips = [];
     for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4, o = 0.42; limb(B, [{ p: [x + Math.cos(a) * o * 1.9, -0.05, z + Math.sin(a) * o * 1.9], r: 0.5 }, { p: [x + Math.cos(a) * o, 1.1, z + Math.sin(a) * o], r: 0.36 }, { p: [x + Math.cos(a) * o * 0.5, th, z + Math.sin(a) * o * 0.5], r: 0.3 }], 9, 0xd2ccc2); }
     const nb = 8;
@@ -132,7 +170,8 @@ export function createFlora(mat, { chunk = 24 } = {}) {
     }
     tips.push([x, h * 0.9, z], [x + 1.5, h * 0.85, z - 1], [x - 1.4, h * 0.86, z + 1.2]);
     const baseCol = toColor(tone);
-    for (const t of tips) clump(t[0], t[1] + 0.4, t[2], spread * rng.range(0.3, 0.42), { n: 46, tone: baseCol.clone().offsetHSL(rng.range(-0.015, 0.02), 0, rng.range(-0.03, 0.03)), size: 1.1, sway: 0.5 + (t[1] - th) / (h - th) * 0.5, rng, shadeMin: 0.38 });
+    for (const t of tips) { const c = baseCol.clone().offsetHSL(rng.range(-0.015, 0.02), 0, rng.range(-0.03, 0.03)); const r = spread * rng.range(0.24, 0.32); const sw = 0.35 + (t[1] - th) / (h - th) * 0.35;
+      blobCluster(t[0], t[1] + 0.4, t[2], r, { tone: c, rng, sway: sw }); clump(t[0], t[1] + 0.4, t[2], r * 1.1, { n: 8, tone: c, size: 0.9, sway: sw + 0.1, rng, shadeMin: 0.5 }); }
   }
   // Potted plant. kind: 'leaf' | 'bougainvillea' | 'yellow' | 'fern' | 'round' | 'tree'
   function addPot(B, x, y, z, { kind = 'leaf', s = 1, pot = 0xa0553a, seed = 1, tone } = {}) {
@@ -158,7 +197,13 @@ export function createFlora(mat, { chunk = 24 } = {}) {
       g.setAttribute('color', new THREE.Float32BufferAttribute(c.col, 3)); g.setAttribute('aSway', new THREE.Float32BufferAttribute(c.sway, 3)); g.computeBoundingSphere(); g.boundingSphere.radius += 1;
       const m = new THREE.Mesh(g, material); m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = depthMaterial; m.name = 'foliage'; parent.add(m); meshes.push(m);
     }
-    chunks.clear(); return meshes;
+    for (const [, c] of blobChunks) {
+      if (!c.pos.length) continue; const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(c.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c.col, 3)); g.setAttribute('aSway', new THREE.Float32BufferAttribute(c.sway, 3)); g.setIndex(c.idx);
+      g.computeBoundingSphere(); g.boundingSphere.radius += 1;
+      const m = new THREE.Mesh(g, blobMaterial); m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = blobDepth; m.name = 'foliageBlob'; parent.add(m); meshes.push(m);
+    }
+    blobChunks.clear(); chunks.clear(); return meshes;
   }
-  return { material, addTree, addBanyan, addPot, addDrift, clump, limb, build, update(t) { windU.uWindTime.value = t; }, wind: windU };
+  return { material, addTree, addBanyan, addPot, addDrift, clump, blob, blobCluster, limb, build, update(t) { windU.uWindTime.value = t; }, wind: windU };
 }

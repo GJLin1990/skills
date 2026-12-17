@@ -1078,7 +1078,7 @@ function makePresets() {
   return list;
 }
 
-const PLAYER = { name: '旅人', gender: 'm', age: 'young', height: 1.74, build: 0.98, face: 4, seed: 99, hair: { style: 'short', color: HC.black }, top: { type: 'jacket', color: '#e0a528', hood: 'down', collar: '#c98f1e' }, bottom: { type: 'jeans', color: '#2d3a52', fit: 'straight' }, shoes: { type: 'sneakers', color: '#f1f0ea' }, bag: 'backpack', bagColor: '#27324a', emblem: '#e8663a', umbrella: { type: 'clear' }, speed: 1.4 };
+const PLAYER = { name: '旅人', gender: 'm', age: 'young', height: 1.74, build: 0.98, face: 4, seed: 99, hair: { style: 'short', color: HC.black }, top: { type: 'raincoat', color: '#f6c419', hood: 'down', hem: 0.36 }, bottom: { type: 'jeans', color: '#2d3a52', fit: 'straight' }, shoes: { type: 'boots', color: '#7a4a2c', sole: '#4a2c1a', top: 0.22 }, bag: 'backpack', bagColor: '#2f7f86', emblem: '#f6c419', umbrella: null, speed: 1.4 };
 
 /**
  * createPeople(mat, { seed }) -> { presets, playerSpec, make(spec), atlas, bodyMat }

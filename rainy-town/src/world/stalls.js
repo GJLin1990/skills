@@ -3,7 +3,7 @@
 // and merged into a Batcher:  builder(batcher, matrix, opts).
 import * as THREE from 'three';
 import { M, gradY, box, boxB, quad, floorQuad, setQuadUV, cyl, cylB, bar, tube, toColor } from '../lib/geo.js';
-import { RNG, TAU, lerp } from '../lib/util.js';
+import { RNG, TAU, lerp, fbm } from '../lib/util.js';
 import { FONT, addSign } from '../atlas.js';
 
 const WARM = [5.2, 3.0, 1.2];          // HDR bulb colour (blooms)
@@ -715,7 +715,98 @@ export function createStalls(mat, atlas) {
     return { W, D, vx: 0.3 };
   }
 
-  const CARTS = { wheelcake: cartWheelcake, scallion: cartScallion, sausage: cartSausage, douhua: cartDouhua, bubbletea: cartBubbletea, sweetpotato: cartSweetpotato };
+  // ---- hero carts: bright, saturated, the colour accents of the street -------------------------------------------------
+  const candyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14, metalness: 0, envMapIntensity: 1.6 }); candyMat.name = 'candy';
+  const fluffMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, emissive: 0xffffff, emissiveIntensity: 0.0 }); fluffMat.name = 'fluff';
+  fluffMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.22;'); };
+  // A lumpy, soft ball: cotton candy, balloons of fluff. seed keeps the lumps different per ball.
+  function fluffBall(r, seed, squash = 0.92) {
+    const g = new THREE.IcosahedronGeometry(1, 2); const p = g.attributes.position; const v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const n = fbm(v.x * 1.7 + seed, v.y * 1.7 + v.z * 1.3, 3, seed | 0); const d = r * (0.84 + 0.32 * n); p.setXYZ(i, v.x * d, v.y * d * squash, v.z * d); }
+    g.computeVertexNormals(); return g;
+  }
+  function cartCottonCandy(k, info) {
+    const W = 1.7, D = 0.76, zF = D / 2 + 0.46, zB = -D / 2 - 0.28, yB = 2.3, yF = 2.08; const roofY = z => lerp(yB, yF, (z - zB) / (zF - zB));
+    const T = cartBase(k, { W, D, panel: 0xf7c2d8, panelMat: mat.paint, wheels: 'cart', front: sign('cc-front', 1.34, 0.4, { text: '棉花糖', bg: '#fff1f6', fg: '#d23a7a', accent: '#e86aa0', style: 'board', font: 'kai', weight: 700 }, 240) });
+    // pink-and-white striped skirt panels under the counter
+    for (let i = 0; i < 8; i++) k.add(mat.paint, box(W / 8 - 0.004, 0.1, 0.012, 0), M(-W / 2 + (i + 0.5) * W / 8, 0.2, D / 2 + 0.006), i % 2 ? 0xffffff : 0xf07aab);
+    canopy(k, { w: W + 0.4, zB, zF, yB, yF, c1: 0xf6a2c4, c2: 0xfffaf6, postX: W / 2 - 0.03, postZ: [-D / 2 + 0.03, D / 2 - 0.03], y0: T });
+    lightbox(k, sign('cc-box', 1.5, 0.38, { text: '手作棉花糖', sub: '草莓・葡萄・彩虹・汽水', bg: '#ff7eb3', fg: '#ffffff', accent: '#fff3a0' }), 0, yF + 0.24, zF - 0.08);
+    // the spinning machine: steel drum with a cloud of pink sugar inside
+    const mx = -0.38; tub(k, mx, T, 0, 0.24, 0.2, null, 14);
+    k.add(mat.steel, gradY(cyl(0.12, 0.16, 0.12, 10), 0.7, 1), M(mx, T + 0.06, 0), STEEL_D);
+    k.add(fluffMat, fluffBall(0.2, 3, 0.55), M(mx, T + 0.17, 0), 0xffb3d1);
+    k.add(mat.paint, gradY(box(0.3, 0.2, 0.28, 0), 0.75, 1), M(mx, T + 0.1 - 0.2, 0), 0xf6f2ea);
+    // a rack of finished candy floss on sticks, every colour of the rainbow
+    const cols = [0xffa6c9, 0x9fd8ff, 0xc9a6ff, 0xfff0a0, 0xffffff, 0xff8fb1, 0xa6f0d0, 0xffc29f];
+    k.add(mat.wood, gradY(box(0.66, 0.06, 0.16, 0), 0.75, 1), M(0.4, T + 0.03, -0.12), 0xd9b98a);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) {
+      const x = 0.15 + i * 0.1, z = -0.17 + j * 0.1, h = 0.42 + ((i + j) % 3) * 0.08;
+      k.add(mat.wood, cylB(0.006, 0.006, h, 4), M(x, T + 0.04, z), 0xe8dcc0);
+      k.add(fluffMat, fluffBall(0.085 + ((i * 3 + j) % 3) * 0.01, i * 7 + j * 3 + 1), M(x, T + 0.04 + h + 0.06, z), cols[(i + j * 3) % cols.length]);
+    }
+    // bagged floss hanging along the canopy front: plump clear bags with colour inside
+    for (let i = 0; i < 7; i++) {
+      const x = -W / 2 + 0.12 + i * (W - 0.24) / 6, z = zF - 0.12, y = roofY(z) - 0.34 - (i % 2) * 0.06;
+      k.add(mat.matte, box(0.006, 0.12, 0.006, 0), M(x, y + 0.2, z), 0xf2f2f2);
+      k.add(fluffMat, fluffBall(0.1, 40 + i, 1.25), M(x, y, z), cols[(i * 3) % cols.length]);
+      k.add(mat.plasticClear, fluffBall(0.115, 60 + i, 1.28), M(x, y, z), 0xffffff);
+      k.add(mat.paint, cyl(0.018, 0.03, 0.04, 6), M(x, y + 0.15, z), 0xf07aab);
+    }
+    // balloons tied to the cart corner, bobbing above the canopy
+    const bal = [0xff6fa8, 0x7fd1ff, 0xffe06a, 0xb98cff, 0x7ee0b0, 0xff9f6a];
+    const bx = W / 2 + 0.05, bz = D / 2 + 0.05;
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * TAU, top = [bx + 0.05 + Math.cos(a) * 0.22, 2.55 + (i % 3) * 0.14, bz + Math.sin(a) * 0.2];
+      k.add(mat.matte, tube([[bx, T + 0.05, bz], [bx + Math.cos(a) * 0.08, (T + top[1]) / 2, bz + Math.sin(a) * 0.07], [top[0], top[1] - 0.17, top[2]]], 0.003, 3, 8), null, 0xf2f2f2);
+      const g = new THREE.SphereGeometry(0.14, 12, 9).scale(1, 1.2, 1); k.add(candyMat, gradY(g, 0.78, 1.08), M(top[0], top[1], top[2]), bal[i]);
+      k.add(candyMat, cone(0.02, 0.03, 6), M(top[0], top[1] - 0.17, top[2]), bal[i]);
+    }
+    cards(k, [['草莓', '40元'], ['彩虹', '60元'], ['汽水', '50元']], T + 0.13, D / 2 - 0.012, -0.62, 0.29);
+    bulb(k, -0.4, roofY(0.05) - 0.02, 0.05, 0.28, info.lights); bulb(k, 0.35, roofY(0.1) - 0.02, 0.1, 0.32, info.lights);
+    return { W, D, vx: -0.3 };
+  }
+  function cartTanghulu(k, info) {
+    const W = 1.8, D = 0.76, zF = D / 2 + 0.46, zB = -D / 2 - 0.3, yB = 2.34, yF = 2.1; const roofY = z => lerp(yB, yF, (z - zB) / (zF - zB));
+    const T = cartBase(k, { W, D, panel: 0xb8201a, panelMat: mat.paint, wheels: 'cart', handle: -1, front: sign('th-front', 1.4, 0.4, { text: '冰糖葫蘆', bg: '#c8281e', fg: '#fff3c4', accent: '#f2c230', style: 'board', font: 'kai', weight: 700 }, 240) });
+    for (let i = 0; i < 9; i++) k.add(mat.paint, box(W / 9 - 0.004, 0.1, 0.012, 0), M(-W / 2 + (i + 0.5) * W / 9, 0.2, D / 2 + 0.006), i % 2 ? 0xf2c230 : 0xc8281e);
+    canopy(k, { w: W + 0.4, zB, zF, yB, yF, c1: 0xc8281e, c2: 0xf2c230, postX: W / 2 - 0.03, postZ: [-D / 2 + 0.03, D / 2 - 0.03], y0: T });
+    lightbox(k, sign('th-box', 1.6, 0.4, { text: '紅寶石糖葫蘆', sub: '草莓・番茄蜜餞・山楂', bg: '#c8281e', fg: '#fff3c4', accent: '#f2c230' }), 0, yF + 0.25, zF - 0.08);
+    // the big display board: rows of glossy candied fruit on skewers, the red wall of the cart
+    const bw = 1.36, bh = 0.86, bz = -0.12, by = T + 0.06;
+    k.add(mat.wood, gradY(box(bw + 0.08, bh + 0.08, 0.1, 0), 0.7, 1), M(0, by + bh / 2, bz), 0x8a3a22);
+    k.add(mat.cloth, box(bw, bh, 0.012, 0), M(0, by + bh / 2, bz + 0.056), 0x5a1410);
+    const fruit = [0xd81e1e, 0xc4161c, 0xe0302a, 0xb5121a];
+    const rng = new RNG(77);
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 11; c++) {
+      if (rng.chance(0.05)) continue;
+      const x = -bw / 2 + 0.07 + c * (bw - 0.14) / 10 + (r % 2) * 0.03, y = by + 0.08 + r * 0.135, tilt = -0.42 + rng.range(-0.08, 0.08);
+      const kk = k.at(M(x, y, bz + 0.06, 0, tilt, rng.range(-0.08, 0.08)));
+      kk.add(mat.wood, cylB(0.004, 0.004, 0.3, 4), M(0, 0, 0, 0, Math.PI / 2), 0xe8dcc0);
+      const kind = rng.next(); const n = kind < 0.2 ? 3 : 4;
+      for (let s = 0; s < n; s++) {
+        const rr = kind < 0.2 ? 0.032 : 0.026 + rng.range(0, 0.004); const zz = 0.08 + s * (rr * 2 + 0.006);
+        kk.add(candyMat, new THREE.SphereGeometry(rr, 8, 6).scale(1, kind < 0.2 ? 1.15 : 1, 1), M(0, 0, zz), kind < 0.2 ? 0xd8263a : kind < 0.55 ? fruit[s % 4] : 0xe0402a);
+        if (kind < 0.2) kk.add(mat.matte, cone(0.012, 0.014, 5), M(0, 0, zz - rr), 0x3f8a2a);
+      }
+    }
+    // skewers laid out on the counter under glass, a pot of syrup, a jar of sugar
+    for (let i = 0; i < 8; i++) {
+      const x = -0.6 + i * 0.07, z = 0.18; const kk = k.at(M(x, T + 0.03, z, 0.1, 0, 0));
+      kk.add(mat.wood, cylB(0.004, 0.004, 0.32, 4), M(0, 0, -0.14, 0, Math.PI / 2), 0xe8dcc0);
+      for (let s = 0; s < 4; s++) kk.add(candyMat, new THREE.SphereGeometry(0.027, 8, 6), M(0, 0.015, -0.1 + s * 0.06), fruit[(i + s) % 4]);
+    }
+    guard(k, -0.72, -0.05, T, D / 2 - 0.02, { h: 0.26, zBack: 0.06 });
+    tub(k, 0.42, T, 0.15, 0.13, 0.12, null, 12); k.add(candyMat, new THREE.CircleGeometry(0.12, 12).rotateX(-Math.PI / 2), M(0.42, T + 0.1, 0.15), 0xd99a2a);
+    k.add(mat.steel, gradY(cyl(0.1, 0.11, 0.06, 10), 0.6, 1), M(0.42, T - 0.03, 0.15), 0x2a2a2a);
+    k.add(mat.glass, cyl(0.06, 0.06, 0.16, 8), M(0.68, T + 0.08, 0.2), 0xe8f2f0); k.add(mat.matte, cyl(0.055, 0.055, 0.09, 8), M(0.68, T + 0.045, 0.2), 0xfaf6ee);
+    cards(k, [['草莓', '50元'], ['番茄', '40元'], ['綜合', '60元']], T + 0.13, D / 2 - 0.012, -0.66, 0.3);
+    bulb(k, -0.55, roofY(0.3) - 0.02, 0.3, 0.2, info.lights); bulb(k, 0.55, roofY(0.3) - 0.02, 0.3, 0.2, info.lights);
+    info.steam.push(k.p(0.42, T + 0.2, 0.15));
+    return { W, D, vx: 0.2 };
+  }
+
+  const CARTS = { cottoncandy: cartCottonCandy, tanghulu: cartTanghulu, wheelcake: cartWheelcake, scallion: cartScallion, sausage: cartSausage, douhua: cartDouhua, bubbletea: cartBubbletea, sweetpotato: cartSweetpotato };
   // kind: 'wheelcake' | 'scallion' | 'sausage' | 'douhua' | 'bubbletea' | 'sweetpotato'
   function addCart(batcher, matrix, { kind = 'wheelcake' } = {}) {
     const k = new Kit(batcher, matrix); const info = { kind, lights: [], steam: [] };

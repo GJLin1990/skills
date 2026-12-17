@@ -27,9 +27,10 @@ const Q = { high: { dpr: 1.5, refl: 0.5, shadow: 2048, rain: 15000, ao: true, li
 const flags = { rain: !q.has('norain'), ao: !q.has('noao') && Q.ao, bloom: !q.has('nobloom'), refl: !q.has('norefl'), smaa: !q.has('nosmaa'), people: !q.has('nopeople') };
 
 const VIEWS = {
-  hero: { pos: [1.25, 2.3, 10.4], look: [-0.5, 2.2, -30], fov: 50 },
+  hero: { pos: [0.35, 2.28, 9.55], look: [0.35, -0.17, -6.0], fov: 58 },
+  classic: { pos: [1.25, 2.3, 10.4], look: [-0.5, 2.2, -30], fov: 50 },
   wide: { pos: [0.4, 4.2, 15], look: [0, 3.2, -30], fov: 58 },
-  low: { pos: [1.6, 0.55, 7.5], look: [-0.6, 1.5, -20], fov: 46 },
+  low: { pos: [1.7, 0.5, 3.2], look: [-0.5, 1.45, -20], fov: 50 },
   arcade: { pos: [-6.1, 1.75, 11.5], look: [-5.6, 1.6, -20], fov: 55 },
   stall: { pos: [0.4, 1.7, 7.2], look: [-4.2, 1.4, 3.6], fov: 48 },
   plaza: { pos: [1.5, 2.2, -10.5], look: [16, 3.2, -28], fov: 55 },
@@ -49,25 +50,25 @@ async function boot() {
   renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(FOG_COLOR, 1);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(FOG_COLOR, Number(q.get('fog') ?? 0.012));
+  scene.fog = new THREE.FogExp2(FOG_COLOR, Number(q.get('fog') ?? 0.0088));
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 1500);
 
   // ---- sky, far mountains, image-based ambient from the same sky ----
   const sky = createSky(); sky.mesh.scale.setScalar(1); scene.add(sky.mesh);
   const mountains = createMountains(); scene.add(mountains.group);
-  { const pm = new THREE.PMREMGenerator(renderer); const es = new THREE.Scene(); const s2 = createSky(); es.add(s2.mesh); scene.environment = pm.fromScene(es, 0.03, 0.1, 100).texture; scene.environmentIntensity = Number(q.get('env') ?? 0.40); pm.dispose(); }
+  { const pm = new THREE.PMREMGenerator(renderer); const es = new THREE.Scene(); const s2 = createSky(); es.add(s2.mesh); scene.environment = pm.fromScene(es, 0.03, 0.1, 100).texture; scene.environmentIntensity = Number(q.get('env') ?? 0.62); pm.dispose(); }
 
   // ---- lights: soft overcast key from ahead-right, cool sky fill ----
   const num = (k, d) => (q.get(k) !== null ? Number(q.get(k)) : d);
-  const hemi = new THREE.HemisphereLight(0xa6b9c9, 0x454a45, num('hemi', 0.33)); scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xc6d4de, num('key', 0.52)); const KEY_DIR = new THREE.Vector3(0.34, 1.0, -0.5).normalize();
+  const hemi = new THREE.HemisphereLight(0xbcd6ee, 0x5d6670, num('hemi', 0.62)); scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xd9e6f2, num('key', 0.78)); const KEY_DIR = new THREE.Vector3(0.34, 1.0, -0.5).normalize();
   key.castShadow = true; key.shadow.mapSize.set(Q.shadow, Q.shadow); key.shadow.radius = 5.5; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.07;
   { const c = key.shadow.camera; c.left = -44; c.right = 44; c.top = 44; c.bottom = -44; c.near = 1; c.far = 170; }
   scene.add(key); scene.add(key.target);
 
   // ---- world ----
   const mat = createMaterials({ quality: QUALITY === 'low' ? 0 : 1 });
-  const atlas = new SignAtlas({ size: 2048, intensity: num('sign', 1.1) });
+  const atlas = new SignAtlas({ size: 2048, intensity: num('sign', 1.2) });
   const wet = createWetSystem(renderer, { scale: Q.refl }); wet.uniforms.uReflOn.value = flags.refl ? 1 : 0;
   const flora = createFlora(mat);
   const B = new Batcher({ chunk: 24 });
@@ -79,7 +80,7 @@ async function boot() {
   const wetMeshes = staticMeshes.filter(m => m.material.userData.wet);
   // rain shelter map from the static town (before foliage and people exist)
   const rainMap = wet.bakeRainMap(world, { x0: -34, z0: -134, w: 68, d: 172 }, 6);
-  flora.build(scene);
+  const floraMeshes = flora.build(scene);
 
   // ---- weather ----
   const rain = createRain(wet.uniforms, { count: Q.rain }); if (flags.rain) scene.add(rain.group);
@@ -91,7 +92,7 @@ async function boot() {
   const halos = createHalos(town.lanterns.map(p => ({ pos: p, color: [1.0, 0.56, 0.22], size: 1.5 }))); scene.add(halos.points);
 
   // ---- warm local lights: a small pool of point lights that follows the nearest lanterns / shops ----
-  const PL = Number(q.get('pl') ?? 6.0);
+  const PL = Number(q.get('pl') ?? 8.5);
   const pool = []; for (let i = 0; i < Q.lights; i++) { const l = new THREE.PointLight(0xffaa66, 0, 14, 1.7); scene.add(l); pool.push({ light: l, anchor: null, k: 0 }); }
   const anchors = town.lights.filter(a => a && a.pos);
   for (const a of anchors) { if (!['shop', 'lantern', 'temple'].includes(a.kind)) { a.intensity = Math.min(0.85, (a.intensity || 1) * 0.1); a.distance = Math.min(a.distance || 9, 8); } }
@@ -112,7 +113,7 @@ async function boot() {
 
   // ---- post ----
   const post = createPost(renderer, scene, camera, { ao: flags.ao, smaa: flags.smaa, bloom: flags.bloom });
-  post.grade.uniforms.uExposure.value = Number(q.get('exp') || 0.98);
+  post.grade.uniforms.uExposure.value = Number(q.get('exp') || 1.12);
   if (q.get('bloom')) post.bloomPass.strength = Number(q.get('bloom')); if (q.get('bth')) post.bloomPass.threshold = Number(q.get('bth')); if (q.get('aoi')) post.n8.configuration.intensity = Number(q.get('aoi'));
 
   // ---- people ----
@@ -120,8 +121,8 @@ async function boot() {
   const player = cast.player;
 
   // ---- camera rig & controls ----
-  const P = { pos: new THREE.Vector3(-0.55, 0, 4.4), yaw: Math.PI, speed: 0, run: false };
-  const rig = { yaw: Math.PI, pitch: 0.035, dist: 5.0, shoulder: 0.95 };
+  const P = { pos: new THREE.Vector3(0.05, 0, 5.8), yaw: Math.PI, speed: 0, run: false };
+  const rig = { yaw: Math.PI, pitch: 0.15, dist: 3.75, shoulder: 0.3 };
   const input = { x: 0, y: 0, keys: new Set(), drag: null, stick: null };
   let mode = SHOT ? 'free' : 'title'; let time = Number(q.get('t') || 0), started = false, blend = 0;
   const freeView = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50 };
@@ -162,7 +163,7 @@ async function boot() {
     rigCur.shoulder = lerp(rigCur.shoulder, tight ? 0.28 : rig.shoulder, Math.min(1, dt * 3)); rigCur.dist = lerp(rigCur.dist, tight ? Math.min(rig.dist, 3.5) : rig.dist, Math.min(1, dt * 3));
     const cp = Math.cos(rig.pitch), sp = Math.sin(rig.pitch); _look.set(Math.sin(rig.yaw) * cp, -sp, Math.cos(rig.yaw) * cp); _right.set(-Math.cos(rig.yaw), 0, Math.sin(rig.yaw));
     _tgt.copy(P.pos).add(new THREE.Vector3(0, 1.62, 0)).addScaledVector(_right, rigCur.shoulder);
-    outPos.copy(_tgt).addScaledVector(_look, -rigCur.dist); outPos.y += 0.42;
+    outPos.copy(_tgt).addScaledVector(_look, -rigCur.dist); outPos.y += 0.1;
     // keep the camera out of walls, columns and ceilings
     const inPlaza = outPos.z < town.PLAZA.z0 && outPos.z > town.PLAZA.z1, inAlley = outPos.z < town.ALLEY.z0 && outPos.z > town.ALLEY.z1;
     const lim = ROAD + DIM.ARC - 0.35;
@@ -173,12 +174,15 @@ async function boot() {
     outLook.copy(_tgt).addScaledVector(_look, 12);
   }
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), rp = new THREE.Vector3(), rl = new THREE.Vector3();
+  const fromCam = { pos: new THREE.Vector3().fromArray(VIEWS.hero.pos), look: new THREE.Vector3().fromArray(VIEWS.hero.look) };
   function updateCamera(dt) {
     if (mode === 'free') { camPos.copy(freeView.pos); camLook.copy(freeView.look); camera.fov = freeView.fov; }
     else {
       rigPose(rp, rl, dt);
-      if (mode === 'title') { const s = Math.sin(time * 0.11); camPos.set(VIEWS.hero.pos[0] + s * 0.25, VIEWS.hero.pos[1] + Math.sin(time * 0.17) * 0.06, VIEWS.hero.pos[2] - 0.0); camLook.fromArray(VIEWS.hero.look); camLook.x += s * 0.6; camera.fov = 50; }
-      else { blend = Math.min(1, blend + dt * 0.55); const k = smoothstep(0, 1, blend); _cam.fromArray(VIEWS.hero.pos); camPos.lerpVectors(_cam, rp, k); _cam.fromArray(VIEWS.hero.look); camLook.lerpVectors(_cam, rl, k); camera.fov = lerp(50, 52, k); }
+      if (mode === 'title') {   // the title page leaves the left half to the type, so the traveller stands right of centre
+        const s = Math.sin(time * 0.11), dx = camera.aspect > 1.2 ? -0.7 : 0; camPos.set(VIEWS.hero.pos[0] + dx + s * 0.12, VIEWS.hero.pos[1] + Math.sin(time * 0.17) * 0.04, VIEWS.hero.pos[2]); camLook.fromArray(VIEWS.hero.look); camLook.x += dx + s * 0.3; camera.fov = VIEWS.hero.fov;
+        fromCam.pos.copy(camPos); fromCam.look.copy(camLook); }
+      else { blend = Math.min(1, blend + dt * 0.55); const k = smoothstep(0, 1, blend); camPos.lerpVectors(fromCam.pos, rp, k); camLook.lerpVectors(fromCam.look, rl, k); camera.fov = lerp(VIEWS.hero.fov, 58, k); }
     }
     if (camera.aspect < 1.25) camera.fov = Math.min(88, 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * 1.25 / camera.aspect) * 180 / Math.PI);   // keep the street's width on tall screens
     camera.position.copy(camPos); camera.lookAt(camLook); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -186,7 +190,7 @@ async function boot() {
 
   // ---- frame ----
   const alwaysHidden = [...wetMeshes, rain.group, mist.group, steam.mesh, drips.mesh];
-  const solidMeshes = staticMeshes.filter(m => !m.material.userData.wet); let frame = 0; const _c = new THREE.Vector3();
+  const solidMeshes = staticMeshes.filter(m => !m.material.userData.wet).concat(floraMeshes); let frame = 0; const _c = new THREE.Vector3();
   function step(dt) {
     time += dt;
     updatePlayer(dt); cast.update(dt, time, camera); updateCamera(dt);
@@ -236,7 +240,7 @@ async function boot() {
   }
   function loop(now) { if (!running) return; const ms = now - last; const dt = Math.min(0.05, ms / 1000); last = now; step(dt); render(); if (started) adapt(ms); requestAnimationFrame(loop); }
   const run = () => { if (running) return; running = true; last = performance.now(); requestAnimationFrame(loop); };
-  if (SHOT) { window.CavisSplash && window.CavisSplash.kill(); if (q.has('play')) { mode = 'play'; blend = 1; } if (q.has('title')) { $('title').classList.remove('hidden'); $('title').classList.add('show'); } window.__ready = true; return; }
+  if (SHOT) { window.CavisSplash && window.CavisSplash.kill(); if (q.has('play')) { mode = 'play'; blend = 1; } if (q.has('title')) { mode = 'title'; step(0.001); render(); $('title').classList.remove('hidden'); $('title').classList.add('show'); } window.__ready = true; return; }
   if (TOUCH) { document.body.classList.add('touch'); $('hint-desktop').textContent = '左下搖桿　移動　・　滑動畫面　轉動視角'; }
   if (window.CavisSplash) await window.CavisSplash.play();
   run(); $('title').classList.remove('hidden'); requestAnimationFrame(() => $('title').classList.add('show'));
@@ -272,7 +276,7 @@ async function boot() {
   });
   canvas.addEventListener('pointermove', (e) => {
     if (input.stick === e.pointerId) { stickAt(e); return; }
-    if (input.drag && input.drag.id === e.pointerId) { const dx = e.clientX - input.drag.x, dy = e.clientY - input.drag.y; input.drag.x = e.clientX; input.drag.y = e.clientY; rig.yaw -= dx * 0.0045; rig.pitch = clamp(rig.pitch + dy * 0.003, -0.32, 0.6); }
+    if (input.drag && input.drag.id === e.pointerId) { const dx = e.clientX - input.drag.x, dy = e.clientY - input.drag.y; input.drag.x = e.clientX; input.drag.y = e.clientY; rig.yaw -= dx * 0.0045; rig.pitch = clamp(rig.pitch + dy * 0.003, -0.25, 0.6); }
   });
   const up = (e) => { if (input.stick === e.pointerId) { input.stick = null; input.x = input.y = 0; knob.style.transform = ''; } if (input.drag && input.drag.id === e.pointerId) input.drag = null; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);

@@ -9,12 +9,12 @@ import { N8AOPass } from 'n8ao';
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uExposure: { value: 1.0 }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
-    uShadowTint: { value: new THREE.Vector3(0.36, 0.50, 0.61) }, uHighTint: { value: new THREE.Vector3(0.56, 0.52, 0.46) },
-    uContrast: { value: 0.34 }, uVibrance: { value: 0.30 }, uVignette: { value: 0.40 }, uGloom: { value: 0.28 }, uGrain: { value: 0.016 }, uFade: { value: 1.0 },
+    uShadowTint: { value: new THREE.Vector3(0.38, 0.48, 0.6) }, uHighTint: { value: new THREE.Vector3(0.55, 0.52, 0.47) },
+    uContrast: { value: 0.2 }, uVibrance: { value: 0.4 }, uVignette: { value: 0.26 }, uGloom: { value: 0.0 }, uSat: { value: 1.0 }, uGrain: { value: 0.016 }, uFade: { value: 1.0 },
   },
   vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uExposure, uTime, uContrast, uVibrance, uVignette, uGrain, uFade, uGloom; uniform vec2 uRes; uniform vec3 uShadowTint, uHighTint;
+    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uExposure, uTime, uContrast, uVibrance, uVignette, uGrain, uFade, uGloom, uSat; uniform vec2 uRes; uniform vec3 uShadowTint, uHighTint;
     vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
     float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     void main(){
@@ -32,8 +32,9 @@ const GradeShader = {
       float lit = smoothstep(0.42, 0.85, max(c.r, max(c.g, c.b)));
       vec3 slate = vec3(l) * vec3(0.90, 0.985, 1.07);
       c = mix(mix(c, slate, uGloom), c, lit);
-      c += vec3(0.020, 0.028, 0.036) * (1.0 - l) * (1.0 - l);   // murky air: shadows never fall to clean black
+      c += vec3(0.010, 0.020, 0.036) * (1.0 - l) * (1.0 - l);   // cool rain air in the shadows
       c = mix(c, c * c * (3.0 - 2.0 * c), uContrast);
+      c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, uSat);
       float l2 = dot(c, vec3(0.299, 0.587, 0.114));
       float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
       c = mix(vec3(l2), c, 1.0 + uVibrance * (1.0 - sat));
@@ -54,7 +55,7 @@ export function createPost(renderer, scene, camera, { ao = true, smaa = true, bl
   cfg.aoRadius = 1.3; cfg.distanceFalloff = 1.0; cfg.intensity = ao ? 2.4 : 0; cfg.aoSamples = 12; cfg.denoiseSamples = 6; cfg.denoiseRadius = 10;
   cfg.halfRes = true; cfg.gammaCorrection = false; cfg.color = new THREE.Color(0.02, 0.035, 0.06); cfg.screenSpaceRadius = false;
   composer.addPass(n8);
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.4, 0.72, 1.0);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.3, 0.6, 1.05);
   bloomPass.enabled = bloom; composer.addPass(bloomPass);
   const grade = new ShaderPass(GradeShader); composer.addPass(grade);
   let smaaPass = null;

@@ -34,6 +34,7 @@ export function createWetSystem(renderer, { scale = 0.5 } = {}) {
     float wHash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     vec2 wHash2(vec2 p){ float n = wHash(p); return vec2(n, wHash(p + n * 31.7 + 17.1)); }
     // expanding rings from raindrops landing on standing water
+    float gRingAcc;
     vec2 rippleLayer(vec2 uv, float t, float seed){
       vec2 cell = floor(uv), f = fract(uv); vec2 acc = vec2(0.0);
       for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
@@ -43,6 +44,7 @@ export function createWetSystem(renderer, { scale = 0.5 } = {}) {
         float w = r - life * 0.9;
         float ring = sin(w * 30.0) * exp(-w * w * 70.0) * (1.0 - life) * (1.0 - life);
         acc += d / max(r, 1e-3) * ring;
+        gRingAcc += max(ring, 0.0);
       }
       return acc;
     }
@@ -52,7 +54,7 @@ export function createWetSystem(renderer, { scale = 0.5 } = {}) {
       float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
       return mix(1.0, e, inside);
     }
-    float gWet, gPuddle; vec3 gWaterN;
+    float gWet, gPuddle, gRing; vec3 gWaterN;
   `;
   // runs after the normal map: darken + gloss the wet surface and flatten puddles into rippling mirrors
   const SURFACE = /* glsl */`
@@ -64,12 +66,14 @@ export function createWetSystem(renderer, { scale = 0.5 } = {}) {
       gWet = clamp(expo * 1.2, 0.0, 1.0) * uWetAmt;
       // paint is slightly raised and sheds water; dark asphalt sags into puddles
       float lum = dot(diffuseColor.rgb, vec3(0.333));
-      gPuddle = smoothstep(0.49, 0.585, pn - lum * 0.10 + 0.03) * smoothstep(0.5, 0.95, expo) * uPuddleAmt;
+      gPuddle = smoothstep(0.40, 0.50, pn - lum * 0.10 + 0.03) * smoothstep(0.5, 0.95, expo) * uPuddleAmt;
       diffuseColor.rgb *= mix(1.0, 0.60, gWet);
-      diffuseColor.rgb *= mix(1.0, 0.50, gPuddle);
+      diffuseColor.rgb *= mix(1.0, 0.42, gPuddle);
       roughnessFactor = mix(roughnessFactor, 0.30 + 0.30 * nz2.b, gWet * 0.9);
       roughnessFactor = mix(roughnessFactor, 0.03, gPuddle);
-      vec2 rip = (rippleLayer(wp * 2.6, uWetTime, 0.0) + rippleLayer(wp * 4.7 + 3.7, uWetTime * 1.17, 5.0) * 0.7) * uRain * smoothstep(0.3, 0.9, expo);
+      gRingAcc = 0.0;
+      vec2 rip = (rippleLayer(wp * 1.7, uWetTime, 0.0) + rippleLayer(wp * 3.1 + 3.7, uWetTime * 1.17, 5.0) * 0.45) * uRain * smoothstep(0.3, 0.9, expo);
+      gRing = gRingAcc * uRain * smoothstep(0.3, 0.9, expo);
       // a breath of wind shivering across the larger puddles
       vec2 wv = (texture2D(uWetNoise, wp * 0.9 + uWetTime * vec2(0.05, 0.03)).rg - 0.5) * 0.10;
       gWaterN = normalize(vec3(rip.x * 0.42 + wv.x, 1.0, rip.y * 0.42 + wv.y));
@@ -82,14 +86,14 @@ export function createWetSystem(renderer, { scale = 0.5 } = {}) {
       vec3 V = normalize(cameraPosition - vWPos);
       vec3 nW = normalize(mix(normalize((vec4(normal, 0.0) * viewMatrix).xyz), gWaterN, gPuddle));
       float ndv = clamp(dot(nW, V), 0.0, 1.0);
-      float fres = 0.03 + 0.97 * pow(1.0 - ndv, 4.2);
+      float fres = 0.05 + 0.95 * pow(1.0 - ndv, 3.6);
       vec4 rc = uReflMatrix * vec4(vWPos.x, uPlaneY, vWPos.z, 1.0);
       vec2 ruv = rc.xy / rc.w;
       float dist = length(cameraPosition - vWPos);
       float persp = 1.0 / (1.0 + dist * 0.12);
       ruv += nW.xz * vec2(0.10, 0.20) * persp * mix(0.45, 1.0, gPuddle);
       float rough = mix(1.0, 0.0, gPuddle);
-      float lod = rough * 3.6;
+      float lod = rough * 2.4;
       // wet, rough asphalt smears lights into long vertical streaks
       float streak = (0.012 + 0.05 * persp) * rough;
       vec3 refl = textureLod(uReflTex, ruv, lod).rgb * 0.34;
@@ -97,8 +101,10 @@ export function createWetSystem(renderer, { scale = 0.5 } = {}) {
       refl += textureLod(uReflTex, ruv - vec2(0.0, streak), lod).rgb * 0.22;
       refl += textureLod(uReflTex, ruv + vec2(0.0, streak * 2.3), lod + 0.6).rgb * 0.11;
       refl += textureLod(uReflTex, ruv - vec2(0.0, streak * 2.3), lod + 0.6).rgb * 0.11;
-      float k = fres * mix(0.62 * gWet, 1.0, gPuddle) + 0.035 * gWet;
+      float k = fres * mix(0.72 * gWet, 1.0, gPuddle) + 0.06 * gWet;
       outgoingLight = outgoingLight * (1.0 - k * 0.55) + refl * k * uReflOn;
+      // the bright crests of the raindrop rings catch the sky
+      outgoingLight += vec3(0.30, 0.35, 0.42) * clamp(gRing * 0.32, 0.0, 1.0) * (0.12 + 0.88 * gPuddle) * gWet;
     }
   `;
 

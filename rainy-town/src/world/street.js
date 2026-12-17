@@ -137,7 +137,7 @@ export function buildTown(env) {
   for (const k of ['asphalt', 'gutter', 'paver', 'paint']) gm[k].userData.noCast = true;
   const Z0 = 46, Z1 = -150;
   for (let z = Z0; z > Z1; z -= 24) {
-    put(gm.asphalt, floorQuad(ROAD * 2 - 0.8, 24, 1), 0, 0, z - 12, 0xffffff);
+    put(gm.asphalt, floorQuad(ROAD * 2 - 0.8, 24, 1), 0, 0, z - 12, 0xc6ccd6);
     for (const sx of [-1, 1]) put(gm.gutter, floorQuad(0.4, 24, 1), sx * (ROAD - 0.2), 0.002, z - 12, 0xdadcd6);
   }
   // cross street behind the start, the alley, and a dark base so nothing floats over the void
@@ -145,9 +145,19 @@ export function buildTown(env) {
   put(mat.matte, floorQuad(220, 260, 1), 0, -0.05, -50, 0x3a3f3c);
   const ALLEY = { z0: -48.2, z1: -52.4 };
   put(gm.asphalt, floorQuad(30, ALLEY.z0 - ALLEY.z1, 1), -ROAD - 15, 0.001, (ALLEY.z0 + ALLEY.z1) / 2, 0xe8e8e8);
+  // fallen blossom and leaves, washed into drifts along the kerbs
+  { const petalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide }); petalMat.name = 'petals'; petalMat.userData.noCast = true;
+    const prng = new RNG(808); const PC = [0x9a1c2a, 0xa82a3a, 0xb84a5a, 0xa86a2a, 0xa08a2a, 0x4a7a3a, 0x6a8a4a, 0x8a2a20];
+    for (let i = 0; i < 900; i++) {
+      const edge = prng.chance(0.8); const sx = prng.sign(); const x = edge ? sx * (ROAD - 0.15 - Math.pow(prng.next(), 2.2) * 1.6) : prng.range(-ROAD + 0.6, ROAD - 0.6); const z = prng.range(-62, 24);
+      const w = prng.range(0.025, 0.05); const g = new THREE.CircleGeometry(w, 5).scale(1, prng.range(0.45, 0.8), 1).rotateX(-Math.PI / 2).rotateY(prng.range(0, TAU));
+      put(petalMat, g, x, 0.008, z, prng.pick(PC));
+    } }
   // road paint
   const pq = (key, w, d, x, z, ry = 0, c = 0xffffff) => put(gm.paint, paintQuad(key, w, d), x, 0.004, z, c, ry);
-  for (let z = 40; z > -146; z -= 10) pq('yellow', 4, 0.13, 0, z, Math.PI / 2);
+  // double solid yellow centre line, broken only at the zebra crossings
+  { const gaps = [[-9.0, -13.4], [-53.3, -57.7]]; let z = 40; const segs = []; for (const [a, b] of gaps) { segs.push([z, a]); z = b; } segs.push([z, -146]);
+    for (const [a, b] of segs) for (let z0 = a; z0 > b; z0 -= 12) { const len = Math.min(12, z0 - b); for (const sx of [-1, 1]) pq('yellow', len, 0.11, sx * 0.1, z0 - len / 2, Math.PI / 2); } }
   for (let z = 40; z > -146; z -= 12) for (const sx of [-1, 1]) pq('white', 11.4, 0.12, sx * (ROAD - 0.72), z - 6, Math.PI / 2, 0xe6e6e0);
   for (let i = 0; i < 9; i++) pq('white', 3.2, 0.42, -3.2 + i * 0.8, -11.2, Math.PI / 2);     // zebra crossing before the temple square
   for (let i = 0; i < 9; i++) pq('white', 3.2, 0.42, -3.2 + i * 0.8, -55.5, Math.PI / 2);
@@ -262,7 +272,7 @@ export function buildTown(env) {
     let a = [-ROAD + 0.02, (yl || 6.6), z], b = [ROAD - 0.02, (yr || 6.6), z + (si % 2 ? 0.8 : -0.8)];
     if (!yl) { if (F.addStreetLamp === undefined) { } a = [-ROAD + 0.2, 6.4, z]; put(mat.metal, cylB(0.05, 0.07, 6.5, 8), a[0], 0, z, 0x4a5054); }
     if (!yr) { b = [ROAD - 0.2, 6.4, b[2]]; put(mat.metal, cylB(0.05, 0.07, 6.5, 8), b[0], 0, b[2], 0x4a5054); out.colliders.push({ x: b[0], z: b[2], r: 0.25 }); }
-    const ls = L.addString(a, b, { n: 7, sag: 1.35, size: 1.22, seed: si, kinds: si % 3 === 0 ? ['bird', '雨', 'bird', '福'] : ['雨', 'bird', '雨', '福'] });
+    const ls = L.addString(a, b, { n: 7, sag: 1.35, size: 1.22, seed: si, kinds: si % 2 ? ['red', '雨', 'red', 'bird', 'red', '福'] : ['雨', 'red', 'bird', 'red', '福', 'red'] });
     out.lanterns.push(...ls);
     if (si % 2 === 0) out.lights.push({ pos: new THREE.Vector3(0, 4.3, z), color: [1.0, 0.56, 0.26], intensity: 0.85, distance: 10, kind: 'lantern' });
   }
@@ -303,11 +313,11 @@ export function buildTown(env) {
   flora.addBanyan(B, BAN.x, BAN.z, { h: 11.5, spread: 7.2, seed: 9 });
   { const ring = new THREE.TorusGeometry(1.9, 0.26, 6, 22).rotateX(Math.PI / 2); put(mat.concrete, ring, BAN.x, 0.3, BAN.z, 0xa9a79e); put(mat.matte, cylB(1.9, 1.9, 0.42, 20), BAN.x, 0, BAN.z, 0x4a4034); out.colliders.push({ x: BAN.x, z: BAN.z, r: 2.3 });
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; const g = quad(0.07, 0.6); g.rotateY(a); put(mat.cloth, g, BAN.x + Math.cos(a) * 0.95, 1.5 + (i % 3) * 0.2, BAN.z + Math.sin(a) * 0.95, 0xc3281c); } }
-  flora.addTree(B, ROAD + 24, PLAZA.z0 - 3, { h: 9, spread: 4, seed: 21, tone: 0x86ac7a }); flora.addTree(B, ROAD + 25, PLAZA.z1 + 4, { h: 10, spread: 4.4, seed: 22, tone: 0x7ea374 });
-  flora.addTree(B, ROAD + 9, PLAZA.z1 + 3.4, { h: 7.5, spread: 3.2, seed: 23 });
+  flora.addTree(B, ROAD + 24, PLAZA.z0 - 3, { h: 9, spread: 4, seed: 21, tone: 0x4a8642, blossom: 0xc8283c }); flora.addTree(B, ROAD + 25, PLAZA.z1 + 4, { h: 10, spread: 4.4, seed: 22, tone: 0x447e3e });
+  flora.addTree(B, ROAD + 9, PLAZA.z1 + 3.4, { h: 7.5, spread: 3.2, seed: 23, tone: 0x55904a });
   // street trees in kerbside pits (the right foreground one frames the opening shot)
-  for (const [x, z, h, sd, sp] of [[ROAD - 0.35, 6.3, 7.8, 31, 3.6], [-ROAD + 0.35, -31, 7, 32, 3], [ROAD - 0.35, -47.5, 7.4, 33, 3.2], [-ROAD + 0.35, -63, 7.6, 34, 3.2], [ROAD - 0.35, -72, 7, 35, 3], [-ROAD + 0.3, -88, 8, 36, 3.4], [ROAD - 0.3, -96, 7.5, 37, 3.2], [-ROAD - 9, -50.3, 8, 38, 3.4], [-ROAD - 20, -50.5, 9, 39, 4]]) {
-    flora.addTree(B, x, z, { h, spread: sp, seed: sd, tone: sd % 2 ? 0xa6c98e : 0x9ac488 }); put(mat.concrete, boxB(1.0, 0.12, 1.0, 1), x, 0, z, 0x8f918c); out.colliders.push({ x, z, r: 0.42 });
+  for (const [x, z, h, sd, sp] of [[ROAD - 0.35, 7.6, 7.8, 31, 3.6], [-ROAD + 0.35, -2.6, 6.8, 41, 3.2], [ROAD - 0.35, -5.4, 6.6, 43, 3.0], [-ROAD + 0.35, -31, 7, 32, 3], [ROAD - 0.35, -47.5, 7.4, 33, 3.2], [-ROAD + 0.35, -63, 7.6, 34, 3.2], [ROAD - 0.35, -72, 7, 35, 3], [-ROAD + 0.3, -88, 8, 36, 3.4], [ROAD - 0.3, -96, 7.5, 37, 3.2], [-ROAD - 9, -50.3, 8, 38, 3.4], [-ROAD - 20, -50.5, 9, 39, 4]]) {
+    flora.addTree(B, x, z, { h, spread: sp, seed: sd, tone: sd % 2 ? 0x3d7a3c : 0x467f3e, blossom: sd % 2 ? 0xc8283c : 0 }); put(mat.concrete, boxB(1.0, 0.12, 1.0, 1), x, 0, z, 0x8f918c); out.colliders.push({ x, z, r: 0.42 });
     flora.addDrift([x - 0.3, 0.16, z - 0.3], [x + 0.3, 0.16, z + 0.3], { r: 0.25, kind: 'fern', n: 3, per: 4, size: 0.4, tone: 0xa5c88a, seed: sd });
   }
 
@@ -341,7 +351,7 @@ export function buildTown(env) {
   fm('addGashaponRack', -ROAD - ARC + 0.45, -36.5, Math.PI / 2, {});
   for (let i = 0; i < 3; i++) fm('addClawMachine', -ROAD - ARC - 1.2, -44.0 - i * 1.25, Math.PI / 2, { seed: i });
   for (const z of [PLAZA.z0 - 0.4, PLAZA.z0 - 2.4, PLAZA.z1 + 2.4, PLAZA.z1 + 0.4]) fm('addBollard', ROAD + 0.25, z, 0, {});
-  fm('addTrafficCone', -1.9, 1.2, 0.3, {}); fm('addTrafficCone', -2.4, -1.6, 1.3, {});
+  fm('addTrafficCone', -ROAD + 0.55, -8.6, 0.3, {});
 
   // ================= exposed side walls: faded painted adverts, back windows, pipes, air-cons =================
   const sideWall = (xc, z, yaw, lotInfo, text, sub, colors, seed) => {
@@ -361,7 +371,7 @@ export function buildTown(env) {
   sideWall(-ROAD - 5.5, ALLEY.z1 + 0.02, 0, lotAt(-1, ALLEY.z1 - 1), '順發五金', '水電・油漆・鎖匙', ['#9fb0c4', '#17325e'], 14);
   // the far side of the square and the end of the alley: more town, and trees to close the view
   for (let i = 0; i < 6; i++) { const sp = [rightRow[0], leftRow[4], rightRow[2], leftRow[7], rightRow[11], leftRow[10]][i]; kit.addShophouse(M(ROAD + 34.5, 0, PLAZA.z0 + 4.6 - i * 5.4, -Math.PI / 2), { ...sp, w: 5.4, seed: 1200 + i, far: true, awning: undefined, tenant: undefined }); }
-  for (const [x, z, h, sd] of [[ROAD + 29, PLAZA.z0 + 1, 10, 51], [ROAD + 30.5, TZ - 7, 11, 52], [ROAD + 30, TZ + 6.5, 12, 53], [ROAD + 29.5, PLAZA.z1 - 1.5, 10.5, 54], [ROAD + 27.5, TZ, 13, 55]]) flora.addTree(B, x, z, { h, spread: 4.6, seed: sd, tone: sd % 2 ? 0x7ea374 : 0x86ac7a, trunk: 0.24, dense: 1.2 });
+  for (const [x, z, h, sd] of [[ROAD + 29, PLAZA.z0 + 1, 10, 51], [ROAD + 30.5, TZ - 7, 11, 52], [ROAD + 30, TZ + 6.5, 12, 53], [ROAD + 29.5, PLAZA.z1 - 1.5, 10.5, 54], [ROAD + 27.5, TZ, 13, 55]]) flora.addTree(B, x, z, { h, spread: 4.6, seed: sd, tone: sd % 2 ? 0x447e3e : 0x4a8642, trunk: 0.24, dense: 1.2 });
   // rows closing the two long sides of the square
   for (let i = 0; i < 4; i++) { const sa = [leftRow[2], rightRow[4], leftRow[11], rightRow[9]][i], sb = [rightRow[5], leftRow[8], rightRow[12], leftRow[1]][i];
     kit.addShophouse(M(ROAD + 14.2 + i * 5.4, 0, PLAZA.z1 - 0.2, 0), { ...sa, w: 5.4, seed: 1400 + i, far: true, awning: undefined, tenant: undefined });
