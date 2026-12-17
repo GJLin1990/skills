@@ -1,0 +1,137 @@
+// Visible rain: streaks that respect roofs (via the rain map), ground splashes, and drifting mist.
+import * as THREE from 'three';
+import { makeCanvas } from '../lib/tex.js';
+import { fbm } from '../lib/util.js';
+import { FOG_COLOR } from './atmosphere.js';
+
+export function createRain(wetU, { count = 9000, splashes = 700 } = {}) {
+  const group = new THREE.Group(); group.name = 'rain';
+  // ---- streaks ----
+  const base = new THREE.PlaneGeometry(1, 1); base.translate(0, 0.5, 0);
+  const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
+  const seeds = new Float32Array(count * 4); for (let i = 0; i < count * 4; i++) seeds[i] = Math.random();
+  g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4)); g.instanceCount = count;
+  const U = {
+    uTime: { value: 0 }, uBox: { value: new THREE.Vector3(46, 26, 46) }, uWind: { value: new THREE.Vector3(-1.6, 0, 0.9) }, uFall: { value: 11.5 },
+    uLen: { value: 0.75 }, uWidth: { value: 0.012 }, uOpacity: { value: 0.62 }, uColor: { value: new THREE.Color(0.78, 0.84, 0.90) },
+    uRainMap: wetU.uRainMap, uRainRect: wetU.uRainRect,
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      attribute vec4 aSeed; uniform float uTime, uFall, uLen, uWidth; uniform vec3 uBox, uWind; uniform sampler2D uRainMap; uniform vec4 uRainRect;
+      varying float vA; varying vec2 vUv;
+      void main(){
+        float sp = uFall * (0.8 + 0.4 * aSeed.w);
+        vec3 vel = vec3(uWind.x, -sp, uWind.z);
+        vec3 p = aSeed.xyz * uBox + vel * uTime;
+        vec3 rel = mod(p - cameraPosition + uBox * 0.5, uBox) - uBox * 0.5;
+        vec3 wpos = cameraPosition + rel;
+        vec3 dir = normalize(vel);
+        vec3 side = normalize(cross(dir, normalize(cameraPosition - wpos)));
+        float dist = length(rel);
+        float len = uLen * (0.7 + 0.7 * aSeed.w);
+        float wid = uWidth * (1.0 + dist * 0.045);          // keep far streaks from vanishing below a pixel
+        vec3 pos = wpos - dir * position.y * len + side * position.x * wid;
+        vec2 ruv = (wpos.xz - uRainRect.xy) * uRainRect.zw;
+        float inside = step(0.0, ruv.x) * step(ruv.x, 1.0) * step(0.0, ruv.y) * step(ruv.y, 1.0);
+        float cover = texture2D(uRainMap, ruv).g * 32.0 * inside;
+        float vis = step(cover + 0.05, wpos.y);
+        vA = vis * smoothstep(uBox.x * 0.5, uBox.x * 0.32, dist) * smoothstep(1.8, 6.0, dist) * (0.5 + 0.5 * aSeed.x);
+        vUv = uv;
+        gl_Position = projectionMatrix * viewMatrix * vec4(pos, 1.0);
+        if (vis < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying float vA; varying vec2 vUv; uniform float uOpacity; uniform vec3 uColor;
+      void main(){
+        float x = 1.0 - abs(vUv.x * 2.0 - 1.0);
+        float y = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+        float a = x * y * vA * uOpacity;
+        if (a < 0.003) discard;
+        gl_FragColor = vec4(uColor, a);
+      }`,
+  });
+  const streaks = new THREE.Mesh(g, mat); streaks.frustumCulled = false; streaks.renderOrder = 20; group.add(streaks);
+
+  // ---- splashes: tiny crowns where drops hit open ground ----
+  const sg = new THREE.InstancedBufferGeometry(); const sb = new THREE.PlaneGeometry(1, 1); sb.translate(0, 0.5, 0);
+  sg.index = sb.index; sg.setAttribute('position', sb.attributes.position); sg.setAttribute('uv', sb.attributes.uv);
+  const ss = new Float32Array(splashes * 4); for (let i = 0; i < splashes * 4; i++) ss[i] = Math.random();
+  sg.setAttribute('aSeed', new THREE.InstancedBufferAttribute(ss, 4)); sg.instanceCount = splashes;
+  const smat = new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uRainMap: wetU.uRainMap, uRainRect: wetU.uRainRect, uColor: { value: new THREE.Color(0.86, 0.9, 0.94) } },
+    transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      attribute vec4 aSeed; uniform float uTime; uniform sampler2D uRainMap; uniform vec4 uRainRect; varying vec2 vUv; varying float vLife; varying float vA;
+      float h1(float n){ return fract(sin(n) * 43758.5453); }
+      void main(){
+        float rate = 2.6 + aSeed.w * 1.6; float tt = uTime * rate + aSeed.z * 10.0; float cyc = floor(tt); vLife = fract(tt);
+        vec2 r = vec2(h1(cyc * 12.9898 + aSeed.x * 78.233), h1(cyc * 39.346 + aSeed.y * 11.135));
+        vec2 box = vec2(34.0, 34.0);
+        vec2 xz = mod(r * box - cameraPosition.xz + box * 0.5, box) - box * 0.5 + cameraPosition.xz;
+        vec2 ruv = (xz - uRainRect.xy) * uRainRect.zw;
+        float inside = step(0.0, ruv.x) * step(ruv.x, 1.0) * step(0.0, ruv.y) * step(ruv.y, 1.0);
+        vec4 rm = texture2D(uRainMap, ruv);
+        float cover = rm.g * 32.0 * inside;
+        float ok = step(cover, 0.45);
+        vec3 wpos = vec3(xz.x, cover + 0.012, xz.y);
+        vec3 toCam = cameraPosition - wpos; float dist = length(toCam);
+        vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), toCam));
+        float s = 0.10 + 0.07 * aSeed.w;
+        vec3 pos = wpos + side * position.x * s * 1.6 + vec3(0.0, 1.0, 0.0) * position.y * s;
+        vA = ok * smoothstep(17.0, 10.0, dist);
+        vUv = uv;
+        gl_Position = projectionMatrix * viewMatrix * vec4(pos, 1.0);
+        if (ok < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv; varying float vLife; varying float vA; uniform vec3 uColor;
+      void main(){
+        float t = vLife; vec2 q = vec2(abs(vUv.x * 2.0 - 1.0), vUv.y);
+        float arc = 4.0 * t * (1.0 - t) * 0.75;
+        float drop = smoothstep(0.13, 0.0, length(q - vec2(t * 0.85, arc + 0.05)));
+        float drop2 = smoothstep(0.10, 0.0, length(q - vec2(t * 0.4, arc * 1.25 + 0.05)));
+        float base = smoothstep(0.5, 0.0, length(vec2(q.x * 0.9, q.y * 5.0))) * (1.0 - t);
+        float a = (drop + drop2 + base * 0.8) * (1.0 - t * t) * vA * 0.75;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(uColor, a);
+      }`,
+  });
+  const splash = new THREE.Mesh(sg, smat); splash.frustumCulled = false; splash.renderOrder = 19; group.add(splash);
+
+  return { group, uniforms: U, update(t) { U.uTime.value = t; } };
+}
+
+// Soft drifting mist cards: the thin veil that hangs between the buildings when it rains.
+export function createMist({ count = 26, area = { x: [-16, 16], z: [-120, 14] } } = {}) {
+  const S = 256; const c = makeCanvas(S); const ctx = c.getContext('2d'); const img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = (x / S - 0.5) * 2, dy = (y / S - 0.5) * 2; const r = Math.hypot(dx, dy);
+    const n = fbm(x / S * 5, y / S * 5, 4, 3); const a = Math.max(0, 1 - r) ** 1.6 * (0.35 + n * 0.9);
+    const o = (y * S + x) * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = 255; img.data[o + 3] = Math.min(255, a * 255);
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  const group = new THREE.Group(); group.name = 'mist';
+  const sprites = [];
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.SpriteMaterial({ map: tex, color: FOG_COLOR.clone().multiplyScalar(1.22), transparent: true, opacity: 0.0, depthWrite: false, fog: false });
+    const s = new THREE.Sprite(m);
+    const far = i / count;
+    s.userData = { x: area.x[0] + Math.random() * (area.x[1] - area.x[0]), z: area.z[0] + (area.z[1] - area.z[0]) * Math.random(), y: 1.5 + Math.random() * 7 + far * 4, sp: 0.25 + Math.random() * 0.45, ph: Math.random() * 100, a: 0.05 + Math.random() * 0.07, sc: 12 + Math.random() * 16 };
+    s.scale.set(s.userData.sc * 1.7, s.userData.sc, 1); s.renderOrder = 15; group.add(s); sprites.push(s);
+  }
+  return {
+    group,
+    update(t, cam) {
+      for (const s of sprites) {
+        const u = s.userData; const span = area.x[1] - area.x[0] + 30;
+        const x = ((u.x + t * u.sp * -1.0 - area.x[0] + 15) % span + span) % span + area.x[0] - 15;
+        s.position.set(x, u.y + Math.sin(t * 0.13 + u.ph) * 0.6, u.z + Math.sin(t * 0.05 + u.ph) * 3);
+        const d = s.position.distanceTo(cam.position);
+        s.material.opacity = u.a * Math.min(1, Math.max(0, (d - 7) / 12)) * (0.75 + 0.25 * Math.sin(t * 0.2 + u.ph));
+      }
+    },
+  };
+}
