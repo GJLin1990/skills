@@ -4,7 +4,7 @@ import { fbm } from '../lib/util.js';
 
 // Direction (world) of the pale break in the clouds: the street points at it, like the sun in a one-point composition.
 export const GLOW_DIR = new THREE.Vector3(0.10, 0.17, -1).normalize();
-export const FOG_COLOR = new THREE.Color(0.285, 0.335, 0.365);
+export const FOG_COLOR = new THREE.Color(0.20, 0.238, 0.268);
 
 const glsl = v => `vec3(${v.x.toFixed(4)}, ${v.y.toFixed(4)}, ${v.z.toFixed(4)})`;
 
@@ -37,7 +37,7 @@ export function installFog() {
     float f = 1.0 - exp( - pow( fogDensity * eff, 1.35 ) );
     float glow = pow( max( dot( dir, ${glsl(GLOW_DIR)} ), 0.0 ), 5.0 );
     float up = smoothstep( -0.05, 0.6, dir.y );
-    vec3 fc = fogColor * ( 1.0 + 0.12 * up ) + vec3( 0.10, 0.09, 0.065 ) * glow;
+    vec3 fc = fogColor * ( 1.0 + 0.10 * up ) + vec3( 0.04, 0.04, 0.036 ) * glow;
     return mix( col, fc, f );
   }
 #endif`;
@@ -65,8 +65,8 @@ export function createSky() {
       void main(){
         vec3 d = normalize(vDir);
         float h = clamp(d.y, 0.0, 1.0);
-        vec3 zen = vec3(0.135, 0.165, 0.205);
-        vec3 hor = uFog * 1.18;
+        vec3 zen = vec3(0.07, 0.088, 0.115);
+        vec3 hor = uFog * 1.10;
         vec3 col = mix(hor, zen, pow(smoothstep(0.0, 0.85, h), 0.5));
         vec2 p = d.xz / (h + 0.20);
         float t = uTime;
@@ -74,12 +74,12 @@ export function createSky() {
         float c2 = fbm(p * 2.6 + vec2(-t * 0.018, t * 0.006) + 7.3);
         float body = smoothstep(0.34, 0.74, c1 * 0.68 + c2 * 0.32);
         // heavy, hand-painted rain clouds: darker bellies, pale torn edges
-        col = mix(col, col * 0.58 + vec3(0.01, 0.018, 0.032), body * 0.85 * smoothstep(0.0, 0.3, h));
+        col = mix(col, col * 0.50 + vec3(0.006, 0.012, 0.022), body * 0.9 * smoothstep(0.0, 0.25, h));
         float edge = smoothstep(0.20, 0.0, abs(c1 * 0.68 + c2 * 0.32 - 0.40));
-        col += vec3(0.085, 0.09, 0.085) * edge * smoothstep(0.04, 0.4, h);
+        col += vec3(0.05, 0.055, 0.055) * edge * smoothstep(0.04, 0.4, h);
         // the break in the clouds down the street
         float g = max(dot(d, uGlow), 0.0);
-        col += vec3(0.25, 0.235, 0.18) * pow(g, 12.0) * (0.45 + 0.55 * c2) + vec3(0.07, 0.07, 0.065) * pow(g, 2.5);
+        col += vec3(0.10, 0.10, 0.092) * pow(g, 10.0) * (0.4 + 0.6 * c2) + vec3(0.035, 0.037, 0.038) * pow(g, 2.5);
         col = mix(col, uFog, smoothstep(0.05, -0.03, d.y));
         gl_FragColor = vec4(col, 1.0);
       }`,
@@ -93,10 +93,10 @@ export function createSky() {
 export function createMountains() {
   const group = new THREE.Group(); group.name = 'mountains';
   const layers = [
-    { r: 210, h: 40, base: -6, seed: 3, col: [0.135, 0.215, 0.185], haze: 0.34, rough: 1.0, arc: [-2.7, -0.44], gap: 0.45 },
-    { r: 370, h: 120, base: -10, seed: 11, col: [0.15, 0.235, 0.235], haze: 0.52, rough: 0.6, arc: [-3.6, 0.5], peak: [-1.69, 0.62, 0.30] },
-    { r: 560, h: 200, base: -10, seed: 23, col: [0.20, 0.28, 0.30], haze: 0.70, rough: 0.35, arc: [0, 6.2832], peak: [-1.36, 0.5, 0.42] },
-    { r: 800, h: 300, base: -10, seed: 37, col: [0.25, 0.33, 0.37], haze: 0.84, rough: 0.2, arc: [0, 6.2832] },
+    { r: 210, h: 40, base: -6, seed: 3, col: [0.085, 0.14, 0.125], haze: 0.40, rough: 1.0, arc: [-2.7, -0.44], gap: 0.45 },
+    { r: 370, h: 120, base: -10, seed: 11, col: [0.095, 0.15, 0.155], haze: 0.58, rough: 0.6, arc: [-3.6, 0.5], peak: [-1.69, 0.62, 0.30] },
+    { r: 560, h: 200, base: -10, seed: 23, col: [0.12, 0.17, 0.19], haze: 0.74, rough: 0.35, arc: [0, 6.2832], peak: [-1.36, 0.5, 0.42] },
+    { r: 800, h: 300, base: -10, seed: 37, col: [0.15, 0.20, 0.23], haze: 0.87, rough: 0.2, arc: [0, 6.2832] },
   ];
   layers.forEach((L, li) => {
     const n = 220; const pos = [], uv = [], idx = [];

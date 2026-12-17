@@ -75,7 +75,7 @@ function makeLanternKit(env) {
   const skins = { 雨: skin('雨'), bird: skin('bird'), 福: skin('福'), red: skin('red') };
   const profile = (R, H) => { const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new THREE.Vector2(0.07 * R / 0.19 + (R - 0.07 * R / 0.19) * Math.pow(Math.sin(t * Math.PI), 0.72), (t - 0.5) * H)); } return pts; };
   // one lantern hanging below (x,y,z); size scales the standard 38 cm paper lantern
-  function addLantern(x, y, z, { kind = '雨', size = 1, boost = 1.55, drop = 0.16 } = {}) {
+  function addLantern(x, y, z, { kind = '雨', size = 1, boost = 1.38, drop = 0.16 } = {}) {
     const R = 0.19 * size, H = 0.38 * size, cy = y - drop - H / 2; const r = skins[kind] || skins['雨']; const lit = atlas.lit(r);
     for (let hlf = 0; hlf < 2; hlf++) {
       const g = new THREE.LatheGeometry(profile(R, H), 7, hlf * Math.PI, Math.PI); setQuadUV(g, r); g.translate(x, cy, z); tint(g, [boost, boost, boost]); B.add(lit, g);
@@ -264,7 +264,7 @@ export function buildTown(env) {
     if (!yr) { b = [ROAD - 0.2, 6.4, b[2]]; put(mat.metal, cylB(0.05, 0.07, 6.5, 8), b[0], 0, b[2], 0x4a5054); out.colliders.push({ x: b[0], z: b[2], r: 0.25 }); }
     const ls = L.addString(a, b, { n: 7, sag: 1.35, size: 1.22, seed: si, kinds: si % 3 === 0 ? ['bird', '雨', 'bird', '福'] : ['雨', 'bird', '雨', '福'] });
     out.lanterns.push(...ls);
-    if (si % 2 === 0) out.lights.push({ pos: new THREE.Vector3(0, 4.3, z), color: [1.0, 0.56, 0.26], intensity: 1.15, distance: 13, kind: 'lantern' });
+    if (si % 2 === 0) out.lights.push({ pos: new THREE.Vector3(0, 4.3, z), color: [1.0, 0.56, 0.26], intensity: 0.85, distance: 10, kind: 'lantern' });
   }
   // a second, lower row of lanterns under the arcade edge of the busiest shops
   for (const info of out.shops) { if (info.spec.far) continue; const sx = info.side; const n = 3; for (let i = 0; i < n; i++) { const z = info.z1 + (info.z0 - info.z1) * (i + 0.5) / n; out.lanterns.push(L.addLantern(sx * (ROAD + 0.28), H0 - 0.64, z, { kind: i % 2 ? 'bird' : '雨', size: 0.86 })); } }

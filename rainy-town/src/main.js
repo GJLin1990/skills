@@ -49,25 +49,25 @@ async function boot() {
   renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(FOG_COLOR, 1);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(FOG_COLOR, Number(q.get('fog') ?? 0.0095));
+  scene.fog = new THREE.FogExp2(FOG_COLOR, Number(q.get('fog') ?? 0.012));
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 1500);
 
   // ---- sky, far mountains, image-based ambient from the same sky ----
   const sky = createSky(); sky.mesh.scale.setScalar(1); scene.add(sky.mesh);
   const mountains = createMountains(); scene.add(mountains.group);
-  { const pm = new THREE.PMREMGenerator(renderer); const es = new THREE.Scene(); const s2 = createSky(); es.add(s2.mesh); scene.environment = pm.fromScene(es, 0.03, 0.1, 100).texture; scene.environmentIntensity = Number(q.get('env') ?? 0.5); pm.dispose(); }
+  { const pm = new THREE.PMREMGenerator(renderer); const es = new THREE.Scene(); const s2 = createSky(); es.add(s2.mesh); scene.environment = pm.fromScene(es, 0.03, 0.1, 100).texture; scene.environmentIntensity = Number(q.get('env') ?? 0.40); pm.dispose(); }
 
   // ---- lights: soft overcast key from ahead-right, cool sky fill ----
   const num = (k, d) => (q.get(k) !== null ? Number(q.get(k)) : d);
-  const hemi = new THREE.HemisphereLight(0xb9c9d6, 0x565c52, num('hemi', 0.36)); scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xdfe8ee, num('key', 0.9)); const KEY_DIR = new THREE.Vector3(0.34, 1.0, -0.5).normalize();
+  const hemi = new THREE.HemisphereLight(0xa6b9c9, 0x454a45, num('hemi', 0.33)); scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xc6d4de, num('key', 0.52)); const KEY_DIR = new THREE.Vector3(0.34, 1.0, -0.5).normalize();
   key.castShadow = true; key.shadow.mapSize.set(Q.shadow, Q.shadow); key.shadow.radius = 5.5; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.07;
   { const c = key.shadow.camera; c.left = -44; c.right = 44; c.top = 44; c.bottom = -44; c.near = 1; c.far = 170; }
   scene.add(key); scene.add(key.target);
 
   // ---- world ----
   const mat = createMaterials({ quality: QUALITY === 'low' ? 0 : 1 });
-  const atlas = new SignAtlas({ size: 2048, intensity: num('sign', 1.0) });
+  const atlas = new SignAtlas({ size: 2048, intensity: num('sign', 1.1) });
   const wet = createWetSystem(renderer, { scale: Q.refl }); wet.uniforms.uReflOn.value = flags.refl ? 1 : 0;
   const flora = createFlora(mat);
   const B = new Batcher({ chunk: 24 });
@@ -91,10 +91,10 @@ async function boot() {
   const halos = createHalos(town.lanterns.map(p => ({ pos: p, color: [1.0, 0.56, 0.22], size: 1.5 }))); scene.add(halos.points);
 
   // ---- warm local lights: a small pool of point lights that follows the nearest lanterns / shops ----
-  const PL = Number(q.get('pl') ?? 7);
+  const PL = Number(q.get('pl') ?? 6.0);
   const pool = []; for (let i = 0; i < Q.lights; i++) { const l = new THREE.PointLight(0xffaa66, 0, 14, 1.7); scene.add(l); pool.push({ light: l, anchor: null, k: 0 }); }
   const anchors = town.lights.filter(a => a && a.pos);
-  for (const a of anchors) { if (!['shop', 'lantern', 'temple'].includes(a.kind)) { a.intensity = Math.min(1.25, (a.intensity || 1) * 0.14); a.distance = Math.min(a.distance || 9, 9); } }
+  for (const a of anchors) { if (!['shop', 'lantern', 'temple'].includes(a.kind)) { a.intensity = Math.min(0.85, (a.intensity || 1) * 0.1); a.distance = Math.min(a.distance || 9, 8); } }
   const focus = new THREE.Vector3();
   function updateLights(dt) {
     const scored = anchors.map(a => ({ a, d: a.pos.distanceTo(focus) - (a.kind === 'shop' ? 0 : 3) })).sort((x, y) => x.d - y.d).slice(0, pool.length);
@@ -112,7 +112,7 @@ async function boot() {
 
   // ---- post ----
   const post = createPost(renderer, scene, camera, { ao: flags.ao, smaa: flags.smaa, bloom: flags.bloom });
-  post.grade.uniforms.uExposure.value = Number(q.get('exp') || 1.2);
+  post.grade.uniforms.uExposure.value = Number(q.get('exp') || 0.98);
   if (q.get('bloom')) post.bloomPass.strength = Number(q.get('bloom')); if (q.get('bth')) post.bloomPass.threshold = Number(q.get('bth')); if (q.get('aoi')) post.n8.configuration.intensity = Number(q.get('aoi'));
 
   // ---- people ----

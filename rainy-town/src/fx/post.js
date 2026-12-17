@@ -9,12 +9,12 @@ import { N8AOPass } from 'n8ao';
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uExposure: { value: 1.0 }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
-    uShadowTint: { value: new THREE.Vector3(0.40, 0.52, 0.58) }, uHighTint: { value: new THREE.Vector3(0.60, 0.53, 0.42) },
-    uContrast: { value: 0.3 }, uVibrance: { value: 0.42 }, uVignette: { value: 0.30 }, uGrain: { value: 0.016 }, uFade: { value: 1.0 },
+    uShadowTint: { value: new THREE.Vector3(0.36, 0.50, 0.61) }, uHighTint: { value: new THREE.Vector3(0.56, 0.52, 0.46) },
+    uContrast: { value: 0.34 }, uVibrance: { value: 0.30 }, uVignette: { value: 0.40 }, uGloom: { value: 0.28 }, uGrain: { value: 0.016 }, uFade: { value: 1.0 },
   },
   vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uExposure, uTime, uContrast, uVibrance, uVignette, uGrain, uFade; uniform vec2 uRes; uniform vec3 uShadowTint, uHighTint;
+    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uExposure, uTime, uContrast, uVibrance, uVignette, uGrain, uFade, uGloom; uniform vec2 uRes; uniform vec3 uShadowTint, uHighTint;
     vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
     float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     void main(){
@@ -27,7 +27,12 @@ const GradeShader = {
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       // split toning: cool teal shadows, warm paper-lantern highlights
       c += (uShadowTint - 0.5) * (1.0 - l) * (1.0 - l) * 0.30;
-      c += (uHighTint - 0.5) * l * l * 0.26;
+      c += (uHighTint - 0.5) * l * l * 0.16;
+      // overcast gloom: drain colour from everything that is not a light source, and lean it toward slate blue
+      float lit = smoothstep(0.42, 0.85, max(c.r, max(c.g, c.b)));
+      vec3 slate = vec3(l) * vec3(0.90, 0.985, 1.07);
+      c = mix(mix(c, slate, uGloom), c, lit);
+      c += vec3(0.020, 0.028, 0.036) * (1.0 - l) * (1.0 - l);   // murky air: shadows never fall to clean black
       c = mix(c, c * c * (3.0 - 2.0 * c), uContrast);
       float l2 = dot(c, vec3(0.299, 0.587, 0.114));
       float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));

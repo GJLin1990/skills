@@ -161,21 +161,22 @@ export function createWetSystem(renderer, { scale = 0.5 } = {}) {
   // rect = { x0, z0, w, d }. R = exposure to the sky (blurred), G = cover height / 32 m.
   function bakeRainMap(root, rect, res = 6) {
     const W = Math.min(1024, Math.ceil(rect.w * res)), H = Math.min(2048, Math.ceil(rect.d * res));
-    const target = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, depthBuffer: true, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
+    const target = new THREE.WebGLRenderTarget(W, H, { depthBuffer: true, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
     const cam = new THREE.OrthographicCamera(-rect.w / 2, rect.w / 2, rect.d / 2, -rect.d / 2, 0.1, 200);
     cam.position.set(rect.x0 + rect.w / 2, 120, rect.z0 + rect.d / 2); cam.up.set(0, 0, -1); cam.lookAt(rect.x0 + rect.w / 2, 0, rect.z0 + rect.d / 2); cam.updateMatrixWorld();
+    // height packed into two 8-bit channels (0..64 m) so the read-back works on every GPU
     const hm = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
       vertexShader: 'varying float vY; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'varying float vY; void main(){ gl_FragColor = vec4(vY, 0.0, 0.0, 1.0); }' });
+      fragmentShader: 'varying float vY; void main(){ float v = clamp(vY / 64.0, 0.0, 1.0) * 65535.0; float hi = floor(v / 256.0); gl_FragColor = vec4(hi / 255.0, (v - hi * 256.0) / 255.0, 0.0, 1.0); }' });
     const tmp = new THREE.Scene(); const parent = root.parent; tmp.add(root); tmp.overrideMaterial = hm;
     const prevRT = renderer.getRenderTarget(); const prevAuto = renderer.shadowMap.autoUpdate; const prevCol = renderer.getClearColor(new THREE.Color()); const prevA = renderer.getClearAlpha();
-    renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(target); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(tmp, cam);
-    const buf = new Float32Array(W * H * 4); renderer.readRenderTargetPixels(target, 0, 0, W, H, buf);
+    renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(target); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(tmp, cam);
+    const buf = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(target, 0, 0, W, H, buf);
     renderer.setRenderTarget(prevRT); renderer.shadowMap.autoUpdate = prevAuto; renderer.setClearColor(prevCol, prevA);
     if (parent) parent.add(root); target.dispose(); hm.dispose();
     // rows come back bottom-up = +Z first (camera up is -Z): flip so v grows with +Z
     const height = new Float32Array(W * H), open = new Float32Array(W * H);
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const h = buf[((H - 1 - j) * W + i) * 4]; height[j * W + i] = h; open[j * W + i] = h < 1.7 ? 1 : 0; }
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = ((H - 1 - j) * W + i) * 4; const h = (buf[o] * 256 + buf[o + 1]) / 65535 * 64; height[j * W + i] = h; open[j * W + i] = h < 1.7 ? 1 : 0; }
     // separable box blur of the open-sky mask (rain blows a little way under cover)
     const rad = Math.max(1, Math.round(0.55 * res)); const tmpA = new Float32Array(W * H);
     for (let pass = 0; pass < 2; pass++) {

@@ -4,9 +4,10 @@ import { M, boxB, box, tint, cylB } from '../lib/geo.js';
 import { RNG, TAU } from '../lib/util.js';
 import { DIM } from './buildings.js';
 import { ROAD } from './street.js';
+import { createCritters } from './critters.js';
 
 export function dressTown(env, town) {
-  const { B, mat, flora } = env; const F = env.furn || {}, S = env.stalls || {}, V = env.vehicles || {};
+  const { B, mat, flora } = env; const F = env.furn || {}, S = env.stalls || {}, V = env.vehicles || {}; const K = createCritters(mat);
   const rng = new RNG(4242); const { ARC, CURB } = DIM;
   const lot = (side, shop) => town.lots[side < 0 ? 'L' : 'R'].find(l => l.shop && l.spec.shop === shop && !l.spec.far);
   // building-local (lx along the street, lz toward the road) -> world
@@ -121,6 +122,17 @@ export function dressTown(env, town) {
     call(S, 'addBucket', B, M(-ROAD - 7.5, 0, zl - 0.05), { color: 0x2a5fa8 }); call(S, 'addCardboardBoxes', B, M(-ROAD - 12.5, 0, zr + 0.1, 0.3), { n: 4, seed: 15 });
     flora.addDrift([-ROAD - 14, 2.6, zl + 0.1], [-ROAD - 18, 3.0, zl + 0.1], { r: 0.55, n: 6, per: 14, size: 0.5, seed: 41 });
   }
+  // ---------- the robins of 知更街, and the bookstore's dog ----------
+  if ((l = lot(-1, 'bookstore'))) {
+    const hw = l.w / 2; const a = lp(l, -hw + 0.9, -ARC * 0.42 + 0.22, DIM.H0 - 0.75); K.addRobin(B, M(a.x, a.y, a.z, yawOut(l) + 0.6));
+    const b = lp(l, 1.4, 0.22, DIM.H0 + 0.38); K.addRobin(B, M(b.x, b.y, b.z, yawOut(l) - 0.3)); const b2 = lp(l, 1.62, 0.2, DIM.H0 + 0.38); K.addRobin(B, M(b2.x, b2.y, b2.z, yawOut(l) + 2.4));
+    const d = lp(l, -1.25, -2.35, CURB); K.addDog(B, M(d.x, d.y, d.z, yawOut(l) + 0.25)); town.colliders.push({ x: d.x, z: d.z, r: 0.3 });
+  }
+  K.addRobin(B, M(town.BAN.x + 1.72, 0.56, town.BAN.z + 0.9, -1.2)); K.addRobin(B, M(town.BAN.x - 1.3, 0.56, town.BAN.z - 1.45, 2.2));
+  if ((l = lot(-1, 'douhua'))) { const a = lp(l, 0.4, -0.02, DIM.H0 + 3.15 + 1.16); K.addRobin(B, M(a.x, a.y, a.z, yawOut(l) + 0.9)); }
+  if ((l = lot(1, 'bakery'))) { const a = lp(l, -0.8, 0.2, DIM.H0 + 0.38); K.addRobin(B, M(a.x, a.y, a.z, yawOut(l) + 0.5)); }
+  K.addRobin(B, M(-ROAD + 0.42, 1.28, town.GATE_Z + 0.2, 0.4));
+
   // ---------- where people walk ----------
   town.walkLanes.push(
     { x: -ROAD - 1.75, y: CURB, z0: 20, z1: -100, w: 0.5 }, { x: -ROAD - 1.1, y: CURB, z0: 16, z1: -46, w: 0.3 },

@@ -13,7 +13,7 @@ export function createRain(wetU, { count = 9000, splashes = 700 } = {}) {
   g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4)); g.instanceCount = count;
   const U = {
     uTime: { value: 0 }, uBox: { value: new THREE.Vector3(46, 26, 46) }, uWind: { value: new THREE.Vector3(-1.6, 0, 0.9) }, uFall: { value: 11.5 },
-    uLen: { value: 0.75 }, uWidth: { value: 0.012 }, uOpacity: { value: 0.62 }, uColor: { value: new THREE.Color(0.78, 0.84, 0.90) },
+    uLen: { value: 0.8 }, uWidth: { value: 0.012 }, uOpacity: { value: 0.7 }, uColor: { value: new THREE.Color(0.78, 0.84, 0.90) },
     uRainMap: wetU.uRainMap, uRainRect: wetU.uRainRect,
   };
   const mat = new THREE.ShaderMaterial({
@@ -37,7 +37,7 @@ export function createRain(wetU, { count = 9000, splashes = 700 } = {}) {
         float inside = step(0.0, ruv.x) * step(ruv.x, 1.0) * step(0.0, ruv.y) * step(ruv.y, 1.0);
         float cover = texture2D(uRainMap, ruv).g * 32.0 * inside;
         float vis = step(cover + 0.05, wpos.y);
-        vA = vis * smoothstep(uBox.x * 0.5, uBox.x * 0.32, dist) * smoothstep(1.8, 6.0, dist) * (0.5 + 0.5 * aSeed.x);
+        vA = vis * smoothstep(uBox.x * 0.5, uBox.x * 0.32, dist) * smoothstep(1.8, 6.0, dist) * (0.5 + 0.5 * aSeed.x) * mix(0.5, 1.0, smoothstep(4.0, 12.0, dist));
         vUv = uv;
         gl_Position = projectionMatrix * viewMatrix * vec4(pos, 1.0);
         if (vis < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -119,7 +119,7 @@ export function createMist({ count = 26, area = { x: [-16, 16], z: [-120, 14] } 
     const m = new THREE.SpriteMaterial({ map: tex, color: FOG_COLOR.clone().multiplyScalar(1.22), transparent: true, opacity: 0.0, depthWrite: false, fog: false });
     const s = new THREE.Sprite(m);
     const far = i / count;
-    s.userData = { x: area.x[0] + Math.random() * (area.x[1] - area.x[0]), z: area.z[0] + (area.z[1] - area.z[0]) * Math.random(), y: 1.5 + Math.random() * 7 + far * 4, sp: 0.25 + Math.random() * 0.45, ph: Math.random() * 100, a: 0.05 + Math.random() * 0.07, sc: 12 + Math.random() * 16 };
+    s.userData = { x: area.x[0] + Math.random() * (area.x[1] - area.x[0]), z: area.z[0] + (area.z[1] - area.z[0]) * Math.random(), y: 1.5 + Math.random() * 7 + far * 4, sp: 0.25 + Math.random() * 0.45, ph: Math.random() * 100, a: 0.08 + Math.random() * 0.09, sc: 12 + Math.random() * 16 };
     s.scale.set(s.userData.sc * 1.7, s.userData.sc, 1); s.renderOrder = 15; group.add(s); sprites.push(s);
   }
   return {
@@ -142,7 +142,7 @@ export function createHalos(items) {  // items: [{ pos: Vector3, color: [r,g,b],
   items.forEach((it, i) => { pos.set([it.pos.x, it.pos.y, it.pos.z], i * 3); col.set(it.color, i * 3); size[i] = it.size || 1.5; });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uScale: { value: 800 }, uIntensity: { value: 0.3 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    uniforms: { uScale: { value: 800 }, uIntensity: { value: 0.17 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     vertexShader: /* glsl */`
       attribute vec3 color; attribute float aSize; uniform float uScale; varying vec3 vCol; varying float vFade;
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; float d = max(0.5, -mv.z);

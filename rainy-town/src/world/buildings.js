@@ -227,7 +227,7 @@ export function createBuildingKit(env) {
         p(mat.concrete, boxB(w, FH, DEPTH - rec, 1), 0, y0, -rec - (DEPTH - rec) / 2, sideCol);
         const dxx = -w * 0.1, wx = w * 0.3;
         p(mat.concrete, wallWithHoles(w, FH, [{ x: dxx, y: 0.1, w: 1.9, h: 2.2 }, { x: wx, y: 1.05, w: 0.8, h: 1.0 }], 0.12), 0, y0, -rec, spec.inner || 0xd9d4c4);
-        windowUnit(base, rng, dxx, y0 + 0.1, 1.9, 2.2, { z: -rec - 0.06, frame, lit: rng.chance(0.3), mull: 0.95, door: true });
+        windowUnit(base, rng, dxx, y0 + 0.1, 1.9, 2.2, { z: -rec - 0.06, frame, lit: rng.chance(0.42), mull: 0.95, door: true });
         windowUnit(base, rng, wx, y0 + 1.05, 0.8, 1.0, { z: -rec - 0.06, frame, lit: rng.chance(0.25), curtain: false });
         for (const sx of [-1, 1]) p(skin, boxB(0.16, FH, rec, 1), sx * (hw - 0.08), y0, -rec / 2, skinCol);
         p(mat.concrete, box(w, 0.16, rec, 1), 0, y0 + 0.02, -rec / 2, trim);
@@ -254,7 +254,7 @@ export function createBuildingKit(env) {
         else { const n = w > 5.3 ? 3 : 2; const ww = n === 3 ? 1.2 : 1.5; for (let i = 0; i < n; i++) holes.push({ x: (i - (n - 1) / 2) * (w / n), y: 0.95, w: ww, h: 1.4 }); }
         p(skin, wallWithHoles(w, FH, holes, rec), 0, y0, 0, skinCol);
         for (const h of holes) {
-          windowUnit(base, rng, h.x, y0 + h.y, h.w, h.h, { frame, lit: rng.chance(style === 'strip' ? 0.6 : 0.22), arch: h.arch, mull: style === 'strip' ? 1.0 : 0.75, curtain: style !== 'strip' });
+          windowUnit(base, rng, h.x, y0 + h.y, h.w, h.h, { frame, lit: rng.chance(style === 'strip' ? 0.7 : 0.36), arch: h.arch, mull: style === 'strip' ? 1.0 : 0.75, curtain: style !== 'strip' });
           p(mat.concrete, box(h.w + 0.26, 0.07, 0.17, 1), h.x, y0 + h.y - 0.035, 0.045, trim);
           P(base, grime, quad(h.w + 0.2, 0.85), h.x, y0 + h.y - 0.5, 0.014, [0.7, 0.75, 0.7], 0, false);
           if (h.arch) { const tg = new THREE.TorusGeometry(h.w / 2 + 0.07, 0.07, 6, 14, Math.PI); p(mat.concrete, tg, h.x, y0 + h.y + h.h - h.w / 2, 0.02, 0xe2dccb); p(mat.concrete, box(0.16, 0.24, 0.12), h.x, y0 + h.y + h.h + 0.1, 0.03, 0xe2dccb); }

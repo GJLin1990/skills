@@ -6,6 +6,12 @@
 世界觀：霧雨鎮一年有兩百多天在下雨。鎮上有個老習俗，下雨的日子家家戶戶點起燈籠，為回家的人照路。
 街尾是供奉雨師的「雨師宮」，街名來自常在騎樓簷下躲雨的知更鳥。
 
+![主畫面](docs/01-hero.jpg)
+
+| | | |
+| --- | --- | --- |
+| ![水灘倒影](docs/02-puddles.jpg) | ![牌樓](docs/03-gate.jpg) | ![騎樓](docs/04-arcade.jpg) |
+
 ## 執行
 
 ```bash
@@ -16,7 +22,7 @@ node tools/serve.mjs 5173       # http://localhost:5173/
 
 操作：WASD／方向鍵移動、拖曳畫面轉動視角、Shift 快走、滾輪調整鏡頭距離；觸控裝置左下角為搖桿。
 
-網址參數：`?q=high|medium|low` 畫質、`?view=hero|wide|low|arcade|stall|plaza|gate|back|aerial` 固定鏡位（搭配 `shot`）。
+網址參數：`?q=high|medium|low` 畫質、`exp`（曝光）`key`／`hemi`／`env`（天光）`fog`（霧濃度）`pl`（燈籠與店面暖光）可即時調整陰暗程度、`?view=hero|wide|low|arcade|stall|plaza|gate|back|aerial` 固定鏡位（搭配 `shot`）。
 
 ## 截圖檢查
 
@@ -42,6 +48,7 @@ node tools/flow.mjs                                                 # 開場動�
 | `src/world/dressing.js` | 攤車、桌椅、機車、盆栽、人物站位 |
 | `src/world/people.js` | 程序化蒙皮人物（18 種鎮民＋主角）與行走動畫 |
 | `src/world/vehicles.js`・`furniture.js`・`stalls.js`・`flora.js` | 載具、街道設施、攤販、樹木盆栽 |
+| `src/world/critters.js` | 街上的知更鳥與書店門口的小狗 |
 | `vendor/cavis-splash.html` | Cavis Indie Studio 開場動畫（原樣嵌入，不要修改） |
 
 所有模型與貼圖皆為程式生成，沒有外部美術素材檔。店名、地名均為原創。
