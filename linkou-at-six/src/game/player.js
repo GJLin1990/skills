@@ -7,7 +7,7 @@ export function createPlayer(camera, site) {
   P.launch = (v) => { P.vel.y = v; P.ground = false; coy = 0; P.pos.y += 0.05; };
   P.update = (dt, I, real, frozen) => {
     P.yaw -= I.lx * I.sens; P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - I.ly * I.sens)); I.lx = I.ly = 0;
-    let mx = frozen ? 0 : I.mx, mz = frozen ? 0 : I.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } const s = Math.sin(P.yaw), c = Math.cos(P.yaw), wx = mx * c + mz * s, wz = -mx * s + mz * c; const v = P.vel, sp = P.glide ? 7.5 : I.run ? 6.6 : 3.7, acc = P.ground ? 11 : P.glide ? 1.9 : 3.2;
+    let mx = frozen ? 0 : I.mx, mz = frozen ? 0 : I.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } const s = Math.sin(P.yaw), c = Math.cos(P.yaw), wx = mx * c + mz * s, wz = -mx * s + mz * c; const v = P.vel, sp = P.glide ? 7.5 : I.run ? 6.6 : 3.7, acc = P.ground ? 13 : P.glide ? 1.9 : 3.2;
     if (P.glide && ml < 0.2) { v.x *= Math.exp(-dt * 0.8); v.z *= Math.exp(-dt * 0.8); } else { v.x += (wx * sp - v.x) * Math.min(1, dt * acc); v.z += (wz * sp - v.z) * Math.min(1, dt * acc); }
     if (!frozen && I.jump && (P.ground || coy > 0)) { v.y = 6.6; P.ground = false; coy = 0; P.on.jump(); } I.jump = false; coy -= dt;
     const g = !P.ground && !frozen && I.hold && v.y < 1.2; if (g !== P.glide) { P.glide = g; P.on.glide(g); } if (!P.ground) { v.y -= (P.glide ? 7 : 17) * dt; if (P.glide) v.y = Math.max(v.y, -2.3 + Math.max(0, P.pitch) * 0.6 + Math.min(0, P.pitch) * 7); v.y = Math.max(v.y, -34); }
@@ -16,9 +16,9 @@ export function createPlayer(camera, site) {
     if (P.ground) { if (y > u.h + 0.02 && P.pos.y - u.h < 0.55) y = u.h; else if (P.pos.y - u.h >= 0.55) { P.ground = false; coy = 0.13; } if (P.ground) { y = u.h; v.y = 0; } } else if (y <= u.h && v.y <= 0.5) { const f = -v.y; y = u.h; P.ground = true; v.y = 0; dipV -= Math.min(f, 16) * 0.16; P.on.land(f, u.k); if (P.glide) { P.glide = false; P.on.glide(false); } } P.kind = u.k; P.high = y - u.h;
     P.pos.set(x, y, z); P.spd = Math.hypot(v.x, v.z); P.inv = Math.max(0, P.inv - dt); P.open += ((P.glide ? 1 : 0) - P.open) * Math.min(1, dt * 9);
     const wk = P.ground ? Math.min(1, P.spd / 3.7) : 0; bobA += (wk - bobA) * Math.min(1, dt * 8); const pb = bob; bob += dt * (P.spd > 5 ? 10.6 : 7.6) * (0.35 + 0.65 * wk) * (wk > 0.05 ? 1 : 0); if (P.ground && wk > 0.2 && Math.floor(pb / Math.PI) !== Math.floor(bob / Math.PI)) P.on.step(P.spd, u.k);
-    dipV += (-dip * 170 - dipV * 17) * dt; dip += dipV * dt; roll += ((-mx * (P.glide ? 0.07 : 0.012)) - roll) * Math.min(1, dt * 4); P.shake = Math.max(0, P.shake - dt * 1.8); const k = P.shake * P.shake, t = performance.now() * 0.001; P.bob = bob; P.bobA = bobA;
-    P.eye.set(x, y + EYE + Math.abs(Math.sin(bob)) * 0.045 * bobA + dip * 0.35, z); camera.position.copy(P.eye); camera.rotation.order = 'YXZ'; camera.rotation.set(P.pitch + k * 0.05 * Math.sin(t * 41) + dip * 0.03, P.yaw + k * 0.05 * Math.sin(t * 37 + 2) + Math.sin(bob) * 0.003 * bobA, roll + Math.sin(bob) * 0.0035 * bobA + k * 0.04 * Math.sin(t * 29));
-    const F = (P.base || 70) + (P.glide ? 9 : I.run && wk > 0.9 ? 5 : 0); fov += (F - fov) * Math.min(1, real * 4); if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
+    dipV += (-dip * 170 - dipV * 17) * dt; dip += dipV * dt; roll += ((-mx * (P.glide ? 0.07 : 0.012)) - roll) * Math.min(1, dt * 4); P.shake = Math.max(0, P.shake - dt * 1.8); const k = P.shake * P.shake, t = performance.now() * 0.001; P.bob = bob; P.bobA = bobA; P.fovNow = fov;
+    P.eye.set(x, y + EYE + Math.abs(Math.sin(bob)) * 0.028 * bobA + dip * 0.35, z); camera.position.copy(P.eye); camera.rotation.order = 'YXZ'; camera.rotation.set(P.pitch + k * 0.05 * Math.sin(t * 41) + dip * 0.03, P.yaw + k * 0.05 * Math.sin(t * 37 + 2) + Math.sin(bob) * 0.003 * bobA, roll + Math.sin(bob) * 0.0022 * bobA + k * 0.04 * Math.sin(t * 29));
+    const F = (P.base || 70) + (P.glide ? 9 : I.run && wk > 0.9 ? 5 : 0); fov += (F - fov) * Math.min(1, real * 4); P.fovNow = fov; if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
   };
   P.surface = () => P.kind;
   return P;

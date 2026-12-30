@@ -1,4 +1,4 @@
-// 六點整停在半空的雨。時間圈裡的雨會重新落下；你走過去，雨滴會被輕輕推開；仙女棒靠近時會映出火光
+// 六點整停在半空的雨。時間圈裡的雨會重新落下；你走過去，雨滴會被輕輕推開；指尖靠近時會映出火光
 import * as THREE from 'three';
 import { ZONE, SKYCOL } from './env.js';
 import { mulberry32 } from '../lib/util.js';

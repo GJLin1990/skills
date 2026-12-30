@@ -57,7 +57,7 @@ export function installEnv() {
   const at = S.lights_fragment_begin; const re = /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\( directionalShadowMap\[ i \][^;]*?\)) : 1\.0;/;
   if (!re.test(at)) throw new Error('shadow hook not found');
   S.lights_fragment_begin = at.replace(re, '{ float sv = ( directLight.visible && receiveShadow ) ? $1 : 1.0;\n#ifdef USE_FOG\n sv = sunShadow(sv, vFogWorld, normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz));\n#endif\n directLight.color *= sv; }')
-    // 仙女棒的光：只有一盞，直接寫進所有材質，不必開點光源
+    // 指尖的光：只有一盞，直接寫進所有材質，不必開點光源
     + '\n#ifdef USE_FOG\n if (uWand.w > 0.0) { vec3 lv = uWand.xyz - vFogWorld; float ld = length(lv); vec3 wn = normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz); reflectedLight.directDiffuse += diffuseColor.rgb * uWandC * uWand.w * max(dot(wn, lv / ld) * 0.8 + 0.2, 0.0) / (0.6 + ld * ld) * smoothstep(16.0, 6.0, ld); }\n#endif\n';
   THREE.Material.prototype.onBeforeCompile = function (sh) { Object.assign(sh.uniforms, G); };
 }
