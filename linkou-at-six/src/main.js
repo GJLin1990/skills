@@ -28,7 +28,7 @@ try {
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ui.fatal('顯示卡暫時停下來了，重新整理一次就會回來。進度都有存著。'); });
   const pr = () => SHOT ? 1 : Math.min(devicePixelRatio || 1, Q.dpr); renderer.setPixelRatio(pr()); renderer.setSize(innerWidth, innerHeight, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping;
   const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0xffffff, 0.001); const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.08, 16000); scene.userData.cam = camera;
-  const T = [performance.now()], lap = (n) => { T.push(performance.now()); SHOT && console.info(n, Math.round(T[T.length - 1] - T[T.length - 2])); }; const snd = createSound(), sndLoad = snd.preload();
+  const T = [performance.now()], lap = (n) => { T.push(performance.now()); SHOT && console.info(n, Math.round(T[T.length - 1] - T[T.length - 2])); }; const snd = createSound(), sndLoad = Promise.all([snd.preload(), snd.build()]);
   await loadPbr(Q.tx); lap('pbr');
   const sky = createSky(renderer, Q.sky); scene.add(sky.mesh); scene.environment = sky.envs[0]; scene.environmentIntensity = 2.1; lap('sky'); await breathe();
   const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.60, 0.32), 6.5); sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow); { const c = sun.shadow.camera; c.left = c.bottom = -46; c.right = c.top = 46; c.near = 1; c.far = 900; } sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
@@ -44,7 +44,7 @@ try {
   function frame(dt, real = dt) {
     time += dt; nf++; G.uTime.value = time; const f = G.uFocus.value; camera.getWorldDirection(f).multiplyScalar(26).add(camera.position); sun.target.position.copy(f); sun.position.copy(f).addScaledVector(SUN, 420); sun.target.updateMatrixWorld();
     for (const d of city.details) d.visible = d.geometry.boundingSphere.center.distanceTo(camera.position) - d.geometry.boundingSphere.radius < 420;
-    greens.update(camera.position); G.uFlow.value += dt * Math.max(G.uLife.value, W.flow || 0); renderer.info.autoReset = false; renderer.info.reset(); if (!W.slow || nf & 1) ground.reflect(scene, camera, 253.95, [sea, ground.markings, kerbs, rain.mesh, ...city.details]); post.render(time);
+    greens.update(camera.position); G.uFlow.value += dt * Math.max(G.uLife.value, W.flow || 0); renderer.info.autoReset = false; renderer.info.reset(); const eco = touch || W.slow, odd = nf & 1; renderer.shadowMap.autoUpdate = !eco; if (eco && !odd) renderer.shadowMap.needsUpdate = true; /* 手機：影子和地面倒影輪流更新 */ if (!eco || odd) ground.reflect(scene, camera, 253.95, [sea, ground.markings, kerbs, rain.mesh, ...city.details]); post.render(time);
   }
   const W = { renderer, scene, camera, site, fx, post, rain, snd, sky, outlet, setNight, frame, tier, touch, slow: false, flow: 0, size() { renderer.setPixelRatio(pr() * (W.scale || 1)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); post.resize(); }, scale: 1 };
   const game = startGame(W, ui, save); babies = game.babies.night; lap('game'); await Promise.race([sndLoad, new Promise(r => setTimeout(r, SHOT ? 10 : 6000))]);

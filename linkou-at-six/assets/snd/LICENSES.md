@@ -43,3 +43,5 @@
 | bell.mp3 | Ryuuzan_shop_door_bell00.wav | ryuuzan | https://freesound.org/s/192761/ |
 | ding2.mp3 | ding.wav | Dr. Macak | https://freesound.org/s/434627/ |
 | sizzle.mp3 | sizzle2-water-into-hot-pan.wav | davidh4976 | https://freesound.org/s/405755/ |
+
+配樂〈六點零一分〉、所有樂器、路人和傘寶寶的說話聲、人群底噪、手扶梯的運轉聲，都是遊戲自己用程式算出來的（src/game/music.js、voice.js、sound.js），沒有使用別人的錄音。quiet.mp3 是一秒無聲。
