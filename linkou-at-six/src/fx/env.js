@@ -43,7 +43,9 @@ export const ENV = /* glsl */`
   vec3 worldFog(vec3 c, vec3 wp){
     float z = zoneAt(wp.xz); float l = dot(c, vec3(0.3, 0.59, 0.11));
     c = mix(mix(vec3(l) * vec3(0.93, 0.98, 1.10), c, 0.74), c * 1.05, z);
-    for (int i = 0; i < 6; i++){ vec4 q = uZones[i]; if (q.w > 0.0) { float e = distance(wp.xz, q.xy) - q.z; c += vec3(1.0, 0.66, 0.28) * exp(-abs(e) * 0.55) * 0.5 * (1.0 - uLife); } }
+#ifndef NO_RING
+    for (int i = 0; i < 6; i++){ vec4 q = uZones[i]; if (q.w > 0.0) { float e = distance(wp.xz, q.xy) - q.z; c += vec3(1.0, 0.66, 0.28) * (i < 3 ? exp(-abs(e) * 0.55) * 0.5 : exp(-abs(e) * 7.0) * 0.42 + exp(-abs(e) * 1.6) * 0.045) * (1.0 - uLife); } }
+#endif
     return mix(c, skyHaze(normalize(wp - cameraPosition)), fogAmt(wp)); }`;
 
 export function installEnv() {
