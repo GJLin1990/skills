@@ -1,46 +1,55 @@
 import * as THREE from 'three';
+import { buildings, groundY, LM, K, CREDIT } from './world/data.js';
 import { installEnv, G, SUN, bakeFarShadow } from './fx/env.js';
 import { createSky, createFarLand, createFogSea } from './fx/sky.js';
 import { createGround } from './world/ground.js';
 import { createCity, signSheet } from './world/city.js';
 import { createDecks } from './world/roadways.js';
 import { createPost } from './fx/post.js';
-import { createGreens, createGrass } from './world/greens.js';
-import { createProps } from './world/props.js';
+import { createGreens } from './world/greens.js';
 import { createRain } from './fx/rain.js';
-import { createLandmarks, SPOT } from './world/landmarks.js';
 import { loadPbr } from './world/pbr.js';
 import { createKerbs } from './world/kerbs.js';
-import { createFacades } from './world/facade.js';
-import { shopSheet, placeShops, createShops } from './world/shops.js';
-import { createPlaces, CHERRY, NIGHT, CAFE } from './world/places.js';
-import { groundY, LM, K, buildingAt } from './world/data.js';
+import { createOutlet } from './outlet/index.js';
+import { createSite, roofMap } from './outlet/site.js';
+import { createFx } from './game/fx.js';
+import { createSound } from './game/sound.js';
+import { startGame } from './game/game.js';
+import { createUI, loadSave } from './game/ui.js';
 
-const q = new URLSearchParams(location.search), SHOT = q.has('shot');
-const Q = { high: { tx: 1024, ao: 12, facade: 26000, facR: 62, dpr: 1.5, map: 4096, sky: 3072, far: 4096, shadow: 2048, msaa: 4, vol: 22, volRes: 0.5, refl: 0.5, scoot: 60, cars: 26, people: 9, tree: 70, grass: 42000, rain: 15000 }, medium: { tx: 512, ao: 8, facade: 14000, facR: 42, dpr: 1.3, map: 3072, sky: 2048, far: 4096, shadow: 1536, msaa: 2, vol: 14, volRes: 0.4, refl: 0.35, scoot: 34, cars: 16, people: 6, tree: 45, grass: 20000, rain: 9000 }, low: { tx: 512, ao: 0, facade: 6000, facR: 26, dpr: 1, map: 2048, sky: 1536, far: 3072, shadow: 1024, msaa: 0, vol: 9, volRes: 0.3, refl: 0, scoot: 16, cars: 10, people: 3, tree: 25, grass: 6000, rain: 4500 } }[q.get('q') || 'high'];
-installEnv();
-const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping;
-const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0xffffff, 0.001); const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.12, 16000);
-const T = [performance.now()]; const lap = (n) => { T.push(performance.now()); console.info(n, Math.round(T[T.length - 1] - T[T.length - 2])); };
-await loadPbr(Q.tx); lap('pbr');
-const sky = createSky(renderer, Q.sky); scene.add(sky.mesh); scene.environment = sky.envs[0]; scene.environmentIntensity = Number(q.get('env') || 0.85); lap('sky');
-const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.60, 0.32), Number(q.get('sun') || 6.5)); sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow); { const c = sun.shadow.camera; c.left = c.bottom = -46; c.right = c.top = 46; c.near = 1; c.far = 900; } sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
-const ground = createGround(renderer, Q); scene.add(ground.mesh, ground.markings); const kerbs = createKerbs(ground.mat); scene.add(kerbs); console.info('kerb tris', kerbs.userData.tris); lap('ground');
-const signs = signSheet(); const city = createCity(new Set([K.TEMPLE]), signs.tex); scene.add(city.group); const sheet = shopSheet(), placed = placeShops(), shops = createShops(scene, [...placed.list, ...CAFE], sheet.tex); lap('shops ' + placed.list.length); const fac = createFacades(scene, Q, signs.tex, placed.per); lap('city');
-const decks = createDecks(city.mr); scene.add(decks.group); scene.add(createFarLand()); const sea = createFogSea(); scene.add(sea); lap('rest');
-const greens = createGreens(Q, [[...SPOT.home, 17], [...SPOT.library, 9], [...SPOT.sport, 13], [SPOT.sport[0] + 17, SPOT.sport[1] - 6, 13], [...SPOT.outlet, 14], [...SPOT.hospital, 12], [...SPOT.temple, 10], [...NIGHT, 24], [883, -1003, 13]], CHERRY); scene.add(greens.group); const grass = createGrass(ground, Q.grass); scene.add(grass); const rain = createRain(Q.rain); scene.add(rain.mesh); lap('greens ' + greens.count); const solids = [], fixed = [], floors = []; const lands = createLandmarks(scene, city, decks.decks, floors, fixed); const extra = { bikes: [] }, places = createPlaces(scene, city, decks.decks, extra, floors, fixed); console.info('places', places.info.join('、')); const props = await createProps(scene, Q, solids, extra); lap('props ' + JSON.stringify(props.tris) + ' lamps ' + props.lamps.length);
-scene.updateMatrixWorld(true); bakeFarShadow(renderer, scene, Q.far); lap('far');
-const post = createPost(renderer, scene, camera, Q); post.resize();
-let time = 0;
-function frame(dt) {
-  time += dt; G.uTime.value = time; const f = G.uFocus.value; camera.getWorldDirection(f).multiplyScalar(26).add(camera.position); sun.target.position.copy(f); sun.position.copy(f).addScaledVector(SUN, 420); sun.target.updateMatrixWorld();
-  for (const d of city.details) d.visible = d.geometry.boundingSphere.center.distanceTo(camera.position) - d.geometry.boundingSphere.radius < 620;
-  lands.update(dt); shops.update(camera.position); places.update(camera.position); greens.update(camera.position); props.update(camera.position, dt, () => G.uLife.value); G.uFlow.value += dt * G.uLife.value;
-  renderer.info.autoReset = false; renderer.info.reset(); fac.update(camera.position, SHOT); ground.reflect(scene, camera, groundY(camera.position.x, camera.position.z), [sea, ground.markings, kerbs, grass, rain.mesh, ...city.details]); post.render(time);
-}
-// 拍照用：站到某個招牌前面 d 公尺（左右偏 off），自動避開建築
-const spot = (t, d = 30, off = 0, up = 0) => { let m = null; scene.traverse(e => { if (!m && e.userData.text === t) m = e; }); if (!m) return null; const p = m.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion())); let b = null; for (let k = 0; k < 40 && !b; k++) { const e = d * (1 + (k >> 3) * 0.2), a = off / d + ((k % 8) * 0.18) * (k % 2 ? 1 : -1), x = p.x + (n.x * Math.cos(a) - n.z * Math.sin(a)) * e, z = p.z + (n.z * Math.cos(a) + n.x * Math.sin(a)) * e; if (!buildingAt(x, z)) b = [x, 1.7 + up, z]; } b = b || [p.x + n.x * d, 1.7 + up, p.z + n.z * d]; window.__game.view(b, [p.x, p.y * 0.6 + (groundY(b[0], b[2]) + 1.7) * 0.4, p.z, 1], 72); return b.map(v => Math.round(v)); };
-window.__game = { spot, places, placed, renderFrames: async (n) => { for (let i = 0; i < n; i++) frame(1 / 30); }, G, camera, scene, post, LM, SPOT, lands, view: (p, l, fov = 66) => { const y = groundY(p[0], p[2]); camera.position.set(p[0], (p[3] ? 0 : y) + p[1], p[2]); camera.lookAt(l[0], (l[3] ? 0 : groundY(l[0], l[2])) + l[1], l[2]); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fac: fac.count() }) };
-if (q.get('cam')) { const c = q.get('cam').split(',').map(Number); window.__game.view(c.slice(0, 3), c.slice(3, 6), c[6] || 66); } else window.__game.view([91, 60, -100], [-800, 10, 300]);
-window.CavisSplash && window.CavisSplash.kill(); window.__ready = true;
+const q = new URLSearchParams(location.search), SHOT = q.has('shot'), ui = createUI(), save = loadSave();
+const touch = matchMedia('(hover: none) and (pointer: coarse)').matches, tier = q.get('q') || (save.set.q !== 'auto' ? save.set.q : touch ? 'medium' : 'high');
+const Q = { high: { tx: 1024, ao: 12, map: 4096, sky: 3072, far: 4096, shadow: 2048, msaa: 4, vol: 22, volRes: 0.5, refl: 0.5, tree: 90, rain: 15000, dpr: 1.5 }, medium: { tx: 512, ao: 8, map: 3072, sky: 2048, far: 3072, shadow: 1536, msaa: 2, vol: 14, volRes: 0.4, refl: 0.35, tree: 60, rain: 9000, dpr: 1.5 }, low: { tx: 512, ao: 0, map: 2048, sky: 1536, far: 2048, shadow: 1024, msaa: 0, vol: 9, volRes: 0.3, refl: 0, tree: 25, rain: 4500, dpr: 1 } }[tier] || {};
+// 先做「點」：這一版只有 outlet。遠處的林口只當背景，太遠又矮的建築不畫
+export const C0 = [-920, 230]; for (const b of buildings) { const d = Math.hypot(b.cx - C0[0], b.cz - C0[1]); if (d > 1500 || (d > 520 && b.h < 26)) b.skip = true; }
+const breathe = () => SHOT ? null : new Promise(r => setTimeout(r));
+try {
+  installEnv(); const canvas = document.getElementById('game'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ui.fatal('顯示卡暫時停下來了，重新整理一次就會回來。進度都有存著。'); });
+  const pr = () => SHOT ? 1 : Math.min(devicePixelRatio || 1, Q.dpr); renderer.setPixelRatio(pr()); renderer.setSize(innerWidth, innerHeight, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping;
+  const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0xffffff, 0.001); const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.08, 16000); scene.userData.cam = camera;
+  const T = [performance.now()], lap = (n) => { T.push(performance.now()); SHOT && console.info(n, Math.round(T[T.length - 1] - T[T.length - 2])); }; const snd = createSound(), sndLoad = snd.preload();
+  await loadPbr(Q.tx); lap('pbr');
+  const sky = createSky(renderer, Q.sky); scene.add(sky.mesh); scene.environment = sky.envs[0]; scene.environmentIntensity = 2.1; lap('sky'); await breathe();
+  const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.60, 0.32), 6.5); sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow); { const c = sun.shadow.camera; c.left = c.bottom = -46; c.right = c.top = 46; c.near = 1; c.far = 900; } sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
+  const ground = createGround(renderer, Q); scene.add(ground.mesh, ground.markings); const kerbs = createKerbs(ground.mat); scene.add(kerbs); lap('ground'); await breathe();
+  const signs = signSheet(), city = createCity(new Set([K.TEMPLE]), signs.tex); scene.add(city.group); lap('city'); await breathe(); const decks = createDecks(city.mr); scene.add(decks.group, createFarLand()); const sea = createFogSea(); scene.add(sea); lap('rest');
+  const greens = createGreens(Q, [[-893, 230, 32], [-930, 215, 34], [-962, 192, 40], [-985, 180, 34], [-900, 268, 16], [-845, 400, 68], [-856, 340, 20], [-792, 334, 26]], [], [...C0, 620]); scene.add(greens.group); lap('greens ' + greens.count); await breathe();
+  const outlet = await createOutlet(scene, ground.U, Q); lap('outlet'); await breathe();
+  scene.updateMatrixWorld(true); bakeFarShadow(renderer, scene, Q.far, [C0[0], 262, C0[1], 560]); lap('far');
+  const rain = createRain(Q.rain, roofMap(renderer, outlet.shell)); scene.add(rain.mesh); const site = createSite(outlet.meta), fx = createFx(scene, 1400), post = createPost(renderer, scene, camera, Q); post.resize();
+  let babies = () => {}; // 時間流動後，天色從六點慢慢進到藍調時刻：天空、環境光、太陽一起換
+  const setNight = (n) => { G.uNight.value = n; sun.intensity = 6.5 * (1 - Math.min(1, n * 1.25)); const dusk = n < 0.5; scene.environment = sky.envs[dusk ? 0 : 1]; scene.environmentIntensity = dusk ? 2.1 - (2.1 - 0.16) * (n / 0.5) ** 0.8 : 1.15; babies(n); };
+  let time = 0, nf = 0;
+  function frame(dt, real = dt) {
+    time += dt; nf++; G.uTime.value = time; const f = G.uFocus.value; camera.getWorldDirection(f).multiplyScalar(26).add(camera.position); sun.target.position.copy(f); sun.position.copy(f).addScaledVector(SUN, 420); sun.target.updateMatrixWorld();
+    for (const d of city.details) d.visible = d.geometry.boundingSphere.center.distanceTo(camera.position) - d.geometry.boundingSphere.radius < 420;
+    greens.update(camera.position); G.uFlow.value += dt * Math.max(G.uLife.value, W.flow || 0); renderer.info.autoReset = false; renderer.info.reset(); if (!W.slow || nf & 1) ground.reflect(scene, camera, 253.95, [sea, ground.markings, kerbs, rain.mesh, ...city.details]); post.render(time);
+  }
+  const W = { renderer, scene, camera, site, fx, post, rain, snd, sky, outlet, setNight, frame, tier, touch, slow: false, flow: 0, size() { renderer.setPixelRatio(pr() * (W.scale || 1)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); post.resize(); }, scale: 1 };
+  const game = startGame(W, ui, save); babies = game.babies.night; lap('game'); await Promise.race([sndLoad, new Promise(r => setTimeout(r, SHOT ? 10 : 6000))]);
+  window.__game = { outlet, renderFrames: async (n) => { for (let i = 0; i < n; i++) frame(1 / 30); }, G, camera, scene, post, LM, ground, site, W, game, setNight, view: (p, l, fov = 66) => { const y = groundY(p[0], p[2]); camera.position.set(p[0], y + p[1], p[2]); camera.lookAt(l[0], groundY(l[0], l[2]) + l[1], l[2]); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
+  document.getElementById('cred').textContent = CREDIT;
+  if (SHOT) { window.CavisSplash && window.CavisSplash.kill(); window.__game.view([-917, 1.7, 216.5], [-888, 7.5, 243], 70); window.__ready = true; }
+  else { await game.warm(); window.__ready = true; if (q.has('nosplash') && window.CavisSplash) window.CavisSplash.kill(); else if (window.CavisSplash) await window.CavisSplash.play(); game.title(); }
+} catch (e) { console.error(e); window.CavisSplash && window.CavisSplash.kill(); ui.fatal(/WebGL/i.test(e.message) ? '這台裝置的瀏覽器沒有開啟 3D 繪圖（WebGL2），換一個瀏覽器或更新系統再試試。' : '遊戲沒有載入成功，請檢查網路後重新整理。'); window.__fatal = String(e.stack || e); }

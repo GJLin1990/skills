@@ -1,12 +1,12 @@
 // 鍵盤滑鼠與觸控，整理成同一組動作
 export function createInput(canvas, el) {
   const I = { mx: 0, mz: 0, run: false, jump: false, hold: false, lx: 0, ly: 0, draw: null, drawn: null, touch: matchMedia('(hover: none) and (pointer: coarse)').matches, on: false, sens: 1, map: false, pause: false, locked: false, armed: false };
-  const K = new Set(), ndc = (x, y) => [x / innerWidth * 2 - 1, y / innerHeight * 2 - 1]; let vx = 0, vy = 0;
+  const K = new Set(), ndc = (x, y) => [x / innerWidth * 2 - 1, y / innerHeight * 2 - 1]; let vx = 0, vy = 0, ever = false;
   const begin = (x, y) => { I.draw = [[x, y]]; }, move = (x, y) => { const d = I.draw, l = d[d.length - 1]; if (Math.hypot((x - l[0]) * innerWidth, (y - l[1]) * innerHeight) > 5) d.push([x, y]); }, end = () => { if (I.draw) { I.drawn = I.draw; I.draw = null; } };
   addEventListener('keydown', e => { if (!I.on || e.repeat) return; K.add(e.code); if (e.code === 'Space') { I.jump = true; e.preventDefault(); } if (e.code === 'KeyM' || e.code === 'Tab') { I.map = true; e.preventDefault(); } if (e.code === 'Escape' || e.code === 'KeyP') I.pause = true; });
   addEventListener('keyup', e => K.delete(e.code)); addEventListener('blur', () => { K.clear(); end(); I.jx = I.jz = 0; });
-  const lock = () => { if (I.touch) return; try { const p = canvas.requestPointerLock({ unadjustedMovement: false }); p && p.catch && p.catch(() => { I.noLock = true; }); } catch { I.noLock = true; } };
-  document.addEventListener('pointerlockchange', () => { const was = I.locked; I.locked = document.pointerLockElement === canvas; if (was && !I.locked && I.on) { end(); I.lost = true; } }); document.addEventListener('pointerlockerror', () => { I.noLock = true; });
+  const lock = () => { if (I.touch) return; try { const p = canvas.requestPointerLock({ unadjustedMovement: false }); p && p.catch && p.catch(() => { I.noLock = !ever; }); } catch { I.noLock = !ever; } };
+  document.addEventListener('pointerlockchange', () => { const was = I.locked; I.locked = document.pointerLockElement === canvas; if (I.locked) { ever = true; I.noLock = false; } if (was && !I.locked && I.on) { end(); I.lost = true; } }); document.addEventListener('pointerlockerror', () => { I.noLock = !ever; });
   let rdrag = false; canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('mousedown', e => { if (!I.on || I.touch) return; if (!I.locked && !I.noLock) { lock(); return; } if (e.button === 2) { rdrag = true; return; } if (e.button === 0) { if (I.locked) { vx = vy = 0; begin(0, 0.06); vy = 0.06; } else { const p = ndc(e.clientX, e.clientY); begin(...p); } } });
   addEventListener('mousemove', e => { if (!I.on || I.touch) return; if (I.locked) { if (I.draw) { vx = Math.max(-0.95, Math.min(0.95, vx + e.movementX / innerWidth * 2.1)); vy = Math.max(-0.95, Math.min(0.95, vy + e.movementY / innerHeight * 2.1)); move(vx, vy); } else { I.lx += e.movementX * 0.0022; I.ly += e.movementY * 0.0022; } } else if (I.draw) move(...ndc(e.clientX, e.clientY)); else if (rdrag) { I.lx += e.movementX * 0.004; I.ly += e.movementY * 0.004; } });

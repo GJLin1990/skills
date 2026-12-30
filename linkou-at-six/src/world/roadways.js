@@ -1,13 +1,14 @@
 // 高架：國道、機場捷運的橋面、護欄和橋墩，照真實路線蓋
 import * as THREE from 'three';
-import { roads, groundY } from './data.js';
+import { roads, groundY, inside } from './data.js';
+import { OUTER } from '../outlet/plan.js';
 import { Geo, buildGeo, boxTo } from './city.js';
 
 export function createDecks(mat) {
   const chunks = new Map(), at = (x, z) => { const k = Math.floor(x / 400) + ',' + Math.floor(z / 400); let c = chunks.get(k); if (!c) chunks.set(k, c = new Geo()); return c; };
   const CON = [0.47, 0.46, 0.44], ASP = [0.075, 0.077, 0.082], RAIL = [0.36, 0.36, 0.37]; const decks = [];
   for (const r of roads) {
-    if (!r.br) continue; const rail = r.c === 6, hw = r.w / 2, th = rail ? 1.9 : 1.5, wh = rail ? 1.15 : 0.95; const prof = [[-hw - 0.35, wh], [-hw, wh], [-hw, 0], [hw, 0], [hw, wh], [hw + 0.35, wh], [hw + 0.35, -0.5], [hw * 0.5, -th], [-hw * 0.5, -th], [-hw - 0.35, -0.5]]; const col = [CON, CON, rail ? RAIL : ASP, CON, CON, CON, CON, CON, CON, CON];
+    if (!r.br || r.p.some(p => inside(OUTER, p[0], p[1]))) continue; const rail = r.c === 6, hw = r.w / 2, th = rail ? 1.9 : 1.5, wh = rail ? 1.15 : 0.95; const prof = [[-hw - 0.35, wh], [-hw, wh], [-hw, 0], [hw, 0], [hw, wh], [hw + 0.35, wh], [hw + 0.35, -0.5], [hw * 0.5, -th], [-hw * 0.5, -th], [-hw - 0.35, -0.5]]; const col = [CON, CON, rail ? RAIL : ASP, CON, CON, CON, CON, CON, CON, CON];
     const P = r.p.map((p, i) => { const a = r.p[Math.max(0, i - 1)], b = r.p[Math.min(r.p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return { x: p[0], z: p[1], y: r.y[i], nx: -(b[1] - a[1]) / l, nz: (b[0] - a[0]) / l }; }); decks.push({ r, P });
     let acc = 0;
     for (let i = 1; i < P.length; i++) {

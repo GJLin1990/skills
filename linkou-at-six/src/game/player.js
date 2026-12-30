@@ -1,35 +1,25 @@
-// 第一人稱主角：走、跑、跳、撐傘滑翔、踩屋頂，走路時的晃動與落地感
+// 第一人稱主角：走、跑、跳、撐傘飄落，走路時的晃動與落地感
 import * as THREE from 'three';
-import { groundY, buildingsNear, buildingAt, deckSegs, segDist, inside, K, RECT, areaAt, roadDist, A } from '../world/data.js';
-import { SEA_Y } from '../fx/env.js';
-const R = 0.4, EYE = 1.6;
-export function support(x, z, y, floors) {
-  let h = groundY(x, z), k = 'ground'; const b = buildingAt(x, z); if (b && !b.noTop && y >= b.top - 0.9 && b.top > h) { h = b.top; k = 'roof'; }
-  for (const f of floors) { const dx = x - f.x, dz = z - f.z; let t = -1e9; if (f.dome) { const d = Math.hypot(dx, dz); if (d < f.R * 0.86) t = f.cy + f.k * Math.sqrt(f.R * f.R - d * d); } else if (f.r) { if (dx * dx + dz * dz < f.r * f.r) t = f.top; } else { const c = Math.cos(f.a), s = Math.sin(f.a), u = dx * c + dz * s, v = -dx * s + dz * c; if (u > f.u0 && u < f.u1 && v > f.v0 && v < f.v1) t = f.top; } if (t > h && y >= t - 0.75) { h = t; k = f.dome ? 'grass' : 'wood'; } }
-  for (const s of deckSegs(x, z)) { const d = segDist(x, z, s.a, s.b); if (d > s.r.w / 2 + 0.3) continue; const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], t = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (z - s.a[1]) * dz) / (dx * dx + dz * dz || 1))), q = s.r.y[s.i - 1] + (s.r.y[s.i] - s.r.y[s.i - 1]) * t; if (q > h && y >= q - 0.8) { h = q; k = 'road'; } }
-  return { h, k };
-}
-export function createPlayer(camera, floors, fixed, moving) {
+const EYE = 1.6;
+export function createPlayer(camera, site) {
   const P = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, ground: true, kind: 'ground', glide: false, hp: 5, max: 5, step: 0, on: { step() {}, jump() {}, land() {}, glide() {} }, eye: new THREE.Vector3(), shake: 0, inv: 0, open: 0, spd: 0 }; let bob = 0, bobA = 0, dip = 0, dipV = 0, roll = 0, fov = 70, coy = 0;
-  const wall = (x, z, y) => { for (let it = 0; it < 2; it++) { let hit = false; for (const b of buildingsNear(x, z)) { if (b.noWall || b.k === K.ROOF || y > b.top - 0.45 || x < b.bb[0] - R || x > b.bb[2] + R || z < b.bb[1] - R || z > b.bb[3] + R) continue; const ins = inside(b.p, x, z); let bd = 1e9, px = 0, pz = 0; for (let i = 0, j = b.p.length - 1; i < b.p.length; j = i++) { const a = b.p[j], c = b.p[i], dx = c[0] - a[0], dz = c[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), qx = a[0] + dx * t, qz = a[1] + dz * t, d = Math.hypot(x - qx, z - qz); if (d < bd) { bd = d; px = qx; pz = qz; } } if (!ins && bd >= R) continue; const nx = (x - px) / (bd || 1) * (ins ? -1 : 1), nz = (z - pz) / (bd || 1) * (ins ? -1 : 1); x = px + nx * (R + 0.002); z = pz + nz * (R + 0.002); hit = true; P.wall = b; P.wn = [nx, nz]; }
-      for (const l of [fixed, moving]) for (const s of l) { if (s.hw) { const c = Math.cos(s.a), n = Math.sin(s.a), dx = x - s.x, dz = z - s.z; let u = dx * c + dz * n, v = -dx * n + dz * c; if (y > s.y - 0.3 || Math.abs(u) > s.hw + R || Math.abs(v) > s.hd + R) continue; const a = s.hw + R - Math.abs(u), b = s.hd + R - Math.abs(v); if (a < b) u += Math.sign(u) * a; else v += Math.sign(v) * b; x = s.x + u * c - v * n; z = s.z + u * n + v * c; hit = true; continue; } if (!s.r) continue; const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz), m = s.r + R; if (d < m && y < (s.y || 0) + (l === moving ? 1.5 : 0) && d > 1e-4) { x = s.x + dx / d * m; z = s.z + dz / d * m; hit = true; } } if (!hit) break; } return [x, z]; };
-  P.warp = (x, z, yaw, y) => { P.pos.set(x, y ?? support(x, z, groundY(x, z) + 1.5, floors).h, z); P.vel.set(0, 0, 0); if (yaw !== undefined) P.yaw = yaw; P.pitch = 0; P.ground = true; P.glide = false; };
+  P.warp = (x, z, yaw, y) => { P.pos.set(x, site.support(x, z, y ?? site.base + 1).h, z); P.vel.set(0, 0, 0); if (yaw !== undefined) P.yaw = yaw; P.pitch = 0; P.ground = true; P.glide = false; };
   P.launch = (v) => { P.vel.y = v; P.ground = false; coy = 0; P.pos.y += 0.05; };
   P.update = (dt, I, real, frozen) => {
     P.yaw -= I.lx * I.sens; P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - I.ly * I.sens)); I.lx = I.ly = 0;
-    let mx = frozen ? 0 : I.mx, mz = frozen ? 0 : I.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } const s = Math.sin(P.yaw), c = Math.cos(P.yaw), wx = mx * c + mz * s, wz = -mx * s + mz * c; const v = P.vel, sp = P.glide ? 15.5 : I.run ? 8.4 : 4.7, acc = P.ground ? 11 : P.glide ? 1.9 : 3.2;
-    if (P.glide && ml < 0.2) { v.x += (-s * 9 - v.x) * Math.min(1, dt * 0.6); v.z += (-c * 9 - v.z) * Math.min(1, dt * 0.6); } else { v.x += (wx * sp - v.x) * Math.min(1, dt * acc); v.z += (wz * sp - v.z) * Math.min(1, dt * acc); }
+    let mx = frozen ? 0 : I.mx, mz = frozen ? 0 : I.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } const s = Math.sin(P.yaw), c = Math.cos(P.yaw), wx = mx * c + mz * s, wz = -mx * s + mz * c; const v = P.vel, sp = P.glide ? 7.5 : I.run ? 6.6 : 3.7, acc = P.ground ? 11 : P.glide ? 1.9 : 3.2;
+    if (P.glide && ml < 0.2) { v.x *= Math.exp(-dt * 0.8); v.z *= Math.exp(-dt * 0.8); } else { v.x += (wx * sp - v.x) * Math.min(1, dt * acc); v.z += (wz * sp - v.z) * Math.min(1, dt * acc); }
     if (!frozen && I.jump && (P.ground || coy > 0)) { v.y = 6.6; P.ground = false; coy = 0; P.on.jump(); } I.jump = false; coy -= dt;
     const g = !P.ground && !frozen && I.hold && v.y < 1.2; if (g !== P.glide) { P.glide = g; P.on.glide(g); } if (!P.ground) { v.y -= (P.glide ? 7 : 17) * dt; if (P.glide) v.y = Math.max(v.y, -2.3 + Math.max(0, P.pitch) * 0.6 + Math.min(0, P.pitch) * 7); v.y = Math.max(v.y, -34); }
-    let x = P.pos.x + v.x * dt, z = P.pos.z + v.z * dt, y = P.pos.y; P.wall = null; const ox = x, oz = z;[x, z] = wall(x, z, y); if (P.wall) { v.x += (x - ox) / Math.max(dt, 1e-3) * 0.6; v.z += (z - oz) / Math.max(dt, 1e-3) * 0.6; const into = -(wx * P.wn[0] + wz * P.wn[1]); if (!P.ground && into > 0.3 && P.wall.top - y < 2.6 && v.y < 5) v.y = 6.2; if (Math.hypot(v.x, v.z) > 16) v.multiplyScalar(0.5); }
-    const M = 14; x = Math.min(RECT.x1 - M, Math.max(RECT.x0 + M, x)); z = Math.min(RECT.z1 - M, Math.max(RECT.z0 + M, z)); y += v.y * dt; const u = support(x, z, P.pos.y, floors);
+    const st = Math.max(1, Math.ceil(Math.hypot(v.x, v.z) * dt / 0.22)); let x = P.pos.x, z = P.pos.z, y = P.pos.y; for (let i = 0; i < st; i++) { const w = site.wall(x + v.x * dt / st, z + v.z * dt / st, y); if (w.hit) { const k = v.x * w.nx + v.z * w.nz; if (k < 0) { v.x -= w.nx * k; v.z -= w.nz * k; } } x = w.x; z = w.z; }
+    y += v.y * dt; const cl = site.ceil(x, z, P.pos.y); if (v.y > 0 && y + 1.75 > cl) { y = Math.max(P.pos.y, cl - 1.76); v.y = 0; } if (v.y > 0 && y > site.base + 10.2) v.y *= Math.exp(-dt * 6); const u = site.support(x, z, P.pos.y);
     if (P.ground) { if (y > u.h + 0.02 && P.pos.y - u.h < 0.55) y = u.h; else if (P.pos.y - u.h >= 0.55) { P.ground = false; coy = 0.13; } if (P.ground) { y = u.h; v.y = 0; } } else if (y <= u.h && v.y <= 0.5) { const f = -v.y; y = u.h; P.ground = true; v.y = 0; dipV -= Math.min(f, 16) * 0.16; P.on.land(f, u.k); if (P.glide) { P.glide = false; P.on.glide(false); } } P.kind = u.k; P.high = y - u.h;
-    if (y < SEA_Y - 6) P.sunk = true; P.pos.set(x, y, z); P.spd = Math.hypot(v.x, v.z); P.inv = Math.max(0, P.inv - dt); P.open += ((P.glide ? 1 : 0) - P.open) * Math.min(1, dt * 9);
-    const wk = P.ground ? Math.min(1, P.spd / 4.7) : 0; bobA += (wk - bobA) * Math.min(1, dt * 8); const pb = bob; bob += dt * (P.spd > 6 ? 11.2 : 8.2) * (0.35 + 0.65 * wk) * (wk > 0.05 ? 1 : 0); if (P.ground && wk > 0.2 && Math.floor(pb / Math.PI) !== Math.floor(bob / Math.PI)) P.on.step(P.spd, u.k);
+    P.pos.set(x, y, z); P.spd = Math.hypot(v.x, v.z); P.inv = Math.max(0, P.inv - dt); P.open += ((P.glide ? 1 : 0) - P.open) * Math.min(1, dt * 9);
+    const wk = P.ground ? Math.min(1, P.spd / 3.7) : 0; bobA += (wk - bobA) * Math.min(1, dt * 8); const pb = bob; bob += dt * (P.spd > 5 ? 10.6 : 7.6) * (0.35 + 0.65 * wk) * (wk > 0.05 ? 1 : 0); if (P.ground && wk > 0.2 && Math.floor(pb / Math.PI) !== Math.floor(bob / Math.PI)) P.on.step(P.spd, u.k);
     dipV += (-dip * 170 - dipV * 17) * dt; dip += dipV * dt; roll += ((-mx * (P.glide ? 0.07 : 0.012)) - roll) * Math.min(1, dt * 4); P.shake = Math.max(0, P.shake - dt * 1.8); const k = P.shake * P.shake, t = performance.now() * 0.001; P.bob = bob; P.bobA = bobA;
     P.eye.set(x, y + EYE + Math.abs(Math.sin(bob)) * 0.045 * bobA + dip * 0.35, z); camera.position.copy(P.eye); camera.rotation.order = 'YXZ'; camera.rotation.set(P.pitch + k * 0.05 * Math.sin(t * 41) + dip * 0.03, P.yaw + k * 0.05 * Math.sin(t * 37 + 2) + Math.sin(bob) * 0.003 * bobA, roll + Math.sin(bob) * 0.0035 * bobA + k * 0.04 * Math.sin(t * 29));
     const F = (P.base || 70) + (P.glide ? 9 : I.run && wk > 0.9 ? 5 : 0); fov += (F - fov) * Math.min(1, real * 4); if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
   };
-  P.surface = () => { if (P.kind !== 'ground') return P.kind; const { x, z } = P.pos; const rd = roadDist(x, z, 4); if (rd < 0) return 'wet'; if (areaAt(x, z, [A.PARK, A.WOOD]) && roadDist(x, z, 5) > 0.1) return 'grass'; return 'stone'; };
+  P.surface = () => P.kind;
   return P;
 }

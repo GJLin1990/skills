@@ -86,6 +86,7 @@ export function createGround(renderer, Q) {
   const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.castShadow = true; mesh.name = 'ground'; mesh.userData.ground = true;
 
   // ---- 平面倒影 ----
+  const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
   const sz = new THREE.Vector2(); let rt = null; const rc = new THREE.PerspectiveCamera(), n = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), cw = new THREE.Vector3(), vw = new THREE.Vector3(), lk = new THREE.Vector3(), tg = new THREE.Vector3(), rot = new THREE.Matrix4(), pl = new THREE.Plane(), cl = new THREE.Vector4(), qq = new THREE.Vector4();
   function reflect(scene, camera, y, hide) {
     if (!Q.refl) return; if (!rt) { renderer.getDrawingBufferSize(sz); rt = new THREE.WebGLRenderTarget(Math.max(2, sz.x * Q.refl | 0), Math.max(2, sz.y * Q.refl | 0), { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.uRefl.value = rt.texture; }
@@ -94,7 +95,7 @@ export function createGround(renderer, Q) {
     rc.position.copy(vw); rc.up.set(0, 1, 0).applyMatrix4(rot).reflect(n); rc.lookAt(tg); rc.near = camera.near; rc.far = 700; rc.updateMatrixWorld(); rc.projectionMatrix.copy(camera.projectionMatrix); rc.projectionMatrixInverse.copy(camera.projectionMatrixInverse); rc.projectionMatrix.elements[8] *= -1; rc.projectionMatrix.elements[12] *= -1;
     U.uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(rc.projectionMatrix).multiply(rc.matrixWorldInverse);
     pl.setFromNormalAndCoplanarPoint(n, p).applyMatrix4(rc.matrixWorldInverse); cl.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const pm = rc.projectionMatrix; qq.x = (Math.sign(cl.x) + pm.elements[8]) / pm.elements[0]; qq.y = (Math.sign(cl.y) + pm.elements[9]) / pm.elements[5]; qq.z = -1; qq.w = (1 + pm.elements[10]) / pm.elements[14]; cl.multiplyScalar(2 / cl.dot(qq)); pm.elements[2] = cl.x; pm.elements[6] = cl.y; pm.elements[10] = cl.z + 1 - 0.003; pm.elements[14] = cl.w;
-    const vis = hide.map(o => o.visible); hide.forEach(o => { o.visible = false; }); mesh.visible = false; const a = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, rc); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = a; mesh.visible = true; hide.forEach((o, i) => { o.visible = vis[i]; });
+    U.uReflOn.value = 0; U.uRefl.value = blank; const vis = hide.map(o => o.visible); hide.forEach(o => { o.visible = false; }); mesh.visible = false; const a = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, rc); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = a; mesh.visible = true; hide.forEach((o, i) => { o.visible = vis[i]; }); U.uReflOn.value = on; U.uRefl.value = rt.texture;
   }
   const resize = () => { if (rt) { rt.dispose(); rt = null; } };
   return { mesh, mat, U, reflect, resize, markings: createMarkings(), mask: pt, map: { x: BX, z: BZ, w: BW, d: BD } };

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HM } from '../world/data.js';
 
-const D = Math.PI / 180, ALT = 12.5 * D, AZ = 298 * D;
+const D = Math.PI / 180, ALT = 13.5 * D, AZ = 279 * D; // 這個角度的夕陽剛好從西邊大樓的縫裡照進 outlet 廣場
 export const SUN = new THREE.Vector3(Math.sin(AZ) * Math.cos(ALT), Math.sin(ALT), -Math.cos(AZ) * Math.cos(ALT)).normalize();
 export const SEA_Y = 203;
 const ht = new THREE.DataTexture(HM.h, HM.nx, HM.nz, THREE.RedFormat, THREE.FloatType); ht.needsUpdate = true;
@@ -66,8 +66,8 @@ export function patch(mat, name, fn) {
 }
 
 // 太陽停在六點不動，所以整張地圖的影子只要畫一次
-export function bakeFarShadow(renderer, scene, size) {
-  const cam = new THREE.OrthographicCamera(-2350, 2350, 640, -460, 10, 6400), c = new THREE.Vector3(75, 240, 80);
+export function bakeFarShadow(renderer, scene, size, spot) {
+  const cam = spot ? new THREE.OrthographicCamera(-spot[3], spot[3], spot[3] * 0.375, -spot[3] * 0.375, 10, 6400) : new THREE.OrthographicCamera(-2350, 2350, 640, -460, 10, 6400), c = spot ? new THREE.Vector3(spot[0], spot[1], spot[2]) : new THREE.Vector3(75, 240, 80);
   cam.position.copy(c).addScaledVector(SUN, 3200); cam.lookAt(c); cam.updateMatrixWorld();
   const w = size, h = Math.round(size * 0.375), rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true }); rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
   const pre = [renderer.getRenderTarget(), renderer.shadowMap.autoUpdate]; const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, fog: false });

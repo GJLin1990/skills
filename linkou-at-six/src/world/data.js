@@ -22,6 +22,10 @@ export function sample(g, x, z) {
 }
 export const RECT = { x0: raw.rect[0], z0: raw.rect[1], x1: raw.rect[2], z1: raw.rect[3] };
 export const HM = grid(raw.hm), FAR = grid(raw.far);
+// outlet 這一塊是整平過的基地：把地形順順地接到同一個高度
+import { OUTER, BOX, HALL2, Y0 as OY } from '../outlet/plan.js';
+{ const inP = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }, ds = (p, x, z) => { let d = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return d; }; const H = HM, S = H.step;
+  for (let j = 0; j < H.nz; j++) for (let i = 0; i < H.nx; i++) { const x = H.x + i * S, z = H.z + j * S; if (x < -1120 || x > -620 || z < 20 || z > 520) continue; let d = 1e9; for (const p of [OUTER, BOX, HALL2]) d = Math.min(d, inP(p, x, z) ? 0 : ds(p, x, z)); const w = Math.max(0, Math.min(1, 1 - (d - 30) / 45)), k = w * w * (3 - 2 * w); H.h[j * H.nx + i] += (OY - 0.04 - H.h[j * H.nx + i]) * k; } }
 export const groundY = (x, z) => sample(HM, x, z);
 export const LM = raw.lm, NAMES = raw.names, CREDIT = raw.credit;
 export const K = { LOW: 0, TOWER: 1, SCHOOL: 2, FACTORY: 3, SHOP: 4, HOSPITAL: 5, TEMPLE: 6, ROOF: 7, OFFICE: 8, LIBRARY: 10, OUTLET: 11 };
@@ -40,7 +44,7 @@ export const treePts = new Rd(raw.trees).line(2), signals = new Rd(raw.signals).
 const CELL = 24, key = (i, j) => i * 4096 + j, cell = (v) => Math.floor(v / CELL) + 1000;
 class Hash { constructor() { this.m = new Map(); } add(bb, v) { for (let i = cell(bb[0]); i <= cell(bb[2]); i++) for (let j = cell(bb[1]); j <= cell(bb[3]); j++) { const k = key(i, j); let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(v); } } at(x, z) { return this.m.get(key(cell(x), cell(z))) || []; } }
 const BH = new Hash(), RH = new Hash(), AH = new Hash();
-for (const b of buildings) { b.y0 = groundY(b.cx, b.cz); b.top = b.y0 + b.h; BH.add([b.bb[0] - 2, b.bb[1] - 2, b.bb[2] + 2, b.bb[3] + 2], b); }
+for (const b of buildings) { if (b.k === K.OUTLET && b.cx > -1040 && b.cx < -690 && b.cz > 120 && b.cz < 350) b.skip = b.old = true; b.y0 = groundY(b.cx, b.cz); b.top = b.y0 + b.h; BH.add([b.bb[0] - 2, b.bb[1] - 2, b.bb[2] + 2, b.bb[3] + 2], b); }
 for (const r of roads) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], m = r.w / 2 + 6; RH.add([Math.min(a[0], b[0]) - m, Math.min(a[1], b[1]) - m, Math.max(a[0], b[0]) + m, Math.max(a[1], b[1]) + m], { r, a, b, i }); }
 for (const a of areas) AH.add(a.bb, a);
 export const buildingsNear = (x, z) => BH.at(x, z);
