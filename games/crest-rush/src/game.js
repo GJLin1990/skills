@@ -36,6 +36,7 @@ const ACTIVE = [['shield', 'shield', LAST.shield], ['onigiri', 'big', LAST.big],
 const ICONS = [['banana', '#b7a1f4'], ['icoBubble', '#cdeeff'], ['magnet', '#ffd6d0'], ['icoShield', '#c9f5e6'], ['icoCloud', '#d5dcf2'], ['onigiri', '#ffe3c2'], ['flip', '#e6dcff']];
 const ICON_OF = { snack: 'nitro', banana: 'banana', bubble: 'icoBubble', magnet: 'magnet', shield: 'icoShield', cloud: 'icoCloud', onigiri: 'onigiri', flip: 'flip' };
 import { banter } from './ui/lines.js';
+import { Chatter } from './ui/chatter.js';
 import { THUMBS } from './ui/thumbs.js';
 const LOST = {
   none: '這個頁面連不上房間。要先登入 Claude，而且作者有把遊戲分享給你，才能一起玩。',
@@ -64,6 +65,7 @@ export class Game {
     this.sims = {};
     this.sim = this.#simOf(this.store.data.map);
     this.hud = new Hud(root, this.el);
+    this.chat = new Chatter((ski, text) => this.#chat(ski, text));
     this.tele = new Telemetry();
     this.input = new Input(root, (a) => this.action(a));
     this.state = 'boot';
@@ -651,6 +653,8 @@ export class Game {
     this.lastCount = COUNT + 1;
     this.landIn = -1;
     this.hud.reset(this.sim, this.trial);
+    this.chat.reset(this.sim, this.trial);
+    this.cried = new Map();
     this.lastHit = null;
     this.stage.light.set(-1);
     this.tele.reset(this.boardKey, this.sim, this.pb);
@@ -1115,6 +1119,7 @@ export class Game {
       const me = sim.player;
       this.rec?.sample(sim.raceT, me);
       this.#overtake();
+      this.chat.tick(DT);
     }
     if (this.goT > 0 && (this.goT -= DT) <= 0) this.stage.light.set(-1);
     if (this.state === 'finish') {
@@ -1145,6 +1150,7 @@ export class Game {
   #events() {
     const { sim, stage } = this;
     this.net?.collect(sim.events);
+    if (this.state === 'race') for (const e of sim.events) this.chat.event(e);
     const me = sim.player;
     const cam = stage.camera.position;
     const spray = stage.q.sprayGain;
@@ -1166,7 +1172,7 @@ export class Game {
           if (mine && !quiet) {
             stage.chase.kick(0.18 + e.power * 0.4);
             if (e.power > 0.6 && !sim.land) stage.wet = Math.min(1, stage.wet + e.power * 0.6);
-            if (e.air > 0.9) this.hud.toast(`騰空 ${e.air.toFixed(1)} 秒`);
+            if (e.air > 0.7 && e.gain >= 1) this.hud.toast(`騰空 ${e.air.toFixed(1)} 秒，氮氣 +${Math.round(e.gain)}`);
           }
           break;
         case 'hit': {
@@ -1201,6 +1207,7 @@ export class Game {
           break;
         case 'nitro':
           say('nitro', 0.8);
+          if (!quiet) this.#cry(e.ski, d, pan, 0.1);
           if (mine && !quiet) {
             stage.chase.kick(0.22);
             this.#buzz(30);
@@ -1247,7 +1254,11 @@ export class Game {
           }
           break;
         case 'use':
-          say({ snack: 'munch', banana: 'drop', shield: 'shield' }[e.id] ?? 'charge', 0.8);
+          if (!quiet) {
+            // 每種道具有自己的聲音，遠一點也聽得到；叫聲緊接在後面
+            this.sfx(`u_${e.id}`, mine ? 1 : 0.8 * clamp(1 - d / 105, 0, 1) ** 1.4, 1, pan);
+            this.#cry(e.ski, d, pan, 0.16);
+          }
           if (sim.items && e.id === 'shield') stage.items?.shock(e.ski.p.x, e.ski.p.y, e.ski.p.z, 'shield', 5);
           if (sim.items && !mine) stage.items?.badge(i, e.id);
           if (mine && !quiet) {
@@ -1275,7 +1286,8 @@ export class Game {
           if (!quiet) this.#feed(e);
           say({ bubble: 'trap', cloud: 'rain', flip: 'flip', magnet: 'magnet' }[e.kind] ?? 'slip', 0.9);
           if (mine && !quiet) {
-            this.sfx(`v_${me.char.id}`, 0.8, 1.15);
+            this.cried?.delete(me);
+            this.#cry(me, 0, 0);
             stage.chase.kick(SOFT.includes(e.kind) ? 0.22 : 0.45);
             this.#buzz(70);
             const by = e.by && e.by !== me ? e.by.char : null;
@@ -1348,6 +1360,28 @@ export class Game {
     }
     const { n, name } = this.lastHit;
     this.hud.landed(icon, n > 1 ? `命中${n}台！` : `命中${name}！`);
+  }
+
+  /** 衝刺、放道具時叫一聲。同一隻一秒多內只叫一次，才不會變成鬼打牆 */
+  #cry(ski, d, pan, wait = 0) {
+    const now = this.sim.t;
+    if (now - (this.cried?.get(ski) ?? -9) < 1.3) return;
+    this.cried?.set(ski, now);
+    this.stage.views[this.sim.list.indexOf(ski)]?.animal.emote('open', 0.45);
+    const mine = ski === this.sim.player;
+    this.audio?.cry(ski.char.id, mine ? 0.85 : 0.62 * clamp(1 - d / 80, 0, 1) ** 1.5, pan, wait);
+  }
+
+  /** 比賽途中有動物說話了 */
+  #chat(ski, text) {
+    const { char } = ski;
+    this.hud.chat(this.faces[char.id], char.color, text, clamp(1.5 + text.length * 0.11, 2.2, 3.2));
+    const v = this.stage.views[this.sim.list.indexOf(ski)];
+    v?.animal.emote('open', 0.6);
+    if (v) v.animal.sq.v += 1.2;
+    if (this.sim.t - (this.cried?.get(ski) ?? -9) < 1.3) return;
+    this.cried?.set(ski, this.sim.t);
+    this.audio?.cry(char.id, ski === this.sim.player ? 0.6 : 0.42, 0, 0);
   }
 
   /** 誰打中了誰 */

@@ -28,7 +28,7 @@ export const SLOTS = 2;
 export const CAN = 3; // 競速賽的一個氮氣衝幾秒
 const ROLL = 0.75; // 道具欄轉動多久才停
 export const BOX_R = 2.4;
-export const PEEL_R = 1.9;
+export const PEEL_R = 2.3;
 export const GIANT_R = 4.3;
 export class Items {
   constructor(sim) {

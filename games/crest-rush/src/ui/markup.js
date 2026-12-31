@@ -139,7 +139,7 @@ export const MARKUP = `
 
 <div class="hud" hidden>
   <div class="hurt" data-id="hurt" hidden></div>
-  <div class="tl"><div class="top"><div class="rank"><b class="no"><number-flow data-id="rank">1</number-flow></b><i data-id="rankOf"></i></div><canvas class="map" data-id="map" width="260" height="260" aria-hidden="true"></canvas></div><ol class="tower" data-id="tower" aria-hidden="true"></ol></div>
+  <div class="tl"><div class="top"><div class="rank"><b class="no"><number-flow data-id="rank">1</number-flow></b><i data-id="rankOf"></i></div><canvas class="map" data-id="map" width="260" height="260" aria-hidden="true"></canvas></div><ol class="tower" data-id="tower" aria-hidden="true"></ol><div class="chat" data-id="chat" aria-hidden="true" hidden><img alt=""><b></b></div></div>
   <div class="tr"><div class="time" data-id="time">0:00.0</div><div class="lap" data-id="lap"></div><div class="best" data-id="best"></div></div>
   <div class="tools"><button data-act="pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
   <canvas class="strip" data-id="strip" width="1024" height="290" aria-hidden="true"></canvas>

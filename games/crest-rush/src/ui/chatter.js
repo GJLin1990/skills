@@ -1,0 +1,270 @@
+// 比賽途中的動物台詞：誰、在什麼情況、說哪一句。跟畫面無關，可以在 Node 裡快轉測試（tools/chat.mjs）。
+// 節奏：一圈大約六、七句。中招、超車會搶先講，沒事的時候才閒聊。
+
+/** 每圈幾句；計時賽只有自己一個，少講一點 */
+export const PER_LAP = 6.6;
+const SOLO_LAP = 3.6;
+
+// 誰都能說的
+const ALL = {
+  behind: ['開這麼快是有人跟你搶飼料嗎？', '等等我啦！又沒有人在追你！', '前面的，你家瓦斯沒關喔？', '你的車尾燈閃到我眼睛了啦！', '你是不是偷吃了兩份早餐？', '開慢一點，風景都沒看到耶。'],
+  hit: ['啊啊啊啊啊！你給我站住！', '誰丟的！給我出來面對！', '很痛耶！我要去跟老師說！', '你完蛋了，我記住你了！', '嗚哇哇哇！我的車車！'],
+  pass: ['欸嘿～看得到我的車尾燈嗎？', '借過借過～不用送了！', '先走一步，終點見～', '咻～剛剛是不是有風吹過？'],
+  passed: ['欸欸欸！不可以插隊！', '等一下！我剛剛在看風景啦！', '哼，是我讓你的。', '可惡，你給我回來！'],
+  got: ['哎呀，手滑了一下～', '嘿嘿，中獎囉！', '不要生氣嘛，送你的禮物～'],
+  bump: ['欸！開車要看路啦！', '撞我幹嘛！想交朋友喔？', '我的烤漆！昨天才打蠟耶！'],
+  block: ['嘿嘿，打不到～', '就這樣？再來啊！', '早就猜到你會來這招！'],
+  jump: ['哇啊啊啊～飛起來了！', '我還沒準備好啦啊啊啊！', '耶呼～！再高一點！'],
+  fall: ['我沒事，我只是下車看一下。', '剛剛那個不算！重來！'],
+  last: ['最後一圈了，都給我讓開！', '最後一圈，我要認真了喔！'],
+  lead: ['第一名的風景真好～', '後面好安靜，都睡著了嗎？', '要不要我停下來等你們？', '前面沒有人，路都是我的！', '我是不是開太快了？'],
+  tail: ['我不是最後，我是壓軸。', '慢慢開，安全第一嘛…', '你們先跑，我等等就到。'],
+};
+
+// 各自的口頭禪
+const OWN = {
+  shiba: {
+    behind: ['前面的，你掉了一塊肉肉喔！', '再不讓路，漢堡就不分你了！'],
+    hit: ['嗷嗚！我的漢堡飛出去了啦！', '汪！敢動我的肉肉！'],
+    pass: ['聞到漢堡香了沒？掰掰～', '搖尾巴給你看，追不到吧！'],
+    passed: ['汪汪汪！那是我的位子！'],
+    got: ['汪哈哈！這是外送，不用簽收！'],
+    bump: ['漢堡被你撞扁了啦！'],
+    jump: ['漢堡抓緊！要飛囉！'],
+    lead: ['漢堡肉肉號，準時送達！'],
+    solo: ['這個彎，昨天的我開得比較慢。', '漢堡要趁熱，再快一點！', '沒有人追，我自己追自己。'],
+  },
+  sparrow: {
+    behind: ['啾！開那麼快是趕著孵蛋嗎？', '前面的，車頂借我停一下好嗎？'],
+    hit: ['啾啾啾！我的羽毛亂掉了！', '欺負小鳥會長不高喔！'],
+    pass: ['啾～翅膀都還沒拍呢！', '小小一隻，咻一下就過去了～'],
+    passed: ['啾？！你踩到我的影子了！'],
+    got: ['啾嘿～天上掉下來的禮物！'],
+    bump: ['輕一點！我骨頭很細的！'],
+    jump: ['這個我熟，飛就對了～啾！'],
+    lead: ['飛第一的，才吃得到蟲～啾！'],
+    solo: ['風向剛好，再快一點點～', '啾，這裡可以開得更漂亮。', '哼著歌，就不會緊張了。'],
+  },
+  cavy: {
+    behind: ['噗咿！前面是胡蘿蔔特價嗎？', '你開慢一點，我腿短啦！'],
+    hit: ['噗咿咿咿！胡蘿蔔斷掉了啦！', '我才一口大，你也打得下手！'],
+    pass: ['噗咿～短腿也追得過你！', '胡蘿蔔火箭，通過！'],
+    passed: ['噗？我才低頭啃一口而已耶！'],
+    got: ['噗咿咿～請你吃點心！'],
+    bump: ['不要擠！我會變成鼠餅！'],
+    jump: ['噗咿～肚子飄起來了！'],
+    lead: ['第一名可以吃三根胡蘿蔔嗎？'],
+    solo: ['噗咿，肚子開始餓了。', '這一圈跑完就開飯！', '輪子轉，腮幫子也轉。'],
+  },
+  elephant: {
+    behind: ['前面的，再不讓我要噴水囉！', '跑那麼快，要去搶泡澡水嗎？'],
+    hit: ['叭～！我的洗澡水全灑了！', '大象會記仇的，記一輩子！'],
+    pass: ['本象通過，小心地震～', '大隻的也可以很快喔！'],
+    passed: ['喂！欺負我轉彎慢是不是！'],
+    got: ['叭～幫你沖個澡！'],
+    bump: ['撞大象？你的車還好嗎？'],
+    jump: ['底下的快閃開！大象來了！'],
+    lead: ['鼻子長的，果然先到。'],
+    solo: ['水不要灑出來，慢慢轉…', '叭～前面都沒有車，真寬敞。', '這個速度，泡泡都追不上我。'],
+  },
+  bear: {
+    behind: ['吼，前面的，蜂蜜留下來！', '你跑那麼快，我追到更餓耶。'],
+    hit: ['吼～！害我從冬眠醒來了！', '我數到三，你最好跑快一點。'],
+    pass: ['熊來了，請靠邊～', '慢慢來，我先去吃蜂蜜。'],
+    passed: ['嗯？剛剛什麼東西過去了？'],
+    got: ['吼哈哈，這叫熊抱！'],
+    bump: ['別撞，蜂蜜會倒出來啦！'],
+    jump: ['吼～熊在天上飛！'],
+    lead: ['到終點再叫我起床。'],
+    solo: ['開完這圈就去睡覺。', '蜂蜜聞起來更近了。', '吼，這個彎不錯。'],
+  },
+  cat: {
+    behind: ['前面的，你晃得我好想抓。', '跑那麼快，是有罐頭開了嗎？'],
+    hit: ['喵嗚！毛都炸開了啦！', '今晚我要去抓你家沙發！'],
+    pass: ['喵～連看你一眼都懶。', '貓走路沒聲音，超車也是～'],
+    passed: ['喵？我只是在舔毛而已。'],
+    got: ['喵呵，推下去的感覺真好～'],
+    bump: ['別碰我，毛會亂！'],
+    jump: ['喵～反正我會四腳著地。'],
+    lead: ['第一名的位子，剛好曬太陽。'],
+    solo: ['沒人在看？那我開帥一點。', '喵，這個彎閉著眼也會過。', '開完要睡十六個小時。'],
+  },
+};
+
+// 被不同的道具打到，抱怨的內容也不一樣
+const BY = {
+  banana: ['誰亂丟香蕉皮！叫你家長來！', '滑滑滑滑滑倒啦～！'],
+  bubble: ['放我出去！我又不是珍珠！', '救命，我被包成湯圓了！'],
+  cloud: ['下雨了啦！我衣服還沒收！', '哈啾！誰把雲放我頭上的！'],
+  flip: ['左邊是右邊，右邊是哪邊啊？！', '天啊，世界反過來了！'],
+  magnet: ['不要吸我！我沒有要跟你走！', '誰黏在我後面！放手啦！'],
+  giant: ['飯糰？！飯糰怎麼會撞人啊！', '那個飯糰也太大顆了吧！'],
+};
+
+// 開到有名的地方。鍵是地標的名字（maps.js 的 marks）
+const SPOT = {
+  '超級大下坡': ['超級大下坡！煞車在哪裡？！', '屁屁離開椅子了啦～！', '衝啊啊啊啊啊～～！'],
+  '千年樹洞': ['樹洞洞～有人在家嗎？', '洞好黑，誰幫我牽一下手…'],
+  '地底螢光洞': ['蘑菇會發光耶！可以吃嗎？'],
+  '螢火蟲谷': ['噓～不要吵醒螢火蟲。'],
+  '前面沒路了？': ['前面沒路了！沒路了啊啊啊！', '誰把馬路挖掉的啦！'],
+  '地下水道': ['好大的鴨鴨！可以帶回家嗎？', '這裡怎麼有鴨鴨在洗澡？'],
+  '霓虹隧道': ['進隧道要一起喊～啊～～～！'],
+  '薑餅村': ['房子是餅乾耶！咬一口就好！'],
+  '彩虹雲霄飛車': ['彩虹是什麼味道？我舔一下！', '不要往下看，不要往下看…'],
+  '故事書跳台': ['從前從前，有人飛出去了～！'],
+};
+const one = (a) => a[Math.floor(Math.random() * a.length)];
+
+export class Chatter {
+  /** say(ski, text)：要說話的時候呼叫 */
+  constructor(say) {
+    this.say = say;
+    this.used = new Map(); // 說過幾次。跨場保留，連玩好幾場也不會一直聽到同一句
+  }
+
+  reset(sim, trial = false) {
+    this.sim = sim;
+    this.trial = trial;
+    this.tok = 0.55; // 起跑幾秒後就有第一句
+    this.quiet = 0;
+    this.pend = null;
+    this.side = new Map();
+    this.who = null;
+    this.at = null;
+    this.spotLap = new Map();
+    // 地圖大小不同，一圈的時間也不同
+    this.lap = sim.track.length / 32;
+    this.spots = (sim.map.marks ?? []).filter((m) => SPOT[m.name]).map((m) => [m.at * sim.track.length, m.name]);
+  }
+
+  /** 想講話：先排隊，急的（pr 大）蓋過不急的 */
+  want(ski, kind, pr, lines = null) {
+    if (!ski || ski.finished || (this.pend && this.pend.pr >= pr)) return;
+    this.pend = { ski, kind, pr, lines, t: 0 };
+  }
+
+  #near(s, r) {
+    const p = this.sim.player;
+    return s === p || (s.p.x - p.p.x) ** 2 + (s.p.z - p.p.z) ** 2 < r * r;
+  }
+
+  event(e) {
+    const { sim } = this;
+    if (!sim) return;
+    const me = sim.player;
+    const s = e.ski;
+    if (e.type === 'struck') {
+      const mine = s === me || e.by === me;
+      if (!mine && !this.#near(s, 60)) return;
+      // 打到你的那隻，偶爾會得意一下
+      if (s === me && e.by && e.by !== me && Math.random() < 0.35) this.want(e.by, 'got', 5);
+      else this.want(s, 'hit', mine ? 5 : 3, BY[e.kind]);
+    } else if (e.type === 'block') {
+      if (s === me || e.by === me) this.want(s, 'block', 4);
+    } else if (e.type === 'hit') {
+      if (e.other === 'ski' && e.power > 0.25 && (s === me || e.otherSki === me)) this.want(s === me ? e.otherSki : s, 'bump', 2);
+    } else if (e.type === 'land') {
+      if (e.air > 0.85 && this.#near(s, 30) && Math.random() < 0.3) this.want(s, 'jump', 1.5);
+    } else if (e.type === 'respawn') {
+      if (this.#near(s, 40)) this.want(s, 'fall', 2);
+    } else if (e.type === 'lap') {
+      if (s === me) this.lap = e.time;
+      if (e.lap === sim.laps - 1 && this.#near(s, 40)) this.want(s, this.trial ? 'solo' : 'last', 2);
+    }
+  }
+
+  /** 沒有事件的時候，看現場的狀況找話聊 */
+  #idle() {
+    const { sim, trial } = this;
+    const me = sim.player;
+    if (trial) return this.want(me, 'solo', 1);
+    const l = sim.list.filter((s) => !s.finished).sort((a, b) => b.dist - a.dist);
+    const i = l.indexOf(me);
+    if (i < 0) return;
+    const gap = (a, b) => l[a] && l[b] && l[a].dist - l[b].dist < 42;
+    const pick = [];
+    if (gap(i, i + 1)) pick.push([l[i + 1], 'behind'], [l[i + 1], 'behind'], [l[i + 1], 'behind']); // 後面那隻抱怨你
+    if (gap(i - 1, i)) pick.push([me, 'behind'], [me, 'behind']); // 換你抱怨前面的
+    if (gap(i - 2, i - 1)) pick.push([l[i - 1], 'behind']); // 前面兩隻自己在吵
+    if (gap(i + 1, i + 2)) pick.push([l[i + 2], 'behind']);
+    if (i === 0) pick.push([me, 'lead']);
+    if (i === l.length - 1 && i) pick.push([me, 'tail'], [l[0], 'lead']);
+    if (!pick.length) pick.push([l[0], 'lead'], [l.at(-1), 'tail'], [me, i < l.length / 2 ? 'lead' : 'tail']);
+    // 盡量不要同一隻連著講
+    const other = pick.filter(([s]) => s !== this.who);
+    const [s, kind] = one(other.length ? other : pick);
+    this.want(s, kind, 1);
+  }
+
+  /** 誰追過了誰（只看跟你有關的） */
+  #passes() {
+    const me = this.sim.player;
+    for (const o of this.sim.list) {
+      if (o === me || o.finished) continue;
+      const d = o.dist - me.dist;
+      const was = this.side.get(o);
+      const now = d > 2.5 ? 1 : d < -2.5 ? -1 : was;
+      if (now === was) continue;
+      this.side.set(o, now);
+      if (was === undefined || this.sim.raceT < 5) continue;
+      if (now > 0) this.want(o, 'pass', 4);
+      else this.want(o, 'passed', 3);
+    }
+  }
+
+  /** 經過地標：你或你身邊的動物會有反應 */
+  #spots() {
+    const me = this.sim.player;
+    const L = this.sim.track.length;
+    const s = ((me.s % L) + L) % L;
+    const a = this.at;
+    this.at = s;
+    if (a === null) return;
+    const lap = Math.floor(me.dist / L);
+    for (const [u, n] of this.spots) {
+      const x = u + 8;
+      if (!(a < x && s >= x && s - a < 60) || this.spotLap.get(n) === lap) continue;
+      this.spotLap.set(n, lap);
+      if (Math.random() > 0.62) continue;
+      const by = this.sim.list.filter((o) => !o.finished && this.#near(o, 26));
+      this.want(one(by), 'spot', 3.5, SPOT[n]);
+    }
+  }
+
+  #line({ ski, kind, lines }) {
+    const own = OWN[ski.char.id]?.[kind] ?? [];
+    const pool = kind === 'spot' ? lines : [...own, ...own, ...(lines ?? []), ...(lines ?? []), ...(ALL[kind] ?? [])];
+    if (!pool.length) return '';
+    const n = (t) => this.used.get(t) ?? 0;
+    const least = Math.min(...pool.map(n));
+    const t = one(pool.filter((x) => n(x) === least));
+    this.used.set(t, least + 1);
+    return t;
+  }
+
+  tick(dt) {
+    const { sim } = this;
+    if (!sim?.player || sim.player.finished) return;
+    this.tok = Math.min(2, this.tok + (dt * (this.trial ? SOLO_LAP : PER_LAP)) / this.lap);
+    this.quiet += dt;
+    this.#passes();
+    this.#spots();
+    if (!this.pend && this.tok >= 1.05 && this.quiet > 5) this.#idle();
+    const p = this.pend;
+    if (!p) return;
+    // 急的話可以先借一點額度，但是上一句要先看得完
+    if (this.quiet > 3.4 && this.tok >= (p.pr >= 3 ? 0.55 : 1)) {
+      this.pend = null;
+      const text = this.#line(p);
+      if (!text) return;
+      this.tok -= 1;
+      this.quiet = 0;
+      this.who = p.ski;
+      this.say(p.ski, text);
+    } else if ((p.t += dt) > (p.pr >= 4 ? 1.6 : 0.8)) this.pend = null; // 過了那個時機就不講了
+  }
+}
+
+/** 給測試用：所有台詞 */
+export const LINES = [...Object.values(ALL), ...Object.values(OWN).flatMap((o) => Object.values(o)), ...Object.values(BY), ...Object.values(SPOT)].flat();

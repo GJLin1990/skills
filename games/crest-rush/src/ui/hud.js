@@ -39,6 +39,8 @@ export class Hud {
     this.alert('');
     this.controls.next('');
     this.el.feed.replaceChildren();
+    this.el.chat.hidden = true;
+    this.chatT = 0;
     this.el.pip.hidden = this.el.hurt.hidden = this.el.ouch.hidden = true;
     this.hurtT = this.ouchT = 0;
     this.effects([]);
@@ -225,6 +227,19 @@ export class Hud {
     return on ? [p.offsetLeft + p.clientLeft, p.offsetTop + p.clientTop, p.clientWidth, p.clientHeight] : [0, 0, 1, 1];
   }
 
+  /** 動物說話：名次下面一顆膠囊，看得完就收起來 */
+  chat(face, color, text, sec) {
+    const c = this.el.chat;
+    c.hidden = true;
+    c.removeAttribute('data-off');
+    void c.offsetWidth;
+    c.style.setProperty('--c', color);
+    c.firstElementChild.src = face;
+    c.lastElementChild.textContent = text;
+    c.hidden = false;
+    this.chatT = sec;
+  }
+
   /** 左邊的小動態：誰 → 什麼 → 誰 */
   feed(by, icon, who, me) {
     const li = document.createElement('li');
@@ -385,6 +400,7 @@ export class Hud {
     }
     this.el.wrong.hidden = !(me.wrong > 1 && !me.finished);
     if (this.hurtT > 0 && (this.hurtT -= dt) <= 0) this.el.hurt.hidden = true;
+    if (this.chatT > 0 && (this.chatT -= dt) <= 0) this.el.chat.toggleAttribute('data-off', true);
     if (this.ouchT > 0 && (this.ouchT -= dt) <= 0) this.el.ouch.hidden = true;
     this.mapT -= dt;
     if (this.mapT <= 0) {

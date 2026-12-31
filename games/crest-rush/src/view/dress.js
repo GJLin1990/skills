@@ -377,6 +377,11 @@ export function forest(d) {
     d.lamp(m.x - m.tz * 9, m.y + 3, m.z + m.tx * 9, 20, '#ffb85a');
     d.lamp(m.x + m.tz * 9, m.y + 3, m.z - m.tx * 9, 20, '#ffb85a');
   }
+  // 大下坡的牌樓與彩旗：柱子的位置不長樹
+  for (const [u, back] of [[d.map.slope[0], 15], ...d.map.drops.slice(0, 3).map((x) => [x, 2])]) {
+    const m = track.at(u * L - back, 0, {});
+    for (const e of [-1, 1]) d.zones.push([m.x - m.tz * e * (m.w + 3.6), m.z + m.tx * e * (m.w + 3.6), 2.6]);
+  }
   // 大樹爺爺：中央 S 彎內側的空地
   const big = [66, 22];
   d.zones.push([...big, 15]);

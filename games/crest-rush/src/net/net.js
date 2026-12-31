@@ -6,7 +6,7 @@ import { ITEMS } from '../sim/items.js';
 import { clamp } from '../sim/world.js';
 
 export const SEATS = 6;
-const VER = 5; // 玩法或格式一改就加一，新舊版不會連到同一間
+const VER = 6; // 玩法或格式一改就加一，新舊版不會連到同一間
 const RATE = 1 / 15; // 每秒傳幾次位置
 const LOAD = 45; // 等大家載入最多幾秒
 /** 房主喊開始到綠燈亮，總共幾秒（鏡頭繞到車後＋倒數） */

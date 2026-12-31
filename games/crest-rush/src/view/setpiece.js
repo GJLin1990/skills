@@ -8,6 +8,7 @@ import { lightAt } from './ground.js';
 import { paint, solidMaterial } from './solid.js';
 import { Skin } from './skin.js';
 import { openings, sewer, sewerLamps } from './sewer.js';
+import { megaSlope, slopeLamps } from './slope.js';
 
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 const TAU = Math.PI * 2;
@@ -27,6 +28,7 @@ export function tunnelLamps(d) {
     d.lamp(a.x, a.y + 4.5, a.z, 15, map.bore ? col[i++ % col.length] : '#ffc46a');
   }
   if (map.id === 'city') sewerLamps(d);
+  if (map.slope) slopeLamps(d);
 }
 
 /* ------------------------------------------------------------ 千年樹洞：掉進樹根下面，地底有一條全新的路 */
@@ -364,7 +366,9 @@ export function hollowTree(d) {
   });
   const m = new THREE.Mesh(mergeGeometries([...parts, ...soft]), solidMaterial());
   m.castShadow = m.receiveShadow = true;
-  group.add(m, new THREE.Mesh(mergeGeometries(glow), solidMaterial(true)));
+  const slope = megaSlope(d);
+  group.add(m, new THREE.Mesh(mergeGeometries(glow), solidMaterial(true)), slope);
+  group.userData.draw = slope.userData.draw;
   return group;
 }
 
