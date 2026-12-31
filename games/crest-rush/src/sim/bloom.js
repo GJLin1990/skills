@@ -4,7 +4,7 @@ import { clamp } from './world.js';
 
 const STEER = 11; // 空中左右移動的力道（公尺／秒²）
 const EASE = 1.5; // 放開方向後多快停住
-const KICK = 5.4; // 每壓偏一公尺，落點歪幾公尺
+const KICK = 4.7; // 每壓偏一公尺，落點歪幾公尺
 export const PETAL = 2.6; // 花圈的半徑：落在裡面算完美
 
 /** 一整組花苞：三朵並排，把整條路蓋滿 */
