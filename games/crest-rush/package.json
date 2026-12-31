@@ -1,0 +1,23 @@
+{
+  "name": "crest-rush",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node tools/release.mjs",
+    "preview": "vite preview",
+    "sim": "node tools/sim.mjs",
+    "playtest": "node tools/playtest.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "postprocessing": "^6.39.6",
+    "three": "^0.187.0",
+    "zzfx": "^1.4.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

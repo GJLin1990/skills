@@ -1,0 +1,482 @@
+// 水上摩托：Rapier 剛體 + 四點浮力 + 噴射推進 + 側向抓水。
+// 座標慣例：車頭 +Z、左側 +X、上方 +Y。
+import { clamp, lerp, wrapAngle } from './world.js';
+import { makeSurface } from './waves.js';
+
+export const TUNE = {
+  mass: 320,
+  gravity: 13.5, // 比真實重一點，騰空更俐落
+  buoyK: 5200, // 每個浮力點 N/m
+  buoyC: 920,
+  thrust: 15.5, // m/s²
+  dragLin: 0.08,
+  dragQuad: 0.0112,
+  nitroThrust: 27,
+  miniThrust: 23,
+  gripNormal: 3.6,
+  gripDrift: 1.25,
+  yawNormal: 1.02,
+  yawSlow: 1.7,
+  yawDrift: 1.7,
+  nitroMax: 100,
+  nitroBurn: 30,
+  driftCharge: 17,
+};
+const HULL = [
+  [0.46, -0.3, 1.05],
+  [-0.46, -0.3, 1.05],
+  [0.5, -0.28, -1.15],
+  [-0.5, -0.28, -1.15],
+];
+export const DRIFT_LEVELS = [0.7, 1.6, 2.8];
+
+// 船殼碰撞外形（凸包）
+const HULL_POINTS = new Float32Array([
+  0.0, -0.42, 1.0, 0.0, 0.05, 1.72, 0.0, 0.42, 1.25, 0.5, -0.2, 0.75, -0.5, -0.2, 0.75, 0.56, 0.2, 0.7, -0.56, 0.2, 0.7,
+  0.58, -0.26, -1.4, -0.58, -0.26, -1.4, 0.6, 0.22, -1.42, -0.6, 0.22, -1.42, 0.26, 0.62, 0.2, -0.26, 0.62, 0.2, 0.26,
+  0.6, -1.1, -0.26, 0.6, -1.1,
+]);
+
+export const GROUP = { STATIC: 0x0001, SKI: 0x0002, BUOY: 0x0004 };
+const groups = (member, filter) => ((member << 16) | filter) >>> 0;
+export const G_STATIC = groups(GROUP.STATIC, GROUP.SKI | GROUP.BUOY);
+export const G_SKI = groups(GROUP.SKI, GROUP.STATIC | GROUP.SKI | GROUP.BUOY);
+export const G_GHOST = groups(GROUP.SKI, GROUP.STATIC);
+export const G_BUOY = groups(GROUP.BUOY, GROUP.STATIC | GROUP.SKI | GROUP.BUOY);
+
+export class Ski {
+  constructor(sim, index) {
+    const R = sim.R;
+    this.sim = sim;
+    this.index = index;
+    this.name = '';
+    this.stats = { speed: 1, turn: 1, nitro: 1 };
+    const I = { x: 230, y: 260, z: 95 };
+    const desc = R.RigidBodyDesc.dynamic()
+      .setAdditionalMassProperties(TUNE.mass, { x: 0, y: -0.12, z: -0.05 }, I, { x: 0, y: 0, z: 0, w: 1 })
+      .setCcdEnabled(true)
+      .setCanSleep(false)
+      .setGravityScale(TUNE.gravity / 9.81);
+    this.I = I;
+    this.body = sim.world.createRigidBody(desc);
+    this.collider = sim.world.createCollider(
+      R.ColliderDesc.convexHull(HULL_POINTS)
+        .setDensity(0)
+        .setFriction(0.12)
+        .setRestitution(0.38)
+        .setCollisionGroups(G_SKI)
+        .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
+        .setContactForceEventThreshold(2500),
+      this.body,
+    );
+    sim.colliderOwner.set(this.collider.handle, { type: 'ski', ref: this });
+    this.controls = { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 };
+    this.p = { x: 0, y: 0, z: 0 };
+    this.q = { x: 0, y: 0, z: 0, w: 1 };
+    this.v = { x: 0, y: 0, z: 0 };
+    this.w = { x: 0, y: 0, z: 0 };
+    // 插值用的前一步姿態
+    this.pp = { x: 0, y: 0, z: 0 };
+    this.pq = { x: 0, y: 0, z: 0, w: 1 };
+    this.fwd = { x: 0, y: 0, z: 1 };
+    this.up = { x: 0, y: 1, z: 0 };
+    this.left = { x: 1, y: 0, z: 0 };
+    this.surf = [makeSurface(), makeSurface(), makeSurface(), makeSurface()];
+    this.near = {};
+    this.reset(0, 0, 0);
+  }
+
+  reset(x, z, yaw, speed = 0) {
+    const y = this.sim.waves.height(x, z, this.sim.t) + 0.25;
+    const q = { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
+    const v = { x: Math.sin(yaw) * speed, y: 0, z: Math.cos(yaw) * speed };
+    this.body.setTranslation({ x, y, z }, true);
+    this.body.setRotation(q, true);
+    this.body.setLinvel(v, true);
+    this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    Object.assign(this.p, { x, y, z });
+    Object.assign(this.pp, this.p);
+    Object.assign(this.q, q);
+    Object.assign(this.pq, q);
+    Object.assign(this.v, v);
+    this.speed = speed;
+    this.fspeed = speed;
+    this.slip = 0;
+    this.steer = 0;
+    this.drift = 0;
+    this.driftCharge = 0;
+    this.driftLevel = 0;
+    this.mini = 0;
+    this.nitroOn = false;
+    this.stun = 0;
+    this.air = 0;
+    this.airborne = false;
+    this.imm = 1;
+    this.jet = 1;
+    this.stuck = 0;
+    this.flip = 0;
+    this.off = 0;
+    this.beach = 0;
+    this.lastHit = -9;
+  }
+
+  resetRace() {
+    this.nitro = 35;
+    this.dist = 0;
+    this.s = 0;
+    this.lap = 0;
+    this.finished = false;
+    this.finishTime = 0;
+    this.lapTimes = [];
+    this.lapStart = 0;
+    this.maxDist = -1e9;
+    this.wrong = 0;
+    this.ghost = 0;
+    this.topSpeed = 0;
+    this.driftTotal = 0;
+    this.airBest = 0;
+    this.hits = 0;
+    this.respawns = 0;
+    this.crossed = false;
+    this.gateKey = 0;
+    this.rank = 0;
+  }
+
+  setGhost(sec) {
+    this.ghost = sec;
+    this.collider.setCollisionGroups(sec > 0 ? G_GHOST : G_SKI);
+  }
+
+  readBody() {
+    const b = this.body;
+    const p = b.translation();
+    const q = b.rotation();
+    const v = b.linvel();
+    const w = b.angvel();
+    Object.assign(this.p, p);
+    Object.assign(this.q, q);
+    Object.assign(this.v, v);
+    Object.assign(this.w, w);
+    const { x, y, z, w: qw } = q;
+    this.left.x = 1 - 2 * (y * y + z * z);
+    this.left.y = 2 * (x * y + z * qw);
+    this.left.z = 2 * (x * z - y * qw);
+    this.up.x = 2 * (x * y - z * qw);
+    this.up.y = 1 - 2 * (x * x + z * z);
+    this.up.z = 2 * (y * z + x * qw);
+    this.fwd.x = 2 * (x * z + y * qw);
+    this.fwd.y = 2 * (y * z - x * qw);
+    this.fwd.z = 1 - 2 * (x * x + y * y);
+  }
+
+  preStep(dt) {
+    Object.assign(this.pp, this.p);
+    Object.assign(this.pq, this.q);
+    this.readBody();
+    const { p, v, w, up, fwd, left, stats } = this;
+    const c = this.controls;
+    const t = this.sim.t;
+    const m = TUNE.mass;
+    const ctrl = 1 - 0.85 * clamp(this.stun, 0, 1);
+
+    this.steer = lerp(this.steer, clamp(c.steer, -1, 1), 1 - Math.exp(-dt * 11));
+    const sp = Math.hypot(v.x, v.z);
+    this.speed = sp;
+
+    // --- 四點浮力 ---
+    let fx = 0;
+    let fy = 0;
+    let fz = 0;
+    let tx = 0;
+    let ty = 0;
+    let tz = 0;
+    let imm = 0;
+    let rear = 0;
+    let nx = 0;
+    let ny = 0;
+    let nz = 0;
+    const lift = 1 + 0.35 * clamp(sp / 32, 0, 1);
+    for (let i = 0; i < 4; i++) {
+      const [hx, hy, hz] = HULL[i];
+      const rx = left.x * hx + up.x * hy + fwd.x * hz;
+      const ry = left.y * hx + up.y * hy + fwd.y * hz;
+      const rz = left.z * hx + up.z * hy + fwd.z * hz;
+      const s = this.sim.waves.surface(p.x + rx, p.z + rz, t, this.surf[i]);
+      nx += s.nx;
+      ny += s.ny;
+      nz += s.nz;
+      const depth = s.h - (p.y + ry);
+      // 滑水板效應：離水面 0.3 m 內仍保有部分抓水與噴射推力，小浪不會讓車失控
+      const im = clamp((depth + 0.3) / 0.55, 0, 1);
+      imm += im / 4;
+      if (hz < 0) rear += im / 2;
+      if (depth <= 0) {
+        if (im > 0) fy -= 420 * im * clamp(v.y, 0, 3);
+        continue;
+      }
+      const pvy = v.y + (w.z * rx - w.x * rz);
+      const ride = -(s.nx * v.x + s.nz * v.z) / s.ny;
+      const rel = s.vy + ride * 0.62 - pvy;
+      const f = clamp(TUNE.buoyK * lift * Math.min(depth, 0.9) + TUNE.buoyC * rel, 0, 16000);
+      const gx = f * s.nx * 0.55;
+      const gz = f * s.nz * 0.55;
+      fx += gx;
+      fy += f;
+      fz += gz;
+      tx += ry * gz - rz * f;
+      ty += rz * gx - rx * gz;
+      tz += rx * f - ry * gx;
+    }
+    const nl = 1 / Math.hypot(nx, ny, nz);
+    nx *= nl;
+    ny *= nl;
+    nz *= nl;
+    this.imm = imm;
+    this.jet = lerp(this.jet, rear > 0.05 ? 1 : 0, 1 - Math.exp(-dt * 14));
+    const water = clamp(imm * 1.9, 0, 1);
+
+    // --- 騰空 ---
+    if (imm === 0) {
+      this.air += dt;
+      if (this.air > 0.22) this.airborne = true;
+    } else {
+      if (this.airborne) {
+        const drop = -v.y;
+        this.sim.emit({ type: 'land', ski: this, air: this.air, power: clamp(drop / 9, 0, 1.5) });
+        if (this.air > 0.55) {
+          this.addNitro(clamp(this.air * 9, 4, 22));
+          this.airBest = Math.max(this.airBest, this.air);
+        }
+      }
+      this.airborne = false;
+      this.air = 0;
+    }
+
+    // --- 前進與側向 ---
+    const fl = Math.hypot(fwd.x, fwd.z) || 1;
+    const hx = fwd.x / fl;
+    const hz = fwd.z / fl;
+    const fs = v.x * hx + v.z * hz;
+    // 右側向量 = (-hz, hx)
+    const ls = -v.x * hz + v.z * hx;
+    this.fspeed = fs;
+    this.slip = sp > 4 ? Math.atan2(ls, Math.max(1, fs)) : 0;
+
+    // --- 甩尾狀態 ---
+    if (!this.drift) {
+      if (c.drift && Math.abs(this.steer) > 0.22 && fs > 12 && imm > 0.05 && this.stun < 0.3) {
+        this.drift = Math.sign(this.steer);
+        this.driftCharge = 0;
+        this.driftLevel = 0;
+        this.sim.emit({ type: 'driftStart', ski: this });
+      }
+    } else if (!c.drift || fs < 8 || this.stun > 0.5) {
+      if (this.driftLevel > 0 && this.stun < 0.5 && fs >= 8) {
+        this.mini = [0, 0.55, 0.95, 1.45][this.driftLevel];
+        this.sim.emit({ type: 'mini', ski: this, level: this.driftLevel });
+      }
+      this.drift = 0;
+      this.driftLevel = 0;
+      this.driftCharge = 0;
+    }
+    if (this.drift) {
+      const a = Math.min(1, Math.abs(this.slip) / 0.4);
+      if (imm > 0) {
+        this.driftCharge += dt * (0.45 + 0.75 * a);
+        this.driftTotal += dt;
+        this.addNitro(TUNE.driftCharge * a * dt);
+      }
+      const lv = DRIFT_LEVELS.filter((d) => this.driftCharge >= d).length;
+      if (lv > this.driftLevel) {
+        this.driftLevel = lv;
+        this.sim.emit({ type: 'driftLevel', ski: this, level: lv });
+      }
+    }
+
+    // --- 氮氣 ---
+    const want = c.nitro && this.nitro > 0 && !this.finished;
+    if (want && !this.nitroOn && this.nitro > 6) {
+      this.nitroOn = true;
+      this.sim.emit({ type: 'nitro', ski: this });
+    } else if (!want) this.nitroOn = false;
+    if (this.nitroOn) {
+      this.nitro = Math.max(0, this.nitro - TUNE.nitroBurn * dt);
+      if (this.nitro <= 0) this.nitroOn = false;
+    }
+    this.mini = Math.max(0, this.mini - dt);
+
+    // --- 推力與阻力 ---
+    let acc = c.throttle * TUNE.thrust * stats.speed;
+    if (this.mini > 0) acc = Math.max(acc, TUNE.miniThrust * stats.speed);
+    if (this.nitroOn) acc = TUNE.nitroThrust * stats.nitro;
+    acc *= this.jet * ctrl;
+    // 推力沿水面方向，避免把車頂上天
+    const fd = fwd.x * nx + fwd.y * ny + fwd.z * nz;
+    let dx = fwd.x - nx * fd;
+    let dy = (fwd.y - ny * fd) * 0.4;
+    let dz = fwd.z - nz * fd;
+    if (this.drift && sp > 6) {
+      // 甩尾時推力朝實際滑行方向偏，維持速度
+      dx = lerp(dx, v.x / sp, 0.45);
+      dz = lerp(dz, v.z / sp, 0.45);
+    }
+    fx += dx * acc * m;
+    fy += dy * acc * m;
+    fz += dz * acc * m;
+
+    const wet = 0.12 + 0.88 * water;
+    let drag = (TUNE.dragLin + TUNE.dragQuad * sp) * wet;
+    if (c.brake > 0 && fs > 0) drag += 0.95 * c.brake * water;
+    if (this.beach > 0) drag += 1.6;
+    fx -= v.x * drag * m;
+    fz -= v.z * drag * m;
+    if (c.brake > 0 && fs < 6) {
+      // 倒車
+      const back = clamp((fs + 6) * 1.2, 0, 7) * c.brake * water;
+      fx -= hx * back * m;
+      fz -= hz * back * m;
+    }
+
+    const grip = (this.drift ? TUNE.gripDrift : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * water;
+    const lat = -ls * grip;
+    fx += -hz * lat * m;
+    fz += hx * lat * m;
+    // 側滑損失的速度還一部分給前進方向（刻滑感）
+    const carve = Math.abs(ls) * grip * (this.drift ? 0.42 : 0.15);
+    fx += hx * carve * m;
+    fz += hz * carve * m;
+
+    // --- 轉向（正 steer = 右轉 = 負 yaw）---
+    let yawT;
+    if (this.drift) {
+      const e = this.drift * 0.62 + this.steer * 0.5;
+      yawT = -e * TUNE.yawDrift * stats.turn;
+      // 限制最大側滑角
+      const over = Math.abs(this.slip) - 0.85;
+      if (over > 0) yawT *= clamp(1 - over * 2.5, 0, 1);
+    } else {
+      const y = lerp(TUNE.yawSlow, TUNE.yawNormal, clamp(sp / 26, 0, 1)) * stats.turn;
+      const auth = clamp(0.25 + sp / 9, 0, 1) * (fs < -0.5 ? -0.7 : 1);
+      yawT = -this.steer * y * auth;
+    }
+    if (water < 0.35) {
+      // 騰空：車頭自動對回行進方向，只留一點點修正空間
+      yawT = lerp(clamp(this.slip * -2.4, -1.5, 1.5) - this.steer * 0.35, yawT, water / 0.35);
+    }
+    const yawAuth = (0.5 + 0.5 * water) * ctrl;
+    const { I } = this;
+    let ax = 0;
+    let ay = 0;
+    let az = 0;
+    const wy = w.x * up.x + w.y * up.y + w.z * up.z;
+    const yk = (yawT - wy) * (this.drift ? 7.5 : 6.2) * yawAuth;
+    ax += up.x * yk;
+    ay += up.y * yk;
+    az += up.z * yk;
+
+    // --- 扶正：貼著浪面、壓車傾斜 ---
+    let ux;
+    let uy;
+    let uz;
+    const lean = clamp(this.steer * 0.12 + this.drift * 0.16, -0.32, 0.32) * clamp(sp / 14, 0, 1);
+    if (water > 0) {
+      ux = nx * 0.72;
+      uy = ny * 0.72 + 0.28;
+      uz = nz * 0.72;
+      // 往彎內壓（右彎 → 上方向量往右倒）
+      ux += -hz * lean;
+      uz += hx * lean;
+      const nose = -0.05 * clamp(acc / 20, 0, 1);
+      ux += hx * nose;
+      uz += hz * nose;
+    } else {
+      const pitch = clamp(-v.y * 0.018 + c.pitch * 0.35, -0.35, 0.35);
+      ux = hx * pitch + -hz * lean;
+      uy = 1;
+      uz = hz * pitch + hx * lean;
+    }
+    const ul = 1 / Math.hypot(ux, uy, uz);
+    ux *= ul;
+    uy *= ul;
+    uz *= ul;
+    let ex = up.y * uz - up.z * uy;
+    let ey = up.z * ux - up.x * uz;
+    let ez = up.x * uy - up.y * ux;
+    if (up.x * ux + up.y * uy + up.z * uz < -0.2) {
+      // 幾乎倒栽：給一個固定翻正方向
+      ex += fwd.x;
+      ey += fwd.y;
+      ez += fwd.z;
+    }
+    const ka = (water > 0 ? 30 : 13) * (1 - 0.7 * clamp(this.stun, 0, 1));
+    const da = water > 0 ? 7.5 : 4;
+    ax += ex * ka - (w.x - wy * up.x) * da;
+    ay += ey * ka - (w.y - wy * up.y) * da;
+    az += ez * ka - (w.z - wy * up.z) * da;
+
+    // 角加速度 → 力矩（用局部慣性）
+    const al = ax * left.x + ay * left.y + az * left.z;
+    const au = ax * up.x + ay * up.y + az * up.z;
+    const af = ax * fwd.x + ay * fwd.y + az * fwd.z;
+    tx += left.x * al * I.x + up.x * au * I.y + fwd.x * af * I.z;
+    ty += left.y * al * I.x + up.y * au * I.y + fwd.y * af * I.z;
+    tz += left.z * al * I.x + up.z * au * I.y + fwd.z * af * I.z;
+
+    this.body.applyImpulse({ x: fx * dt, y: fy * dt, z: fz * dt }, true);
+    this.body.applyTorqueImpulse({ x: tx * dt, y: ty * dt, z: tz * dt }, true);
+
+    this.stun = Math.max(0, this.stun - dt * 1.7);
+    if (this.ghost > 0) {
+      this.ghost -= dt;
+      if (this.ghost <= 0) this.setGhost(0);
+    }
+    this.topSpeed = Math.max(this.topSpeed, sp);
+  }
+
+  addNitro(n) {
+    this.nitro = clamp(this.nitro + n, 0, TUNE.nitroMax);
+  }
+
+  /** 賽道進度、卡住與翻覆偵測 */
+  trackStep(dt) {
+    const tr = this.sim.track;
+    const { p } = this;
+    const n = tr.nearest(p.x, p.z, this.s, 60, this.near);
+    let ds = n.s - this.s;
+    if (ds > tr.length / 2) ds -= tr.length;
+    if (ds < -tr.length / 2) ds += tr.length;
+    if (Math.abs(ds) < 8) {
+      this.s = n.s;
+      this.dist += ds;
+    }
+    this.maxDist = Math.max(this.maxDist, this.dist);
+    const a = tr.at(this.s, 0, this.at ?? (this.at = {}));
+    const along = this.fwd.x * a.tx + this.fwd.z * a.tz;
+    this.wrong = along < -0.3 && this.speed > 5 ? this.wrong + dt : 0;
+    // 擱淺：水深不足
+    const ground = this.sim.sea.heightAt(p.x, p.z);
+    this.beach = this.imm < 0.1 && p.y < ground + 1.2 && ground > -0.6 ? this.beach + dt : 0;
+    this.off = n.dist > n.w + 34 ? this.off + dt : 0;
+    this.flip = this.up.y < 0.15 ? this.flip + dt : 0;
+    const trying = this.controls.throttle > 0.3 || this.controls.brake > 0.3;
+    this.stuck = this.speed < 1.8 && trying && this.sim.racing ? this.stuck + dt : 0;
+    if (this.off > 2.2 || this.flip > 1.8 || this.stuck > 2.6 || this.beach > 1.6 || p.y < -9) {
+      this.respawn();
+    }
+  }
+
+  respawn() {
+    const tr = this.sim.track;
+    const a = tr.at(this.s + 4, 0, {});
+    this.reset(a.x, a.z, a.yaw, 9);
+    this.setGhost(2);
+    this.respawns++;
+    this.sim.emit({ type: 'respawn', ski: this });
+  }
+
+  /** 與賽道方向的夾角（弧度） */
+  headingError() {
+    const a = this.sim.track.at(this.s, 0, {});
+    return wrapAngle(a.yaw - Math.atan2(this.fwd.x, this.fwd.z));
+  }
+}

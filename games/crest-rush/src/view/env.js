@@ -1,0 +1,247 @@
+// 環境：三種時段的色彩設定、天空著色、所有材質共用的「空氣感 + 烘焙日照」
+import * as THREE from 'three';
+import { WORLD_SIZE } from '../sim/world.js';
+
+const D = Math.PI / 180;
+const dir = (az, el) => new THREE.Vector3(Math.sin(az * D) * Math.cos(el * D), Math.sin(el * D), Math.cos(az * D) * Math.cos(el * D));
+const c = (h) => new THREE.Color(h);
+
+export const TIMES = {
+  day: {
+    label: '晴午',
+    sun: dir(128, 38),
+    sunCol: c('#fff0d2'),
+    sunI: 3.6,
+    zenith: c('#1f6fc4'),
+    mid: c('#5fb0e6'),
+    horizon: c('#cfe9f2'),
+    glow: c('#fff1cf'),
+    glowPow: 0.35,
+    ground: c('#6d8b8a'),
+    hemi: 1.15,
+    deep: c('#04506e'),
+    scatter: c('#0b8f9e'),
+    sand: c('#ecdfb8'),
+    sss: c('#2be0c2'),
+    cloud: c('#ffffff'),
+    cloudShade: c('#a9c0d2'),
+    cover: 0.7,
+    fog: 0.0013,
+    exposure: 1.0,
+    night: 0,
+  },
+  dusk: {
+    label: '夕照',
+    sun: dir(104, 9),
+    sunCol: c('#ffb061'),
+    sunI: 4.0,
+    zenith: c('#3a55a0'),
+    mid: c('#c27a96'),
+    horizon: c('#ffb27a'),
+    glow: c('#ff9a4a'),
+    glowPow: 1.0,
+    ground: c('#6b4a58'),
+    hemi: 1.15,
+    deep: c('#1c3f78'),
+    scatter: c('#3f86a8'),
+    sand: c('#d8a98a'),
+    sss: c('#ff9d6b'),
+    cloud: c('#ffc79a'),
+    cloudShade: c('#7a5a8c'),
+    cover: 0.66,
+    fog: 0.0016,
+    exposure: 1.0,
+    night: 0.25,
+  },
+  night: {
+    label: '花火夜',
+    sun: dir(118, 27),
+    sunCol: c('#a9c6ff'),
+    sunI: 2.1,
+    zenith: c('#050b22'),
+    mid: c('#0f2350'),
+    horizon: c('#2b4d80'),
+    glow: c('#6f93cf'),
+    glowPow: 0.3,
+    ground: c('#101a30'),
+    hemi: 2.3,
+    deep: c('#03152c'),
+    scatter: c('#06304a'),
+    sand: c('#33506b'),
+    sss: c('#19c8d8'),
+    cloud: c('#33456e'),
+    cloudShade: c('#101a36'),
+    cover: 0.62,
+    fog: 0.0014,
+    exposure: 1.25,
+    night: 1,
+  },
+};
+
+/** 全域共用 uniform：水、天空、地形、摩托全部指向同一份 */
+export const U = {
+  uTime: { value: 0 },
+  uSun: { value: new THREE.Vector3(0, 1, 0) },
+  uSunCol: { value: new THREE.Color() },
+  uZenith: { value: new THREE.Color() },
+  uMid: { value: new THREE.Color() },
+  uHorizon: { value: new THREE.Color() },
+  uGlow: { value: new THREE.Color() },
+  uGlowPow: { value: 1 },
+  uFog: { value: 0.001 },
+  uNight: { value: 0 },
+  uNoise: { value: null },
+  uRipple: { value: null },
+  uSea: { value: null },
+  uCloud: { value: new THREE.Color() },
+  uCloudShade: { value: new THREE.Color() },
+  uCover: { value: 0.5 },
+  uHemi: { value: new THREE.Color() },
+};
+
+export function applyTime(t) {
+  U.uSun.value.copy(t.sun);
+  U.uSunCol.value.copy(t.sunCol).multiplyScalar(t.sunI);
+  U.uZenith.value.copy(t.zenith);
+  U.uMid.value.copy(t.mid);
+  U.uHorizon.value.copy(t.horizon);
+  U.uGlow.value.copy(t.glow);
+  U.uGlowPow.value = t.glowPow;
+  U.uFog.value = t.fog;
+  U.uNight.value = t.night;
+  U.uCloud.value.copy(t.cloud);
+  U.uCloudShade.value.copy(t.cloudShade);
+  U.uCover.value = t.cover;
+  U.uHemi.value.copy(t.mid).lerp(t.horizon, 0.5).multiplyScalar(t.night > 0.5 ? 1.1 : t.hemi);
+}
+
+export const SKY_GLSL = /* glsl */ `
+uniform vec3 uSun, uSunCol, uZenith, uMid, uHorizon, uGlow;
+uniform float uGlowPow, uFog, uNight, uTime;
+vec3 skyBase(vec3 d) {
+  float h = clamp(d.y, 0.0, 1.0);
+  vec3 col = mix(uHorizon, uMid, 1.0 - exp(-h * 9.0));
+  col = mix(col, uZenith, 1.0 - exp(-h * 2.6));
+  float s = max(dot(d, uSun), 0.0);
+  float low = exp(-h * 5.0);
+  col += uGlow * uGlowPow * (pow(s, 5.0) * 0.34 * low + pow(s, 28.0) * 0.32);
+  return col;
+}
+vec3 aerial(vec3 col, vec3 toFrag, float dist) {
+  float f = 1.0 - exp(-pow(dist * uFog, 1.35));
+  vec3 d = normalize(vec3(toFrag.x, max(toFrag.y, 0.0) + 0.035, toFrag.z));
+  return mix(col, skyBase(d), f);
+}
+`;
+
+export const SEA_GLSL = /* glsl */ `
+uniform sampler2D uSea;
+vec4 seaMap(vec2 xz) { return texture2D(uSea, (xz / ${(WORLD_SIZE * 1.0).toFixed(1)} + 0.5) * ${(415 / 416).toFixed(6)} + ${(0.5 / 416).toFixed(6)}); }
+float sunShade(vec3 w) {
+  float h = seaMap(w.xz).a;
+  return smoothstep(h - 1.6, h + 0.7, w.y);
+}
+`;
+
+/** 讓內建 PBR 材質也吃烘焙日照與大氣透視。extra 可再插入自訂片段 */
+export function patchMaterial(mat, extra = {}) {
+  mat.onBeforeCompile = (sh) => {
+    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uNight', 'uTime', 'uSea', 'uNoise']) sh.uniforms[k] = U[k];
+    Object.assign(sh.uniforms, extra.uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${extra.vertPars ?? ''}`)
+      .replace(
+        '#include <project_vertex>',
+        `${extra.vert ?? ''}
+        vec4 wpos4 = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wpos4 = instanceMatrix * wpos4;
+        #endif
+        wpos4 = modelMatrix * wpos4;
+        vWPos = wpos4.xyz;
+        #include <project_vertex>`,
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\nuniform sampler2D uNoise;\n${SKY_GLSL}\n${SEA_GLSL}\n${extra.fragPars ?? ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${extra.color ?? ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${extra.rough ?? ''}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${extra.emissive ?? ''}`)
+      .replace(
+        '#include <lights_fragment_begin>',
+        THREE.ShaderChunk.lights_fragment_begin.replace(
+          'getDirectionalLightInfo( directionalLight, directLight );',
+          'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= sunShade(vWPos);',
+        ),
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `#include <opaque_fragment>
+        { vec3 tf = vWPos - cameraPosition; float dd = length(tf); gl_FragColor.rgb = aerial(gl_FragColor.rgb, tf / dd, dd); }`,
+      );
+  };
+  mat.customProgramCacheKey = () => (extra.key ?? 'std') + (mat.type ?? '');
+  return mat;
+}
+
+export class Sky {
+  constructor() {
+    const geo = new THREE.SphereGeometry(1, 40, 24);
+    this.mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: { ...U },
+      vertexShader: /* glsl */ `
+        varying vec3 vD;
+        void main() {
+          vD = position;
+          vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position * 500.0, 1.0);
+          gl_Position = p.xyww;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying vec3 vD;
+        uniform sampler2D uNoise;
+        uniform vec3 uCloud, uCloudShade;
+        uniform float uCover;
+        ${SKY_GLSL}
+        float dens(vec2 p) {
+          float a = texture2D(uNoise, p).r;
+          float b = texture2D(uNoise, p * 2.7 + 0.31).b;
+          return a * 0.74 + b * 0.32;
+        }
+        void main() {
+          vec3 d = normalize(vD);
+          vec3 col = skyBase(vec3(d.x, max(d.y, 0.0), d.z));
+          float s = max(dot(d, uSun), 0.0);
+          if (uNight > 0.1 && d.y > 0.0) {
+            // 星星：用球面格子撒點，亮度微微閃爍
+            vec3 g = floor(d * 190.0);
+            float r = fract(sin(dot(g, vec3(12.98, 78.23, 37.71))) * 43758.5);
+            vec3 q = fract(d * 190.0) - 0.5;
+            float st = smoothstep(0.32, 0.0, length(q)) * step(0.9965, r);
+            col += st * (0.6 + 0.4 * sin(uTime * 2.0 + r * 900.0)) * smoothstep(0.02, 0.3, d.y) * uNight * 1.6;
+          }
+          if (d.y > 0.004) {
+            vec2 p = d.xz / (d.y + 0.16) * 0.085 + uTime * vec2(0.00022, 0.0001);
+            float c = dens(p);
+            float edge = 1.0 - uCover * 0.62;
+            float a = smoothstep(edge - 0.02, edge + 0.17, c);
+            float lit = dens(p + uSun.xz * 0.012);
+            float sh = clamp((c - lit) * 4.5 + 0.55, 0.0, 1.0);
+            vec3 cc = mix(uCloudShade, uCloud, sh);
+            cc += uGlow * pow(s, 8.0) * 0.55 * (1.0 - a * 0.6);
+            col = mix(col, cc, a * smoothstep(0.004, 0.16, d.y) * 0.92);
+          }
+          // 太陽 / 月亮
+          float disc = smoothstep(0.99958, 0.99975, dot(d, uSun));
+          float halo = pow(s, 900.0) * 0.8;
+          col += uSunCol * mix(5.0, 1.8, uNight) * disc + uSunCol * halo * 0.6;
+          gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.mesh = new THREE.Mesh(geo, this.mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 5; // 不透明物之後畫，靠深度測試省填充
+  }
+}

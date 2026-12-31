@@ -1,0 +1,228 @@
+// 比賽中的介面更新。只在數值真的變了才動 DOM。
+import { fmt } from '../store.js';
+import { paintGauge, paintStrip } from './cluster.js';
+
+export class Hud {
+  constructor(root, el) {
+    this.root = root;
+    this.el = el;
+    this.last = {};
+    this.gctx = el.gauge.getContext('2d');
+    this.sctx = el.strip.getContext('2d');
+    this.mapT = 0;
+    this.gapT = 0;
+  }
+
+  set(k, v) {
+    if (this.last[k] === v) return false;
+    this.last[k] = v;
+    this.el[k].textContent = v;
+    return true;
+  }
+
+  reset(sim, trial) {
+    this.last = {};
+    this.trial = trial;
+    this.el.toast.replaceChildren();
+    this.el.msg.className = 'msg';
+    this.el.wrong.hidden = true;
+    this.set('gap', '');
+    this.set('best', '');
+    this.set('rankOf', trial ? '' : `/${sim.list.length}`);
+    this.el.rank.parentElement.hidden = trial;
+    this.lights(-1);
+    this.#mapBase(sim);
+    this.#towerBase(sim);
+  }
+
+  message(text, num = false, dur = 0.95) {
+    const m = this.el.msg;
+    m.textContent = text;
+    m.className = 'msg';
+    m.style.setProperty('--d', `${dur}s`);
+    void m.offsetWidth;
+    m.className = num ? 'msg num on' : 'msg on';
+  }
+
+  toast(text, hot = false) {
+    const t = this.el.toast;
+    while (t.childElementCount > 1) t.firstChild.remove();
+    const d = document.createElement('div');
+    d.textContent = text;
+    if (hot) d.className = 'hot';
+    d.addEventListener('animationend', () => d.remove());
+    t.append(d);
+  }
+
+  land(name) {
+    const l = this.el.land;
+    l.textContent = name;
+    l.classList.remove('on');
+    void l.offsetWidth;
+    l.classList.add('on');
+  }
+
+  #mapBase(sim) {
+    const c = document.createElement('canvas');
+    const S = 260;
+    c.width = c.height = S;
+    const g = c.getContext('2d');
+    const tr = sim.track;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let i = 0; i < tr.count; i++) {
+      x0 = Math.min(x0, tr.x[i]);
+      x1 = Math.max(x1, tr.x[i]);
+      z0 = Math.min(z0, tr.z[i]);
+      z1 = Math.max(z1, tr.z[i]);
+    }
+    const k = (S - 40) / Math.max(x1 - x0, z1 - z0);
+    this.mp = (x, z) => [S / 2 + (x - (x0 + x1) / 2) * k, S / 2 + (z - (z0 + z1) / 2) * k];
+    g.lineJoin = 'round';
+    const path = () => {
+      g.beginPath();
+      for (let i = 0; i <= tr.count; i++) g.lineTo(...this.mp(tr.x[i % tr.count], tr.z[i % tr.count]));
+      g.closePath();
+    };
+    path();
+    g.strokeStyle = 'rgba(5,9,12,.72)';
+    g.lineWidth = 19;
+    g.stroke();
+    path();
+    g.strokeStyle = 'rgba(255,255,255,.92)';
+    g.lineWidth = 7;
+    g.stroke();
+    const a = tr.at(0, -9);
+    const b = tr.at(0, 9);
+    g.beginPath();
+    g.moveTo(...this.mp(a.x, a.z));
+    g.lineTo(...this.mp(b.x, b.z));
+    g.moveTo(...this.mp(tr.at(0, -34).x, tr.at(0, -34).z));
+    g.lineTo(...this.mp(tr.at(0, 34).x, tr.at(0, 34).z));
+    g.strokeStyle = '#ff4a22';
+    g.lineWidth = 6;
+    g.stroke();
+    this.base = c;
+  }
+
+  #map(sim, me, ghost) {
+    const c = this.el.map;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height);
+    g.drawImage(this.base, 0, 0);
+    const dot = (x, z, r, col, ring) => {
+      const [u, v] = this.mp(x, z);
+      g.beginPath();
+      g.arc(u, v, r, 0, 7);
+      g.fillStyle = col;
+      g.fill();
+      g.lineWidth = 3;
+      g.strokeStyle = ring;
+      g.stroke();
+    };
+    if (ghost) dot(ghost.x, ghost.z, 8, '#7ff0ff', 'rgba(8,34,44,.8)');
+    for (const s of sim.list) if (s !== me) dot(s.p.x, s.p.z, 8, s.char.color, '#0b1014');
+    const [u, v] = this.mp(me.p.x, me.p.z);
+    g.save();
+    g.translate(u, v);
+    g.rotate(Math.atan2(me.fwd.x, -me.fwd.z));
+    g.beginPath();
+    g.moveTo(0, -17);
+    g.lineTo(12, 12);
+    g.lineTo(0, 6);
+    g.lineTo(-12, 12);
+    g.closePath();
+    g.fillStyle = '#ffffff';
+    g.fill();
+    g.lineWidth = 3.5;
+    g.strokeStyle = '#05080b';
+    g.stroke();
+    g.restore();
+  }
+
+  /** 起跑燈：n 顆紅燈；go 時全綠後收掉 */
+  lights(n, go = false) {
+    const l = this.el.lights;
+    l.hidden = n < 0;
+    l.classList.toggle('go', go);
+    [...l.children].forEach((x, i) => x.classList.toggle('on', go || i < n));
+  }
+
+  #tower(sim, me) {
+    const lead = sim.order[0];
+    sim.order.forEach((s, i) => {
+      const r = this.rows[sim.list.indexOf(s)];
+      if (r.pos !== i) {
+        r.pos = i;
+        r.li.style.transform = `translateY(${i * 100}%)`;
+        r.n.textContent = i + 1;
+      }
+      const d = Math.abs(lead.dist - s.dist) / Math.max(14, lead.speed);
+      const t = !sim.racing ? '' : !i ? '領先' : s.finished ? `+${(s.finishTime - lead.finishTime).toFixed(1)}` : d > 60 ? '落後' : `+${d.toFixed(1)}`;
+      if (r.t !== t) {
+        r.t = t;
+        r.gap.textContent = t;
+      }
+    });
+    void me;
+  }
+
+  #towerBase(sim) {
+    this.rows = sim.list.map((s) => {
+      const li = document.createElement('li');
+      li.style.setProperty('--c', s.char.color);
+      if (s === sim.player) li.className = 'me';
+      const n = document.createElement('b');
+      const nm = document.createElement('span');
+      nm.textContent = s.char.name;
+      const gap = document.createElement('em');
+      li.append(n, nm, gap);
+      return { li, n, gap, pos: -1, t: '' };
+    });
+    this.el.tower.replaceChildren(...this.rows.map((r) => r.li));
+    this.el.tower.hidden = this.trial;
+  }
+
+  update(sim, me, dt, ghostPos, tele) {
+    const fp = this.root.hasAttribute('data-fp');
+    this.gT = (this.gT ?? 0) + dt;
+    if (!fp && this.gT > 1 / 31) {
+      this.gT = 0;
+      if (this.root.hasAttribute('data-touch')) paintStrip(this.sctx, tele, me.char);
+      else paintGauge(this.gctx, tele, me.char);
+    }
+    const t = sim.racing ? (me.finished ? me.finishTime : sim.raceT) : 0;
+    this.set('time', fmt(t).slice(0, -2));
+    this.set('lap', `第 ${Math.min(me.lap + 1, sim.laps)} / ${sim.laps} 圈`);
+    this.set('best', Number.isFinite(tele.best) ? `最佳單圈 ${fmt(tele.best)}` : '');
+    if (!this.trial) {
+      const prev = this.last.rank;
+      if (this.set('rank', String(me.rank)) && prev && +prev > me.rank) {
+        const b = this.el.rank;
+        b.classList.remove('up');
+        void b.offsetWidth;
+        b.classList.add('up');
+      }
+      this.gapT -= dt;
+      if (this.gapT <= 0 && sim.order) {
+        this.gapT = 0.2;
+        this.#tower(sim, me);
+        const i = sim.order.indexOf(me);
+        const o = sim.order[i === 0 ? 1 : i - 1];
+        if (sim.racing && o && !o.finished) {
+          const d = Math.abs(o.dist - me.dist) / Math.max(12, (i === 0 ? o : me).speed);
+          tele.gap = `${i === 0 ? '領先' : '落後'}${o.char.name} ${d.toFixed(1)} 秒`;
+          this.set('gap', tele.gap);
+        } else {
+          tele.gap = '';
+          this.set('gap', '');
+        }
+      }
+    }
+    this.el.wrong.hidden = !(me.wrong > 1 && !me.finished);
+    this.mapT -= dt;
+    if (this.mapT <= 0) {
+      this.mapT = 0.06;
+      this.#map(sim, me, ghostPos);
+    }
+  }
+}
