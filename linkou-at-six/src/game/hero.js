@@ -12,6 +12,8 @@ const HOLD = {
   can: { p: [0.19, -0.25, 0.235], f: [-0.30, 0.22, 1], n: [-1, 0.10, -0.2], g: 'hold' },
   caps: { p: [0.10, -0.17, 0.27], f: [-0.42, 0.16, 1], n: [0.1, 1, 0], g: 'cup' },
   pud: { p: [0.10, -0.17, 0.27], f: [-0.42, 0.16, 1], n: [0.1, 1, 0], g: 'cup' },
+  dish: { p: [0.105, -0.185, 0.285], f: [-0.42, 0.16, 1], n: [0.1, 1, 0], g: 'cup' },
+  book: { two: 1, p: [0.128, -0.245, 0.270], f: [-0.30, 0.42, 1], n: [-0.45, 0.85, -0.45], g: 'hold' },
   baby: { two: 1, p: [0.20, -0.36, 0.33], f: [-0.75, 0.10, 0.75], n: [-0.75, 0.35, -0.6], g: 'pat' },
 };
 const UMB = { p: [0.115, 0.265, 0.17], f: [-0.45, 0.10, 1], n: [-1, 0, -0.35], g: 'stick', e: [1, -0.5, 0.1] }, LOON = { p: [0.20, -0.13, 0.22], f: [-0.10, 0.45, 1], n: [-1, 0, 0], g: 'fist' };
@@ -28,7 +30,7 @@ export function createHero(W, M) {
   H.world = (n, off, o) => { const c = S[n], i = B[(c.hs > 0 ? 'L' : 'R') + '_Hand'], f = typeof off === 'string' ? OFF[off] : off; o.set(f.x, f.y, f.z * c.hs).applyQuaternion(h.w[i]).add(h.p[i]); return h.toWorld(o); };
   H.take = (kind, obj, extra) => { H.hold = { k: kind, obj, ...HOLD[kind], ...extra, t: 0 }; if (obj) { scene.add(obj); place(); } return H.hold; }; H.drop = () => { const d = H.hold; H.hold = null; return d; };
   // 拿著的東西跟著手
-  const place = () => { const d = H.hold; if (!d) return; if (d.two) { H.world('R', 'palm', a1); H.world('L', 'palm', a2); a1.add(a2).multiplyScalar(0.5); if (d.k === 'baby') H.at.copy(a1); else if (d.obj) { d.obj.position.copy(a1); if (d.k !== 'ball') d.obj.rotation.set(0, g.rotation.y, 0); } } else if (d.obj) { const cup = d.k === 'caps' || d.k === 'pud'; H.world('R', cup ? 'cup' : 'hold', d.obj.position); if (cup) { d.obj.position.y += 0.018; d.obj.rotation.set(0, g.rotation.y + (d.yaw || 0), 0); } else d.obj.quaternion.setFromEuler(eq.set(0, g.rotation.y, 0, 'XYZ')).multiply(h.w[B.R_Hand]).multiply(q2.setFromEuler(eq.set(Math.PI / 2, 0, 0, 'XYZ'))); } if (d.obj) d.obj.updateMatrixWorld(true); };
+  const place = () => { const d = H.hold; if (!d) return; if (d.two) { H.world('R', 'palm', a1); H.world('L', 'palm', a2); a1.add(a2).multiplyScalar(0.5); if (d.k === 'baby') H.at.copy(a1); else if (d.obj) { d.obj.position.copy(a1); if (d.k === 'book') { d.obj.position.y += 0.012; d.obj.rotation.set(-0.62, g.rotation.y, 0, 'YXZ'); } else if (d.k !== 'ball') d.obj.rotation.set(0, g.rotation.y, 0); } } else if (d.obj) { const cup = d.k === 'caps' || d.k === 'pud' || d.k === 'dish'; H.world('R', cup ? 'cup' : 'hold', d.obj.position); if (cup) { d.obj.position.y += 0.018; d.obj.rotation.set(0, g.rotation.y + (d.yaw || 0), 0); } else d.obj.quaternion.setFromEuler(eq.set(0, g.rotation.y, 0, 'XYZ')).multiply(h.w[B.R_Hand]).multiply(q2.setFromEuler(eq.set(Math.PI / 2, 0, 0, 'XYZ'))); } if (d.obj) d.obj.updateMatrixWorld(true); };
   // ---- 身體：蹲下、往前彎、在空中的腳 ----
   const AK = [V(), V()], AQ = [new THREE.Quaternion(), new THREE.Quaternion()], kn = V();
   h.bodyFn = (h, dt) => { const { p, w, q } = h, D = clamp(H.sq + H.dip, 0, 1), ln = 0.92 * D + H.ln, ar = H.air; if (D < 0.004 && Math.abs(ln) < 0.004 && ar < 0.004) { h.fk(); return; } const k = [B.L_Foot, B.R_Foot]; for (let i = 0; i < 2; i++) { AK[i].copy(p[k[i]]); AQ[i].copy(w[k[i]]); }

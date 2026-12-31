@@ -14,11 +14,14 @@ export const CAST = [
   { id: 'b1', name: '攝影社學長', voice: 0.88, s: 0.97, head: [A + 'Male_Adult_09'], body: [A + 'Male_Adult_09'], hat: { k: 'cap', dy: -1.3, uv: [0.015, 0.985], uv2: [0.015, 0.985] } },
   { id: 'k1', name: '小妹妹', voice: 1.60, s: 0.86, f: 1, head: [C + 'Female_Child_01'], body: [C + 'Female_Child_01'] },
   { id: 'k2', name: '小弟弟', voice: 1.50, s: 0.86, head: [C + 'Male_Child_01'], body: [C + 'Male_Child_01'] },
-  // 四家店的店員
+  // 七家店的店員
   { id: 's1', name: '傘店姐姐', voice: 1.18, s: 0.95, f: 1, head: [A + 'Female_Adult_15'], body: [A + 'Female_Adult_15'] },
   { id: 's2', name: '鐘錶師傅', voice: 0.66, s: 0.95, old: 1, head: [A + 'Male_Adult_13'], body: [A + 'Male_Adult_13'], glasses: { r: 2.3 } },
   { id: 's3', name: '點心師傅', voice: 1.08, s: 0.95, f: 1, head: [P + 'Chef_Female_01'], body: [P + 'Chef_Female_01'] },
   { id: 's4', name: '服飾店店員', voice: 1.15, s: 0.955, f: 1, head: [A + 'Female_Adult_09'], body: [A + 'Female_Adult_09'] },
+  { id: 's5', name: '茶舖弟弟', voice: 0.86, s: 0.965, head: [A + 'Male_Adult_09'], body: [A + 'Male_Adult_20'], cut: 'lash', scaleHead: [0.95, 1.0, 0.98], jaw: 0.06, hair: { seed: 14, front: 44 * D, side: 8 * D, back: -22 * D, len: [6.0, 10.5], w: 2.6, curl: 0.42, turns: 0.7, grav: 0.16, mess: 0.45, sweep: -0.45, fwd: 0.65, crown: [-0.12, 0.84, -0.48], layers: [[46, { lift: 0.45, gap: 0.3, crown: 1, len: 0.9 }], [120, { lift: 0.3, gap: 0.05 }], [140, { lift: 0.55, gap: 0.5 }], [72, { lift: 0.8, gap: 1.1, top: 1, len: 1 }], [40, { lift: 0.8, gap: 0.8, front: 1, up: 0.02, len: 0.8 }]] } },
+  { id: 's6', name: '書店店長', voice: 0.72, s: 0.975, head: [A + 'Male_Adult_01'], body: [A + 'Male_Adult_01'], glasses: { r: 2.3 } },
+  { id: 's7', name: '主廚姐姐', voice: 1.14, s: 0.95, f: 1, head: [A + 'Female_Adult_11'], body: [P + 'Chef_Female_01'] },
 ];
 const s = (k, f, o = {}) => ({ k, f: 'static/' + f, ...o }), w = (k, f, o = {}) => ({ k, f: 'xy/' + f, go: 1, fps: 30, ...o });
 export const CLIPS = [

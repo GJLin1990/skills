@@ -1,6 +1,6 @@
 // 推得動的東西：椅子、立牌、傘桶、矮凳。撞到會滑開、轉一點、磨地板有聲音；重的東西擋得住人，機器撞到會晃一下
 import * as THREE from 'three';
-import { TOUCH, HERO } from './lines.js';
+import { TOUCH, FUSS } from './lines.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), pick = (l) => l[Math.random() * l.length | 0];
 // r 半徑、m 重量（越大越推不動）、f 地板摩擦、s 聲音
 export const KIND = { net: { r: 0.29, m: 1.0, f: 5.2, s: 'metal' }, wood: { r: 0.29, m: 1.25, f: 5.6, s: 'wood' }, board: { r: 0.27, m: 0.8, f: 6.2, s: 'board', w: 1 }, barrel: { r: 0.20, m: 1.4, f: 6.5, s: 'barrel', w: 1 }, pouf: { r: 0.27, m: 0.9, f: 4.4, s: 'soft', w: 1 } };
@@ -34,8 +34,9 @@ export function createPush(W, X) {
     if (!P.sit) for (const e of babies.list) { if (e.held || e.float || Math.abs(e.y - py) > 0.8) continue; const dx = e.x - px, dz = e.z - pz, d = Math.hypot(dx, dz), m = 0.50; if (d >= m || d < 1e-3) { if (d > 0.62) e.bump = false; continue; } const nx = dx / d, nz = dz / d, vn = vx * nx + vz * nz; if (e.st === 'happy') { const w = site.wall(e.x + nx * (m - d), e.z + nz * (m - d), e.y); e.x = w.x; e.z = w.z; e.vx += nx * Math.max(0, vn) * 0.6; e.vz += nz * Math.max(0, vn) * 0.6; } { const d2 = Math.hypot(e.x - px, e.z - pz) || 1, q = m - d2; if (q > 0.002) { const w = site.wall(px - nx * q, pz - nz * q, py); P.pos.x = w.x; P.pos.z = w.z; } } if (!e.bump && vn > 1.2) { e.bump = true; e.sqV -= Math.min(4, vn); snd.pat(e, true); if (babies.awake(e) && sayT < 0) { sayT = 5; X.touchSay(e, pick(TOUCH.baby)); } } }
     last.x = P.pos.x; last.z = P.pos.z;
   }
-  // 撞到人：對方說一聲，主角道歉
-  function person(m) { const run = Math.hypot(P.vel.x, P.vel.z); if (bumpT > 0 || (m.bumpT || 0) > performance.now() || crowd.asked(m)) return; const dx = m.x - P.pos.x, dz = m.z - P.pos.z, d = Math.hypot(dx, dz) || 1; if ((P.vel.x * dx + P.vel.z * dz) / d < 1.8) return; bumpT = 4; m.bumpT = performance.now() + 14000; snd.kick(V(m.x, m.y + 0.9, m.z), 1); const l = TOUCH[m.who] || TOUCH.any; crowd.act2(m, [{ d: 0.5, pose: 'startle', mood: [0.3, 0.3, 0.8, 0, 0.6] }, { d: 1.7, pose: m.umb ? 'hi' : 'wave', mood: [0.9, 0.2, 0.3, 0.6], say: pick(l) }]); if (run > 1.5) later(0.35, () => X.heroSay(pick(HERO.sorry), 1.6)); }
+  // 撞到人：對方被撞開一步，回頭罵你一句；連續撞同一個人，會換一句更兇的。想不想道歉由玩家決定
+  function person(m) { const run = Math.hypot(P.vel.x, P.vel.z), now = performance.now(); if (bumpT > 0 || (m.bumpT || 0) > now || m.hook || crowd.asked(m)) return; const dx = m.x - P.pos.x, dz = m.z - P.pos.z, d = Math.hypot(dx, dz) || 1, vn = (P.vel.x * dx + P.vel.z * dz) / d; if (vn < 2.2) return; const hard = Math.min(1, vn / 6), F = FUSS[m.s.id]; bumpT = 1.6; m.bn = now - (m.bl || -1e9) < 26000 ? (m.bn || 0) + 1 : 0; m.bl = now; m.bumpT = now + 3200; if (!m.s.shop) crowd.shove(m, dx / d * (1.6 + hard * 2.6), dz / d * (1.6 + hard * 2.6)); P.vel.multiplyScalar(0.35); P.shake = Math.max(P.shake, 0.10 + hard * 0.16); snd.kick(V(m.x, m.y + 0.9, m.z), 1 + hard * 3); try { navigator.vibrate && navigator.vibrate(25); } catch {}
+    const s = F ? (m.bn % 2 && F.again ? F.again[0] : pick(F.bump)) : null; if (!s) return; crowd.free(m); crowd.anger(m, m.s.shop ? 0 : 11); crowd.act2(m, [{ d: 0.42 + hard * 0.2, pose: 'startle', mood: [-0.3, 0.8, 1, 0, 1], mark: '!', gasp: 1 }, { d: 1.3 + s.length * 0.13, pose: 'scold', mood: [-0.5, 0.2, -0.9], say: s }, ...(m.s.shop ? [] : [{ d: 1.6, pose: 'stand', mood: [-0.45, 0, -0.7] }])]); }
   const moved = (o) => Math.hypot(o.x - o.home[0], o.z - o.home[1]);
   // 擺好：滑回原來的位置
   function tidy(o) { const x0 = o.x, z0 = o.z, a0 = o.yaw; let t = 0; o.busy = true; o.vx = o.vz = o.w = 0; snd.scrape(o, o.s, 0.7); return (dt) => { t = Math.min(1, t + dt / 0.55); const k = t * t * (3 - 2 * t); o.x = x0 + (o.home[0] - x0) * k; o.z = z0 + (o.home[1] - z0) * k; o.yaw = a0 + wrap(o.home[2] - a0) * k; put(o); if (t >= 1) { o.busy = false; o.live = false; snd.knock(o, o.s, 0.4); return true; } return false; }; }

@@ -1,9 +1,10 @@
-// 四家可以走進去的店：房間、櫃台、層架、櫥窗。座標用店自己的：x 往右、z 往外（店裡是負的）、y 從地板算
+// 七家可以走進去的店（後三家的擺設在 shops2.js）：房間、櫃台、層架、櫥窗。座標用店自己的：x 往右、z 往外（店裡是負的）、y 從地板算
 import { Build, M, lin } from './mesh.js';
 import { Y0 } from './plan.js';
-export const OPEN = { 47: 's1', 50: 's2', 14: 's3', 45: 's4' }; // 第幾間店面打開
+import { LAY2, THEME2, buildMore } from './shops2.js';
+export const OPEN = { 47: 's1', 50: 's2', 14: 's3', 45: 's4', 52: 's5', 41: 's6', 3: 's7' }; // 第幾間店面打開
 export const HW = 3.45, DEEP = 8.4, TALL = 3.3, DOOR = 0.98; // 房間半寬、深、高、門開口的一半
-export const SIGN = { s1: 58, s2: 6, s3: 59, s4: 1 };
+export const SIGN = { s1: 58, s2: 6, s3: 59, s4: 1, s5: 55, s6: 56, s7: 57 };
 const RB = ['#e2574c', '#ee8a3c', '#f3c445', '#8fbf5a', '#3f9e8f', '#4d8fd0', '#5a63b0', '#a56bb8', '#e58fb0', '#f3ead8'];
 const rnd = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 // 會動的東西放在哪裡（遊戲執行時用）
@@ -19,8 +20,9 @@ export const LAY = {
     tables: [[-2.05, -2.25], [2.05, -2.25]], chairs: [[-2.05, -1.50, Math.PI], [-1.95, -3.02, 0.12], [2.05, -1.50, Math.PI], [2.2, -3.0, -0.18]], lamps: [[-2.05, 1.95, -2.25], [2.05, 1.95, -2.25], [-0.9, 2.15, -5.3], [0.2, 2.15, -5.3], [1.3, 2.15, -5.3]], board: [[-1.75, 2.42, -8.3, 2.6, 0.95, 0], [1.75, 2.42, -8.3, 2.6, 0.95, 1]], pick: [0.35, 1.1, -5.2] },
   s4: { clerk: [2.35, -7.35], name: 'MORI & OAK', tap: [2.3, -5.9],
     racks: [[-2.92, 1.62, -1.45, -3.55], [-2.92, 1.62, -4.15, -6.25], [2.92, 1.62, -1.45, -3.55]], mirror: [3.40, 1.18, -4.85, 0.95, 2.05], poufs: [[2.05, -4.75, '#b5623f'], [-1.55, -5.9, '#5d7363']], pick: [0, 0.95, -3.1], scarf: ['#c4563a', '#d9a441', '#4f7f86', '#e9e0cf', '#7b4a68'] },
+  ...LAY2,
 };
-export const BOARD = { s1: [2.35, 1.35, 0.25], s2: [-2.3, 1.3, -0.2], s3: [2.3, 1.35, 0.2], s4: [-2.3, 1.3, -0.25] };
+export const BOARD = { s1: [2.35, 1.35, 0.25], s2: [-2.3, 1.3, -0.2], s3: [2.3, 1.35, 0.2], s4: [-2.3, 1.3, -0.25], s5: [2.3, 1.35, 0.2], s6: [-2.3, 1.3, -0.2], s7: [2.3, 1.35, 0.25] };
 export const frame = (f) => { const c = Math.cos(f.a), s = Math.sin(f.a); return { W: (x, z) => [f.x + x * c + z * s, f.z - x * s + z * c], L: (X, Z) => { const dx = X - f.x, dz = Z - f.z; return [dx * c - dz * s, dx * s + dz * c]; } }; };
 // 店裡某個位置的光：從烘好的三十個點內插。aB/aL 給店裡的材質，s 給外面家具的材質，E 是照度
 export const roomLight = (r, x, y, z) => { const u = Math.max(0, Math.min(1.999, x / 2.4 + 1)), v = Math.max(0, Math.min(3.999, (-0.9 - z) / 2.2)), t = Math.max(0, Math.min(1, (y - 0.9) / 1.4)), i = u | 0, j = v | 0, fu = u - i, fv = v - j, o = [0, 0, 0, 0, 0, 0, 0]; for (const [a, wa] of [[0, 1 - t], [1, t]]) for (const [b, wb] of [[0, 1 - fv], [1, fv]]) for (const [c, wc] of [[0, 1 - fu], [1, fu]]) { const w = wa * wb * wc; if (w) r.pr[a * 15 + (j + b) * 3 + i + c].forEach((e, k) => { o[k] += e * e * w; }); } const q = Math.sqrt, l = o.slice(4), k = 26 / 11 / 0.35; return { aB: o.slice(0, 4).map(q), aL: [...l.map(q), 0], s: [...o.slice(0, 4).map(q), ...l.map(e => q(e * k)), 0], E: (n, z) => { const g = (26 + 12 * n) / 0.35 * (0.55 + 0.45 * Math.max(n, z * 0.35)); return [0, 1, 2].map(i => o[1 + i] * 9 * (1 - n) + l[i] * g + [1, 0.7, 0.42][i] * 0.34 * n); } }; };
@@ -30,7 +32,7 @@ export function buildShop(f, bow, walls, lights) {
   const box = (x, y, z, w, h, d, op, skip = '', rot = 0) => { const [X, Z] = W(x, z); S.box(X, F + y, Z, w, h, d, -(f.a + rot), op, skip); }, cyl = (x, y, z, r0, r1, h, n, op, cap = true) => { const [X, Z] = W(x, z); S.cyl(X, F + y, Z, r0, r1, h, n, op, cap); }, P = (p) => { const [X, Z] = W(p[0], p[2]); return [X, F + p[1], Z]; }, bar = (a, b, rr, op, n = 6) => S.bar(P(a), P(b), rr, op, n);
   const plane = (B, a, b, c, op) => { const A = P(a), U = P(b).map((e, i) => e - A[i]), V = P(c).map((e, i) => e - A[i]); B.quad(A, U, V, op); }; // a 起點、b 右、c 上
   const wallq = (x0, z0, x1, z1, y0, y1, op) => plane(S, [x0, y0, z0], [x1, y0, z1], [x0, y1, z0], op), seg = (x0, z0, x1, z1, y0, y1, tag) => { const a = W(x0, z0), b = W(x1, z1); walls.push(tag ? [...a, ...b, y0, y1, tag] : [...a, ...b, y0, y1]); }, solid = (x, z, w, d, h) => { const a = w / 2, b = d / 2; seg(x - a, z - b, x + a, z - b, 0, h + 0.05); seg(x + a, z - b, x + a, z + b, 0, h + 0.05); seg(x + a, z + b, x - a, z + b, 0, h + 0.05); seg(x - a, z + b, x - a, z - b, 0, h + 0.05); };
-  const T = { s1: { floor: [M.OAK, '#c39a6b'], up: '#f3eee2', low: '#86a596', lm: M.PANEL, lh: 1.02, ceil: '#f4efe4', trim: '#f6f1e6', wood: '#b98a58', lamp: [1.20, 0.98, 0.68] }, s2: { floor: [M.OAK, '#5d3c28'], up: '#5f766b', low: '#5e3a26', lm: M.PANEL, lh: 1.12, ceil: '#e6d9c0', trim: '#3c2417', wood: '#6b4228', lamp: [2.45, 1.75, 1.02] }, s3: { floor: [M.CHECK, '#f1e4cf'], up: '#e8cd9c', low: '#e0d5c0', lm: M.SUBWAY, lh: 1.32, ceil: '#efe5d2', trim: '#c98a5f', wood: '#c08a57', lamp: [0.84, 0.62, 0.39] }, s4: { floor: [M.OAK, '#d2b48c'], up: '#e6dfd2', low: '#e6dfd2', lm: M.STUCCO, lh: 0.12, ceil: '#f5f1e8', trim: '#a87c50', wood: '#b88a5a', lamp: [1.38, 1.17, 0.88] } }[id];
+  const T = { s1: { floor: [M.OAK, '#c39a6b'], up: '#f3eee2', low: '#86a596', lm: M.PANEL, lh: 1.02, ceil: '#f4efe4', trim: '#f6f1e6', wood: '#b98a58', lamp: [1.20, 0.98, 0.68] }, s2: { floor: [M.OAK, '#5d3c28'], up: '#5f766b', low: '#5e3a26', lm: M.PANEL, lh: 1.12, ceil: '#e6d9c0', trim: '#3c2417', wood: '#6b4228', lamp: [2.45, 1.75, 1.02] }, s3: { floor: [M.CHECK, '#f1e4cf'], up: '#e8cd9c', low: '#e0d5c0', lm: M.SUBWAY, lh: 1.32, ceil: '#efe5d2', trim: '#c98a5f', wood: '#c08a57', lamp: [0.84, 0.62, 0.39] }, s4: { floor: [M.OAK, '#d2b48c'], up: '#e6dfd2', low: '#e6dfd2', lm: M.STUCCO, lh: 0.12, ceil: '#f5f1e8', trim: '#a87c50', wood: '#b88a5a', lamp: [1.38, 1.17, 0.88] }, ...THEME2 }[id];
   // ---- 房間 ----
   plane(S, [-HW, 0.012, zf], [HW, 0.012, zf], [-HW, 0.012, back], o(T.floor[0], T.floor[1], 0.42)); plane(S, [-f.w / 2, 0.01, 0.06], [f.w / 2, 0.01, 0.06], [-f.w / 2, 0.01, zf], o(M.WHITE, '#6d675f', 0.5)); plane(S, [-HW, TALL, back], [HW, TALL, back], [-HW, TALL, zf], o(M.CEIL, T.ceil, 0.7));
   for (const [a, b, c, d] of [[-HW, back, HW, back], [HW, back, HW, zf], [-HW, zf, -HW, back], [HW, zf, f.w / 2 - 0.02, zf], [-f.w / 2 + 0.02, zf, -HW, zf]]) { wallq(a, b, c, d, 0, T.lh, o(T.lm, T.low, 0.42)); wallq(a, b, c, d, T.lh, TALL, o(M.STUCCO, T.up, 0.55)); }
@@ -95,5 +97,6 @@ export function buildShop(f, bow, walls, lights) {
     { const [mx, my, mz, mw, mh] = L.mirror; box(mx - 0.005, my - mh / 2 - 0.04, mz, 0.05, mh + 0.08, mw + 0.08, o(M.LOUVER, '#8a5f3a', 0.6)); } const sh = shelf(-0.05, back + 0.17, 2.2, 0.32, 1.9, 4, 0, '#c9a274'); for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const x = -0.95 + j * 0.45; if ((i + j) % 3) { for (const e of [-0.052, 0.052]) { const c = cl[(i * 3 + j) % 8]; box(x + e, sh.y(i), back + 0.18, 0.085, 0.02, 0.25, o(M.GLOSS, '#efe9dd')); box(x + e, sh.y(i) + 0.02, back + 0.18, 0.08, 0.045, 0.24, o(M.CLOTH, c)); box(x + e, sh.y(i) + 0.065, back + 0.12, 0.074, 0.05, 0.11, o(M.CLOTH, c)); } } else { box(x, sh.y(i), back + 0.17, 0.27, 0.19, 0.12, o(M.CLOTH, cl[(i + j * 3) % 8])); for (const e of [-0.06, 0.06]) bar([x + e, sh.y(i) + 0.19, back + 0.17], [x + e * 0.6, sh.y(i) + 0.27, back + 0.17], 0.007, wood, 5); } } solid(-0.05, back + 0.17, 2.2, 0.32, 1.9);
     plant(-2.95, -0.85, 1.05); for (const [x, c, h] of [[-1.7, '#c4563a', 0.5], [1.7, '#4f7f86', 0.35], [2.6, '#d9a441', 0.62]]) { cyl(x, 0.16, -0.8, 0.15, 0.15, h, 20, o(M.LOUVER, '#c9a274')); box(x, 0.16 + h, -0.8, 0.30, 0.22, 0.13, o(M.CLOTH, c), '', 0.3); for (const e of [-0.07, 0.07]) bar([x + e, 0.38 + h, -0.8], [x + e * 0.5, 0.47 + h, -0.8], 0.008, o(M.LOUVER, '#6b4228'), 5); }
   }
+  buildMore(id, { S, G, F, W, P, f, HW, TALL, back, zf, r, L, o, box, cyl, bar, plane, seg, solid, counter, register, plant, shelf, lights, walls, wood, dark, white, brass });
   return { S, G };
 }
