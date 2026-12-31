@@ -17,7 +17,7 @@ async function boot() {
   } catch (e) {
     console.warn('這個瀏覽器沒有 Web Audio，改為無聲模式', e);
   }
-  const tune = game.audio?.prepare();
+  const tune = game.audio?.prepare(game.sim.map.id);
   const css = getComputedStyle(document.documentElement);
   const f = css.getPropertyValue('--disp');
   await Promise.race([Promise.allSettled(['900 40px "CR Display"', '500 40px "CR Body"', 'italic 800 40px "CR Num"', 'italic 700 40px "CR Num"', '600 40px "CR Num"'].map((s) => document.fonts.load(s, `${document.getElementById('ui').textContent}柴犬麻雀天竺鼠大象黑熊貓咪狗寶第一二分段方向反了衝刺0`))), new Promise((r) => setTimeout(r, 2500))]);

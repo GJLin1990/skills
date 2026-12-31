@@ -7,7 +7,7 @@ import { makeSurface } from '../sim/waves.js';
 import { RAIL } from '../sim/ski.js';
 import { patchMaterial, U } from './env.js';
 import { Builder, mat4 } from './kit.js';
-import { VERT } from './rails.js';
+import { seaVert } from './rails.js';
 import { KIND } from './spray.js';
 
 const RED = '#f0431d';
@@ -30,7 +30,7 @@ const paint = (key, extra = {}) => ({
   emissive: `totalEmissiveRadiance += diffuseColor.rgb * (max(vGlow, 0.0) * mix(0.12, 2.6, smoothstep(0.15, 1.0, uNight)) + step(vGlow, -0.5) * ${(extra.lit ?? 0.12).toFixed(2)} * (0.4 + uNight * ${(extra.night ?? 1).toFixed(2)}));`,
   uniforms: { uTimeV: U.uTime },
 });
-const RIDE_VERT = VERT.replace('uniform float uTime;', '');
+const rideVert = () => seaVert().replace('uniform float uTime;', '');
 
 const tag = (g, name, size, vals) => {
   const n = g.attributes.position.count;
@@ -419,7 +419,7 @@ export class Life {
     const mat = patchMaterial(
       new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }),
       paint('flag', {
-        vertPars: `uniform float uTime; ${RIDE_VERT}`,
+        vertPars: `uniform float uTime; ${rideVert()}`,
         vert: `{ vec2 o = instanceMatrix[3].xz; float ph = o.x * 0.9 + o.y * 0.7; transformed.x += sin(uTimeV * 6.5 + position.z * 3.4 + ph) * 0.2 * -position.z; transformed.z *= 0.93 + 0.07 * sin(uTimeV * 5.0 + ph); transformed.y += ride(o).y * step(instanceMatrix[3].y, 0.5); }`,
         lit: 0.22,
         night: 1.6,
@@ -664,7 +664,7 @@ export class Life {
     }
     const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 }), {
       key: 'floaty',
-      vertPars: `attribute float glow; attribute vec2 aRoot; varying float vGlow; ${VERT}`,
+      vertPars: `attribute float glow; attribute vec2 aRoot; varying float vGlow; ${seaVert()}`,
       vert: 'vGlow = glow; { float a = ride(aRoot).y, bx = ride(aRoot + vec2(4.0, 0.0)).y - a, bz = ride(aRoot + vec2(0.0, 4.0)).y - a; vec2 d = transformed.xz - aRoot; transformed.y += a + (d.x * bx + d.y * bz) * 0.16; }',
       fragPars: 'varying float vGlow;',
       emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * mix(0.25, 2.2, smoothstep(0.15, 1.0, uNight));',
@@ -778,7 +778,7 @@ export class Life {
     }
     const mat = patchMaterial(
       new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
-      paint('lamp', { vertPars: `uniform float uTime; uniform float uNightV; ${RIDE_VERT}`, vert: '{ vec2 o = instanceMatrix[3].xz; transformed *= step(0.5, uNightV); transformed.y += ride(o).y; }', lit: 0.5, night: 4.2 }),
+      paint('lamp', { vertPars: `uniform float uTime; uniform float uNightV; ${rideVert()}`, vert: '{ vec2 o = instanceMatrix[3].xz; transformed *= step(0.5, uNightV); transformed.y += ride(o).y; }', lit: 0.5, night: 4.2 }),
     );
     const hook = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh) => {

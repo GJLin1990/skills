@@ -20,6 +20,7 @@ let faceMats = [];
 const makeHide = () =>
   patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 0.45 }), {
     key: 'hide',
+    fade: true,
     vertPars: 'attribute float fur; varying float vFur; varying vec3 vRest;',
     begin: 'vFur = fur; vRest = position;',
     fragPars: `varying float vFur; varying vec3 vRest;${STRAND}`,
@@ -52,6 +53,7 @@ function shellMat(layers, len) {
   return (shellMats[k] ??= Object.assign(
     patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMap: bodyMat.envMap, envMapIntensity: 0.45 }), {
       key: `fur${layers}`,
+      fade: true,
       uniforms: { uLen: { value: len } },
       vertPars: `attribute float fur; varying float vH, vFur; varying vec3 vRest; uniform float uLen;`,
       begin: /* glsl */ `
@@ -317,7 +319,7 @@ function whiskers(head) {
 
 /* -------------------------------------------------------------- 小配件 */
 const cloth = {};
-const clothMat = (color, rough = 0.85, extra) => (cloth[color + rough] ??= patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, side: THREE.DoubleSide, envMap: bodyMat.envMap, envMapIntensity: 0.6, ...extra }), { key: 'cloth' }));
+const clothMat = (color, rough = 0.85, extra) => (cloth[color + rough] ??= patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, side: THREE.DoubleSide, envMap: bodyMat.envMap, envMapIntensity: 0.6, ...extra }), { key: 'cloth', fade: true }));
 const part = (geo, mat, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) => {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(...p);

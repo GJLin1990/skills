@@ -1,6 +1,7 @@
 // 第三人稱跟隨鏡頭：位置與注視點各自平滑，不直接綁在顛簸的車身上。震動是疊加層。
 import * as THREE from 'three';
 import { clamp, lerp, wrapAngle } from '../sim/world.js';
+import { U } from './env.js';
 
 const v = new THREE.Vector3();
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
@@ -40,6 +41,7 @@ export class ChaseCamera {
   }
 
   update(ski, p, dt, hard = false) {
+    U.uNear.value = 1;
     const V = VIEWS[this.view];
     const cam = this.cam;
     this.t += dt;
@@ -51,7 +53,7 @@ export class ChaseCamera {
     const want = head + wrapAngle(course - head) * 0.55;
     const ky = hard ? 1e9 : 7;
     this.yaw += wrapAngle(want - this.yaw) * (1 - Math.exp(-ky * dt));
-    this.y = hard ? p.y : damp(this.y, p.y, ski.airborne ? 3.2 : 5.2, dt);
+    this.y = hard ? p.y : damp(this.y, p.y, ski.airborne ? lerp(3.2, 11, clamp((-ski.v.y - 5) / 9, 0, 1)) : 5.2, dt);
 
     const yaw = this.yaw + (this.back ? Math.PI : 0);
     const sx = Math.sin(yaw);
@@ -63,7 +65,10 @@ export class ChaseCamera {
     const tx = p.x + sx * V.look * (0.4 + 0.6 * f);
     const tz = p.z + cz * V.look * (0.4 + 0.6 * f);
     // 橫式手機底部有儀表，把車抬高一點
-    const ty = this.y + V.lookY - (this.lift ? 0.55 : 0);
+    // 上坡抬頭、下坡低頭，才有雲霄飛車的感覺
+    const tilt = ski.airborne ? clamp(ski.v.y / Math.max(8, sp), -0.32, 0.2) : clamp(ski.v.y / Math.max(8, sp), -0.45, 0.42);
+    this.tilt = hard ? 0 : damp(this.tilt ?? 0, Math.abs(tilt) < 0.05 ? 0 : tilt, ski.airborne ? 1.6 : 3.4, dt);
+    const ty = this.y + V.lookY - (this.lift ? 0.55 : 0) + this.tilt * V.look * 0.95;
 
     // 被岩壁擋住就把鏡頭往前拉
     if (this.sim) {
@@ -80,7 +85,7 @@ export class ChaseCamera {
       this.occl = free < this.occl ? damp(this.occl, free, 18, dt) : damp(this.occl, free, 2.2, dt);
       dist *= this.occl;
     }
-    this.pos.set(p.x - sx * dist, this.y + high * (0.55 + 0.45 * this.occl), p.z - cz * dist);
+    this.pos.set(p.x - sx * dist, this.y + high * (0.55 + 0.45 * this.occl) - this.tilt * dist * 0.45, p.z - cz * dist);
     if (this.sim) {
       const w = this.sim.waves.height(this.pos.x, this.pos.z, this.sim.t);
       const g = this.sim.sea.heightAt(this.pos.x, this.pos.z);
@@ -113,6 +118,7 @@ export class ChaseCamera {
 
   /** 選角與標題：繞著車拍 */
   orbit(target, angle, dist, high, lookY, fov, shiftX = 0, shiftY = 0) {
+    U.uNear.value = 0;
     const cam = this.cam;
     const d = dist;
     cam.position.set(target.x + Math.sin(angle) * d, target.y + high, target.z + Math.cos(angle) * d);

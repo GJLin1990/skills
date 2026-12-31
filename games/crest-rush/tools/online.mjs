@@ -1,0 +1,198 @@
+// 連線實測：同一個瀏覽器開兩頁，走真正的介面開房間、加入、開賽、跑完、回房間。
+// 用法：node tools/online.mjs [room|p2p] [網址] [截圖資料夾]
+//   room：假裝在 Claude 的頁面裡（用 BroadcastChannel 模擬平台的房間）　p2p：真的走 Trystero + WebRTC，中繼站在本機
+import path from 'node:path';
+import http from 'node:http';
+import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/')('playwright');
+const [kind = 'room', at, shots = ''] = process.argv.slice(2);
+const url = at || pathToFileURL(path.resolve(import.meta.dirname, '../release/ZOOM.html')).href;
+const LAPS = +(process.env.LAPS ?? 1);
+const QUICK = !!process.env.QUICK; // 只測到比賽中，不等跑完
+const stop = [];
+
+/** 平台的房間長這樣：presence 合併、只送最新、離開就消失 */
+const mockRoom = () => {
+  const make = (name) => {
+    const ch = new BroadcastChannel(`mock:${name}`);
+    const id = Math.random().toString(36).slice(2, 14);
+    const see = new Map();
+    let mine = {};
+    let due = 0;
+    const post = () => ch.postMessage({ k: 'st', id, s: mine });
+    ch.onmessage = ({ data }) => {
+      if (data.k === 'st') see.set(data.id, data.s);
+      else if (data.k === 'hi') post();
+      else see.delete(data.id);
+    };
+    ch.postMessage({ k: 'hi' });
+    const row = (peer, presence, sameTab) => Object.freeze({ peer, presence, sameTab, isMe: sameTab, by: null, kind: 'viewer', guest: false });
+    return {
+      presence: async (p) => {
+        const next = { ...mine };
+        for (const [k, v] of Object.entries(p)) if (v === null) delete next[k];
+          else next[k] = v;
+        const j = JSON.stringify(next);
+        if (new TextEncoder().encode(j).length > 4096) throw Object.assign(new Error('too big'), { code: 'invalid_argument' });
+        window.__big = Math.max(window.__big ?? 0, j.length);
+        mine = JSON.parse(j);
+        due ||= setTimeout(() => {
+          due = 0;
+          post();
+        }, 33);
+      },
+      peers: () => [row(id, mine, true), ...[...see].map(([k, s]) => row(k, s, false))],
+      leave: async () => {
+        ch.postMessage({ k: 'by', id });
+        ch.close();
+      },
+    };
+  };
+  const lobby = make('lobby');
+  window.claude = { use: async (n) => (n === 'room' ? { ...lobby, join: async (r) => make(r) } : null) };
+};
+
+/** 最小的 Nostr 中繼站：只負責讓兩頁找到彼此 */
+async function relay() {
+  const { WebSocketServer } = createRequire(import.meta.url)(process.env.WS ?? 'ws');
+  const srv = http.createServer();
+  const wss = new WebSocketServer({ server: srv });
+  const subs = new Map();
+  let n = 0;
+  wss.on('connection', (ws) => {
+    subs.set(ws, new Map());
+    ws.on('close', () => subs.delete(ws));
+    ws.on('message', (m) => {
+      const [t, a, ...rest] = JSON.parse(m);
+      if (t === 'REQ') subs.get(ws).set(a, rest);
+      else if (t === 'CLOSE') subs.get(ws).delete(a);
+      else if (t === 'EVENT') {
+        n++;
+        ws.send(JSON.stringify(['OK', a.id, true, '']));
+        const ok = (f) => (!f.kinds || f.kinds.includes(a.kind)) && Object.entries(f).every(([k, v]) => k[0] !== '#' || a.tags.some((x) => x[0] === k[1] && v.includes(x[1])));
+        for (const [o, l] of subs) for (const [id, fs] of l) if (fs.some(ok)) o.send(JSON.stringify(['EVENT', id, a]));
+      }
+    });
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  stop.push(() => srv.close());
+  return { url: `ws://127.0.0.1:${srv.address().port}`, count: () => n };
+}
+
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+stop.push(() => b.close());
+const c = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: shots ? 2 : 1 });
+const r = kind === 'p2p' ? await relay() : null;
+if (r) await c.addInitScript((u) => (window.__relay = u), r.url);
+else await c.addInitScript(mockRoom);
+const bad = [];
+const open = async (name) => {
+  const p = await c.newPage();
+  p.on('pageerror', (e) => bad.push(`${name} ${e.message.slice(0, 200)}`));
+  p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/ReadPixels|GPU stall/.test(m.text()) && bad.push(`${name} ${m.text().slice(0, 200)}`));
+  await p.goto(url);
+  await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
+  await p.evaluate(() => {
+    CavisSplash.kill();
+    const g = window.__game;
+    g.autoQ = false;
+    g.muted = true;
+    g.applyOpts();
+    g.__draw = g.stage.render.bind(g.stage);
+    g.stage.render = () => {}; // 只測流程，不用每張都畫
+  });
+  await p.waitForFunction(() => window.__game.state === 'title' && window.__ready !== false, null, { timeout: 60000 });
+  return p;
+};
+const snap = async (p, n) => {
+  if (!shots) return;
+  await p.evaluate(() => (__game.stage.render = __game.__draw));
+  await p.waitForTimeout(1500);
+  await p.screenshot({ path: `${shots}/net-${n}.png` });
+  await p.evaluate(() => (__game.stage.render = () => {}));
+};
+const check = (ok, why) => !ok && bad.push(why);
+try {
+  const [A, B] = await Promise.all([open('A'), open('B')]);
+  for (const [p, n] of [[A, '狗寶'], [B, '小明']]) {
+    await p.tap('[data-act=online]');
+    await p.fill('[data-id=netName]', n);
+  }
+  await A.tap('[data-act=host]');
+  await A.waitForFunction(() => __game.current === 'lobby', null, { timeout: 30000 });
+  const code = await A.evaluate(() => __game.code);
+  if (kind === 'room') {
+    await B.waitForSelector('[data-room]', { timeout: 8000 });
+    await snap(B, 'door');
+    await B.tap('[data-room]');
+  } else {
+    await B.fill('[data-id=netCode]', code);
+    await B.tap('[data-id=joinForm] button');
+  }
+  await B.waitForFunction(() => __game.current === 'lobby', null, { timeout: 30000 });
+  await A.waitForFunction(() => __game.net.players().length === 2, null, { timeout: 15000 });
+  await A.waitForTimeout(500);
+  const who = (p) => p.evaluate(() => __game.net.players().map((x) => `${x.name}:${x.char}${x.h ? ':房主' : ''}`).join(' '));
+  console.log('房號', code, '｜A 看到', await who(A), '｜B 看到', await who(B));
+  check((await who(A)) === (await who(B)), '兩邊名單不一樣');
+  check(await B.evaluate(() => __game.net.players()[0].char !== __game.net.players()[1].char), '兩個人同一隻動物');
+  await A.tap('[data-netmap=tale]');
+  await A.tap('[data-seg=netMode] [data-v=item]');
+  await B.waitForFunction(() => __game.net.cfg.map === 'tale' && __game.net.cfg.mode === 'item', null, { timeout: 5000 });
+  check(await B.evaluate(() => document.querySelector('[data-id=begin]').disabled), '客人也能按開始');
+  await snap(A, 'lobby');
+  await snap(B, 'guest');
+  await A.tap('[data-act=begin]');
+  await Promise.all([A, B].map((p) => p.waitForFunction(() => __game.talk, null, { timeout: 25000 }))).catch(async (e) => {
+    for (const p of [A, B]) console.log(await p.evaluate(() => JSON.stringify([__game.state, __game.current, __game.busy, __game.net?.me, __game.net?.cfg, __game.net?.list.map((x) => [x.id, x.r, x.g, !!x.h])])));
+    throw e;
+  });
+  await A.waitForTimeout(700);
+  await A.tap('[data-act=skip]');
+  await A.waitForTimeout(900);
+  console.log('A 先準備好，畫面顯示：', await A.evaluate(() => (__game.el.wait.hidden ? '（沒有）' : __game.el.wait.textContent)));
+  await snap(A, 'wait');
+  await B.tap('[data-act=skip]');
+  const at = await Promise.all([A, B].map((p) => p.waitForFunction(() => __game.state === 'race' && Date.now(), null, { timeout: 30000, polling: 16 }).then((h) => h.jsonValue())));
+  console.log('起跑時間差', Math.abs(at[0] - at[1]), 'ms');
+  check(Math.abs(at[0] - at[1]) < 400, '起跑差太多');
+  for (const p of [A, B]) await p.evaluate((n) => ((__game.autopilot = true), (__game.sim.laps = n)), LAPS);
+  await A.waitForTimeout(9000);
+  await snap(A, 'raceA');
+  await snap(B, 'raceB');
+  const pos = await Promise.all([A, B].map((p) => p.evaluate(() => [Date.now(), __game.sim.list.map((s) => [s.p.x, s.p.z, !!s.remote, s.char.name])])));
+  const gap = pos[0][1].map((a, i) => Math.hypot(a[0] - pos[1][1][i][0], a[1] - pos[1][1][i][1]));
+  console.log('同一時間兩邊看到的位置差（公尺）', gap.map((v) => v.toFixed(1)).join(' '), '取樣差', Math.abs(pos[0][0] - pos[1][0]), 'ms');
+  check(gap.every((v) => v < 14), '位置差太多');
+  check(pos[0][1].filter((x) => x[2]).length === 1 && pos[1][1].filter((x) => x[2]).length === 5, '車子分配不對');
+  // 比賽中打開選單，比賽要繼續走
+  await B.evaluate(() => __game.pause(true));
+  const t1 = await B.evaluate(() => __game.sim.raceT);
+  await B.waitForTimeout(700);
+  check((await B.evaluate(() => __game.sim.raceT)) > t1 + 0.2, '選單打開時比賽停住了');
+  await snap(B, 'menu');
+  await B.evaluate(() => __game.pause(false));
+  if (QUICK) throw null;
+  await Promise.all([A, B].map((p) => p.waitForFunction(() => __game.state === 'result', null, { timeout: 200000 })));
+  await A.waitForFunction(() => __game.sim.finishOrder.length === 6, null, { timeout: 60000 });
+  await B.waitForFunction(() => __game.sim.finishOrder.length === 6, null, { timeout: 60000 });
+  const res = (p) => p.evaluate(() => __game.sim.order.map((s) => `${s.char.name} ${s.finishTime.toFixed(2)}`).join('、'));
+  const [ra, rb] = [await res(A), await res(B)];
+  console.log('A', ra, '\nB', rb);
+  check(ra === rb, '兩邊成績不一樣');
+  await snap(B, 'result');
+  await B.tap('.result [data-act=room]');
+  await B.waitForFunction(() => __game.current === 'lobby');
+  await A.tap('.result [data-act=room]');
+  await A.waitForFunction(() => __game.current === 'lobby' && !document.querySelector('[data-id=begin]').disabled, null, { timeout: 8000 });
+  await A.tap('[data-act=leave]');
+  await B.waitForFunction(() => __game.net?.isHost, null, { timeout: 15000 });
+  console.log('房主離開後，B 接手當房主；最大狀態', await B.evaluate(() => window.__big ?? 0), '位元組', r ? `，經過中繼站 ${r.count()} 則` : '');
+} catch (e) {
+  if (e) bad.push(e.message.slice(0, 300));
+} finally {
+  for (const f of stop) await f();
+}
+console.log(bad.length ? `FAIL\n${[...new Set(bad)].join('\n')}` : 'PASS');
+process.exit(bad.length ? 1 : 0);

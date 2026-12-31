@@ -2,13 +2,14 @@
 // 對外介面跟海上的 Scenery 一樣，Stage 不用分兩套。
 import * as THREE from 'three';
 import { Rails } from './rails.js';
-import { road, terrain, water, waters, carver, ramps, pads, decks, hollow } from './ground.js';
+import { road, terrain, water, waters, carver, ramps, pads, decks } from './ground.js';
 import { Dresser, DRESS } from './dress.js';
+import { hollowTree, neonTunnel, coaster, tunnelLamps } from './setpiece.js';
 import { U, patchMaterial } from './env.js';
 import { BlockView } from './blockview.js';
 import { canvasTexture, mat4 } from './kit.js';
 import { CHEER, STREET, fanMaterial, model, paint, solidMaterial } from './solid.js';
-import { clamp, lerp, mulberry } from '../sim/world.js';
+import { clamp, lerp, mulberry, smooth } from '../sim/world.js';
 
 const THEME = {
   forest: { gate: 'gateForest', banner: [15, 2.1, 7.6, -0.75], ink: '#fff3d0', back: '#6b4226', line: '#ffcf5a', toys: ['shroomS', 'acorn', 'stump'], toyK: [1.5, 0.9, 0.7], halo: '#ffc94a', street: [0.30, 0.20, 0.10, 0.0], label: '森林' },
@@ -41,11 +42,13 @@ export class LandView {
     const d = new Dresser(sim, ws, q);
     // 拱門先佔位置，樹和房子才不會長在門柱上
     for (const g of sim.gates) for (const s of [-1, 1]) d.zones.push([g.x - g.tz * s * (g.half + 1.6), g.z + g.tx * s * (g.half + 1.6), 3.2]);
+    tunnelLamps(d);
     DRESS[sim.map.id](d);
     this.dress = d;
     this.scatter = d.s;
     const add = (...o) => this.group.add(...o);
-    add(road(sim, d.lamps), terrain(sim, ws, d.lamps, [6.8, 5, 4.25][q.level]), water(sim, ws), decks(sim), hollow(sim), pads(sim));
+    this.piece = { forest: hollowTree, city: neonTunnel, tale: coaster }[sim.map.id](d);
+    add(road(sim, d.lamps), (this.soil = terrain(sim, ws, d.lamps, [6.8, 5, 4.25][q.level])), water(sim, ws), decks(sim), this.piece, pads(sim));
     this.rampGroup = ramps(sim);
     this.#crowd(d.fans);
     add(this.rampGroup, d.s.build(d.facade), ...d.extra);
@@ -122,6 +125,7 @@ export class LandView {
       tex.needsUpdate = true;
     }
     this.rampGroup.userData.draw(font);
+    this.piece.userData.draw?.(font);
     this.dress.signs?.draw(font);
   }
 
@@ -230,11 +234,11 @@ export class LandView {
     if (d.clouds) {
       const puff = new THREE.InstancedMesh(
         new THREE.IcosahedronGeometry(1, this.q.level ? 3 : 2),
-        patchMaterial(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), {
+        patchMaterial(new THREE.MeshStandardMaterial({ color: '#f6e4ee', roughness: 1 }), {
           key: 'puff',
           vertPars: 'uniform float uTime;',
           begin: '{ float s = instanceMatrix[3].x; transformed *= 1.0 + 0.10 * sin(position.x * 4.0 + s) * sin(position.y * 5.0 + s) * sin(position.z * 4.5); transformed.y *= 0.72; transformed.y += 0.05 * sin(uTime * 0.6 + s); }',
-          emissive: 'totalEmissiveRadiance += vec3(0.30, 0.24, 0.30) * (0.5 + 0.35 * uNight);',
+          emissive: 'totalEmissiveRadiance += vec3(0.30, 0.20, 0.34) * (0.42 + 0.35 * uNight);',
         }),
         d.clouds.length * 3,
       );
@@ -350,6 +354,19 @@ export class LandView {
   update(t, dt, camera) {
     const { sim } = this;
     const cam = camera.position;
+    // 鏡頭在地底多深：0 = 地面，1 = 洞窟裡。Stage 用它調暗天光；地面和地底只畫看得到的那一邊
+    this.cave = 0;
+    if (sim.map.under) {
+      const L = sim.track.length;
+      const o = sim.waves.road(cam.x, cam.z, (this.camRoad ??= {}));
+      const x = o.s - sim.map.under[0] * L;
+      const z = sim.map.under[1] * L - o.s;
+      const in_ = o.under > 0.5 && o.dist < 26 && cam.y < sim.waves.baseAt(cam.x, cam.z) + 1.5;
+      if (in_ || (x > -8 && x < 12 && o.dist < 9)) this.cave = smooth(-4, 26, x) * smooth(4, 40, z);
+      const deep = in_ && x > 42 && z > 98;
+      this.scatter.hide = deep ? 1 : in_ || (x > -70 && z > -10 && o.dist < 30) ? 0 : -1;
+      this.soil.visible = !deep;
+    }
     this.scatter.update(camera);
     for (const b of this.big) {
       const d = b.m.position.distanceTo(cam);

@@ -31,11 +31,13 @@ export function makeSurface() {
 }
 
 const N = WAVES.length;
+let placed = []; // 巨浪的位置：海圖建好之後才知道，著色器跟物理讀同一份
 
 export class WaveField {
   /** ampAt(x, z)：該處的浪高倍率（外海大、峽谷與石滬裡小） */
-  constructor(ampAt) {
+  constructor(ampAt, swells = []) {
     this.ampAt = ampAt;
+    this.swells = placed = swells;
     this.scale = 1;
   }
 
@@ -73,6 +75,24 @@ export class WaveField {
       sz += w.dz * w.k * a * c;
       sy += w.q * w.k * a * s;
     }
+    for (const w of this.swells) {
+      const rx = x - w.x;
+      const rz = z - w.z;
+      const a = rx * w.tx + rz * w.tz;
+      if (a <= -w.l || a >= w.f) continue;
+      const b = rz * w.tx - rx * w.tz;
+      const q = (b / w.w) ** 2;
+      if (q > 2.4) continue;
+      const g = Math.exp(-q * q);
+      const H = w.h * (0.92 + 0.08 * Math.sin(t * 0.8 + w.ph));
+      const u = a < 0 ? 1 + a / w.l : a / w.f;
+      const p = a < 0 ? u ** 1.7 : 1 - u * u * (3 - 2 * u);
+      const d = (a < 0 ? (1.7 * u ** 0.7) / w.l : (-6 * u * (1 - u)) / w.f) * g;
+      const e = (-4 * q * b * p * g) / (w.w * w.w);
+      h += H * p * g;
+      sx += H * (d * w.tx - e * w.tz);
+      sz += H * (d * w.tz + e * w.tx);
+    }
     const ny = 1 - sy;
     const inv = 1 / Math.hypot(sx, ny, sz);
     out.h = h;
@@ -104,10 +124,27 @@ export function wavesGLSL() {
   disp += vec3(${f(w.dx * w.q)} * a * c, a * s, ${f(w.dz * w.q)} * a * c);
   slope += vec3(${f(w.dx * w.k)} * a * c, ${f(w.q * w.k)} * a * s, ${f(w.dz * w.k)} * a * c);`,
   ).join('');
+  const big = placed.map((w) => `
+  r = q - vec2(${f(w.x)}, ${f(w.z)}); l = dot(r, vec2(${f(w.tx)}, ${f(w.tz)}));
+  if (l > ${f(-w.l)} && l < ${f(w.f)}) {
+    b = dot(r, vec2(${f(-w.tz)}, ${f(w.tx)})); k = b * b / ${f(w.w * w.w)};
+    if (k < 2.4) {
+      g = exp(-k * k); H = ${f(w.h)} * (0.92 + 0.08 * sin(0.8 * t + ${f(w.ph)}));
+      u = l < 0.0 ? 1.0 + l / ${f(w.l)} : l / ${f(w.f)};
+      a = l < 0.0 ? pow(u, 1.7) : 1.0 - u * u * (3.0 - 2.0 * u);
+      e = (l < 0.0 ? 1.7 * pow(u, 0.7) / ${f(w.l)} : -6.0 * u * (1.0 - u) / ${f(w.f)}) * g;
+      c = -4.0 * k * b * a * g / ${f(w.w * w.w)};
+      gSwell += H * a * g; gCrest += g * (l < 0.0 ? smoothstep(0.80, 0.98, u) : smoothstep(1.0, 0.2, u));
+      slope.x += H * (e * ${f(w.tx)} - c * ${f(w.tz)}); slope.z += H * (e * ${f(w.tz)} + c * ${f(w.tx)});
+    }
+  }`).join('');
   return /* glsl */ `
+float gSwell, gCrest; // 巨浪多高、浪尖有多白
 void gerstner(vec2 p, float t, float amp, vec2 fade, out vec3 disp, out vec3 slope) {
   float th, s, c, a;
-  disp = vec3(0.0); slope = vec3(0.0);${body}
+  disp = vec3(0.0); slope = vec3(0.0); gSwell = 0.0; gCrest = 0.0;${body}
+  ${big && `vec2 q = p + disp.xz, r; float l, b, k, g, H, u, e;${big}
+  disp.y += gSwell;`}
 }
 vec3 gerstnerNormal(vec3 slope) { return normalize(vec3(-slope.x, 1.0 - slope.y, -slope.z)); }
 `;

@@ -91,7 +91,7 @@ const LAND = {
     night: { sun: dir(118, 42), sunCol: c('#a9b4ff'), sunI: 0.9, zenith: c('#05071c'), mid: c('#141640'), horizon: c('#372a5c'), glow: c('#b070b0'), ground: c('#241d30'), hemi: 1.15, fill: c('#a08c90'), cloud: c('#2e2850'), cloudShade: c('#0f0e26'), fog: 0.0022, exposure: 1.0 },
   },
   tale: {
-    day: { sun: dir(140, 46), sunCol: c('#fff0dc'), sunI: 2.9, zenith: c('#4f9cf0'), mid: c('#96ccfa'), horizon: c('#ffe0ea'), ground: c('#a9c08c'), hemi: 1.08, cloud: c('#fffafc'), cloudShade: c('#e6c8de'), fog: 0.0019, cover: 0.78 },
+    day: { sun: dir(140, 44), sunCol: c('#ffe2ba'), sunI: 2.9, zenith: c('#2f66bd'), mid: c('#6f9fdc'), horizon: c('#c9a6d6'), glow: c('#ffd2a8'), ground: c('#6d7a66'), hemi: 1.0, cloud: c('#ffeef0'), cloudShade: c('#a58cc6'), fog: 0.0015, cover: 0.55, exposure: 0.95 },
     dusk: { sun: dir(112, 25), sunCol: c('#ffc08a'), sunI: 3.5, zenith: c('#7480da'), mid: c('#e6a0cc'), horizon: c('#ffd6b8'), glow: c('#ffb070'), ground: c('#a87f8c'), hemi: 1.3, cloud: c('#ffd9d6'), cloudShade: c('#b586c0'), fog: 0.0021, night: 0.35 },
     night: { sun: dir(118, 42), sunCol: c('#cdbdff'), sunI: 1.8, zenith: c('#15124a'), mid: c('#3d3286'), horizon: c('#8f68b8'), glow: c('#ffb0e0'), ground: c('#4a3a68'), hemi: 2.0, fill: c('#9a8aa8'), cloud: c('#7a62b0'), cloudShade: c('#2c2460'), fog: 0.0021, exposure: 1.18 },
   },
@@ -117,6 +117,7 @@ export const U = {
   uCloudShade: { value: new THREE.Color() },
   uCover: { value: 0.5 },
   uHemi: { value: new THREE.Color() },
+  uNear: { value: 0 }, // 1 = 太靠近鏡頭的車變成半透明，不擋視線
   uFill: { value: new THREE.Color(0) }, // 夜裡打在車手身上的補光
 };
 
@@ -165,10 +166,16 @@ float sunShade(vec3 w) {
 }
 `;
 
+// 其他車貼到鏡頭前面時用網點淡出
+const NEAR = /* glsl */ `if (uNear > 0.5) {
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (length(vWPos - cameraPosition) < mix(2.2, 3.7, grain)) discard;
+}`;
+
 /** 讓內建 PBR 材質也吃烘焙日照與大氣透視。extra 可再插入自訂片段 */
 export function patchMaterial(mat, extra = {}) {
   mat.onBeforeCompile = (sh) => {
-    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uNight', 'uTime', 'uSea', 'uNoise', 'uFill']) sh.uniforms[k] = U[k];
+    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uNight', 'uTime', 'uSea', 'uNoise', 'uFill', 'uNear']) sh.uniforms[k] = U[k];
     Object.assign(sh.uniforms, extra.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${extra.vertPars ?? ''}`)
@@ -185,7 +192,9 @@ export function patchMaterial(mat, extra = {}) {
         #include <project_vertex>`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\nuniform sampler2D uNoise; uniform vec3 uFill;\n${SKY_GLSL}\n${SEA_GLSL}\n${extra.fragPars ?? ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\nuniform sampler2D uNoise; uniform vec3 uFill;\n${SKY_GLSL}\n${SEA_GLSL}\n${extra.fragPars ?? ''}
+${extra.fade ? 'uniform float uNear;' : ''}`)
+      .replace('#include <clipping_planes_fragment>', extra.fade ? NEAR : '#include <clipping_planes_fragment>')
       .replace('#include <color_fragment>', `#include <color_fragment>\n${extra.color ?? ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${extra.rough ?? ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${extra.metal ?? ''}`)

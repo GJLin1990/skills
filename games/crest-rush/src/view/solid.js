@@ -23,7 +23,10 @@ export function solidMaterial(double = false) {
   }
   return (mat ??= make());
 }
-const make = () =>
+/** 賽車用的：太靠近鏡頭會淡出 */
+let mat3;
+export const kartMaterial = () => (mat3 ??= make({ key: 'kart', fade: true }));
+const make = (more) =>
   patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), {
     key: 'solid',
     vertPars: 'attribute vec4 surf; varying vec3 vSurf; varying float vKid, vLeaf; uniform float uTime; float h1(float n) { return fract(sin(n) * 43758.5453); }',
@@ -62,6 +65,7 @@ const make = () =>
         // 夜裡街燈從下往上打亮牆面與樹幹
         totalEmissiveRadiance += diffuseColor.rgb * uStreet.rgb * uNight * exp(-max(vWPos.y, 0.0) * uStreet.a) * (0.55 + 0.45 * texture2D(uNoise, vWPos.xz * 0.011).r * 2.0); }`,
     uniforms: { uStreet: STREET },
+    ...more,
   });
 
 /** lod：0 近看、1 對手與中景、2 遠景（沒有那一級就往精緻的找） */

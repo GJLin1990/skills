@@ -8,7 +8,7 @@ import { Builder, canvasTexture, mat4 } from './kit.js';
 
 const STEP = 1.5; // 沿賽道每幾公尺一圈頂點
 const CHUNK = 102; // 每段長度，方便視錐剔除
-export const VERT = /* glsl */ `
+export const seaVert = () => /* glsl */ `
 ${SEA_GLSL}
 uniform float uTime;
 ${wavesGLSL()}
@@ -20,7 +20,7 @@ const LOOK = {
   sea: { a: '#eb3f22', b: '#f7f7f7', gap: 3, r: 0.52, y: 0.14, strip: [0.6, 1.8], g1: '#ff5d19', g2: '#ffcb70' },
   forest: { a: '#8a5a36', b: '#a87448', post: '#5f3c24', gap: 3, r: 0.3, y: 0.62, strip: [0.86, 1.6], g1: '#ff9a1f', g2: '#ffe08a' },
   city: { a: '#e2382a', b: '#f4f4f2', post: '#8c96a3', gap: 1.5, r: 0.27, y: 0.66, strip: [0.9, 1.6], g1: '#14c8ff', g2: '#ff5fc0' },
-  tale: { a: '#ff7fa8', b: '#fff8f6', post: '#ffd46a', gap: 1, r: 0.32, y: 0.6, strip: [0.88, 1.6], g1: '#ff6fb0', g2: '#fff0a0' },
+  tale: { a: '#d8557f', b: '#efdcd8', post: '#e0ab48', gap: 1, r: 0.32, y: 0.6, strip: [0.88, 1.6], g1: '#ff6fb0', g2: '#fff0a0' },
 };
 
 export class Rails {
@@ -31,7 +31,7 @@ export class Rails {
     const sides = q.level > 0 ? 7 : 5;
     const land = !!sim.land;
     const K = LOOK[sim.map.id];
-    const V = land ? FLAT : VERT;
+    const V = land ? FLAT : seaVert();
     const tag = land ? 'L' : '';
     const uni = { uA: { value: new THREE.Color(K.a) }, uB: { value: new THREE.Color(K.b) }, uP: { value: new THREE.Color(K.post ?? K.a) }, uGap: { value: K.gap } };
     this.boom = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.45 }), {

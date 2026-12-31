@@ -66,8 +66,19 @@ function catmull(p0, p1, p2, p3, t, out) {
   return out;
 }
 
+/** 雲霄飛車的起伏：每一點都是坡頂或谷底，中間用餘弦接起來，坡度才會順 */
+const hill = (keys, u) => {
+  for (let i = 1; i < keys.length; i++) {
+    const [a, y0] = keys[i - 1];
+    const [b, y1] = keys[i];
+    if (u >= a && u < b) return y0 + (y1 - y0) * (0.5 - 0.5 * Math.cos((Math.PI * (u - a)) / (b - a)));
+  }
+  return 0;
+};
+
 export class Track {
-  constructor(CONTROL = SEA_CONTROL, bankK = 0) {
+  /** hills：在原本的高度上再疊的起伏 [賽道比例, 加高幾公尺]；banked：這一段彎道傾得更斜 */
+  constructor(CONTROL = SEA_CONTROL, bankK = 0, { hills = [], banked = null, narrow = [] } = {}) {
     const dense = [];
     const n = CONTROL.length;
     for (let i = 0; i < n; i++) {
@@ -108,7 +119,8 @@ export class Track {
       this.x[i] = lerp(a[0], b[0], u);
       this.z[i] = lerp(a[1], b[1], u);
       this.w[i] = lerp(a[2], b[2], u);
-      this.y[i] = lerp(a[3], b[3], u);
+      for (const [at, w, l] of narrow) this.w[i] = lerp(this.w[i], w, smooth(l, l * 0.15, Math.abs(i / c - at)));
+      this.y[i] = lerp(a[3], b[3], u) + hill(hills, i / c);
     }
     for (let i = 0; i < c; i++) {
       const a = (i + c - 1) % c;
@@ -127,7 +139,11 @@ export class Track {
       this.k[i] = -wrapAngle(yb - ya) / (6 * this.step);
     }
     if (bankK) {
-      const raw = Float32Array.from(this.k, (k) => clamp(k * bankK, -0.13, 0.13));
+      const raw = Float32Array.from(this.k, (k, i) => {
+        const z = banked ? smooth(banked.from, banked.from + 0.02, i / c) * smooth(banked.to, banked.to - 0.02, i / c) : 0;
+        const m = lerp(0.13, banked?.max ?? 0, z);
+        return clamp(k * lerp(bankK, banked?.k ?? 0, z), -m, m);
+      });
       const R = 6;
       for (let i = 0; i < c; i++) {
         let s = 0;
@@ -482,6 +498,13 @@ export function bridgePiers(track) {
 export const QUAY = { x0: -158, x1: 74, z0: 281, z1: 300, top: 1.7 };
 
 // 跳台：s 用賽道比例表示，建構時轉成座標
+/** 巨浪：一道道立在航道上的陡浪。l 迎面坡長、f 浪尖後落下的距離、h 高 */
+export const SWELLS = [
+  { at: 0.36, l: 34, f: 11, h: 5.2 },
+  { at: 0.572, l: 36, f: 11, h: 5.8 },
+  { at: 0.952, l: 38, f: 12, h: 6.4 },
+];
+
 export const RAMPS = [
   { at: 0.092, off: -5, w: 7, l: 11, h: 2.3 },
   { at: 0.405, off: 7, w: 8, l: 12, h: 2.7 },
@@ -494,7 +517,10 @@ export const LANDMARKS = [
   { name: '玄武岩峽谷', x: 238, z: 70, r: 60 },
   { name: '吼門外海', x: 150, z: -258, r: 80 },
   { name: '吉貝沙尾', x: 40, z: -226, r: 42 },
+  { name: '吼門巨浪', x: 238, z: -178, r: 34 },
   { name: '跨海大橋', x: -112, z: -262, r: 48 },
+  { name: '姑婆嶼巨浪', x: -160, z: -254, r: 34 },
+  { name: '回港大浪', x: -205, z: 256, r: 30 },
   { name: '雙心石滬', x: -200, z: 10, r: 60 },
   { name: '鯨魚洞', x: -310, z: 150, r: 48 },
 ];

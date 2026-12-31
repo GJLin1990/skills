@@ -1,4 +1,5 @@
 // 電音配樂引擎：鼓、低音、厚鋸齒波、撥音全部在程式裡算成取樣，再用 Web Audio 即時編曲。
+// 每張地圖一首自己的歌：海上＝前衛浩室、城市＝鼓打貝斯、森林＝部落浩室、童話＝糖果未來貝斯。
 // 曲式：爆發（16 小節）→ 律動（8）→ 鋪陳（8）→ 回到爆發。騰空時悶住、開氮氣時整個打開。
 const SR = 44100;
 const f = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -146,6 +147,90 @@ const V = {
     }
     return [L, R];
   },
+  /** 鼓打貝斯的小鼓：又脆又厚 */
+  snap: () => {
+    const ch = () => {
+      let hp = 0;
+      let ph = 0;
+      return mono(0.26, (t) => {
+        const w = rnd();
+        hp += (w - hp) * 0.28;
+        ph += (182 + 120 * Math.exp(-t * 60)) / SR;
+        return Math.tanh((w - hp) * 1.1 * Math.exp(-t * 17) + Math.sin(ph * TAU) * 1.1 * Math.exp(-t * 22)) * fadeOut(t, 0.26, 0.05);
+      })[0];
+    };
+    return [ch(), ch()];
+  },
+  shaker: () => {
+    const [a, b] = noise(0.09, 34, 0.75);
+    for (const o of [a, b]) for (let i = 0; i < 700; i++) o[i] *= i / 700;
+    return [a, b];
+  },
+  /** 手鼓與大鼓皮：n 是音高 */
+  tom: (n, len = 0.26) => {
+    let ph = 0;
+    return mono(len, (t) => {
+      ph += (f(n) * (1 + 0.55 * Math.exp(-t * 42))) / SR;
+      return (Math.sin(ph * TAU) * Math.exp(-t * (3 / len)) + rnd() * 0.3 * Math.exp(-t * 190)) * Math.min(1, t * 900) * fadeOut(t, len, 0.05);
+    });
+  },
+  /** 厚重拍動的低音：三支走音的鋸齒互相打架 */
+  reese: (n, len = 0.36) => {
+    const d = [-0.17, 0, 0.19].map((c) => (f(n) * 2 ** (c / 12)) / SR);
+    const q = [0.1, 0.55, 0.8];
+    let l1 = 0;
+    let l2 = 0;
+    return mono(len, (t) => {
+      let v = 0;
+      for (let k = 0; k < 3; k++) {
+        q[k] += d[k];
+        if (q[k] >= 1) q[k] -= 1;
+        v += q[k] * 2 - 1 - blep(q[k], d[k]);
+      }
+      const c = 0.055 + 0.10 * Math.exp(-t * 9) + 0.035 * Math.sin(t * 31);
+      l1 += (v - l1) * c;
+      l2 += (l1 - l2) * c;
+      return Math.tanh(l2 * 1.5) * 0.7 * Math.min(1, t * 240) * fadeOut(t, len, 0.05);
+    });
+  },
+  /** 霓虹主奏：會抖動的脈衝波 */
+  neon: (n) => {
+    const ch = (c, w0) => {
+      let p = 0;
+      let l = 0;
+      return mono(0.5, (t) => {
+        const d = (f(n) * 2 ** ((c + 0.16 * Math.sin(TAU * 5.6 * t) * Math.min(1, t * 5)) / 12)) / SR;
+        p = (p + d) % 1;
+        const w = w0 + 0.14 * Math.sin(TAU * 1.7 * t);
+        const o = (p + 1 - w) % 1;
+        const s = p * 2 - 1 - blep(p, d) - (o * 2 - 1 - blep(o, d));
+        l += (s - l) * (0.22 + 0.5 * Math.exp(-t * 9));
+        return l * 0.55 * Math.min(1, t * 300) * Math.exp(-t * 3) * fadeOut(t, 0.5, 0.08);
+      })[0];
+    };
+    return [ch(-0.06, 0.34), ch(0.06, 0.42)];
+  },
+  /** 木笛：帶一點氣音 */
+  flute: (n) => {
+    let ph = 0;
+    let br = 0;
+    return mono(0.62, (t) => {
+      ph += (f(n) * (1 + 0.006 * Math.sin(TAU * 5.4 * t) * Math.min(1, t * 4))) / SR;
+      br += (rnd() - br) * 0.3;
+      const e = Math.min(1, t * 38) * Math.exp(-t * 2.1);
+      return (Math.sin(ph * TAU) * 0.72 + Math.sin(ph * TAU * 2) * 0.2 + Math.sin(ph * TAU * 3) * 0.07 + br * (0.10 + 0.5 * Math.exp(-t * 40))) * e * fadeOut(t, 0.62, 0.12);
+    });
+  },
+  /** 電玩方波 */
+  chip: (n) => {
+    const d = f(n) / SR;
+    let p = 0;
+    return mono(0.2, (t) => {
+      p = (p + d) % 1;
+      const o = (p + 0.75) % 1;
+      return (p * 2 - 1 - blep(p, d) - (o * 2 - 1 - blep(o, d))) * 0.42 * Math.min(1, t * 900) * Math.exp(-t * 11) * fadeOut(t, 0.2, 0.03);
+    });
+  },
   /** 音樂盒：童話國的主奏 */
   bell: (n) => {
     const w = TAU * f(n);
@@ -191,32 +276,98 @@ function noise(len, dec, k) {
   return [ch(), ch()];
 }
 
-/* ------------------------------------------------------------ 樂譜：升 F 小調，每小節 16 格 */
-const CH = [
-  { r: 42, v: [61, 66, 69, 73] }, // F#m
-  { r: 38, v: [62, 66, 69, 74] }, // D
-  { r: 45, v: [61, 64, 69, 76] }, // A
-  { r: 40, v: [59, 64, 68, 71] }, // E
-];
-const p = (s) => s.split(' ').map((x) => (x === '.' ? 0 : +x));
-const HOOK = [
-  '81 . . 81 . . 85 . . . 83 . 81 . . .', '78 . . 78 . . 81 . . . 83 . 81 . 78 .', '76 . . 76 . . 81 . . . 80 . 81 . 83 .', '80 . . 80 . . 83 . . . 85 . 83 . 80 .',
-  '85 . . 85 . . 88 . . . 85 . 83 . 81 .', '81 . . 81 . . 83 . . . 85 . 86 . 85 .', '85 . . 83 . . 81 . . . 83 . 85 . 88 .', '88 . . 85 . . 83 . . . 80 . 83 . 80 .',
-].map(p);
-const HOOK2 = [
-  '85 . 85 . 88 . 85 . 83 . 85 . 81 . 83 .', '81 . 81 . 86 . 85 . 83 . 81 . 78 . 81 .', '85 . 85 . 88 . 90 . 88 . 85 . 83 . 85 .', '83 . 83 . 88 . 86 . 88 . . . 83 85 86 88',
-  '90 . . 88 . . 85 . . . 88 . 85 . 83 .', '86 . . 85 . . 81 . . . 83 . 85 . 86 .', '88 . . 85 . . 88 . . . 90 . 88 . 85 .', '85 . . 88 . . 83 . . . 80 83 85 86 88 .',
-].map((s) => p(s).slice(0, 16));
-const STAB = [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0];
-const ARP = [0, 1, 2, 3, 2, 1, 3, 2, 0, 2, 1, 3, 2, 3, 1, 2];
-// lead 主奏音色　up 移調（半音）　bpm 加減　turn 從第幾個和弦開始　swing 後半拍往後拖，聽起來會蹦蹦跳跳
-const STYLE = {
-  sea: {},
-  city: { up: 1, bpm: 4 },
-  forest: { lead: 'wood', up: -2, bpm: -6, turn: 1, swing: 0.16 },
-  tale: { lead: 'bell', up: 3, bpm: 2, turn: 2, swing: 0.2 },
+/* ------------------------------------------------------------ 樂譜：每小節 16 格 */
+const p = (s) => s.trim().split(/\s+/).map((x) => (x === '.' ? null : +x));
+const ps = (...a) => a.map(p);
+const ARP = p('0 1 2 3 2 1 3 2 0 2 1 3 2 3 1 2');
+// ch：和弦（r 低音、v 和聲）　hold：一個和弦幾小節　hook：旋律，第二輪換 hook2
+// 鼓：[取樣, 音量, 殘響, 一小節一小節輪流的節奏]，數字是力道 1～9；fill：每 8 小節最後一小節換成這個
+// bass：相對根音的半音　stab：和弦切分　arp：和弦內第幾個音
+const SONGS = {
+  /* 海上：升 F 小調，四四拍前衛浩室，浪一波一波推上來 */
+  sea: {
+    bpm: 140, soft: 122,
+    ch: [{ r: 42, v: [61, 66, 69, 73] }, { r: 38, v: [62, 66, 69, 74] }, { r: 45, v: [61, 64, 69, 76] }, { r: 40, v: [59, 64, 68, 71] }],
+    hook: ps(
+      '81 . . 81 . . 85 . . . 83 . 81 . . .', '78 . . 78 . . 81 . . . 83 . 81 . 78 .', '76 . . 76 . . 81 . . . 80 . 81 . 83 .', '80 . . 80 . . 83 . . . 85 . 83 . 80 .',
+      '85 . . 85 . . 88 . . . 85 . 83 . 81 .', '81 . . 81 . . 83 . . . 85 . 86 . 85 .', '85 . . 83 . . 81 . . . 83 . 85 . 88 .', '88 . . 85 . . 83 . . . 80 . 83 . 80 .',
+    ),
+    hook2: ps(
+      '85 . 85 . 88 . 85 . 83 . 85 . 81 . 83 .', '81 . 81 . 86 . 85 . 83 . 81 . 78 . 81 .', '85 . 85 . 88 . 90 . 88 . 85 . 83 . 85 .', '83 . 83 . 88 . 86 . 88 . . . 83 85 86 88',
+      '90 . . 88 . . 85 . . . 88 . 85 . 83 .', '86 . . 85 . . 81 . . . 83 . 85 . 86 .', '88 . . 85 . . 88 . . . 90 . 88 . 85 .', '85 . . 88 . . 83 . . . 80 83 85 86 88 .',
+    ),
+    lead: [['saw', 0.36, 0.36, 4.2]], octave: 0.2,
+    drop: [['kick', 0.68, 0, ['9...9...9...9...']], ['clap', 0.8, 2, ['....9.......9...']], ['open', 0.85, 0, ['..9...9...9...9.']], ['hat', 0.54, 0, ['5979597959795979']]],
+    fill: [['kick', 0.68, 0, ['............9.9.']], ['snare', 0.44, 0, ['............4679']]],
+    groove: [['kick', 0.68, 0, ['9...9...9...9...']], ['clap', 0.8, 2, ['....9.......9...']], ['open', 0.6, 0, ['..9...9...9...9.']], ['hat', 0.44, 0, ['5979597959795979']]],
+    bass: { voice: 'bass', sub: 1, drop: ps('. 0 0 0 . 0 0 12 . 0 0 0 . 0 0 12', '. 0 0 12 . 0 0 12 . 0 0 12 . 0 0 12'), groove: ps('. . 0 0 . . 0 0 . . 0 0 . . 0 0'), build: ps('. . 0 . . . 0 . . . 0 . . . 0 .'), gain: 0.6 },
+    stab: { pat: ['x..x..x...x.x...'], gain: 0.25, len: 0.42, dec: 3.6 },
+    arp: { voice: 'pluck', pat: [ARP], up: 12, drop: 0.13, groove: 0.3 },
+  },
+  /* 城市：A 小調，170 拍的鼓打貝斯，霓虹燈一路往後飛 */
+  city: {
+    bpm: 170, soft: 116, hold: 2, duck: 0.45,
+    ch: [{ r: 45, v: [60, 64, 67, 71] }, { r: 41, v: [60, 65, 69, 72] }, { r: 48, v: [60, 64, 67, 74] }, { r: 43, v: [59, 62, 67, 74] }],
+    hook: ps(
+      '76 . . . 79 . . 76 . . 74 . 72 . . .', '69 . . 72 . . 74 . 76 . . . 74 . 72 .', '77 . . . 76 . . 72 . . 69 . 72 . . .', '65 . . 69 . . 72 . 74 . . . 76 . 77 .',
+      '79 . . . 76 . . 72 . . 76 . 79 . . .', '84 . . 83 . . 79 . 76 . . . 74 . 76 .', '74 . . . 71 . . 74 . . 79 . 77 . . .', '76 . . 74 . . 71 . 74 . . . 76 . 79 .',
+    ),
+    hook2: ps(
+      '81 . 79 . 76 . 79 . 81 . . 84 . . 83 .', '81 . 79 . 76 . 74 . 76 . . 72 . . 74 .', '77 . 76 . 72 . 76 . 77 . . 81 . . 79 .', '77 . 76 . 72 . 69 . 72 . . 74 . . 76 .',
+      '79 . 76 . 72 . 76 . 79 . . 84 . . 86 .', '88 . 86 . 84 . 79 . 76 . . 79 . . 76 .', '83 . 79 . 74 . 79 . 83 . . 86 . . 84 .', '83 . 84 . 83 . 79 . 74 . 76 . 79 . 83 .',
+    ),
+    lead: [['neon', 0.26], ['saw', 0.16, 0.36, 4.2]],
+    drop: [['kick', 0.74, 0, ['9.........8.....', '9..6......9.....']], ['snap', 0.62, 2, ['....9.......9...']], ['snap', 0.16, 0, ['.......5.4.....6', '.......5.4....6.']], ['hat', 0.6, 0, ['9.6.9.6.9.6.9.69', '9.6.9.669.6.9.6.']], ['open', 0.42, 0, ['..9...9...9...9.']]],
+    fill: [['snap', 0.4, 2, ['..........6.6789']]],
+    groove: [['kick', 0.7, 0, ['9.........8.....']], ['snap', 0.5, 2, ['............9...']], ['hat', 0.55, 0, ['9.6.9.6.9.6.9.66']]],
+    bass: { voice: 'reese', sub: 1, drop: ps('0 . . . . . 0 . . . 0 . . 12 . .', '0 . . 0 . . . . 0 . 0 . . 7 . 10'), groove: ps('0 . . . . . . . . . 0 . . . . .'), build: ps('0 . . . . . . . 0 . . . . . . .'), gain: 0.62 },
+    stab: { pat: ['x.....x.........', '..x.....x.......'], gain: 0.15, len: 0.42, dec: 3.6 },
+    arp: { voice: 'chip', pat: [p('0 . 2 . 3 . 1 . 2 . 3 . 0 . 2 3')], up: 12, drop: 0.09, groove: 0.17 },
+  },
+  /* 森林：D 大調，部落浩室，木琴跟手鼓在林子裡互相回應 */
+  forest: {
+    bpm: 128, soft: 110, swing: 0.14, duck: 0.4, gain: 0.84,
+    ch: [{ r: 38, v: [62, 66, 69, 74] }, { r: 47, v: [62, 66, 71, 74] }, { r: 43, v: [62, 67, 71, 74] }, { r: 45, v: [61, 64, 69, 73] }],
+    hook: ps(
+      '78 . . . 81 . 78 . 76 . 74 . . . 76 .', '78 . . . 76 . 74 . 71 . . . . . 71 74', '74 . . . 79 . 78 . 76 . 74 . . . 71 .', '73 . 76 . 81 . . . 79 . 76 . . . . .',
+      '78 . . . 81 . 83 . 81 . 78 . . . 76 .', '74 . 76 . 78 . . . 76 . 74 . 71 . . .', '71 . 74 . 79 . . . 78 . 76 . 74 . . .', '76 . . 78 . . 76 . 73 . . . 69 . 73 .',
+    ),
+    hook2: ps(
+      '86 . 81 . 78 . 81 . 83 . 81 . 78 . 76 .', '78 . 74 . 71 . 74 . 78 . 83 . 81 . 78 .', '83 . 79 . 74 . 79 . 81 . 83 . 86 . 83 .', '81 . 76 . 73 . 76 . 81 . 83 . 85 . 88 .',
+      '90 . . 86 . . 81 . 83 . 86 . 83 . 81 .', '83 . . 78 . . 74 . 78 . 81 . 78 . 76 .', '79 . . 83 . . 86 . 83 . 79 . 78 . 76 .', '76 . 78 . 79 . 81 . 83 . 85 . 86 . 88 .',
+    ),
+    lead: [['flute', 0.24], ['wood', 0.15]],
+    drop: [['kick', 0.68, 0, ['9...9...9...9...']], ['clap', 0.5, 2, ['....9.......9..4']], ['shaker', 1.1, 0, ['5396539653965396']], ['tom', 0.34, 2, ['..7..7....7..7..', '..7..7..7.7..7.7'], 62, 0.2], ['tom', 0.36, 2, ['7..7....8..7....', '7..7....8..7..6.'], 55, 0.26], ['tom', 0.36, 2, ['......9.......9.', '......9.....9.9.'], 45, 0.34]],
+    fill: [['tom', 0.42, 2, ['........9.9.....'], 57, 0.3], ['tom', 0.44, 2, ['..........9.9...'], 50, 0.34], ['tom', 0.5, 2, ['............9.99'], 43, 0.4]],
+    groove: [['kick', 0.6, 0, ['9...9...9...9...']], ['shaker', 1, 0, ['5396539653965396']], ['tom', 0.36, 2, ['..7..7....7..7..'], 62, 0.2], ['tom', 0.38, 2, ['7..7....8..7....'], 55, 0.26]],
+    bass: { voice: 'bass', sub: 1, drop: ps('. . 0 . . . 0 . . . 0 . . 7 0 .', '. . 0 . . 0 0 . . . 0 . 12 . 7 .'), groove: ps('. . 0 . . . 0 . . . 0 . . . 0 .'), build: ps('. . 0 . . . 0 . . . 0 . . . 0 .'), gain: 0.62 },
+    stab: { pat: ['..x...x...x...x.'], gain: 0.11, len: 0.2, dec: 9 },
+    arp: { voice: 'wood', pat: [p('0 . 2 1 . 3 . 2 0 . 2 . 3 1 . 2'), p('0 . 2 1 . 3 . 2 3 . 2 . 1 2 . 0')], up: 12, drop: 0.1, groove: 0.16, all: true },
+  },
+  /* 童話：C 大調，音樂盒加電玩方波，和弦一彈一彈像棉花糖 */
+  tale: {
+    bpm: 150, soft: 124, duck: 0.12,
+    ch: [{ r: 41, v: [65, 69, 72, 76] }, { r: 43, v: [67, 71, 74, 79] }, { r: 40, v: [64, 67, 71, 74] }, { r: 45, v: [64, 69, 72, 76] }, { r: 41, v: [65, 69, 72, 76] }, { r: 43, v: [67, 71, 74, 79] }, { r: 48, v: [64, 67, 72, 76] }, { r: 48, v: [64, 67, 72, 79] }],
+    hook: ps(
+      '84 . 81 . 84 . 88 . . . 86 . 84 . . .', '86 . 83 . 86 . 91 . . . 88 . 86 . . .', '88 . 86 . 83 . 79 . . . 83 . 86 . . .', '84 . 88 . 84 . 81 . . . 84 . 88 . . .',
+      '89 . 88 . 84 . 81 . . . 84 . 89 . . .', '91 . 88 . 86 . 83 . . . 86 . 91 . . .', '91 . . 88 . . 84 . . 86 . . 88 . . .', '84 . . . 79 . 84 . 88 . 91 . 96 . . .',
+    ),
+    hook2: ps(
+      '77 81 84 . 81 84 89 . 84 81 84 . 88 . 86 .', '79 83 86 . 83 86 91 . 86 83 86 . 88 . 86 .', '76 79 83 . 79 83 88 . 86 83 79 . 83 . 86 .', '76 81 84 . 81 84 88 . 84 81 84 . 88 . 84 .',
+      '77 81 84 . 89 . 88 . 84 . 81 . 84 . 86 .', '79 83 86 . 91 . 88 . 86 . 83 . 86 . 88 .', '84 . 88 . 91 . 96 . 95 . 91 . 88 . 86 .', '84 . 79 . 84 . 88 . 91 . 93 . 95 . 96 .',
+    ),
+    lead: [['bell', 0.32], ['chip', 0.13]],
+    drop: [['kick', 0.72, 0, ['9.....7...6.....', '9.....7...6..6..']], ['snap', 0.5, 2, ['........9.......']], ['clap', 0.7, 2, ['........9.......']], ['hat', 0.55, 0, ['9.6.9.6.9.6.9999', '9.669.6.9.6.9.66']]],
+    // 後半段改成踩滿四拍，跳得更開心
+    drop2: [['kick', 0.68, 0, ['9...9...9...9...']], ['clap', 0.74, 2, ['....9.......9...']], ['open', 0.75, 0, ['..9...9...9...9.']], ['hat', 0.5, 0, ['5979597959795979']]],
+    fill: [['snare', 0.4, 0, ['........4.5.6789']]],
+    groove: [['kick', 0.6, 0, ['9.......9.......']], ['clap', 0.5, 2, ['........9.......']], ['hat', 0.5, 0, ['9.6.9.6.9.6.9.6.']]],
+    bass: { voice: 'bass', sub: 1, drop: ps('0 . 0 0 . . 0 . 0 . . 0 . . 0 .', '0 . 0 0 . . 0 . 0 . . 0 . 12 0 .'), groove: ps('0 . . . . . 0 . . . . . 0 . . .'), build: ps('. . 0 . . . 0 . . . 0 . . . 0 .'), gain: 0.56 },
+    stab: { pat: ['x..x..x.x..x..x.', 'x..x..x.x..x.xx.'], gain: 0.23, len: 0.24, dec: 7 },
+    arp: { voice: 'chip', pat: [ARP], up: 12, drop: 0.08, groove: 0.17 },
+  },
 };
-const MODES = { title: { bpm: 122 }, race: { bpm: 140 }, final: { bpm: 148, up: 2 }, result: { bpm: 122 } };
+const MODES = { title: {}, race: {}, final: { bpm: 8, up: 2 }, result: {} };
 
 export class Music {
   constructor(ctx, out) {
@@ -287,13 +438,29 @@ export class Music {
     // 先乾跑一遍樂譜，把會用到的取樣列出來；載入時就全部算好，比賽中才不會卡
     this.queue = [];
     this.dry = new Set();
-    for (const map of Object.keys(STYLE))
-      for (const mode of ['title', 'race']) {
-        this.play(null);
-        for (this.play(mode, map); this.loop < 2; this.loop++) for (let i = 0; i < 512; i++) this.#play(i, 0);
-      }
-    this.dry = null;
+    this.ready = new Set();
+    this.load('sea');
+  }
+
+  /** 乾跑一首歌，把會用到的取樣排進待算清單。換地圖時舊的就丟掉，手機記憶體才夠 */
+  load(map) {
+    if (!SONGS[map] || this.ready.has(map)) return;
+    if (this.ready.size > 1) {
+      this.ready.clear();
+      this.dry.clear();
+      this.cache.clear();
+      this.queue.length = 0;
+    }
+    this.ready.add(map);
+    const was = [this.mode, this.map];
+    this.listing = true;
+    for (const mode of ['title', 'race']) {
+      this.play(null);
+      for (this.play(mode, map); this.loop < 2; this.loop++) for (let i = 0; i < 512; i++) this.#play(i, 0);
+    }
+    this.listing = false;
     this.play(null);
+    if (was[0]) this.play(...was);
   }
 
   /** 每次算一個取樣，回傳還剩幾個 */
@@ -304,7 +471,7 @@ export class Music {
 
   #b(name, ...a) {
     const k = name + a.join();
-    if (this.dry) {
+    if (this.listing) {
       if (!this.dry.has(k)) {
         this.dry.add(k);
         this.queue.push(() => this.#b(name, ...a));
@@ -338,8 +505,9 @@ export class Music {
 
   play(mode, map = 'sea') {
     if (this.mode === mode && (!mode || this.map === map)) return;
+    if (mode) this.load(map);
     this.map = map;
-    this.style = STYLE[map] ?? {};
+    this.song = SONGS[map] ?? SONGS.sea;
     const race = mode === 'race' || mode === 'final';
     this.mode = mode;
     this.step = 0;
@@ -347,10 +515,10 @@ export class Music {
     this.loop = 0;
     if (mode) {
       const m = MODES[mode];
-      const { bpm = 0, up = 0 } = this.style;
-      this.dt = 60 / (m.bpm + bpm) / 4;
-      this.rate = 2 ** (((m.up ?? 0) + up) / 12);
+      this.dt = 60 / ((race ? this.song.bpm : this.song.soft) + (m.bpm ?? 0)) / 4;
+      this.rate = 2 ** ((m.up ?? 0) / 12);
       this.delay.delayTime.value = this.dt * 3;
+      this.out.gain.value = this.song.gain ?? 1;
       this.race = race;
     }
   }
@@ -372,7 +540,7 @@ export class Music {
     const now = this.ctx.currentTime;
     if (!this.next || this.next < now - 0.4) this.next = now + 0.05;
     while (this.next < now + ahead) {
-      this.#play(this.step, this.next + (this.step % 2 ? (this.style.swing ?? 0) * this.dt : 0));
+      this.#play(this.step, this.next + (this.step % 2 ? (this.song.swing ?? 0) * this.dt : 0));
       this.next += this.dt;
       if (++this.step === 512) {
         this.step = 0;
@@ -382,24 +550,46 @@ export class Music {
   }
 
   #pump(t, deep) {
-    if (this.dry) return;
+    if (this.listing) return;
     for (const [n, lo, len] of [[this.duck, deep, 0.24], [this.lowDuck, deep * 0.4, 0.17]]) {
       n.gain.setValueAtTime(lo, t);
       n.gain.linearRampToValueAtTime(1, t + len);
     }
   }
 
+  /** 一組鼓：節奏字串的數字是力道 */
+  #drums(set, bar, e, t) {
+    for (const [name, vol, sends, pats, ...a] of set ?? []) {
+      const v = pats[bar % pats.length][e];
+      if (v === '.') continue;
+      this.#hit(this.#b(name, ...a), t, (vol * v) / 9, this.drums, sends);
+      if (name === 'kick') this.#pump(t, this.song.duck ?? 0.16);
+    }
+  }
+
   #play(i, t) {
     const e = i % 16;
     const bar = i >> 4; // 0～31
-    const { lead, turn = 0 } = this.style;
-    const tune = (bar % 8 & 4) | ((bar + turn) % 4); // 換和弦起點時旋律跟著換，永遠對得上
-    const ch = CH[tune % 4];
+    const S = this.song;
+    const tune = bar % 8;
+    const ch = S.ch[Math.floor(bar / (S.hold ?? 1)) % S.ch.length];
     const { rate, synth, drums, low, dt } = this;
     const saw = (n, v, len = 0.42, dec = 3.6, sends = 2) => this.#hit(this.#b('saw', n, len, dec), t, v, synth, sends, rate);
-    const pluck = (n, v, sends = 3) => this.#hit(this.#b('pluck', n), t, v, synth, sends, rate);
-    const solo = (n, v, sends = 3) => this.#hit(this.#b(lead, n), t, v, synth, sends, rate);
+    const tone = (id, n, v, sends = 3, ...a) => this.#hit(this.#b(id, n, ...a), t, v, synth, sends, rate);
     const drum = (k, v, sends = 0, r = 1) => this.#hit(this.#b(k), t, v, drums, sends, r);
+    const sing = (n, k) => {
+      for (const [id, v, ...a] of S.lead) tone(id, n, v * k, 3, ...a);
+    };
+    const arp = (v, up = S.arp.up) => {
+      const n = S.arp.pat[bar % S.arp.pat.length][e];
+      if (n !== null) tone(S.arp.voice, ch.v[n] + up, v);
+    };
+    const bass = (pats, k = 1) => {
+      const n = pats[bar % pats.length][e];
+      if (n === null) return;
+      this.#hit(this.#b(S.bass.voice, ch.r + n), t, S.bass.gain * k, low, 0, rate);
+      if (k === 1) this.#hit(this.#b('sub', ch.r - 12 + (ch.r < 41 ? 12 : 0)), t, 0.17, low, 0, rate);
+    };
 
     if (!this.race) {
       // 標題與結算：深沉的律動，濾波器慢慢開合
@@ -415,74 +605,62 @@ export class Music {
       if (e === 0) for (const n of ch.v) saw(n, 0.16, 1.4, 1.5, 2);
       if (e === 6 || e === 11) for (const n of ch.v.slice(1)) saw(n, 0.09);
       if ([2, 3, 6, 10, 11, 14].includes(e)) this.#hit(this.#b('bass', ch.r + (e === 14 ? 12 : 0)), t, 0.3, low, 0, rate);
-      if (lead && bar % 16 > 7) {
-        const m = HOOK[tune][e];
-        if (m) solo(m, 0.26);
+      if (S.lead[0][0] !== 'saw' && bar % 16 > 7) {
+        const m = S.hook[tune][e];
+        if (m) tone(S.lead[0][0], m, S.lead[0][1] * 0.8);
       }
-      if (e % 2 === 0 || bar % 8 > 3) pluck(ch.v[ARP[e]] + 12, 0.1 + 0.07 * swell);
+      if (e % 2 === 0 || bar % 8 > 3) tone('pluck', ch.v[ARP[e]] + 12, 0.1 + 0.07 * swell);
       return;
     }
 
     const sec = bar < 16 ? 'drop' : bar < 24 ? 'groove' : 'build';
     const last = bar === 31;
-    const fill = bar % 8 === 7;
     if (i === 0) {
       drum('crash', 0.75, 2);
       drum('boom', 0.36);
     }
     if (i === 128 || i === 256) drum('crash', 0.5, 2);
 
-    // ---- 鼓
-    const kick = sec === 'build' ? bar < 30 && (bar < 28 ? e % 4 === 0 : e % 4 === 0) : e % 4 === 0 || (sec === 'drop' && fill && e === 14);
-    if (kick) {
-      drum('kick', sec === 'build' ? 0.52 : 0.68);
-      this.#pump(t, sec === 'drop' ? 0.16 : 0.3);
-    }
-    if (sec !== 'build' && e % 8 === 4) drum('clap', 0.8, 2);
-    if (e % 4 === 2 && !(sec === 'build' && bar > 29)) drum('open', sec === 'drop' ? 0.85 : 0.6);
-    if (sec !== 'build' || bar < 28) drum('hat', (e % 4 === 0 ? 0.1 : e % 2 ? 0.17 : 0.13) * (sec === 'drop' ? 3.2 : 2.6));
-    if (sec === 'drop' && fill && e > 11) drum('snare', 0.2 + (e - 12) * 0.08);
-    if (sec === 'build') {
-      // 小鼓滾奏越來越密，最後半小節全部停掉
-      const b = bar - 24;
-      if (i === 24 * 16) this.#hit(this.#b('riser', 12.857), t, 0.5, drums, 0, 12.857 / (dt * 120));
-      const hit = b < 4 ? e % 8 === 4 : b < 6 ? e % 4 === 0 : e % 2 === 0 || b === 7;
-      if (hit && !(last && e > 7)) drum('snare', 0.16 + b * 0.045, 2, 1 + b * 0.035);
-      if (b === 6 && e % 2 === 1 && e > 8) drum('snare', 0.3, 2, 1.2);
-    }
-
-    // ---- 低音：避開大鼓的三連滾動
-    if (sec === 'drop' ? e % 4 !== 0 : sec === 'groove' ? e % 4 !== 0 && (e % 4 !== 1 || bar > 19) : bar < 28 && e % 4 === 2) {
-      const n = ch.r + (sec === 'drop' && (e % 8 === 7 || (e % 8 === 3 && bar % 2)) ? 12 : 0);
-      this.#hit(this.#b('bass', n), t, sec === 'drop' ? 0.6 : 0.5, low, 0, rate);
-      if (sec === 'drop') this.#hit(this.#b('sub', ch.r - 12 + (ch.r < 41 ? 12 : 0)), t, 0.17, low, 0, rate);
-    }
-
-    // ---- 和弦與主旋律
     if (sec === 'drop') {
       this.base = 15000;
-      if (STAB[e]) for (const n of ch.v) saw(n, 0.25);
-      const m = (this.loop % 2 ? HOOK2 : HOOK)[tune][e];
+      this.#drums(bar > 7 && S.drop2 ? S.drop2 : S.drop, bar, e, t);
+      if (tune === 7) this.#drums(S.fill, 0, e, t);
+      bass(S.bass.drop);
+      if (S.stab.pat[bar % S.stab.pat.length][e] === 'x') for (const n of ch.v) saw(n, S.stab.gain, S.stab.len, S.stab.dec);
+      const m = (this.loop % 2 ? S.hook2 : S.hook)[tune][e];
       if (m) {
-        if (lead) solo(m, 0.62);
-        saw(m, lead ? 0.17 : 0.36, 0.36, 4.2, 3);
-        if (bar >= 8) saw(m - 12, 0.2, 0.36, 4.2, 2);
+        sing(m, 1);
+        if (S.octave && bar >= 8) saw(m - 12, S.octave, 0.36, 4.2, 2);
       }
-      if (bar >= 8) pluck(ch.v[ARP[e]] + 12, 0.13);
+      if (bar >= 8 || S.arp.all) arp(S.arp.drop);
     } else if (sec === 'groove') {
       const u = (i - 256) / 128;
       this.base = 1500 + 4200 * u;
-      pluck(ch.v[ARP[e]] + 12, 0.3);
-      if (bar >= 20 && e % 4 === 0) pluck(ch.v[ARP[(e >> 2) + 3]], 0.24);
+      this.#drums(S.groove, bar, e, t);
+      bass(S.bass.groove, 0.83);
+      arp(S.arp.groove);
+      if (bar >= 20 && e % 4 === 0) tone(S.arp.voice, ch.v[ARP[(e >> 2) + 3]], S.arp.groove * 0.8);
       if (e === 0) for (const n of ch.v) saw(n, 0.12, 1.4, 1.5);
     } else {
+      // 鋪陳：小鼓滾奏越來越密，最後半小節全部停掉，下一拍爆開
       const u = (i - 384) / 128;
+      const b = bar - 24;
       this.base = 1200 + 13000 * u * u;
+      if (i === 24 * 16) this.#hit(this.#b('riser', 12.857), t, 0.5, drums, 0, 12.857 / (dt * 120));
+      if (b < 6 && e % 4 === 0) {
+        drum('kick', 0.52);
+        this.#pump(t, 0.3);
+      }
+      if (b < 6 && e % 4 === 2) drum('open', 0.6);
+      if (b < 4) drum('hat', (e % 4 === 0 ? 0.1 : e % 2 ? 0.17 : 0.13) * 2.6);
+      if ((b < 4 ? e % 8 === 4 : b < 6 ? e % 4 === 0 : e % 2 === 0 || b === 7) && !(last && e > 7)) drum('snare', 0.16 + b * 0.045, 2, 1 + b * 0.035);
+      if (b === 6 && e % 2 === 1 && e > 8) drum('snare', 0.3, 2, 1.2);
+      if (b < 4) bass(S.bass.build, 0.83);
       if (last && e > 11) return;
-      if (e % (bar < 28 ? 4 : 2) === 0) for (const n of ch.v) saw(n, 0.14 + 0.1 * u);
-      pluck(ch.v[ARP[e]] + (bar > 27 ? 24 : 12), 0.16 + 0.1 * u);
-      const m = HOOK[tune][e];
-      if (m && bar < 30) lead ? solo(m, 0.4) : pluck(m, 0.26);
+      if (e % (b < 4 ? 4 : 2) === 0) for (const n of ch.v) saw(n, 0.14 + 0.1 * u);
+      tone('pluck', ch.v[ARP[e]] + (b > 3 ? 24 : 12), 0.16 + 0.1 * u);
+      const m = S.hook[tune][e];
+      if (m && b < 6) S.lead[0][0] === 'saw' ? tone('pluck', m, 0.26) : sing(m, 0.6);
     }
   }
 }

@@ -37,6 +37,10 @@ export class Hud {
     this.slotKey = '';
     for (const d of this.el.slots.children) this.#slot(d, '', '');
     this.alert('');
+    this.controls.next('');
+    this.el.feed.replaceChildren();
+    this.el.pip.hidden = this.el.hurt.hidden = this.el.ouch.hidden = true;
+    this.hurtT = 0;
     this.#mapBase(sim);
     this.#towerBase(sim);
   }
@@ -147,6 +151,70 @@ export class Hud {
     }
     a.hidden = !icon;
     if (icon) a.firstElementChild.src = icon;
+  }
+
+  /** 自己中招：整個畫面有反應，上面說清楚是誰、用什麼打的 */
+  ouch(kind, icon, face, text, sec) {
+    const { hurt, ouch } = this.el;
+    hurt.dataset.kind = kind;
+    hurt.hidden = ouch.hidden = true;
+    void hurt.offsetWidth;
+    hurt.hidden = ouch.hidden = false;
+    const [a, b] = ouch.querySelectorAll('img');
+    a.hidden = !face;
+    if (face) a.src = face;
+    b.src = icon;
+    ouch.lastElementChild.textContent = text;
+    this.hurtT = sec;
+  }
+
+  /** 用了什麼 */
+  used(icon, name, note) {
+    const d = document.createElement('div');
+    d.className = 'use';
+    const i = new Image();
+    i.src = icon;
+    i.alt = '';
+    d.append(i, note || name);
+    d.addEventListener('animationend', () => d.remove());
+    const t = this.el.toast;
+    while (t.childElementCount > 1) t.firstChild.remove();
+    t.append(d);
+  }
+
+  /** 打中別人：小視窗下面的字 */
+  landed(icon, text) {
+    const p = this.el.pip;
+    p.querySelector('img').src = icon;
+    p.querySelector('b').textContent = text;
+    p.hidden = true;
+    void p.offsetWidth;
+    p.hidden = false;
+  }
+
+  /** 小視窗的位置給 3D 畫面用：[左, 上, 寬, 高] */
+  pip(on) {
+    const p = this.el.pip;
+    if (p.hidden === on) p.hidden = !on;
+    return on ? [p.offsetLeft + p.clientLeft, p.offsetTop + p.clientTop, p.clientWidth, p.clientHeight] : [0, 0, 1, 1];
+  }
+
+  /** 左邊的小動態：誰 → 什麼 → 誰 */
+  feed(by, icon, who, me) {
+    const li = document.createElement('li');
+    if (me) li.className = 'me';
+    for (const [src, c] of [[by, ''], [icon, 'it'], [who, '']]) {
+      if (!src) continue;
+      const i = new Image();
+      i.src = src;
+      i.alt = '';
+      i.className = c;
+      li.append(i);
+    }
+    li.addEventListener('animationend', () => li.remove());
+    const f = this.el.feed;
+    while (f.childElementCount > 2) f.firstChild.remove();
+    f.append(li);
   }
 
   land(name) {
@@ -290,6 +358,7 @@ export class Hud {
       }
     }
     this.el.wrong.hidden = !(me.wrong > 1 && !me.finished);
+    if (this.hurtT > 0 && (this.hurtT -= dt) <= 0) this.el.hurt.hidden = this.el.ouch.hidden = true;
     this.mapT -= dt;
     if (this.mapT <= 0) {
       this.mapT = 0.06;

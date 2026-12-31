@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { U } from './env.js';
 import { model, solidMaterial } from './solid.js';
+import { starGeo } from './badge.js';
 import { clamp, lerp } from '../sim/world.js';
 
 const CANDY = ['#ff7f9f', '#ffc23d', '#58c9f0', '#7edb7a', '#b79bff'].map((c) => new THREE.Color(c));
@@ -12,6 +13,7 @@ const s3 = new THREE.Vector3();
 const q4 = new THREE.Quaternion();
 const eu = new THREE.Euler();
 const RAIN = 26;
+export const BADGE_LAYER = 5;
 
 const inst = (geo, mat, n, order = 0) => {
   const m = new THREE.InstancedMesh(geo, mat, n);
@@ -22,7 +24,7 @@ const inst = (geo, mat, n, order = 0) => {
 };
 
 export class ItemView {
-  constructor(sim, q) {
+  constructor(sim, q, badges) {
     this.sim = sim;
     const it = (this.it = sim.items);
     this.group = new THREE.Group();
@@ -30,7 +32,7 @@ export class ItemView {
     const fine = q.level > 1 ? 0 : 1;
     this.box = inst(model('itembox', fine).geo, M, it.boxes.length);
     it.boxes.forEach((_, i) => this.box.setColorAt(i, CANDY[0]));
-    this.peel = inst(model('banana', fine).geo, M, 16);
+    this.peel = inst(model('banana', fine).geo, M, 30);
     this.cloud = inst(model('raincloud', fine).geo, M, 6);
     this.mag = inst(model('magnet', fine).geo, M, 6);
     // 肥皂泡：邊緣亮、中間透明，表面有流動的虹彩
@@ -81,7 +83,19 @@ export class ItemView {
     // 破掉的水珠
     this.drop = inst(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: '#c9f2ff', transparent: true, opacity: 0.9, depthWrite: false }), 90, 7);
     this.bits = [];
-    this.group.add(this.box, this.peel, this.cloud, this.mag, this.soap, this.rain, this.wave, this.drop);
+    // 頭上轉圈圈的星星
+    this.star = inst(starGeo(), new THREE.MeshBasicMaterial({ color: '#ffd23a' }), 36, 3);
+    // 車頂的小圖牌：用了什麼、中了什麼
+    this.badges = badges;
+    this.tags = sim.list.map(() => {
+      const o = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false }));
+      o.renderOrder = 10;
+      o.visible = false;
+      o.layers.set(BADGE_LAYER); // 小視窗裡不畫
+      this.group.add(o);
+      return { o, t: 9, T: 1, hit: false };
+    });
+    this.group.add(this.box, this.peel, this.cloud, this.mag, this.soap, this.rain, this.wave, this.drop, this.star);
     this.ease = new Map();
   }
 
@@ -94,6 +108,17 @@ export class ItemView {
       const s = 3 + Math.random() * 3.5;
       this.bits.push({ x: x + c * Math.cos(a) * r, y: y + u * r, z: z + c * Math.sin(a) * r, vx: c * Math.cos(a) * s, vy: u * s + 2, vz: c * Math.sin(a) * s, t: 0, k: 0.5 + Math.random() });
     }
+  }
+
+  /** 車頂跳出小圖牌 */
+  badge(i, id, hit, T = hit ? 1.5 : 1.1) {
+    const b = this.tags[i];
+    const tex = this.badges?.[hit ? 'hit' : 'use'][id];
+    if (!b || !tex || (!hit && b.hit && b.t < b.T)) return;
+    const m = b.o.material;
+    if (!m.map !== !tex) m.needsUpdate = true;
+    m.map = tex;
+    Object.assign(b, { t: 0, T, hit });
   }
 
   update(t, dt, camera, views) {
@@ -111,7 +136,13 @@ export class ItemView {
     this.#set(this.box, n, true);
 
     n = 0;
-    for (const d of it.drops) this.peel.setMatrixAt(n++, m4.compose(v3.set(d.x, d.y, d.z), q4.setFromEuler(eu.set(0, d.yaw, 0)), s3.setScalar(1.05 * Math.min(1, d.t * 6 + 0.3))));
+    for (const d of it.drops) {
+      // 剛丟出去的時候從車上飛過去，邊飛邊轉
+      const u = Math.min(1, d.t / 0.32);
+      v3.set(lerp(d.from.x, d.x, u), d.y + Math.sin(u * Math.PI) * 0.9, lerp(d.from.z, d.z, u));
+      this.peel.setMatrixAt(n++, m4.compose(v3, q4.setFromEuler(eu.set((1 - u) * 9, d.yaw + (1 - u) * 6, 0)), s3.setScalar(1.35 * Math.min(1, d.t * 6 + 0.3))));
+      if (n >= 30) break;
+    }
     this.#set(this.peel, n);
 
     // 泡泡：飛行中的、包住人的、護盾
@@ -122,7 +153,7 @@ export class ItemView {
       this.soap.setColorAt(n++, c);
     };
     for (const b of it.shots) {
-      soap(b.x, b.y + 0.25 + Math.sin(b.t * 9) * 0.12, b.z, 0.95 * Math.min(1, b.t * 5 + 0.2), SOAP.shot);
+      soap(b.x, b.y + 0.25 + Math.sin(b.t * 9) * 0.12, b.z, 1.2 * Math.min(1, b.t * 5 + 0.2), SOAP.shot);
       soap(b.x - (b.at?.tx ?? 0) * 1.5, b.y + 0.55 + Math.sin(b.t * 7 + 1) * 0.2, b.z - (b.at?.tz ?? 0) * 1.5, 0.32, SOAP.trap);
       soap(b.x - (b.at?.tx ?? 0) * 2.3, b.y + 0.2 + Math.cos(b.t * 8) * 0.2, b.z - (b.at?.tz ?? 0) * 2.3, 0.2, SOAP.trap);
     }
@@ -130,6 +161,7 @@ export class ItemView {
     let r = 0;
     let g = 0;
     let w = 0;
+    let st = 0;
     sim.list.forEach((s, i) => {
       const p = views[i]?.root.position;
       if (!p) return;
@@ -146,17 +178,37 @@ export class ItemView {
       if (E.r > 0.02) {
         const top = p.y + 3.0 + Math.sin(t * 1.8 + i) * 0.1;
         const yaw = Math.atan2(cam.x - p.x, cam.z - p.z);
-        this.cloud.setMatrixAt(c++, m4.compose(v3.set(p.x, top, p.z), q4.setFromEuler(eu.set(0, yaw, Math.sin(t * 1.3) * 0.05)), s3.setScalar(1.35 * E.r)));
+        this.cloud.setMatrixAt(c++, m4.compose(v3.set(p.x, top, p.z), q4.setFromEuler(eu.set(0, yaw, Math.sin(t * 1.3) * 0.05)), s3.setScalar(1.75 * E.r)));
         for (let j = 0; j < RAIN; j++) {
           const f = (t * 1.9 + j * 0.618) % 1;
           const a = j * 2.4;
-          const q = 1.15 * Math.sqrt((j + 0.5) / RAIN);
+          const q = 1.4 * Math.sqrt((j + 0.5) / RAIN);
           this.rain.setMatrixAt(r++, m4.compose(v3.set(p.x + Math.cos(a) * q * 1.2, top - 0.35 - f * 2.7, p.z + Math.sin(a) * q * 0.9), q4.identity(), s3.set(E.r, E.r, E.r)));
         }
       }
+      // 轉暈了、被磁鐵吸住：星星繞著頭轉
+      if (s.out > 0 && s.outKind === 'spin')
+        for (let j = 0; j < 5 && st < 36; j++) {
+          const a = t * 5.5 + (j / 5) * 6.283;
+          const k2 = Math.min(1, (s.outT - s.out) * 6, s.out * 5);
+          this.star.setMatrixAt(st++, m4.compose(v3.set(p.x + Math.cos(a) * 1.05, p.y + 1.75 + Math.sin(a * 2) * 0.1, p.z + Math.sin(a) * 1.05), q4.setFromEuler(eu.set(0, -a + t * 3, 0)), s3.setScalar(1.9 * k2)));
+        }
+      const B = this.tags[i];
+      B.t += dt;
+      const live = B.t < B.T;
+      B.o.visible = live;
+      if (live) {
+        const d = p.distanceTo(cam);
+        const u = B.t;
+        const pop = Math.min(1, u * 9) * (1 + 0.35 * Math.max(0, 1 - Math.abs(u - 0.14) * 9));
+        const z = (B.hit ? 2.1 : 1.25) * clamp(d / 15, 0.8, 2.6) * pop * Math.min(1, (B.T - u) * 7);
+        B.o.scale.set(z, z, 1);
+        B.o.position.set(p.x, p.y + 2.1 + z * 0.55, p.z);
+        B.o.material.rotation = B.hit ? Math.sin(u * 26) * 0.18 * Math.max(0, 1 - u * 1.6) : 0;
+      }
       if (s.magnet > 0) {
         const f = s.fwd;
-        this.mag.setMatrixAt(g++, m4.compose(v3.set(p.x + f.x * 0.5, p.y + 1.95 + Math.sin(t * 9) * 0.05, p.z + f.z * 0.5), q4.setFromEuler(eu.set(1.35, Math.atan2(f.x, f.z), 0, 'YXZ')), s3.setScalar(0.95 * Math.min(1, s.magnet * 3))));
+        this.mag.setMatrixAt(g++, m4.compose(v3.set(p.x + f.x * 0.5, p.y + 1.95 + Math.sin(t * 9) * 0.05, p.z + f.z * 0.5), q4.setFromEuler(eu.set(1.35, Math.atan2(f.x, f.z), 0, 'YXZ')), s3.setScalar(1.35 * Math.min(1, s.magnet * 3))));
       }
       if (s.magnet > 0 && s.pull) {
         const o = s.pull.p;
@@ -168,7 +220,7 @@ export class ItemView {
         for (let j = 0; j < 6 && w < 24; j++) {
           const u = 1 - ((t * 1.7 + j / 6) % 1);
           const reach = Math.min(1, 26 / l);
-          this.wave.setMatrixAt(w++, m4.compose(v3.set(p.x + dx * u * reach, p.y + 0.6 + dy * u * reach + Math.sin(u * 3.14) * 0.6, p.z + dz * u * reach), q4, s3.setScalar((0.5 + u * 1.1) * Math.sin(Math.min(1, u * 5) * 1.57))));
+          this.wave.setMatrixAt(w++, m4.compose(v3.set(p.x + dx * u * reach, p.y + 0.6 + dy * u * reach + Math.sin(u * 3.14) * 0.6, p.z + dz * u * reach), q4, s3.setScalar((0.8 + u * 1.7) * Math.sin(Math.min(1, u * 5) * 1.57))));
         }
       }
     });
@@ -177,6 +229,7 @@ export class ItemView {
     this.#set(this.rain, r);
     this.#set(this.mag, g);
     this.#set(this.wave, w);
+    this.#set(this.star, st);
 
     n = 0;
     this.bits = this.bits.filter((b) => {
@@ -201,11 +254,11 @@ export class ItemView {
 
   dispose() {
     this.group.removeFromParent();
-    for (const m of [this.box, this.peel, this.cloud, this.mag, this.soap, this.rain, this.wave, this.drop]) {
+    for (const b of this.tags) b.o.material.dispose();
+    for (const m of [this.box, this.peel, this.cloud, this.mag, this.soap, this.rain, this.wave, this.drop, this.star]) {
       m.dispose();
       if (m.material !== solidMaterial()) m.material.dispose();
       if (!m.geometry.userData.shared) m.geometry.dispose();
     }
   }
 }
-void clamp;

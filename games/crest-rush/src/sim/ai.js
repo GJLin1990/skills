@@ -69,10 +69,10 @@ export class Pilot {
 
     // 橡皮筋：落後玩家稍微加速、領先稍微放慢（幅度小，仍以實力為主）
     let pace = this.L.pace;
-    const lead = sim.player;
-    if (lead && lead !== ski && sim.racing && !lead.finished) {
+    const lead = sim.racing ? sim.lead : null;
+    if (lead !== null) {
       // 玩家落後時多等一點（硬派不等）
-      const d = clamp((lead.dist - ski.dist) / 140, -1, 1);
+      const d = clamp((lead - ski.dist) / 140, -1, 1);
       pace += d * this.L.band * (d < 0 ? this.L.wait : 1);
     }
 
@@ -110,7 +110,7 @@ export class Pilot {
         const lat = o.near.off - ski.near.off;
         // 並排貼身時主動讓開，不會把別人往牆上擠；對玩家讓得最乾脆
         if (ds < 4.4 && ds > -4.4 && Math.abs(lat) < 3.6) {
-          const w = smooth(3.6, 2.1, Math.abs(lat)) * (o === sim.player ? 1 : 0.5);
+          const w = smooth(3.6, 2.1, Math.abs(lat)) * (o.human ? 1 : 0.5);
           if (w > press) {
             press = w;
             yieldTo = lat > 0 ? -1 : 1;
@@ -187,7 +187,7 @@ export class Pilot {
 
     // 氮氣：存好了，等直線再用。nitro 是每秒會不會想到要按的機率
     const straight = Math.abs(kmax) < 0.0085 && Math.abs(err) < 0.22;
-    c.nitro = straight && ski.items.some((i) => i.id === 'snack') && ski.snack <= 0 && this.rnd() < dt * this.L.nitro * (0.5 + this.persona.nitro);
+    c.nitro = straight && ski.items[0]?.id === 'snack' && ski.snack <= 0 && this.rnd() < dt * this.L.nitro * (0.5 + this.persona.nitro);
     c.pitch = 0;
     if (sim.items) sim.items.think(this, dt);
   }

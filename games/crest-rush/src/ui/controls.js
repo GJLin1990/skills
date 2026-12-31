@@ -14,11 +14,11 @@ const RING = { boost: arc(), brake: [0, 1, 2].map((i) => arc(` s${i}`)).join('')
 const face = (k, ico, label) => `<span class="v"><i class="candy"></i><svg viewBox="0 0 100 100" aria-hidden="true">${RING[k] ? `<circle class="track" cx="50" cy="50" r="42"/>${RING[k]}<circle class="rim" cx="50" cy="50" r="48"/>` : ''}<g class="ico">${ico}</g></svg>${label ? `<b>${label}</b>` : ''}</span>`;
 const kbd = (k) => (k ? `<kbd>${k}</kbd>` : '');
 const pad = (tag, k, hold, label, key) => `<${tag} class="pad p-${k}" data-hold="${hold}">${face(k, ICON[k], label)}${kbd(key)}</${tag}>`;
-const slot = (tag, i, key) => `<${tag} class="slot s${i}" data-hold="item${i + 1}" aria-label="使用第${i ? '二' : '一'}個道具" data-empty><i><img alt=""></i><b></b>${kbd(key)}</${tag}>`;
+const slot = (i) => `<div class="slot s${i}" data-empty><i><img alt=""></i><b></b></div>`;
 
-/** 右下角四顆一樣大的按鈕：上排兩格道具，下排衝刺和煞車 */
-export const QUAD = `<div class="quad"><div class="slots" data-id="slots">${slot('button', 0, 'Q')}${slot('button', 1, 'E')}</div>${pad('button', 'boost', 'nitro', '衝刺', 'SHIFT')}${pad('button', 'brake', 'brake', '煞車', 'SPACE')}</div>`;
-const DEMO = `<div class="quad"><div class="slots">${slot('div', 0).replace(' data-empty', '').replace('<img alt="">', `<img alt="" src="${NITRO}">`)}${slot('div', 1)}</div>${pad('div', 'boost', '', '衝刺')}${pad('div', 'brake', '', '煞車')}</div>`.replace(/ data-hold="\w*"| aria-label="[^"]*"/g, '');
+/** 右下角四格一樣大：上排是排隊中的道具（只看不按），下排衝刺和煞車。按衝刺就用掉最前面那一格 */
+export const QUAD = `<div class="quad"><div class="slots" data-id="slots">${slot(0)}${slot(1)}</div>${pad('button', 'boost', 'nitro', '衝刺', 'SHIFT')}${pad('button', 'brake', 'brake', '煞車', 'SPACE')}</div>`;
+const DEMO = `<div class="quad"><div class="slots">${slot(0).replace(' data-empty', '').replace('<img alt="">', `<img alt="" src="${NITRO}">`)}${slot(1)}</div>${pad('div', 'boost', '', '衝刺')}${pad('div', 'brake', '', '煞車')}</div>`.replace(/ data-hold="\w*"| aria-label="[^"]*"/g, '');
 
 /** 圓形搖桿：球鈕是玩家選的小動物，手指往哪推牠就往哪跑 */
 const CHEV = [['cu', 0], ['cr', 90], ['cd', 180], ['cl', 270]].map(([c, r]) => `<path class="${c}" transform="rotate(${r} 60 60)" d="M52 17l8-8 8 8z"/>`).join('');
@@ -30,15 +30,15 @@ export const arrow = (k, label) => `<button class="pad p-${k}" data-hold="${k}" 
 const key = (cap, act, codes, cls = '') => `<div class="key ${cls}" data-code="${codes}"><b>${cap}</b><span>${act}</span></div>`;
 const KEYS = `<div class="kbd">
   <div class="wasd">${key('W', '油門', 'KeyW ArrowUp', 'k-w')}${key('A', '左轉', 'KeyA ArrowLeft')}${key('S', '煞車', 'KeyS ArrowDown')}${key('D', '右轉', 'KeyD ArrowRight')}</div>
-  <div class="long">${key('SHIFT', '衝刺', 'ShiftLeft ShiftRight KeyJ', 'k-nitro')}${key('SPACE', '按住甩尾', 'Space', 'k-drift')}</div>
-  <div class="misc">${key('Q', '道具一', 'KeyQ')}${key('E', '道具二', 'KeyE')}${key('V', '往後看', 'KeyV')}${key('R', '回賽道', 'KeyR')}${key('ESC', '暫停', 'Escape')}</div>
+  <div class="long">${key('SHIFT', '衝刺／用道具', 'ShiftLeft ShiftRight KeyJ KeyE', 'k-nitro')}${key('SPACE', '按住甩尾', 'Space', 'k-drift')}</div>
+  <div class="misc">${key('V', '往後看', 'KeyV')}${key('R', '回賽道', 'KeyR')}${key('ESC', '暫停', 'Escape')}</div>
 </div><p class="tip">方向鍵也可以開。現在就按按看，圖上的按鍵會跟著亮。</p>`;
 
 const TOUCH = `<div class="phone">
   <div class="t-stick demo">${STICK}</div>
   ${DEMO}
   <p class="cap c-steer"><b>左手</b>前推油門，後拉倒車</p>
-  <p class="cap c-act"><b>右手</b>按衝刺加速，按煞車甩尾</p>
+  <p class="cap c-act"><b>右手</b>衝刺也是用道具，煞車是甩尾</p>
 </div><p class="tip">手指放在左下任何地方，搖桿都會跟過來。</p>`;
 
 const PAD = `<svg class="gamepad" viewBox="0 0 480 220" aria-hidden="true">
@@ -48,8 +48,8 @@ const PAD = `<svg class="gamepad" viewBox="0 0 480 220" aria-hidden="true">
   <circle class="g-s dim" cx="284" cy="134" r="18"/>
   <circle class="g-b y" data-b="3" cx="332" cy="76" r="11"/><circle class="g-b x" data-b="2" cx="311" cy="97" r="11"/><circle class="g-b b" data-b="1" cx="353" cy="97" r="11"/><circle class="g-b a" data-b="0" cx="332" cy="118" r="11"/>
   <rect class="g-m" data-b="9" x="250" y="88" width="18" height="10" rx="5"/><rect class="g-m dim" x="212" y="88" width="18" height="10" rx="5"/>
-  <g class="g-line"><path d="M136 32 100 20H86M344 32l36-12h14M129 96H72M343 76h55M364 97h34M321 104l-8 62h85M343 118h55M259 98v70"/></g>
-  <g class="g-tx"><text x="80" y="25" text-anchor="end">LT 煞車</text><text x="400" y="25">RT 油門</text><text x="66" y="101" text-anchor="end">轉向</text><text x="404" y="81">Y 道具一</text><text x="404" y="102">B 道具二</text><text x="404" y="123">A 甩尾</text><text x="404" y="171">X 衝刺</text><text x="259" y="184" text-anchor="middle">暫停</text></g>
+  <g class="g-line"><path d="M136 32 100 20H86M344 32l36-12h14M129 96H72M321 104l-8 62h85M343 118h55M259 98v70"/></g>
+  <g class="g-tx"><text x="80" y="25" text-anchor="end">LT 煞車</text><text x="400" y="25">RT 油門</text><text x="66" y="101" text-anchor="end">轉向</text><text x="404" y="123">A 甩尾</text><text x="404" y="171">X 衝刺／用道具</text><text x="259" y="184" text-anchor="middle">暫停</text></g>
 </svg><p class="tip">接上手把按任一顆鍵，就會自動使用。</p>`;
 
 export const HOW = `<div class="how">
@@ -58,7 +58,7 @@ export const HOW = `<div class="how">
   <ol class="moves">
     <li><h3>甩尾衝刺</h3><p><span data-dev="touch">轉彎時按住煞車，</span><span data-dev="keys" hidden>轉彎時按住空白鍵，</span><span data-dev="pad" hidden>轉彎時按住 A，</span>火花變色後放開就會衝，顏色越後面衝越久。</p><div class="spark"><i>藍</i><i>橘</i><i>粉</i></div></li>
     <li><h3>氮氣</h3><p>甩尾、騰空、吃路上的點心都會累積氮氣。衝刺鈕的外框繞滿一圈，就得到一個氮氣，最多存兩個。</p></li>
-    <li><h3>道具賽</h3><p>一樣能存氮氣，路上還多了道具箱。撞到就抽一個道具放進格子，點下去就用。名次越後面，越容易抽到翻盤的好東西。</p></li>
+    <li><h3>道具賽</h3><p>撞道具箱抽一個，抽到氮氣就是整條加滿。按衝刺就用掉最前面那一格，先拿到的先用，不能挑。名次越後面，越容易抽到翻盤的好東西。</p></li>
     <li><h3>路上的障礙</h3><p>撞到會彈開變慢，壓到泥巴水窪會拖速。地上一排點點，是牠們來回走的路線。</p></li>
     <li><h3>火箭起步</h3><p>第三顆紅燈亮起，再催油門。</p></li>
   </ol>
@@ -77,6 +77,11 @@ export class Controls {
     this.brake = q.querySelector('.p-brake');
     this.boost = q.querySelector('.p-boost');
     this.nLv = this.boost.querySelector('.lv');
+    this.bLab = this.boost.querySelector('b');
+    this.bIco = document.createElement('img');
+    this.bIco.alt = '';
+    this.bIco.className = 'nx';
+    this.boost.querySelector('.v').append(this.bIco);
     this.dLv = [...this.brake.querySelectorAll('.lv')];
     this.keys = [...root.querySelectorAll('.key')];
     this.padB = [...root.querySelectorAll('.gamepad [data-b]')];
@@ -96,14 +101,24 @@ export class Controls {
       this.dLv.forEach((e, i) => DASH(e, Math.min(1, Math.max(0, c - i)) * 31.3));
       this.brake.dataset.lv = Math.floor(c);
     }
-    const n = Math.round(S.nitro * 100);
+    // 衝的時候，外框是這一個氮氣還剩多少；平常是集到哪裡了
+    const n = Math.round((S.nitroOn ? S.tank : S.nitro) * 100);
     if (L.n !== n) {
       L.n = n;
       DASH(this.nLv, n);
       this.boost.toggleAttribute('data-full', n >= 100);
     }
-    const st = S.nitroOn ? 'on' : S.cans ? 'ready' : '';
+    const st = S.next && S.next !== 'snack' ? 'item' : S.nitroOn ? 'on' : S.next ? 'ready' : '';
     if (L.st !== st) this.boost.dataset.st = L.st = st;
+  }
+
+  /** 下一個要用的道具畫在衝刺鈕上 */
+  next(icon) {
+    if (this.nx === icon) return;
+    this.nx = icon;
+    this.boost.toggleAttribute('data-item', !!icon);
+    if (icon) this.bIco.src = icon;
+    this.bLab.textContent = icon ? '使用' : '衝刺';
   }
 
   /** 操作頁：實際按鍵即時亮起 */

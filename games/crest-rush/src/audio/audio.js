@@ -269,8 +269,9 @@ export class GameAudio {
   }
 
   /** 循環音與配樂的取樣先算好（載入畫面時呼叫），每算一點就讓出主執行緒 */
-  async prepare() {
+  async prepare(map) {
     this.#loopSamples();
+    if (map) this.score?.load(map);
     let t = performance.now();
     while (this.score?.prepare()) {
       if (performance.now() - t < 14) continue;

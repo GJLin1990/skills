@@ -1,7 +1,7 @@
 // 小動物＋主題賽車。車是烘焙好的雕塑（一台一次繪製），輪子、方向盤、螺旋槳會動。
 // 座標：根節點是物理車身中心；陸地上輪底在 y = -DROP，水上再低一點，由泳圈浮著。
 import * as THREE from 'three';
-import { model, solidMaterial } from './solid.js';
+import { kartMaterial, model, solidMaterial } from './solid.js';
 import { Animal, animalMaterials } from './animal.js';
 import { canvasTexture } from './kit.js';
 import { U, patchMaterial } from './env.js';
@@ -16,7 +16,7 @@ const q0 = new THREE.Quaternion();
 export function racerMaterials(env) {
   animalMaterials(env);
   if (env)
-    for (const mat of [solidMaterial(), solidMaterial(true)]) {
+    for (const mat of [solidMaterial(), solidMaterial(true), kartMaterial()]) {
       mat.envMap = env;
       mat.envMapIntensity = 0.75;
       mat.needsUpdate = true;
@@ -78,7 +78,7 @@ export class RacerView {
     this.water = water;
     const { meta, geo } = model(ch.id, lod);
     this.meta = meta;
-    const M = ghost ? ghostMat : solidMaterial();
+    const M = ghost ? ghostMat : kartMaterial();
     const mesh = (g, m, parent) => {
       const o = new THREE.Mesh(g, m);
       parent.add(o);
@@ -244,7 +244,7 @@ export class RacerView {
       t,
     );
     if (this.tag) {
-      const d = v1.copy(r.position).sub(this.camPos ?? r.position).length();
+      const d = this.spot ? 7 : v1.copy(r.position).sub(this.camPos ?? r.position).length();
       this.tag.material.opacity = (RacerView.tags ? 1 : 0) * clamp((d - 9) / 5, 0, 1) * clamp((140 - d) / 30, 0, 1);
       this.tag.visible = this.tag.material.opacity > 0.02;
       if (this.lod0) this.setLod(d > (this.lod > 1 ? 24 : 27) ? 2 : 1);

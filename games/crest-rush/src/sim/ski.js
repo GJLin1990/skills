@@ -21,14 +21,14 @@ export const TUNE = {
   nitroMax: 100,
   driftCharge: 17,
 };
-/** 兩種地面的支撐參數。ride：上坡時車身跟著抬的比例　upN：貼合坡面的程度 */
+/** 兩種地面的支撐參數。ride：上坡時車身跟著抬的比例　upN：貼合坡面的程度　up：上坡補多少力　down：下坡多衝多少 */
 export const SEA = {
   hull: [[0.46, -0.3, 1.05], [-0.46, -0.3, 1.05], [0.5, -0.28, -1.15], [-0.5, -0.28, -1.15]],
-  K: 5200, C: 920, cap: 0.9, max: 16000, ride: 0.62, side: 0.55, im0: 0.3, im1: 0.55, upN: 0.72, gravity: 13.5, ka: 30, da: 7.5,
+  K: 5200, C: 920, cap: 0.9, max: 16000, ride: 0.62, side: 0.55, im0: 0.3, im1: 0.55, upN: 0.72, gravity: 13.5, ka: 30, da: 7.5, up: 0.42, down: 0,
 };
 export const LAND = {
   hull: [[0.7, -0.43, 0.88], [-0.7, -0.43, 0.88], [0.7, -0.43, -0.88], [-0.7, -0.43, -0.88]],
-  K: 17000, C: 1750, cap: 0.5, max: 16000, ride: 1, side: 0.35, im0: 0.12, im1: 0.17, upN: 0.97, gravity: 18, ka: 60, da: 11,
+  K: 17000, C: 1750, cap: 0.5, max: 16000, ride: 1, side: 0.35, im0: 0.12, im1: 0.17, upN: 0.97, gravity: 18, ka: 60, da: 11, up: 0.36, down: 0.5,
 };
 // 兩側浮欄：at = 浮欄中心離航道邊界的距離，lim = 車身中心最多能超出多少
 export const RAIL = { at: 1.8, lim: 0.5 };
@@ -41,12 +41,14 @@ const HULL_POINTS = new Float32Array([
   0.6, -1.1, -0.3, 0.6, -1.1,
 ]);
 
-export const GROUP = { STATIC: 0x0001, SKI: 0x0002, BUOY: 0x0004 };
+export const GROUP = { STATIC: 0x0001, SKI: 0x0002, BUOY: 0x0004, FAR: 0x0008 }; // FAR：別台裝置的車
 const groups = (member, filter) => ((member << 16) | filter) >>> 0;
 export const G_STATIC = groups(GROUP.STATIC, GROUP.SKI | GROUP.BUOY);
-export const G_SKI = groups(GROUP.SKI, GROUP.STATIC | GROUP.SKI | GROUP.BUOY);
+export const G_SKI = groups(GROUP.SKI, GROUP.STATIC | GROUP.SKI | GROUP.BUOY | GROUP.FAR);
+export const G_FAR = groups(GROUP.FAR, GROUP.SKI | GROUP.BUOY);
+export const G_NONE = groups(GROUP.FAR, 0);
 export const G_GHOST = groups(GROUP.SKI, GROUP.STATIC);
-export const G_BUOY = groups(GROUP.BUOY, GROUP.STATIC | GROUP.SKI | GROUP.BUOY);
+export const G_BUOY = groups(GROUP.BUOY, GROUP.STATIC | GROUP.SKI | GROUP.BUOY | GROUP.FAR);
 
 const OFF = { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 };
 
@@ -141,6 +143,7 @@ export class Ski {
   }
 
   resetRace() {
+    if (this.remote) this.setRemote(null);
     this.nitro = 50; // 起跑先給半條
     this.dist = 0;
     this.s = 0;
@@ -164,6 +167,7 @@ export class Ski {
 
   /** held：被泡泡包住，暫時不跟別人相撞，但不算重生保護 */
   setGhost(sec, held = false) {
+    if (this.remote) return;
     if (held) {
       this.held = sec;
       this.collider.setCollisionGroups(G_GHOST);
@@ -172,6 +176,14 @@ export class Ski {
     this.held = 0;
     this.ghost = sec;
     this.collider.setCollisionGroups(sec > 0 ? G_GHOST : G_SKI);
+  }
+
+  /** 這台車由別台裝置開：不算自己的推力，跟著收到的位置走。給 null 就換回自己算 */
+  setRemote(r) {
+    this.remote = r;
+    this.body.setGravityScale(r ? 0 : this.sim.ground.gravity / 9.81, true);
+    this.collider.setCollisionGroups(r ? G_FAR : G_SKI);
+    if (!r) Object.assign(this.controls, OFF);
   }
 
   readBody() {
@@ -196,10 +208,81 @@ export class Ski {
     this.fwd.z = 1 - 2 * (x * x + y * y);
   }
 
+  /** 跟上別台裝置的車：把收到的位置往前推算到現在，再用速度追過去，所以撞到牠一樣會有反應 */
+  #follow(dt) {
+    const r = this.remote;
+    const { p, v, fwd, left, up } = this;
+    const G = this.sim.ground;
+    r.age += dt;
+    const a = Math.min(r.age, 0.45);
+    const stale = r.age > 1.2;
+    const tx = r.x + r.vx * a;
+    const tz = r.z + r.vz * a;
+    const ty = r.y + r.vy * a - (r.air ? 0.5 * G.gravity * a * a : 0);
+    let ex = tx - p.x;
+    let ey = ty - p.y;
+    let ez = tz - p.z;
+    if (ex * ex + ey * ey + ez * ez > 81) {
+      // 差太多（剛重生、網路斷了一下）就直接搬過去
+      this.body.setTranslation({ x: tx, y: ty, z: tz }, true);
+      Object.assign(p, { x: tx, y: ty, z: tz });
+      Object.assign(this.pp, p);
+      ex = ey = ez = 0;
+    }
+    const k = 9;
+    const live = stale || r.age > 0.45 ? 0 : 1;
+    this.body.setLinvel({ x: r.vx * live + clamp(ex * k, -14, 14), y: (r.vy - (r.air ? G.gravity * a : 0)) * live + clamp(ey * k * 1.4, -14, 14), z: r.vz * live + clamp(ez * k, -14, 14) }, true);
+    // 車頭：同樣往前推算，再轉過去
+    const h = r.wy * a * 0.5;
+    const sh = Math.sin(h);
+    const ch = Math.cos(h);
+    const [qx, qy, qz, qw] = [ch * r.qx + sh * r.qz, ch * r.qy + sh * r.qw, ch * r.qz - sh * r.qx, ch * r.qw - sh * r.qy];
+    const c = this.q;
+    const s = qw * c.w + qx * c.x + qy * c.y + qz * c.z < 0 ? -1 : 1;
+    const g = 2 * s * 12;
+    this.body.setAngvel({
+      x: (-qw * c.x + qx * c.w - qy * c.z + qz * c.y) * g,
+      y: (-qw * c.y + qx * c.z + qy * c.w - qz * c.x) * g + r.wy * live,
+      z: (-qw * c.z - qx * c.y + qy * c.x + qz * c.w) * g,
+    }, true);
+
+    // 畫面、水花、聲音要用的狀態
+    const { waves, t } = this.sim;
+    let imm = 0;
+    for (let i = 0; i < 4; i++) {
+      const [hx, hy, hz] = G.hull[i];
+      const w = waves.surface(p.x + left.x * hx + up.x * hy + fwd.x * hz, p.z + left.z * hx + up.z * hy + fwd.z * hz, t, this.surf[i]);
+      imm += clamp((w.h - (p.y + left.y * hx + up.y * hy + fwd.y * hz) + G.im0) / G.im1, 0, 1) / 4;
+    }
+    this.imm = r.air ? 0 : imm;
+    this.jet = 1;
+    this.speed = Math.hypot(v.x, v.z);
+    const fl = Math.hypot(fwd.x, fwd.z) || 1;
+    this.fspeed = (v.x * fwd.x + v.z * fwd.z) / fl;
+    this.slip = this.speed > 4 ? Math.atan2((-v.x * fwd.z + v.z * fwd.x) / fl, Math.max(1, this.fspeed)) : 0;
+    this.steer = lerp(this.steer, r.steer, 1 - Math.exp(-dt * 14));
+    this.controls.throttle = stale ? 0 : r.gas;
+    if (this.airborne && !r.air) this.sim.emit({ type: 'land', ski: this, air: this.air, power: clamp(-v.y / 9, 0, 1.5) });
+    this.air = r.air ? this.air + dt : 0;
+    this.airborne = !!r.air;
+    if (r.drift && !this.drift) this.sim.emit({ type: 'driftStart', ski: this });
+    if (!r.drift && this.drift && this.driftLevel > 0 && r.mini) this.sim.emit({ type: 'mini', ski: this, level: this.driftLevel });
+    this.drift = r.drift;
+    this.driftLevel = r.level;
+    if (r.nitro && !this.nitroOn) this.sim.emit({ type: 'nitro', ski: this });
+    this.nitroOn = !!r.nitro;
+    if (this.sim.items) this.#effects(dt, 0, OFF);
+    this.mini = r.mini ? 0.3 : 0;
+    this.stun = Math.max(0, this.stun - dt * 2.4);
+    const none = stale || r.ghost;
+    if (none !== r.none) this.collider.setCollisionGroups((r.none = none) ? G_NONE : G_FAR);
+  }
+
   preStep(dt) {
     Object.assign(this.pp, this.p);
     Object.assign(this.pq, this.q);
     this.readBody();
+    if (this.remote) return this.#follow(dt);
     const { p, v, w, up, fwd, left } = this;
     const out = this.out > 0;
     const c = out ? OFF : this.controls;
@@ -331,9 +414,9 @@ export class Ski {
     }
 
     // --- 氮氣 ---
-    // 氮氣條跑滿就得到一個氮氣，放進格子；按衝刺用掉一個。競速賽和道具賽都一樣
+    // 氮氣條跑滿就得到一個氮氣，放進格子；按衝刺用掉排最前面的那一格
     this.snack = Math.max(0, this.snack - dt);
-    if (c.nitro && !this.nitroHeld) this.sim.store.boost(this);
+    if (c.nitro && !this.nitroHeld) this.sim.store.use(this);
     this.nitroHeld = c.nitro;
     this.#can();
     const want = this.snack > 0 && !this.finished;
@@ -347,6 +430,9 @@ export class Ski {
     if (this.nitroOn) acc = TUNE.nitroThrust;
     acc += this.draft * 1.4 * c.throttle; // 跟在別人車尾的氣流裡
     if (this.sim.items) acc = this.#effects(dt, acc, c);
+    // 上坡不會軟腳、下坡越衝越快
+    const slope = clamp(-(nx * hx + nz * hz) / Math.max(0.3, ny), -0.6, 0.6);
+    if (c.throttle > 0) acc += G.gravity * c.throttle * (slope > 0 ? slope * G.up : Math.max(0, -slope - 0.08) * G.down);
     acc *= this.jet * ctrl;
     // 卡住約 1 秒：收掉往牆裡頂的推力，把車推向航道、車頭轉過去，通常不必傳送就能脫身
     const esc = this.stuck > 0.9 && this.near.off !== undefined ? this.sim.track.at(this.s + 12, 0, (this.esc ??= {})) : null;
@@ -384,12 +470,12 @@ export class Ski {
     if (this.mud > 0) drag += 0.62 * water;
     fx -= v.x * drag * m;
     fz -= v.z * drag * m;
-    if (out) drag += this.outKind === 'bubble' ? 2.4 : 1.25;
+    if (out) drag += this.outKind === 'bubble' ? 2.4 : 1.7;
     fx += this.pushX;
     fz += this.pushZ;
     if (this.outKind === 'bubble' && out) {
       // 包在泡泡裡飄起來
-      const want = this.surf[0].h + 1.75 - p.y;
+      const want = this.surf[0].h + 2.3 - p.y;
       fy = m * (G.gravity + clamp(want * 26, -14, 30) - v.y * 7);
     }
     if (c.brake > 0 && fs < 6) {
@@ -616,7 +702,7 @@ export class Ski {
 
   /** 道具賽：各種效果的倒數與推力 */
   #effects(dt, acc, c) {
-    for (const k of ['shield', 'big', 'magnet', 'rain', 'safe']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['shield', 'big', 'magnet', 'rain', 'safe', 'tug']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
     this.pushX = this.pushZ = 0;
     if (this.out > 0) {
       this.out -= dt;
@@ -628,15 +714,19 @@ export class Ski {
       return 0;
     }
     if (this.big > 0) acc = Math.max(acc, TUNE.thrust * 1.32 * c.throttle);
-    if (this.rain > 0) acc *= 0.6;
+    if (this.rain > 0) acc *= 0.55;
+    if (this.tug > 0) acc *= 0.7;
     const o = this.pull;
     if (this.magnet > 0 && o) {
       const dx = o.p.x - this.p.x;
       const dz = o.p.z - this.p.z;
       const d = Math.hypot(dx, dz) || 1;
-      if (o.finished || this.dist > o.dist + 1 && d < 12 || d > 150) this.magnet = 0;
+      if (o.finished || (this.dist > o.dist - 3.5 && d < 12) || d > 150) {
+        this.magnet = 0;
+        if (d < 12) this.mini = Math.max(this.mini, 1.2); // 追到了，順勢甩出去超車
+      }
       else {
-        acc = Math.max(acc, TUNE.miniThrust * 1.08);
+        acc = Math.max(acc, TUNE.nitroThrust * 0.98);
         // 只借一點點側向的力，方向盤還是玩家的
         const k = d < 5 ? 0 : 3.2 * this.m;
         this.pushX = (dx / d) * k;
@@ -647,6 +737,7 @@ export class Ski {
   }
 
   addNitro(n) {
+    if (this.remote) return;
     this.nitro += n;
     this.#can();
   }
@@ -688,6 +779,19 @@ export class Ski {
     // 切過彎道內側時最近點會一次跳幾十公尺，這是正常的，進度要跟上
     this.s = n.s;
     this.dist += ds;
+    if (this.remote) {
+      // 進度以牠自己那台裝置算的為準
+      const r = this.remote;
+      const d = r.dist + r.pace * Math.min(r.age, 0.45);
+      if (Math.abs(this.dist - d) > 15) {
+        this.dist = d;
+        this.s = ((d % tr.length) + tr.length) % tr.length;
+      } else this.dist = lerp(this.dist, d, 0.1);
+      this.maxDist = Math.max(this.maxDist, this.dist);
+      this.lap = r.lap;
+      tr.at(this.s, 0, (this.at ??= {}));
+      return;
+    }
     this.#resync(tr, n, dt);
     this.maxDist = Math.max(this.maxDist, this.dist);
     const a = tr.at(this.s, 0, this.at ?? (this.at = {}));

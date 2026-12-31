@@ -6,6 +6,7 @@ import { clamp, lerp, noise2, smooth } from '../sim/world.js';
 import { U, SKY_GLSL, patchMaterial } from './env.js';
 import { canvasTexture } from './kit.js';
 import { paint, solidMaterial } from './solid.js';
+import { lids, mouths } from './setpiece.js';
 
 const HALF = LAND_SIZE / 2;
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
@@ -17,7 +18,7 @@ export function waters(sim) {
   const L = track.length;
   if (map.id === 'tale') {
     const [x, z] = [176, -146];
-    return [{ kind: 'lake', path: [[x - 1, z, 40], [x + 1, z, 40]], y: land.baseAt(x, z) - 1.6, depth: 6, col: ['#ff9fc4', '#ffd6e6'] }];
+    return [{ kind: 'lake', path: [[x - 1, z, 40], [x + 1, z, 40]], y: land.baseAt(x, z) - 1.6, depth: 6, col: ['#8f5fb0', '#e79ac4'] }];
   }
   if (map.river === undefined) return [];
   const p = track.at(map.river * L, 0);
@@ -74,7 +75,7 @@ export function carver(ws, land, map) {
 }
 
 /* ------------------------------------------------------------ 光：路燈烘焙到頂點 */
-function lightAt(lamps, x, y, z, out) {
+export function lightAt(lamps, x, y, z, out) {
   let r = 0;
   let g = 0;
   let b = 0;
@@ -135,25 +136,25 @@ const ROAD = {
     float row = floor(vR.x / 0.92);
     vec2 b = vec2(fract(vR.x / 0.92), fract(vR.y / 1.7 + mod(row, 2.0) * 0.5));
     float h = hash(row * 1.7 + floor(vR.y / 1.7 + mod(row, 2.0) * 0.5) * 9.1);
-    vec3 c = h < 0.30 ? vec3(0.98, 0.80, 0.70) : h < 0.55 ? vec3(0.97, 0.66, 0.68) : h < 0.78 ? vec3(0.99, 0.88, 0.72) : vec3(0.80, 0.70, 0.92);
-    c = pow(c, vec3(1.7)) * (0.86 + 0.2 * n2);
+    vec3 c = h < 0.30 ? vec3(0.80, 0.56, 0.54) : h < 0.55 ? vec3(0.72, 0.50, 0.58) : h < 0.78 ? vec3(0.83, 0.66, 0.52) : vec3(0.57, 0.48, 0.73);
+    c = pow(c, vec3(1.9)) * (0.80 + 0.3 * n2);
     float seam = smoothstep(0.0, 0.07, min(min(b.x, 1.0 - b.x) * 0.92, min(b.y, 1.0 - b.y) * 1.7));
-    c = mix(vec3(0.93, 0.84, 0.80), c, seam);
-    ro = 0.55;
+    c = mix(vec3(0.27, 0.19, 0.27), c, 0.35 + 0.65 * seam);
+    ro = 0.7;
     if (vR.w > 0.5) {
       float k = clamp((vR.y / vR.z) * 0.5 + 0.5, 0.0, 0.999) * 7.0;
       vec3 bow[7]; bow[0] = vec3(1.0, 0.20, 0.27); bow[1] = vec3(1.0, 0.46, 0.14); bow[2] = vec3(1.0, 0.80, 0.18); bow[3] = vec3(0.30, 0.80, 0.33); bow[4] = vec3(0.18, 0.66, 0.95); bow[5] = vec3(0.33, 0.40, 0.95); bow[6] = vec3(0.70, 0.34, 0.92);
       int i = int(floor(k));
       vec3 a = bow[i], z = bow[i < 6 ? i + 1 : 6];
       c = mix(a, z, smoothstep(0.93, 1.0, fract(k)));
-      c = mix(c, vec3(1.0), 0.03 + 0.07 * sin(vR.x * 0.7) * sin(vR.x * 0.7)); c = pow(c, vec3(1.35));
-      ro = 0.2; gl += c * (0.10 + 0.45 * uNight);
+      c = mix(c, vec3(1.0), 0.03 + 0.07 * sin(vR.x * 0.7) * sin(vR.x * 0.7)); c = pow(c, vec3(1.5)) * 0.82;
+      ro = 0.85; gl += c * (0.05 + 0.45 * uNight);
     }
     // 糖霜邊：波浪狀的白色奶油
     float cr = e + 0.42 + 0.12 * sin(vR.x * 2.6);
-    c = mix(c, vec3(1.0, 0.97, 0.95), smoothstep(0.34, 0.28, abs(cr)));
-    c = mix(c, vec3(0.98, 0.52, 0.66), smoothstep(-0.1, 0.0, e));
-    ro = mix(ro, 0.22, step(-0.8, e));`,
+    c = mix(c, vec3(0.86, 0.78, 0.72), smoothstep(0.34, 0.28, abs(cr)));
+    c = mix(c, vec3(0.47, 0.20, 0.33), smoothstep(-0.1, 0.0, e));
+    ro = mix(ro, 0.4, step(-0.8, e));`,
 };
 const HASH = 'float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }';
 
@@ -164,7 +165,7 @@ export function road(sim, lamps) {
     key: `road-${map.id}`,
     vertPars: 'attribute vec4 aR; attribute vec3 aL; varying vec4 vR; varying vec3 vL;',
     vert: 'vR = aR; vL = aL;',
-    fragPars: `varying vec4 vR; varying vec3 vL; float gRo; vec3 gGl; ${HASH}`,
+    fragPars: `varying vec4 vR; varying vec3 vL; float gRo, gIn; vec3 gGl; ${HASH}`,
     color: /* glsl */ `{
       float n1 = texture2D(uNoise, vWPos.xz * 0.021).r;
       float n2 = texture2D(uNoise, vWPos.xz * 0.17).b;
@@ -174,9 +175,34 @@ export function road(sim, lamps) {
       // 起跑線
       float sl = min(vR.x, ${L.toFixed(2)} - vR.x);
       if (sl < 1.3 && e < 0.0) { float ck = mod(floor(vR.y / 0.65) + floor((vR.x + 1.3) / 0.65), 2.0); c = mix(vec3(0.02), vec3(0.92), ck); ro = 0.4; }
+      gIn = clamp(-vR.w, 0.0, 1.0);
+      ${map.id === 'city' ? /* glsl */ `
+      if (gIn > 0.0) {
+        // 隧道裡的路面映著一圈圈燈環
+        float ts = vR.x - ${(map.tunnel[0] * L).toFixed(2)}, id = floor(ts / 8.0), h = fract(id / 9.0 + uTime * 0.05);
+        vec3 hu = h < 0.33 ? mix(vec3(0.05, 0.75, 1.0), vec3(0.42, 0.25, 1.0), h * 3.0) : h < 0.66 ? mix(vec3(0.42, 0.25, 1.0), vec3(1.0, 0.16, 0.62), h * 3.0 - 1.0) : mix(vec3(1.0, 0.16, 0.62), vec3(0.05, 0.75, 1.0), h * 3.0 - 2.0);
+        float beat = pow(max(0.0, 1.0 - fract(uTime * 1.55 - id / 5.0) * 1.25), 2.0);
+        float rr = abs(fract(ts / 8.0) - 0.5) * 8.0;
+        gl += gIn * (hu * (0.035 + exp(-rr * 0.9) * (0.05 + 0.30 * beat)) * (0.55 + 0.45 * smoothstep(-7.0, 0.0, e)) + vec3(0.030, 0.034, 0.045));
+        c *= 1.0 + gIn;
+      }` : map.under ? /* glsl */ `
+      if (gIn > 0.0) {
+        // 地底的路：深色石板，縫裡長著會發光的苔，光一波一波往前跑
+        float ts = vR.x - ${(map.under[0] * L).toFixed(2)};
+        float deep = smoothstep(14.0, 34.0, ts) * smoothstep(${((map.under[1] - map.under[0]) * L - 34).toFixed(1)}, ${((map.under[1] - map.under[0]) * L - 62).toFixed(1)}, ts);
+        vec2 sp = vec2(vR.x / 1.9, vR.y / 1.7 + 0.5 * mod(floor(vR.x / 1.9), 2.0)); vec2 sf = fract(sp);
+        float sid = hash(dot(floor(sp), vec2(1.0, 57.0)));
+        float gap = smoothstep(0.0, 0.10, min(min(sf.x, 1.0 - sf.x) * 1.9, min(sf.y, 1.0 - sf.y) * 1.7) - 0.02 - 0.07 * n2);
+        vec3 stn = mix(vec3(0.085, 0.092, 0.165), vec3(0.200, 0.190, 0.320), sid * 0.6 + n1 * 0.4) * (0.8 + 0.4 * n2);
+        float run = pow(0.5 + 0.5 * sin(vR.x * 0.13 - uTime * 3.0), 4.0);
+        float line = step(abs(e + 0.42), 0.13);
+        c = mix(c * 0.75, mix(vec3(0.02, 0.10, 0.10), mix(stn, vec3(0.5, 0.9, 0.9), line), gap), deep);
+        gl += deep * ((1.0 - gap) * vec3(0.04, 0.50, 0.46) * (0.16 + 0.75 * run) * step(e, 0.2) + line * vec3(0.10, 0.75, 0.80) * (0.35 + 0.65 * run));
+        ro = mix(ro, 0.42, deep);
+      }` : 'c *= 1.0 - 0.4 * gIn;'}
       diffuseColor.rgb = c; gRo = ro; gGl = gl; }`,
     rough: 'roughnessFactor = gRo;',
-    emissive: 'totalEmissiveRadiance += gGl + diffuseColor.rgb * vL * smoothstep(0.1, 0.9, uNight);',
+    emissive: 'totalEmissiveRadiance += gGl + diffuseColor.rgb * vL * max(smoothstep(0.1, 0.9, uNight), gIn);',
   });
   const group = new THREE.Group();
   const n = Math.round(L / 2);
@@ -198,7 +224,9 @@ export function road(sim, lamps) {
       const w = a.w;
       const offs = [-w - 3.2, -w - 3.2, -w - 1.9, -w, -w * 0.5, 0, w * 0.5, w, w + 1.9, w + 3.2, w + 3.2];
       cols = offs.length;
-      const deck = land.deck[t.idx(Math.round(s / t.step))];
+      const id = t.idx(Math.round(s / t.step));
+      const dark = map.tunnel ? smooth(map.tunnel[0] - 0.001, map.tunnel[0] + 0.003, s / L) * smooth(map.tunnel[1] + 0.001, map.tunnel[1] - 0.003, s / L) : 0;
+      const deck = land.deck[id] - dark; // 正的是橋面，負的是隧道裡
       offs.forEach((o, k) => {
         t.at(s, o, a);
         t.at(s - 1.5, o, p0);
@@ -425,8 +453,8 @@ const TERRAIN = {
     c = mix(wall, c, smoothstep(0.62, 0.86, up));`,
   tale: /* glsl */ `
     float hill = sin(vWPos.x * 0.11 + n1 * 3.0) * sin(vWPos.z * 0.10 + n1 * 2.0);
-    vec3 c = mix(vec3(0.26, 0.62, 0.32), vec3(0.50, 0.80, 0.40), smoothstep(-0.5, 0.6, hill) * 0.75 + n2 * 0.25);
-    c = mix(c, vec3(0.86, 0.60, 0.72), smoothstep(0.58, 0.72, texture2D(uNoise, vWPos.xz * 0.0085 + 0.2).r) * 0.75);
+    vec3 c = mix(vec3(0.075, 0.27, 0.17), vec3(0.22, 0.44, 0.17), smoothstep(-0.5, 0.6, hill) * 0.75 + n2 * 0.25);
+    c = mix(c, vec3(0.40, 0.20, 0.42), smoothstep(0.58, 0.72, texture2D(uNoise, vWPos.xz * 0.0085 + 0.2).r) * 0.75);
     // 滿地小花
     vec2 fc = floor(vWPos.xz / 0.9); vec2 fq = fract(vWPos.xz / 0.9) - 0.5;
     float r = hash(dot(fc, vec2(1.0, 73.0)));
@@ -435,8 +463,8 @@ const TERRAIN = {
     vec3 fcol = r < 0.05 ? vec3(1.0, 0.95, 0.96) : r < 0.10 ? vec3(1.0, 0.45, 0.62) : vec3(1.0, 0.80, 0.25);
     float far = smoothstep(75.0, 30.0, length(vWPos - cameraPosition));
     c = mix(c, mix(fcol, vec3(1.0, 0.78, 0.15), smoothstep(0.42, 0.32, rr)), step(r, 0.15) * smoothstep(1.0, 0.85, rr) * far);
-    c = mix(vec3(0.95, 0.80, 0.70) * (0.85 + 0.2 * n2), c, smoothstep(0.3, 2.6, vT.x + (n2 - 0.5)));
-    vec3 cliff = mix(vec3(0.80, 0.55, 0.42), vec3(0.95, 0.76, 0.62), fract(vWPos.y * 0.4));
+    c = mix(vec3(0.60, 0.44, 0.36) * (0.85 + 0.2 * n2), c, smoothstep(0.3, 2.6, vT.x + (n2 - 0.5)));
+    vec3 cliff = mix(vec3(0.42, 0.24, 0.24), vec3(0.58, 0.38, 0.33), fract(vWPos.y * 0.4));
     c = mix(cliff, c, smoothstep(0.55, 0.78, up));`,
 };
 
@@ -451,6 +479,7 @@ export function terrain(sim, ws, lamps, cell) {
       float up = normalize(vNormalW()).y;
       float n1 = texture2D(uNoise, vWPos.xz * 0.013).r;
       float n2 = texture2D(uNoise, vWPos.xz * 0.12).b;
+      ${mouths(sim).map(([x, z, tx, tz, l, w]) => `{ vec2 q = vWPos.xz - vec2(${x.toFixed(2)}, ${z.toFixed(2)}); if (abs(dot(q, vec2(${tx.toFixed(4)}, ${tz.toFixed(4)}))) < ${l.toFixed(2)} && abs(dot(q, vec2(${(-tz).toFixed(4)}, ${tx.toFixed(4)}))) < ${w.toFixed(2)}) discard; }`).join('\n      ')}
       ${TERRAIN[map.id]}
       diffuseColor.rgb = c; }`,
     emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vL * smoothstep(0.1, 0.9, uNight);',
@@ -473,9 +502,11 @@ export function terrain(sim, ws, lamps, cell) {
       const z = j * c - HALF;
       const k = j * N + i;
       land.road(x, z, o);
-      const e = o.dist - o.w;
+      const e = o.under ? 30 : o.dist - o.w;
       // 路面下的地形壓低，免得從路面冒出來；橋下維持原樣
       h[k] = land.terrain(x, z) - (o.deck < 0.5 ? 0.9 * smooth(3.4, 0.8, e) + 0.06 : 0);
+      // 往地下挖的路段：引道兩側多挖一點，缺口由 lids 補上，斜面才不會跑進車道
+      if (o.bore > 0.02 && e < 3.6 + c * 1.5) h[k] = Math.min(h[k], lerp(h[k], o.y - 1, o.bore));
       aT[k * 2] = ws.length ? Math.min(shore(ws, x, z), 60) : 60;
       aT[k * 2 + 1] = e;
       lightAt(lamps, x, h[k], z, lit);
@@ -515,6 +546,20 @@ export function terrain(sim, ws, lamps, cell) {
       m.matrixAutoUpdate = false;
       group.add(m);
     }
+  for (const g of lids(sim, c)) {
+    const p = g.attributes.position;
+    const T = [];
+    const l = [];
+    for (let i = 0; i < p.count; i++) {
+      T.push(60, 4);
+      lightAt(lamps, p.getX(i), p.getY(i), p.getZ(i), l);
+    }
+    g.setAttribute('aT', f32(T, 2)).setAttribute('aL', f32(l, 3));
+    const m = new THREE.Mesh(g, mat);
+    m.receiveShadow = m.castShadow = true;
+    m.matrixAutoUpdate = false;
+    group.add(m);
+  }
   // 地圖外圍往外延伸到遠方
   const ring = [];
   for (let i = 0; i < n; i++) ring.push([i, 0]);
@@ -658,9 +703,10 @@ export function water(sim, ws) {
 const DECK = {
   forest: { edge: '#6d4427', under: '#4c2f1b', post: '#7d5131', step: 8, r: 0.42 },
   city: { edge: '#c3c9d1', under: '#8e949d', post: '#b2b8c1', step: 26, r: 1.3 },
-  tale: { edge: '#fff4f8', under: '#ffc4da', post: '#ffe1ec', step: 26, r: 1.2 },
+  tale: { edge: '#ecd9e0', under: '#d58fae', post: '#ecd0dc', step: 26, r: 1.2 },
 };
 export function decks(sim) {
+  const fly = sim.map.banked; // 雲霄飛車有自己的骨架（setpiece.js）
   const { track: t, map, waves: land } = sim;
   const D = DECK[map.id];
   const L = t.length;
@@ -695,7 +741,7 @@ export function decks(sim) {
     g2.computeVertexNormals();
     out.push(paint(g2, null, { rough: map.id === 'tale' ? 0.35 : 0.8 }));
     // 橋墩
-    for (let s = s0 + D.step * 0.6; s < u1 * L - 4; s += D.step) {
+    for (let s = s0 + D.step * 0.6; !fly && s < u1 * L - 4; s += D.step) {
       for (const k of map.id === 'forest' ? [-0.95, 0.95] : [-0.55, 0.55]) {
         t.at(s, 0, a);
         const w = a.w;
@@ -719,74 +765,5 @@ export function decks(sim) {
   if (!out.length) return new THREE.Group();
   const m = new THREE.Mesh(mergeGeometries(out), solidMaterial(true));
   m.castShadow = m.receiveShadow = true;
-  return m;
-}
-
-/* ------------------------------------------------------------ 空心大樹幹（隧道） */
-export function hollow(sim) {
-  const { track: t, map, waves: land } = sim;
-  if (!map.tunnel) return new THREE.Group();
-  const L = t.length;
-  const [s0, s1] = map.tunnel.map((u) => u * L);
-  const n = Math.round((s1 - s0) / 1.5);
-  const A = 28;
-  const pos = [];
-  const col = [];
-  const idx = [];
-  const a = {};
-  const bark = new THREE.Color('#7d4f31');
-  const bark2 = new THREE.Color('#4a2c1a');
-  const moss = new THREE.Color('#7fa845');
-  const wood = new THREE.Color('#c98f55');
-  const wood2 = new THREE.Color('#8b5630');
-  const cut = new THREE.Color('#f0cc92');
-  const c = new THREE.Color();
-  const put = (s, th, r, k) => {
-    t.at(s, 0, a);
-    const R = (a.w + 3.1) * r;
-    const o = Math.cos(th) * R;
-    const y = Math.sin(th) * (9.6 * r) - 0.6;
-    t.at(s, o, a);
-    pos.push(a.x, a.y + y, a.z);
-    c.copy(k);
-    col.push(c.r, c.g, c.b);
-  };
-  const shellAt = (inside) => {
-    const base = pos.length / 3;
-    for (let i = 0; i <= n; i++)
-      for (let k = 0; k <= A; k++) {
-        const th = -0.16 + (k / A) * (Math.PI + 0.32);
-        const s = s0 + ((s1 - s0) * i) / n;
-        const rib = noise2(th * 5.2, s * 0.05);
-        const groove = 0.5 + 0.5 * Math.sin(th * 34 + Math.sin(s * 0.35) * 1.2);
-        // 兩端參差不齊
-        const jag = i === 0 || i === n ? (i ? 1 : -1) * (rib * 1.6 + Math.abs(Math.sin(th * 7)) * 1.4) : 0;
-        if (inside) put(s + jag, th, 1 + rib * 0.012, bark2.clone().lerp(wood2, 0).lerp(wood, 0.25 + 0.5 * groove));
-        else put(s + jag, th, 1.13 + 0.035 * groove + rib * 0.05, bark2.clone().lerp(bark, groove).lerp(moss, smooth(0.75, 0.98, Math.sin(th)) * smooth(0.35, 0.6, noise2(s * 0.09, th * 3))));
-      }
-    for (let i = 0; i < n; i++) for (let k = 0; k < A; k++) { const q = base + i * (A + 1) + k; const v = [q, q + 1, q + A + 1, q + 1, q + A + 2, q + A + 1]; idx.push(...(inside ? v : v.reverse())); }
-    return base;
-  };
-  const b0 = shellAt(false);
-  const b1 = shellAt(true);
-  // 切口年輪
-  for (const e of [0, n]) {
-    const base = pos.length / 3;
-    for (const [b, k] of [[b0, 0], [b1, 1]])
-      for (let i = 0; i <= A; i++) {
-        const q = (b + e * (A + 1) + i) * 3;
-        pos.push(pos[q], pos[q + 1], pos[q + 2]);
-        c.copy(k ? wood : cut);
-        col.push(c.r, c.g, c.b);
-      }
-    for (let k = 0; k < A; k++) { const q = base + k; const v = [q, q + 1, q + A + 1, q + 1, q + A + 2, q + A + 1]; idx.push(...(e ? v.reverse() : v)); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', f32(pos, 3)).setAttribute('color', f32(col, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  const m = new THREE.Mesh(paint(g, null, { rough: 0.9 }), solidMaterial(true));
-  m.castShadow = m.receiveShadow = true;
-  void land;
   return m;
 }

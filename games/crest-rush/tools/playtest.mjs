@@ -46,7 +46,7 @@ async function run(name, w, h, touch) {
   });
   outside.push(...(await off()));
   // 四顆按鈕一樣大；存著氮氣時按衝刺真的會衝
-  const quad = await page.evaluate(() => { const g = window.__game; g.autopilot = false; const m = g.sim.player; m.items = [{ id: 'snack', wait: 0 }]; m.snack = 0; return [...document.querySelectorAll('.quad button')].map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }); });
+  const quad = await page.evaluate(() => { const g = window.__game; g.autopilot = false; const m = g.sim.player; m.items = [{ id: 'snack', wait: 0 }]; m.snack = 0; return [...document.querySelectorAll('#ui>.quad button,#ui>.quad .slot')].map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }); });
   await page.locator('button.p-boost').dispatchEvent('pointerdown', { pointerId: 1 });
   const boost = await page.evaluate(() => { const g = window.__game; g.frame(1 / 60); g.frame(1 / 60); return g.sim.player.nitroOn && !g.sim.player.items.length; });
   await hit('[data-act=pause]');

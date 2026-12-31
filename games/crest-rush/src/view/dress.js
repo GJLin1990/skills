@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAND_SIZE } from '../sim/land.js';
-import { mulberry, noise2, smooth } from '../sim/world.js';
+import { lerp, mulberry, noise2, smooth } from '../sim/world.js';
 import { patchMaterial } from './env.js';
 import { canvasTexture, mat4 } from './kit.js';
 import { model, paint, solidMaterial } from './solid.js';
@@ -107,6 +107,9 @@ export class Scatter {
     PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     FR.setFromProjectionMatrix(PV);
     const pl = FR.planes;
+    const { spot } = this;
+    if (!!spot !== this.had) full = true;
+    this.had = !!spot;
     if (!this.last || p.distanceToSquared(this.last) > 100 || cam.quaternion.dot(this.lq) < 0.985) full = true;
     (this.last ??= new THREE.Vector3()).copy(p);
     (this.lq ??= new THREE.Quaternion()).copy(cam.quaternion);
@@ -122,11 +125,14 @@ export class Scatter {
         const y = P[j + 1];
         const z = P[j + 2];
         const r = P[j + 3];
-        const d = Math.sqrt((x - p.x) ** 2 + (y - p.y) ** 2 + (z - p.z) ** 2);
+        if (this.hide && (this.hide > 0 ? y > LID : y < LID - 3)) continue; // 在地底就不畫地面上的，反過來也是
+        let d = Math.sqrt((x - p.x) ** 2 + (y - p.y) ** 2 + (z - p.z) ** 2);
+        const at = spot ? Math.hypot(x - spot.x, z - spot.z) : 1e9; // 命中小視窗旁邊的東西也要畫
+        if (at < 40 && at < d) d = at + 6;
         if (d - r > S.far || d > r * 260 + 40) continue;
         let out = false;
         for (let q = 0; q < 4 && !out; q++) out = pl[q].normal.x * x + pl[q].normal.y * y + pl[q].normal.z * z + pl[q].constant < -(r + 3.5);
-        if (out) continue;
+        if (out && at > 40) continue;
         const e = (d - r) / near;
         let l = lod[3] && d > boxAt ? 3 : e < 6 + 2.4 * r ? 0 : e < 15 + 3.6 * r ? 1 : 2;
         if (l === 1 && S.up) l = 0;
@@ -144,6 +150,7 @@ export class Scatter {
     }
   }
 }
+const LID = -3.5;
 const PV = new THREE.Matrix4();
 const FR = new THREE.Frustum();
 const WHITE = C('#ffffff');
@@ -280,13 +287,19 @@ export class Dresser {
   free(x, z, r = 0, road = 6) {
     if (Math.abs(x) > HALF - 4 || Math.abs(z) > HALF - 4) return false;
     const o = this.land.road(x, z, this.o);
-    if (o.dist - o.w < road + r) return false;
+    if (!o.under && o.dist - o.w < road + r) return false;
     if (this.ws.length && shore(this.ws, x, z) < r + 2) return false;
     return this.zones.every(([a, b, c]) => (a - x) ** 2 + (b - z) ** 2 > (c + r) ** 2);
   }
 
   y(x, z) {
     return this.land.terrain(x, z);
+  }
+
+  /** 這裡是隧道裡面或往地下的引道 */
+  inside(u) {
+    const [a, b] = this.map.bore ?? this.map.tunnel ?? [2, 2];
+    return u > a - 0.002 && u < b + 0.002;
   }
 
   /** 路邊的位置：d 是離路緣多遠，side 右正左負；yaw 面向賽道 */
@@ -343,6 +356,16 @@ const PINES = ['#3d8a55', '#2f7a50', '#4c9a5c'].map(C);
 
 export function forest(d) {
   const { rnd, s, track, L, q } = d;
+  // 千年樹洞與出口：洞口附近不長別的樹
+  for (const [u, dx, r] of [[d.map.under[0], 11, 17], [d.map.under[1], -10, 15]]) {
+    const m = track.at(u * L + dx, 0, {});
+    d.zones.push([m.x, m.z, r]);
+  }
+  {
+    const m = track.at(d.map.under[0] * L - 8, 0, {});
+    d.lamp(m.x - m.tz * 9, m.y + 3, m.z + m.tx * 9, 20, '#ffb85a');
+    d.lamp(m.x + m.tz * 9, m.y + 3, m.z - m.tx * 9, 20, '#ffb85a');
+  }
   // 大樹爺爺：中央 S 彎內側的空地
   const big = [66, 22];
   d.zones.push([...big, 15]);
@@ -353,7 +376,7 @@ export function forest(d) {
     [0.004, 11, 1, 'acornhouse', 1.25, 0], [0.024, 10.5, 1, 'acornhouse', 1, 0.3], [0.985, 11, -1, 'acornhouse', 1.1, -0.2], [0.965, 12, 1, 'acornhouse', 0.95, 0.4],
     [0.013, 9, -1, 'tent', 1.3, 0.5], [0.03, 10, -1, 'tent', 1.2, -0.4], [0.996, 9, 1, 'tent', 1.25, 0.2], [0.976, 9.5, -1, 'tent', 1.15, 0.2],
     [0.021, 8.2, -1, 'campfire', 1.4, 0], [0.99, 8, 1, 'campfire', 1.4, 0], [0.036, 8, 1, 'logpile', 1.1, 0.3], [0.958, 8, -1, 'logpile', 1.1, -0.3],
-    [0.205, 13, 1, 'acornhouse', 1.2, 0.2], [0.33, 13, -1, 'tent', 1.3, 0], [0.336, 9, -1, 'campfire', 1.3, 0], [0.62, 12, 1, 'acornhouse', 1.1, 0], [0.80, 12, 1, 'acornhouse', 1.15, 0],
+    [0.205, 13, 1, 'acornhouse', 1.2, 0.2], [0.33, 13, -1, 'tent', 1.3, 0], [0.336, 9, -1, 'campfire', 1.3, 0], [0.62, 12, 1, 'acornhouse', 1.1, 0], [0.818, 12, 1, 'acornhouse', 1.15, 0],
   ]) {
     const p = d.side(u, dd, sd);
     if (!d.free(p.x, p.z, 0, 5)) continue;
@@ -361,7 +384,7 @@ export function forest(d) {
     if (id !== 'logpile') d.lamp(p.x, p.y + 1, p.z, id === 'campfire' ? 17 : 13, id === 'campfire' ? '#ff8a35' : '#ffc46a');
     d.zones.push([p.x, p.z, id === 'acornhouse' ? 4.5 : 2.6]);
   }
-  for (const [u, sd] of [[0.052, -1], [0.128, 1], [0.215, -1], [0.3, 1], [0.46, -1], [0.545, 1], [0.67, -1], [0.79, 1], [0.9, -1]]) {
+  for (const [u, sd] of [[0.052, -1], [0.128, 1], [0.215, -1], [0.3, 1], [0.46, -1], [0.545, 1], [0.67, -1], [0.81, 1], [0.9, -1]]) {
     const p = d.side(u, 5.4, sd);
     s.add('signpost', p.x, p.y, p.z, p.yaw + 0.3, 1.2);
   }
@@ -369,12 +392,12 @@ export function forest(d) {
   for (let i = 0; i < L / 38; i++) {
     const u = (i + 0.3) / (L / 38);
     const p = d.side(u, 3.9, i % 2 ? 1 : -1);
-    if (d.land.deck[track.idx(Math.round((u * L) / track.step))] > 0.1 || (u > 0.68 && u < 0.72)) continue;
+    if (d.land.deck[track.idx(Math.round((u * L) / track.step))] > 0.1 || d.inside(u)) continue;
     s.add('lantern', p.x, p.y - 0.1, p.z, p.yaw - Math.PI / 2, 1.5);
     d.lamp(p.x, p.y + 2.6, p.z, 17, '#ffb650');
   }
   // 蘑菇小徑、螢火蟲谷：發光蘑菇
-  for (const [u0, u1, n] of [[0.2, 0.255, 46], [0.765, 0.86, 54], [0.655, 0.69, 16], [0.708, 0.725, 10], [0.52, 0.6, 26]])
+  for (const [u0, u1, n] of [[0.2, 0.255, 46], [0.804, 0.875, 54], [0.655, 0.676, 22], [0.52, 0.6, 26]])
     for (let i = 0; i < n * (q.level ? 1 : 0.6); i++) {
       const p = d.side(u0 + rnd() * (u1 - u0), 4.4 + rnd() ** 2 * 16, rnd() < 0.5 ? -1 : 1);
       if (!d.free(p.x, p.z, 0, 4.2)) continue;
@@ -413,7 +436,7 @@ export function forest(d) {
       const px = x + (rnd() - 0.5) * step;
       const pz = z + (rnd() - 0.5) * step;
       const o = d.land.road(px, pz, d.o);
-      if (o.dist - o.w < 24 || rnd() > 0.92 || !d.free(px, pz, 1.5, 20)) continue;
+      if ((!o.under && o.dist - o.w < 24) || rnd() > 0.92 || !d.free(px, pz, 1.5, 20)) continue;
       plant(px, pz, o.dist < 110 ? o.s / L : 0, 2.3 + rnd() * 1.3, false);
     }
   // 近處的灌木、蕨、花、石頭
@@ -535,7 +558,7 @@ export function city(d) {
   // 街燈、機車、販賣機、三角錐
   for (let i = 0; i < L / 30; i++) {
     const u = (i + 0.5) / (L / 30);
-    if (market(u)) continue;
+    if (market(u) || d.inside(u)) continue;
     const sd = i % 2 ? 1 : -1;
     const deck = d.land.deck[track.idx(Math.round((u * L) / track.step))] > 0.2;
     const p = d.side(u, deck ? 3.0 : 4.1, sd);
@@ -621,8 +644,8 @@ function viaduct(d) {
 }
 
 /* ------------------------------------------------------------ 愛心童話國 */
-const CANDY = ['#ff9ec2', '#ffd0e2', '#b9e2ff', '#c9b8ff', '#ffe08a', '#a8ecd0'].map(C);
-const FLUFF = ['#ffb8d6', '#ffcfe4', '#c9e6ff', '#d9ccff', '#ffe6ad'].map(C);
+const CANDY = ['#f0719f', '#f3a3c0', '#7fc0ee', '#a68df0', '#f3bf52', '#6fcfa6'].map(C);
+const FLUFF = ['#f083b2', '#f0a6c6', '#8dbff0', '#ab93ec', '#f2c369'].map(C);
 
 export function tale(d) {
   const { rnd, s, track, L, q } = d;
@@ -694,15 +717,16 @@ export function tale(d) {
     else if (t < 0.92) s.add('flower', p.x, p.y - 0.03, p.z, rnd() * 6.3, 1.1 + rnd() * 1.3, pick(rnd, CANDY), { tiny: 55 });
     else s.add('gift', p.x, p.y, p.z, rnd() * 6.3, 1 + rnd(), null, { tiny: 90 });
   }
-  // 彩虹橋上的燈串與星星
-  for (let u = 0.56; u < 0.7; u += 24 / L) d.string(u, 8.6, 1.1, 'star', 5, 0.8, '#ffe9a0', 18);
   for (let u = 0.965; u < 1.06; u += 22 / L) if (Math.abs(u - 1) > 0.005) d.string(u % 1, 8.4, 1.1, 'star', 5, 0.8, '#ffe2a0', 17);
   d.balloons = [[60, 60, 34], [-60, 30, 42], [0, 110, 50], [-170, 120, 30], [190, 100, 38], [-20, -230, 34], [120, -60, 44], [-150, -110, 36], [280, -200, 40]].map(([x, z, y], i) => ({ x, z, y: d.y(x, z) + y, k: 1.1 + (i % 3) * 0.25, c: pick(rnd, ['#ff9ec2', '#8fd0ff', '#ffd06a', '#b8a0ff', '#8fe0b8'].map(C)) }));
-  d.clouds = Array.from({ length: 34 }, (_, i) => {
-    const u = 0.54 + (i / 34) * 0.18;
+  // 雲霄飛車穿過雲海：越高的地方雲越多越大
+  d.clouds = Array.from({ length: 64 }, (_, i) => {
+    const u = 0.545 + ((i + rnd()) / 64) * 0.185;
     const sd = i % 2 ? 1 : -1;
-    const a = track.at(u * L, sd * (15 + rnd() * 16), {});
-    return [a.x, track.at(u * L, 0, {}).y - 3.2 - rnd() * 4, a.z, 2.6 + rnd() * 3.4];
+    const far = i % 4 === 0;
+    const r = far ? 7 + rnd() * 6 : 3 + rnd() * 3.6;
+    const a = track.at(u * L, sd * (13 + r * 1.5 + rnd() * (far ? 40 : 10)), {});
+    return [a.x, track.at(u * L, 0, {}).y - 5 - rnd() * 6 + (far ? rnd() * 10 : 0), a.z, r];
   });
   d.crowd(0.95, 0.996, 5, 1.7, 2);
   d.crowd(0.005, 0.055, 5, 1.7, 2);

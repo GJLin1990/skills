@@ -6,20 +6,21 @@
 ## 玩法
 
 - **競速賽**：甩尾、騰空、吃路上的點心會累積氮氣。衝刺鈕的外框繞滿一圈就得到一個氮氣，最多存兩個。
-- **道具賽**：一樣能存氮氣，路上多了道具箱（香蕉皮、泡泡彈、泡泡盾、磁鐵、瞌睡雲、巨大飯糰）。
+- **道具賽**：道具箱會抽到氮氣、香蕉皮、泡泡彈、磁鐵、泡泡盾、瞌睡雲、巨大飯糰。先拿到的先用，按衝刺就用掉最前面那一個，不能跳著挑。
 - **計時賽**：和自己最快的幻影一起跑。
+- **多人連線**：最多六個人。一個人開房間，其他人輸入四位數房號；空位由電腦補上。
 
 | 動作 | 鍵盤 | 觸控 | 手把 |
 | --- | --- | --- | --- |
 | 油門／煞車 | W、S 或方向鍵 | 左手圓形搖桿前推／後拉（到底會倒車） | RT／LT |
 | 轉向 | A、D 或方向鍵 | 搖桿左右推（可改方向鍵） | 左搖桿 |
 | 煞車、甩尾 | 空白鍵 | 「煞車」，轉彎時按住就是甩尾 | A |
-| 衝刺 | Shift | 「衝刺」 | X |
-| 道具一、道具二 | Q、E | 點格子 | Y、B |
+| 衝刺／用道具 | Shift | 「衝刺」 | X |
 | 往後看、回賽道、暫停 | V、R、Esc | 暫停鈕 | |
 
 - 六隻動物：柴犬、麻雀、天竺鼠、大象、黑熊、貓咪。數值完全一樣，只比技術。
-- 四張地圖：螢火森林（每圈約 2.3 公里）、霓虹夜市（2.4）、愛心童話國（1.8）、浪尖澎湖（2.0，海上版車子套泳圈）。
+- 四張地圖各有自己的重頭戲與配樂：森林掉進千年樹洞、走地底螢光洞；城市穿過霓虹隧道；童話有彩虹雲霄飛車；海上從巨浪頂端飛出去。
+- 長度：螢火森林（每圈約 2.3 公里）、霓虹夜市（2.4）、愛心童話國（1.8）、浪尖澎湖（2.0，海上版車子套泳圈）。
 - 開賽前三隻動物會互相嗆聲，點一下換下一句，也可以跳過。再比一場時，牠們會記得上一場的輸贏。
 - 甩尾的火花會變色三段，放開時依段數加速。第三顆紅燈亮起後再催油門，起步會衝。
 - 路上有障礙物和泥巴水窪，每次位置都一樣，一定留有能過的空間。撞到護欄會順著滑回來，不會被送回。
@@ -50,6 +51,8 @@ node tools/rookie.mjs easy 1 3               # 新手模型，檢查難度
 node tools/feel.mjs [drift]                  # 手感：打方向、放開、反打的反應時間
 node tools/fight.mjs swipe normal 3          # 抓「往左打卻往右跑」
 node tools/sound.mjs                         # 48k／44.1k／24k 取樣率的裝置都要真的有輸出
+node tools/net.mjs forest item 3 80 [leave|host|sleep]   # 連線：2～3 台裝置、會延遲的假網路，跑完整場比名次與中招
+node tools/online.mjs room                   # 連線：開兩頁走完整個介面（p2p 需要 ws 套件：WS=路徑）
 ```
 
 改了內容後要重跑：
@@ -64,7 +67,8 @@ python3 -I tools/voices/build.py <FSD50K 音檔資料夾>   # 動物叫聲
 
 - `src/sim/`：物理、賽道、障礙、道具、AI，不碰 DOM，可以在 Node 裡測。`land.js` 是陸地地形與路面，`waves.js` 是海浪，`maps.js` 是四張地圖的設定。
 - `src/view/`：Three.js 場景與後製。`animal.js` 是蒙皮身體加毛層，`racer.js` 是車與懸吊，`dress.js`、`landview.js` 佈置陸地景物，`ocean.js`、`life.js` 是海上。
-- `src/audio/`：`audio.js` 音效與動物叫聲；`music.js` 電音配樂引擎，由程式即時算出。
+- `src/net/`：多人連線。`net.js` 是房間、同步開賽、位置與中招（不碰 DOM）；`link.js` 是兩種連法：在 Claude 的頁面裡用平台的房間，單獨打開檔案時用 Trystero 點對點。
+- `src/audio/`：`audio.js` 音效與動物叫聲；`music.js` 電音配樂引擎，四張地圖四首歌，由程式即時算出。
 - `src/ui/`：介面、輸入、儀表。`lines.js` 是嗆聲台詞。
 - `tools/sculpt/`：用有向距離場（SDF）把動物捏成一整塊再轉成網格，所以頭、身體、手腳之間沒有接縫。
 - 網址加 `?qa` 會開放 `window.__game` 供測試使用。
@@ -73,4 +77,4 @@ python3 -I tools/voices/build.py <FSD50K 音檔資料夾>   # 動物叫聲
 
 ## 使用的開源元件
 
-Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、NumberFlow（MIT）、fflate（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。動物叫聲取自 Freesound 的 CC0 錄音。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。
+Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、NumberFlow（MIT）、Trystero（MIT）、noble-secp256k1（MIT）、fflate（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。動物叫聲取自 Freesound 的 CC0 錄音。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。

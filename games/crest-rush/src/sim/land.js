@@ -21,6 +21,14 @@ export class Land {
       const u = i / c;
       for (const [a, b] of map.decks ?? []) this.deck[i] = Math.max(this.deck[i], smooth(a - 0.004, a + 0.006, u) * smooth(b + 0.004, b - 0.006, u));
     }
+    // 隧道往地下挖的那一段：旁邊的地面不跟著路降下去
+    this.bore = new Float32Array(c);
+    if (map.bore) for (let i = 0; i < c; i++) this.bore[i] = smooth(map.bore[0], map.bore[0] + 0.003, i / c) * smooth(map.bore[1], map.bore[1] - 0.003, i / c);
+    // 完全在地底的那一段：地面當作沒有這條路
+    this.under = new Float32Array(c);
+    if (map.under) for (let i = 0; i < c; i++) this.under[i] = i / c > map.under[0] && i / c < map.under[1] ? 1 : 0;
+    // 洞口上方隆起的小丘
+    this.knolls = (map.knolls ?? []).map(([u, r, h]) => { const a = track.at(u * L, 0); return [a.x, a.z, r, h]; });
     this.ramps = (map.ramps ?? []).map((r) => {
       const a = track.at(r.at * L, r.off);
       return { ...r, s: r.at * L, x: a.x, z: a.z, y: a.y, yaw: a.yaw };
@@ -50,7 +58,7 @@ export class Land {
         for (let k = 0; k < t.count; k += 3) {
           const d2 = (t.x[k] - x) ** 2 + (t.z[k] - z) ** 2 + 60;
           near = Math.min(near, d2);
-          const q = (1 - this.deck[k]) / (d2 * d2) + 1e-14;
+          const q = ((1 - this.deck[k]) * (1 - this.bore[k]) * (1 - this.under[k])) / (d2 * d2) + 1e-14;
           s += q * t.y[k];
           w += q;
         }
@@ -108,6 +116,8 @@ export class Land {
     o.s = (j + f) * t.step;
     o.w = lerp(t.w[j], t.w[n], f);
     o.deck = lerp(this.deck[j], this.deck[n], f);
+    o.bore = lerp(this.bore[j], this.bore[n], f);
+    o.under = this.under[f < 0.5 ? j : n];
     // 高度用三次曲線，坡度才會連續
     const p = t.y[(j + c - 1) % c];
     const a = t.y[j];
@@ -148,9 +158,11 @@ export class Land {
     const o = this.road(x, z);
     const d = Math.abs(o.off) > o.dist - 0.5 ? Math.abs(o.off) : o.dist;
     const base = this.baseAt(x, z);
-    const e = smooth(EDGE, 17, d - o.w);
-    const keep = (1 - e) * (1 - o.deck);
-    return lerp(base, o.y, keep) + (this.carve?.(x, z) ?? 0) * (1 - keep);
+    const e = smooth(EDGE, lerp(17, 4.4, o.bore), d - o.w);
+    const keep = (1 - e) * (1 - o.deck) * (1 - o.under);
+    let up = this.carve?.(x, z) ?? 0;
+    for (const [a, b, r, h] of this.knolls) up += h * smooth(r, r * 0.35, Math.hypot(x - a, z - b));
+    return lerp(base, o.y, keep) + up * (1 - keep);
   }
 
   height(x, z) {

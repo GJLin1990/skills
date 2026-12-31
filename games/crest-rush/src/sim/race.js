@@ -8,6 +8,7 @@ import {
   bridgePiers,
   QUAY,
   RAMPS,
+  SWELLS,
   WORLD_SIZE,
   FIELD_N,
   mulberry,
@@ -25,6 +26,7 @@ import { layout, sway, inMud } from './blocks.js';
 export const DT = 1 / 60;
 export const LAPS = 3;
 
+const SOLE = {};
 export class RaceSim {
   constructor(R, seed = 1, map = MAPS.at(-1)) {
     this.R = R;
@@ -32,7 +34,7 @@ export class RaceSim {
     this.map = map;
     this.land = map.type === 'land';
     this.ground = this.land ? LAND : SEA;
-    this.track = new Track(map.control, this.land ? 3.4 : 0);
+    this.track = new Track(map.control, this.land ? 3.4 : 0, map);
     if (this.land) {
       // 陸地用同一套介面：waves 給路面高度，sea 只剩「深不見底」
       this.waves = new Land(this.track, map);
@@ -40,7 +42,10 @@ export class RaceSim {
       this.floor = (x, z) => this.waves.height(x, z) - 5;
     } else {
       this.sea = new SeaMap(this.track);
-      this.waves = new WaveField(this.sea.ampAt);
+      this.waves = new WaveField(this.sea.ampAt, SWELLS.map((w, i) => {
+        const a = this.track.at(w.at * this.track.length, 0);
+        return { ...w, s: w.at * this.track.length, x: a.x, z: a.z, tx: a.tx, tz: a.tz, w: a.w + 12, half: a.w, ph: i * 2.1 };
+      }));
       this.floor = () => -9;
     }
     this.world = new R.World({ x: 0, y: -9.81, z: 0 });
@@ -90,7 +95,7 @@ export class RaceSim {
     const L = track.length;
     this.columns = this.arch = this.weir = this.piers = this.boats = this.buoys = [];
     this.ramps = this.waves.ramps;
-    this.gates = [0, 0.335, 0.7].map((u, index) => {
+    this.gates = (map.gates ?? [0, 0.335, 0.7]).map((u, index) => {
       const a = track.at(u * L, 0);
       return { u, s: u * L, x: a.x, y: a.y, z: a.z, yaw: a.yaw, half: a.w + 3.2, index, tx: a.tx, tz: a.tz };
     });
@@ -103,14 +108,17 @@ export class RaceSim {
     this.pickups = [];
     const busy = [...this.ramps, ...this.pads, ...this.bounce].map((r) => r.s);
     const n = Math.round(L / 118);
+    const drop = map.drop ? map.drop * L : -1e3;
     for (let i = 0; i < n; i++) {
       let s = ((i + 0.55) / n) * L;
-      while (busy.some((b) => Math.abs(b - s) < 15)) s += 6;
+      while (busy.some((b) => Math.abs(b - s) < 15) || (s > drop - 6 && s < drop + 62)) s += 6;
       const a = track.at(s, 0);
       const mid = i % 3 === 1 ? -a.w * 0.42 : i % 3 === 2 ? a.w * 0.42 : 0;
       for (let k = -1; k <= 1; k++) this.#gift(i, s + Math.abs(k) * 3, mid + k * 2.8, 0.62);
     }
     for (const r of this.ramps) this.#gift(-1, r.s + 15, r.off, 3.1, true);
+    // 掉下樹洞的時候，沿路吃得到補給
+    if (map.drop) for (const [d, up] of [[13, 1.8], [23, 3], [33, 3.2]]) this.#gift(-2, drop + d, 0, up, true);
     this.#buildBlocks();
     this.toys = toys(track, map, this.blocks);
     this.hazards = [...this.bounce.map((b) => ({ s: b.s, off: b.off, r: b.r * 0.4 })), ...this.solids.map((b) => ({ s: b.s, off: b.off, r: b.r, b })), ...this.muds.map((b) => ({ s: b.s, off: b.off, r: b.w * 0.72, soft: true }))];
@@ -126,9 +134,12 @@ export class RaceSim {
       ...this.bounce.map((b) => [b.s, 12, 22]),
       ...this.gates.map((g) => [g.s, 10, 10]),
       ...rows.map((s) => [s, 5, 8]),
-      // 樹洞和城門裡面比較暗，不放東西
-      ...(map.tunnel ? [[map.tunnel[0] * track.length, 16, (map.tunnel[1] - map.tunnel[0]) * track.length + 14]] : []),
+      ...(map.calm ?? []).map(([a, b]) => [a * track.length, 0, (b - a) * track.length]),
+      // 隧道和城門裡面比較暗，不放東西
+      ...(map.tunnel && !map.calm ? [[map.tunnel[0] * track.length, 16, (map.tunnel[1] - map.tunnel[0]) * track.length + 14]] : []),
       ...(map.castle ? [[map.castle * track.length, 26, 26]] : []),
+      // 雲霄飛車上專心享受坡度，不擺障礙
+      ...(map.banked ? [[map.banked.from * track.length, 20, (map.banked.to - map.banked.from) * track.length + 20]] : []),
     ], (s) => this.waves.deck[track.idx(Math.round(s / track.step))] > 0 && map.id !== 'city');
     this.solids = this.blocks.filter((b) => b.kind !== 'mud');
     this.muds = this.blocks.filter((b) => b.kind === 'mud');
@@ -171,10 +182,11 @@ export class RaceSim {
       if (d < -L / 2) d += L;
       return d;
     };
+    const far = !!s.remote; // 別台裝置的車：只讓路邊的東西有反應
     s.boost = Math.max(0, s.boost - dt);
     const off = s.near.off;
     if (off === undefined || s.ghost > 1.5) return;
-    if (!s.airborne && s.boost <= 0)
+    if (!far && !s.airborne && s.boost <= 0)
       for (const p of this.pads)
         if (Math.abs(gap(p.s)) < p.l / 2 && Math.abs(off - p.off) < p.w + 0.6) {
           s.boost = 1.2;
@@ -184,13 +196,14 @@ export class RaceSim {
     for (const b of this.bounce) {
       const d = Math.hypot(gap(b.s), off - b.off);
       if (d < b.r + 0.3 && s.p.y - b.y < 1.3 && s.v.y < 4) {
+        if (far && this.t - b.t < 0.4) continue;
         b.t = this.t;
         const v = s.body.linvel();
-        s.body.setLinvel({ x: v.x, y: 8.2, z: v.z }, true);
+        if (!far) s.body.setLinvel({ x: v.x, y: 8.2, z: v.z }, true);
         this.emit({ type: 'bounce', ski: s, p: b });
       }
     }
-    if (!s.airborne && s.big <= 0)
+    if (!far && !s.airborne && s.big <= 0)
       for (const m of this.muds)
         if (inMud(m, gap(m.s), off)) {
           if (s.mud <= 0 && s.speed > 6) this.emit({ type: 'mud', ski: s, p: m });
@@ -351,6 +364,12 @@ export class RaceSim {
         this.pickups.push({ row: i, x: q.x, z: q.z, s, taken: 0, y: 0, id: this.pickups.length });
       }
     });
+    // 飛出巨浪後，空中也有補給
+    for (const w of this.waves.swells)
+      for (const k of [-1, 0, 1]) {
+        const q = track.at(w.s + 15, k * 4.2);
+        this.pickups.push({ row: -2, x: q.x, z: q.z, s: w.s + 15, taken: 0, y: 0, lift: w.h + 2.4, id: this.pickups.length });
+      }
     // 跳台後方空中的補給
     for (const r of this.ramps) {
       const q = track.at(r.s + 17, r.off);
@@ -382,7 +401,7 @@ export class RaceSim {
     this.buoys.push(b);
   }
 
-  /** racers: [{ kind:'player'|'ai', char }]，照起跑位置排序 */
+  /** racers: [{ kind:'player'|'ai'|'net', char }]，照起跑位置排序。net＝由別台裝置開 */
   setup({ racers, level = 'normal', laps = LAPS, seed = 1, items = false }) {
     this.rnd = mulberry(seed);
     this.laps = laps;
@@ -422,8 +441,9 @@ export class RaceSim {
       ski.gridS = s;
       const pilot = new Pilot(this, ski, this.rnd, level, moods[i]);
       ski.pilot = pilot;
+      ski.human = r.kind === 'player' || !!r.human;
       if (r.kind === 'player') this.player = ski;
-      else this.pilots.push(pilot);
+      else if (r.kind === 'ai') this.pilots.push(pilot);
       Object.assign(ski.controls, { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 });
     });
     this.items = items ? this.store : null;
@@ -431,6 +451,42 @@ export class RaceSim {
     for (const q of this.toys) q.t = 0;
     this.list = this.skis.filter((s) => s.enabled);
     this.store.reset();
+  }
+
+  /** 別台裝置的人離開了，或輪到這台裝置照顧電腦車：從現在的位置接手開下去 */
+  adopt(s) {
+    if (s.remote) s.setRemote(null);
+    s.human = false;
+    s.crossed = s.maxDist >= 0;
+    if (!this.pilots.includes(s.pilot)) this.pilots.push(s.pilot);
+  }
+
+  /** 換別台裝置開 */
+  release(s, r) {
+    s.setRemote(r);
+    s.items.length = 0;
+    const i = this.pilots.indexOf(s.pilot);
+    if (i >= 0) this.pilots.splice(i, 1);
+  }
+
+  /** 別台裝置回報：這台車跑完了 */
+  arrive(s, time) {
+    if (s.finished) return;
+    s.finished = true;
+    s.finishTime = time;
+    this.#home(s);
+  }
+
+  #home(s) {
+    this.finishOrder.push(s);
+    this.finishOrder.sort((a, b) => a.finishTime - b.finishTime);
+    this.emit({ type: 'finish', ski: s, place: this.finishOrder.indexOf(s) + 1 });
+  }
+
+  /** 電腦車跟著誰調整快慢：還在跑的真人的平均位置 */
+  get lead() {
+    const l = this.list.filter((s) => s.human && !s.finished);
+    return l.length ? l.reduce((a, s) => a + s.dist, 0) / l.length : null;
   }
 
   start() {
@@ -502,6 +558,17 @@ export class RaceSim {
 
     for (const s of this.list) {
       s.readBody();
+      if (this.land) {
+        // 從很高的地方落地：車身最多壓到輪子縮到底，不會沉進路面
+        const g = this.waves.surface(s.p.x, s.p.z, this.t, SOLE);
+        const y = g.h + 0.1;
+        if (s.p.y < y) {
+          const vy = -(g.nx * s.v.x + g.nz * s.v.z) / g.ny;
+          s.body.setTranslation({ x: s.p.x, y, z: s.p.z }, true);
+          if (s.v.y < vy) s.body.setLinvel({ x: s.v.x, y: vy, z: s.v.z }, true);
+          s.readBody();
+        }
+      }
       if (s.v.y > 4 && this.t - (s.blockT ?? -9) < 0.1) s.body.setLinvel({ x: s.v.x, y: (s.v.y = 4), z: s.v.z }, true);
       this.#pickups(s);
       s.trackStep(dt);
@@ -588,7 +655,7 @@ export class RaceSim {
   #score() {
     const L = this.track.length;
     for (const s of this.list) {
-      if (s.finished) continue;
+      if (s.finished || s.remote) continue;
       const lap = Math.floor(s.maxDist / L);
       if (lap > s.lap || (lap === 0 && s.lap === 0 && !s.crossed && s.maxDist >= 0)) {
         if (!s.crossed) {
@@ -604,8 +671,7 @@ export class RaceSim {
           if (lap >= this.laps) {
             s.finished = true;
             s.finishTime = tt;
-            this.finishOrder.push(s);
-            this.emit({ type: 'finish', ski: s, place: this.finishOrder.length });
+            this.#home(s);
             if (s === this.player) {
               this.phase = 'done';
               this.pilots.push(s.pilot); // 衝線後交給 AI 慢慢滑行

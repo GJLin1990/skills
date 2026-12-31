@@ -185,7 +185,7 @@ export class Ocean {
         float broke(vec2 p, float t, float amp, vec2 fade) {
           vec3 d, s;
           gerstner(p, t, amp, fade, d, s);
-          return s.y * 1.18 + d.y * 0.17;
+          return s.y * 1.18 + (d.y - gSwell) * 0.17 + gCrest * 0.75;
         }
         void main() {
           vec2 p = (modelMatrix * vec4(position, 1.0)).xz;
@@ -200,7 +200,7 @@ export class Ocean {
           cat *= 0.72 + 0.28 * min(amp, 1.2);
           if (dist < 60.0) w.y += textureLod(uRip0, p / TILE0, 1.0).b * cat * (1.0 - smoothstep(22.0, 60.0, dist));
           // 浪往前走，碎掉的泡沫留在原地：回頭看這個點剛剛有沒有碎過
-          float now = slope.y * 1.18 + disp.y * 0.17, was = now;
+          float now = slope.y * 1.18 + (disp.y - gSwell) * 0.17 + gCrest * 0.75, was = now;
           #if DETAIL > 0
             if (dist < 420.0) {
               was = max(was, broke(p, uTime - 0.55, amp, fade) - 0.03);

@@ -9,14 +9,15 @@ import { Scenery } from './scenery.js';
 import { Mirror, MIRROR_LAYER } from './mirror.js';
 import { RacerView, racerMaterials } from './racer.js';
 import { LandView } from './landview.js';
-import { ItemView } from './itemview.js';
+import { ItemView, BADGE_LAYER } from './itemview.js';
 import { model, solidMaterial } from './solid.js';
-import { Spray } from './spray.js';
+import { Spray, KIND } from './spray.js';
 import { SkiFx } from './fx.js';
 import { Skids } from './skids.js';
 import { ChaseCamera } from './camera.js';
 import { Post } from './post.js';
 import { Streaks } from './streaks.js';
+import { Pip } from './pip.js';
 import { StartLight } from './startlight.js';
 import { clamp, lerp } from '../sim/world.js';
 import { seaStacks } from './life.js';
@@ -33,6 +34,7 @@ export class Stage {
     renderer.shadowMap.enabled = false;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.12, 4200);
+    this.camera.layers.enable(BADGE_LAYER);
     this.chase = new ChaseCamera(this.camera, sim);
 
     U.uNoise.value = makeNoiseTexture();
@@ -220,8 +222,19 @@ export class Stage {
   /** 道具賽的東西只在道具賽時存在 */
   setItems(on) {
     this.items?.dispose();
-    this.items = on ? new ItemView(this.sim, this.q) : null;
+    this.items = on ? new ItemView(this.sim, this.q, this.badges) : null;
+    this.pip?.dispose();
+    this.pip = on ? new Pip(this.renderer, this.tier) : null;
     if (this.items) this.scene.add(this.items.group);
+  }
+
+  /** 命中：拍第 i 台的反應給玩家看 */
+  spot(i, sec) {
+    const v = this.views[i];
+    if (!v || !this.pip) return false;
+    this.pip.start(v, this.sim.list[i], sec);
+    this.scenery.scatter && (this.scenery.scatter.spot = v.root.position);
+    return true;
   }
 
   setFont(display) {
@@ -373,6 +386,8 @@ export class Stage {
   }
 
   dispose() {
+    this.pip?.dispose();
+    this.pip = null;
     this.post?.dispose();
     this.#dropWorld();
     this.renderer.dispose();
@@ -416,6 +431,7 @@ export class Stage {
       b.set(r.x, r.z, Math.atan2(s.fwd.x, s.fwd.z), r.y - 0.1);
     });
     if (ocean) for (let i = list.length; i < 6; i++) ocean.uniforms.uBlob.value[i].set(1e5, 0, 0, 0);
+    if (ocean && steps > 0) this.#crests(Math.min(dt, 0.05), cam);
     this.spray.update(steps > 0 ? dt : 0);
 
     // 尾流：固定 60 Hz 推進
@@ -439,6 +455,12 @@ export class Stage {
       this.wake.update(cx, cz, src, steps);
     }
     this.scenery.update(sim.t, dt, sim.land ? this.camera : cam, steps > 0 ? this.spray : null);
+    if (sim.land) {
+      // 鑽進地底：天光收起來、霧也收起來，靠水晶和蘑菇照明
+      const g = this.scenery.cave;
+      this.hemi.intensity = this.time.hemi * 1.55 * lerp(1, this.time.night > 0.5 ? 0.3 : 0.42, g);
+      U.uFog.value = this.time.fog * (1 - 0.92 * g);
+    }
     if (ocean) this.scenery.lamps.forEach((l, i) => {
       ocean.uniforms.uLamp.value[i].copy(l);
       ocean.uniforms.uLampCol.value[i].setRGB(2.4, 2.2, 1.6);
@@ -456,12 +478,48 @@ export class Stage {
     this.post?.set(this.rush, this.wet, this.hitFlash, this.t);
   }
 
+  /** 巨浪的浪尖一直有水花被風吹起來，遠遠就看得到 */
+  #crests(dt, cam) {
+    const { sim } = this;
+    for (const w of sim.waves.swells) {
+      const d = Math.hypot(w.x - cam.x, w.z - cam.z);
+      if (d > 170) continue;
+      this.crestAcc = (this.crestAcc ?? 0) + dt * 70 * this.q.sprayGain * clamp(1.3 - d / 150, 0.25, 1);
+      if (d < 16) continue; // 自己飛過浪頭的時候，畫面要乾淨
+      for (; this.crestAcc > 1; this.crestAcc--) {
+        const b = (Math.random() * 2 - 1) * (w.half + 6);
+        const a = Math.random() * 2.4 - 1;
+        const x = w.x + w.tx * a - w.tz * b;
+        const z = w.z + w.tz * a + w.tx * b;
+        const k = 2 + Math.random() * 4;
+        this.spray.emit(x, sim.waves.height(x, z, sim.t) + 0.1, z, w.tx * k, 1.6 + Math.random() * 3.4, w.tz * k, 0.8 + Math.random() * 0.8, 0.3 + Math.random() * 0.5, Math.random() < 0.6 ? KIND.MIST : KIND.DROP);
+      }
+    }
+  }
+
   render(dt) {
     this.light.update(dt, this.camera, this.chase.reduced);
     this.renderer.info.reset();
     this.mirror?.render();
     if (this.post) this.post.render(dt);
     else this.renderer.render(this.scene, this.camera);
+    const { pip } = this;
+    if (!pip) return;
+    if (pip.on && !this.pipBox) pip.stop();
+    if (pip.update(dt, this.ground)) pip.render(this.scene, this.pipBox);
+    else {
+      if (this.scenery.scatter) this.scenery.scatter.spot = null;
+      if (!pip.warm && this.views[1]) {
+        // 開賽前先偷偷拍一張，第一次命中時才不會頓一下
+        pip.warm = true;
+        pip.start(this.views[1], this.sim.list[1], 1);
+        pip.update(0, this.ground);
+        pip.render(this.scene, [0, 0, 160, 90], true);
+        pip.stop();
+      }
+    }
   }
+
+  ground = (x, z) => this.sim.waves.height(x, z, this.sim.t);
 }
 const d3 = new THREE.Vector3();

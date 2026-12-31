@@ -12,6 +12,7 @@ export const MARKUP = `
   <nav class="menu">
     <button class="btn main" data-act="race">競速賽</button>
     <button class="btn main alt" data-act="item">道具賽</button>
+    <button class="btn main net" data-act="online">多人連線</button>
     <button class="btn" data-act="trial">計時賽</button>
     <button class="btn" data-act="board">排行榜</button>
     <button class="btn" data-act="settings">操作與設定</button>
@@ -22,6 +23,35 @@ export const MARKUP = `
   <div class="panel wide">
     <header><h2 data-id="mapsTitle"></h2><p class="note" data-id="mapsNote"></p><button class="btn small" data-act="home">返回</button></header>
     <div class="maps" data-id="maps"></div>
+  </div>
+</section>
+
+<section class="screen modal" data-screen="online" hidden>
+  <div class="panel door">
+    <header><h2>多人連線</h2><button class="btn small" data-act="home">返回</button></header>
+    <label class="row"><span class="lab">名字</span><input data-id="netName" maxlength="8" autocomplete="off" placeholder="最多 8 字"></label>
+    <div class="ways">
+      <div><h3>開新房間</h3><p>會拿到四位數房號，唸給朋友聽。最多六個人一起玩。</p><button class="btn main wide" data-act="host">開房間</button></div>
+      <form data-id="joinForm"><h3>加入朋友</h3><input data-id="netCode" class="code" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0000" aria-label="四位數房號"><button class="btn main alt wide" type="submit">加入</button></form>
+    </div>
+    <div class="open" data-id="netOpen" hidden></div>
+    <p class="note" data-id="netNote" role="status"></p>
+  </div>
+</section>
+
+<section class="screen modal" data-screen="lobby" hidden>
+  <div class="panel wide lobby">
+    <header><h2>房號 <b class="code" data-id="netRoom"></b></h2><p class="note" data-id="lobbyNote" role="status"></p><button class="btn small" data-act="leave">離開房間</button></header>
+    <div class="hall">
+      <ol class="seats" data-id="seats"></ol>
+      <div class="rules">
+        <div class="riders" data-id="netRiders" role="radiogroup" aria-label="小動物"></div>
+        <div class="minis" data-id="minis" role="radiogroup" aria-label="地圖"></div>
+        <div class="pair"><div class="seg" data-seg="netMode" role="radiogroup" aria-label="玩法"><button data-v="race">競速</button><button data-v="item">道具</button></div><div class="seg" data-seg="netTime" role="radiogroup" aria-label="時段"><button data-v="day">白天</button><button data-v="dusk">黃昏</button><button data-v="night">夜晚</button></div></div>
+        <div class="row"><span class="lab">電腦</span><div class="seg" data-seg="netLevel" role="radiogroup" aria-label="電腦對手"><button data-v="easy">輕鬆</button><button data-v="normal">標準</button><button data-v="hard">硬派</button><button data-v="none">不要電腦</button></div></div>
+        <button class="btn main wide" data-act="begin" data-id="begin">開始比賽</button>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -67,9 +97,10 @@ export const MARKUP = `
 
 <section class="screen modal" data-screen="pause" hidden>
   <div class="panel slim">
-    <h2>暫停</h2>
+    <h2 data-id="pauseTitle">暫停</h2>
     <button class="btn main wide" data-act="resume">繼續比賽</button>
-    <button class="btn wide" data-act="restart">重新開始</button>
+    <button class="btn wide solo" data-act="restart">重新開始</button>
+    <button class="btn wide duo" data-act="room">回房間</button>
     <button class="btn wide" data-act="settings">操作與設定</button>
     <button class="btn wide" data-act="home">回主選單</button>
   </div>
@@ -88,9 +119,10 @@ export const MARKUP = `
       <dl class="stats" data-id="resStats"></dl>
     </div>
     <div class="acts">
-      <button class="btn main" data-act="restart">再賽一次</button>
-      <button class="btn" data-act="reselect">換小動物</button>
-      <button class="btn" data-act="board">排行榜</button>
+      <button class="btn main duo" data-act="room">回房間</button>
+      <button class="btn main solo" data-act="restart">再賽一次</button>
+      <button class="btn solo" data-act="reselect">換小動物</button>
+      <button class="btn solo" data-act="board">排行榜</button>
       <button class="btn" data-act="share">分享成績</button>
       <button class="btn" data-act="home">主選單</button>
     </div>
@@ -110,7 +142,11 @@ export const MARKUP = `
   <div class="tr"><div class="time" data-id="time">0:00.0</div><div class="lap" data-id="lap"></div><div class="best" data-id="best"></div></div>
   <div class="tools"><button data-act="pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
   <canvas class="strip" data-id="strip" width="1024" height="290" aria-hidden="true"></canvas>
+  <div class="hurt" data-id="hurt" hidden></div>
   <div class="alert" data-id="alert" hidden><img alt=""><i></i></div>
+  <ol class="feed" data-id="feed" aria-hidden="true"></ol>
+  <div class="pip" data-id="pip" hidden><div><img alt=""><b></b></div></div>
+  <div class="ouch" data-id="ouch" hidden><img alt=""><img alt=""><b></b></div>
   <div class="land" data-id="land"></div>
   <div class="msg" data-id="msg" role="status"></div>
   <div class="toast" data-id="toast"></div>
@@ -123,4 +159,5 @@ ${QUAD}
 <div class="touch" hidden>
   <div class="t-steer"><div class="t-stick">${STICK}</div><div class="t-arrows">${arrow('left', '左轉')}${arrow('right', '右轉')}</div></div>
 </div>
+<div class="wait" data-id="wait" role="status" hidden></div>
 <div class="load" data-id="load" hidden><b data-id="loadName"></b><span>佈置賽道</span></div>`;

@@ -4,6 +4,7 @@ import { RaceSim, DT, LAPS } from './sim/race.js';
 import { CHARS, charById } from './sim/chars.js';
 import { MAPS, mapById } from './sim/maps.js';
 import { ITEMS } from './sim/items.js';
+import { makeBadges } from './view/badge.js';
 import { clamp, lerp, wrapAngle } from './sim/world.js';
 import { assist } from './sim/assist.js';
 import { fixSlider, layout, lockLandscape } from './ui/frame.js';
@@ -18,16 +19,26 @@ import { GameAudio } from './audio/audio.js';
 import { Store, fmt, BOARDS } from './store.js';
 import { Telemetry } from './ui/telemetry.js';
 import { GhostRecorder, GhostPlayer } from './ghost.js';
+import { Net, SEATS, nick } from './net/net.js';
+import { connect, board, inClaude } from './net/link.js';
 
 const T0 = 40; // 比賽開始時的海浪時刻固定，幻影與紀錄才公平
 const COUNT = 3;
 const ORD = ['', '第 1 名', '第 2 名', '第 3 名', '第 4 名', '第 5 名', '第 6 名'];
 const LEVEL_NAME = { easy: '輕鬆', normal: '標準', hard: '硬派', item: '道具賽', trial: '計時賽' };
 const KIND = { banana: '香蕉皮', bubble: '泡泡彈', cloud: '瞌睡雲', giant: '巨大飯糰' };
+const BY = { banana: 'banana', bubble: 'bubble', cloud: 'cloud', giant: 'onigiri' };
+const OUCH = { banana: ['踩到', '的香蕉皮，打滑了！'], bubble: ['被', '的泡泡彈包住了！'], cloud: ['被', '的瞌睡雲淋濕，變慢了！'], giant: ['被', '的巨大飯糰撞飛了！'] };
 const ICONS = [['banana', '#b7a1f4'], ['icoBubble', '#cdeeff'], ['magnet', '#ffd6d0'], ['icoShield', '#c9f5e6'], ['icoCloud', '#d5dcf2'], ['onigiri', '#ffe3c2']];
 const ICON_OF = { snack: 'nitro', banana: 'banana', bubble: 'icoBubble', magnet: 'magnet', shield: 'icoShield', cloud: 'icoCloud', onigiri: 'onigiri' };
 import { banter } from './ui/lines.js';
 import { THUMBS } from './ui/thumbs.js';
+const LOST = {
+  none: '這個頁面連不上房間。要先登入 Claude，而且作者有把遊戲分享給你，才能一起玩。',
+  fail: '沒有連上，等一下再試一次。',
+  gone: '找不到這個房間，再確認一下房號。',
+  full: '這個房間已經有六個人了。',
+};
 const SWOOP = 1.7; // 嗆完聲，鏡頭繞到車後幾秒
 const v3 = new THREE.Vector3();
 const q4 = new THREE.Quaternion();
@@ -95,6 +106,7 @@ export class Game {
     this.faces ??= this.stage.portraits(CHARS);
     this.hud.faces = this.faces;
     this.icons ??= { nitro: NITRO, ...this.stage.icons(ICONS) };
+    this.stage.badges = this.badges ??= makeBadges(Object.fromEntries(Object.entries(ICON_OF).map(([id, k]) => [id, this.icons[k]])));
     if (this.font) this.stage.setFont(this.font, this.fontNum);
   }
 
@@ -164,6 +176,8 @@ export class Game {
         this.sfx('tick');
         this.#segPick(seg.dataset.seg, b.dataset.v);
       } else if (b.dataset.act) this.action(b.dataset.act);
+      else if (b.dataset.room) this.#join(b.dataset.room);
+      else if (b.dataset.netmap) this.#rule({ map: b.dataset.netmap });
       else if (b.dataset.char) this.pickChar(b.dataset.char);
       else if (b.dataset.map) this.pickMap(b.dataset.map);
     });
@@ -175,6 +189,15 @@ export class Game {
         this.applyOpts();
         this.store.save();
       });
+    this.el.joinForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.#join(this.el.netCode.value);
+    });
+    this.el.netCode.addEventListener('input', () => {
+      const v = this.el.netCode.value.replace(/[０-９]/g, (c) => c.charCodeAt(0) - 0xff10).replace(/\D/g, '');
+      if (v !== this.el.netCode.value) this.el.netCode.value = v;
+    });
+    addEventListener('pagehide', () => this.net?.leave());
     this.el.entry.addEventListener('submit', (e) => {
       e.preventDefault();
       this.#submitScore();
@@ -183,6 +206,7 @@ export class Game {
     addEventListener('resize', fit);
     this.root.addEventListener('focusout', () => setTimeout(fit, 60));
     document.addEventListener('visibilitychange', () => {
+      this.#nap(document.hidden);
       if (document.hidden) {
         if (['race', 'count', 'intro'].includes(this.state)) this.pause(true);
         this.audio?.suspend(true);
@@ -287,6 +311,7 @@ export class Game {
   #segPick(seg, v) {
     const d = this.store.data;
     const o = d.opts;
+    if (seg.startsWith('net')) return this.#rule({ [seg.slice(3).toLowerCase()]: v });
     if (seg === 'level') d.level = v;
     else if (seg === 'time') {
       d.times[this.sim.map.id] = v;
@@ -354,7 +379,7 @@ export class Game {
 
   action(a) {
     const back = { home: 'back', back: 'back', maps: 'back' }[a];
-    if (!['reset', 'mute', 'item1', 'item2'].includes(a)) this.sfx(back ?? 'ok', 0.7);
+    if (!['reset', 'mute'].includes(a)) this.sfx(back ?? 'ok', 0.7);
     switch (a) {
       case 'race':
       case 'item':
@@ -362,6 +387,23 @@ export class Game {
         this.mode = a;
         lockLandscape();
         this.toMaps();
+        break;
+      case 'online':
+        lockLandscape();
+        this.#toDoor();
+        break;
+      case 'host':
+        this.#open();
+        break;
+      case 'begin':
+        this.net?.begin();
+        break;
+      case 'leave':
+        this.#leave();
+        this.#toDoor();
+        break;
+      case 'room':
+        this.#toLobby();
         break;
       case 'maps':
         this.toMaps();
@@ -374,6 +416,7 @@ export class Game {
         this.startRace();
         break;
       case 'home':
+        this.#leave();
         this.toTitle();
         break;
       case 'board':
@@ -403,10 +446,6 @@ export class Game {
       case 'resume':
         this.pause(false);
         break;
-      case 'item1':
-      case 'item2':
-        if (this.state === 'race' && !this.paused) this.sim.store.use(this.sim.player, a === 'item1' ? 0 : 1);
-        break;
       case 'skip':
         this.#endTalk();
         break;
@@ -430,6 +469,7 @@ export class Game {
     if (this.paused === on) return;
     this.paused = on;
     if (on) this.audio?.hush();
+    this.el.pauseTitle.textContent = this.net ? '選單' : '暫停';
     this.stack.length = 0;
     this.show(on ? 'pause' : null);
     this.acc = 0;
@@ -485,6 +525,7 @@ export class Game {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r))));
     this.sim = this.#simOf(id);
     this.stage.setWorld(this.sim, this.store.data.times[id]);
+    await this.audio?.prepare(id); // 這張地圖自己的歌
     this.busy = false;
   }
 
@@ -498,7 +539,7 @@ export class Game {
     this.paused = false;
     this.stack.length = 0;
     this.el.mapsTitle.textContent = { race: '競速賽', item: '道具賽', trial: '計時賽' }[this.mode];
-    this.el.mapsNote.textContent = { race: '甩尾集氮氣，直線一口氣衝出去。', item: '撿道具箱，用香蕉皮、泡泡彈跟大家鬧著玩。', trial: '一個人跑三圈，挑戰自己的幻影。' }[this.mode];
+    this.el.mapsNote.textContent = { race: '甩尾集氮氣，直線一口氣衝出去。', item: '撞道具箱抽道具，按衝刺依序用掉。氮氣也在箱子裡。', trial: '一個人跑三圈，挑戰自己的幻影。' }[this.mode];
     this.#buildMaps();
     this.show('maps');
     this.audio?.music('title', this.sim.map.id);
@@ -543,6 +584,13 @@ export class Game {
   }
 
   pickChar(id) {
+    if (this.current === 'lobby') {
+      if (!this.net?.pick(id)) return;
+      this.store.data.char = id;
+      this.store.save();
+      this.sfx(`v_${id}`, 0.75);
+      return;
+    }
     this.store.data.char = id;
     this.store.save();
     this.sfx('tick', 0.6);
@@ -552,8 +600,6 @@ export class Game {
   }
 
   startRace() {
-    this.paused = false;
-    this.stack.length = 0;
     const d = this.store.data;
     const me = charById(d.char);
     let list;
@@ -564,9 +610,17 @@ export class Game {
       list = others.map((c) => this.#racer(c));
       list.splice(slot, 0, this.#racer(me, 'player'));
     }
-    const { map } = this.sim;
-    this.#field(list, list.findIndex((r) => r.kind === 'player'), d.level, LAPS, this.mode === 'item');
     this.board = this.mode === 'race' ? d.level : this.mode;
+    this.#toGrid(list, d.level);
+  }
+
+  /** 排好起跑格，開始嗆聲 */
+  #toGrid(list, level) {
+    this.paused = false;
+    this.stack.length = 0;
+    const d = this.store.data;
+    const { map } = this.sim;
+    this.#field(list, list.findIndex((r) => r.kind === 'player'), level, LAPS, this.mode === 'item');
     this.boardKey = `${map.id}.${this.board}`;
     this.root.toggleAttribute('data-items', this.mode === 'item');
     this.pb = this.store.bestLap(this.boardKey);
@@ -578,11 +632,13 @@ export class Game {
     } else this.stage.setGhost(null);
     this.rec = this.trial ? new GhostRecorder() : null;
     this.state = 'intro';
+    this.root.style.setProperty('--face', `url(${this.faces[this.sim.player.char.id]})`);
     this.root.removeAttribute('data-count');
     this.introT = 0;
     this.lastCount = COUNT + 1;
     this.landIn = -1;
     this.hud.reset(this.sim, this.trial);
+    this.lastHit = null;
     this.stage.light.set(-1);
     this.tele.reset(this.boardKey, this.sim, this.pb);
     this.lastPick = this.passT = -99;
@@ -592,6 +648,248 @@ export class Game {
     this.show(null);
     this.slotKey = this.warned = '';
     this.input.pressed = 0;
+  }
+
+  /* ------------------------------------------------------------ 多人連線 */
+  #toDoor(why) {
+    this.stack.length = 0;
+    if (this.state !== 'title') this.toTitle();
+    this.el.netName.value = this.store.data.name;
+    this.el.netNote.textContent = why ? LOST[why] : inClaude() ? '' : '兩邊都打開這個遊戲，就會直接連線。有些公司或學校的網路會擋住。';
+    this.show('online');
+    if (this.board4) return;
+    board()
+      .then((b) => (this.board4 = b))
+      .catch(() => {});
+  }
+
+  #myName() {
+    const n = nick(this.el.netName.value);
+    if (n !== this.store.data.name) {
+      this.store.data.name = n;
+      this.store.save();
+    }
+    return n;
+  }
+
+  /** 開房間：房號隨機，剛好有人在用就換一個 */
+  async #open() {
+    for (let i = 0; i < 4; i++) {
+      const code = String(1000 + Math.floor(Math.random() * 9000));
+      const taken = await this.#enterRoom(code, true);
+      if (!taken) return;
+    }
+  }
+
+  #join(code) {
+    if (!/^\d{4}$/.test(code)) {
+      this.el.netNote.textContent = '房號是四個數字。';
+      return;
+    }
+    this.#enterRoom(code, false);
+  }
+
+  async #enterRoom(code, host) {
+    if (this.dialing) return;
+    this.dialing = true;
+    const name = this.#myName();
+    this.el.netNote.textContent = '正在連線';
+    const d = this.store.data;
+    try {
+      const link = await connect(code);
+      if (host && inClaude()) {
+        await new Promise((r) => setTimeout(r, 700));
+        if (link.peers().some((p) => p.id !== link.id && p.s?.h)) {
+          link.leave();
+          return true;
+        }
+      }
+      if (this.current !== 'online') return void link.leave(); // 等不及，先走了
+      this.net = new Net(link, { name, char: d.char, host, setup: { map: d.map, mode: this.mode === 'item' ? 'item' : 'race', level: d.level, time: d.times[d.map] } });
+      this.code = code;
+      this.lobbyKey = '';
+      this.root.toggleAttribute('data-net', true);
+      if (host) this.#toLobby();
+      else this.el.netNote.textContent = '正在找房間';
+    } catch (e) {
+      console.warn('連線失敗', e);
+      this.el.netNote.textContent = LOST[e?.message] ?? LOST.fail;
+    } finally {
+      this.dialing = false;
+    }
+  }
+
+  #leave() {
+    this.net?.leave();
+    this.net = null;
+    this.hold = false;
+    this.el.wait.hidden = true;
+    this.root.removeAttribute('data-net');
+    this.board4?.post(null);
+  }
+
+  #toLobby() {
+    this.net?.back();
+    this.hold = false;
+    this.el.wait.hidden = true;
+    if (this.state !== 'title') this.toTitle();
+    this.lobbyKey = '';
+    this.el.netRoom.textContent = this.code;
+    this.el.lobbyNote.textContent = '';
+    this.show('lobby');
+    this.#renderLobby();
+  }
+
+  /** 房主改條件 */
+  #rule(p) {
+    if (!this.net?.isHost) return;
+    this.sfx('tick', 0.6);
+    this.net.set(p);
+    this.#renderLobby();
+  }
+
+  #renderLobby() {
+    const { net } = this;
+    const c = net?.cfg;
+    if (!c) return;
+    const l = net.players();
+    const key = JSON.stringify([l.map((p) => [p.id, p.name, p.char, p.r, !!p.h]), c.map, c.mode, c.level, c.time, net.isHost]);
+    if (key === this.lobbyKey) return;
+    this.lobbyKey = key;
+    const seats = l.slice(0, SEATS).map((p, i) => {
+      const li = document.createElement('li');
+      if (p.me) li.className = 'me';
+      li.style.setProperty('--c', charById(p.char).color);
+      const img = new Image();
+      img.src = this.faces[p.char];
+      img.alt = '';
+      const n = document.createElement('span');
+      n.textContent = p.name;
+      const t = document.createElement('small');
+      t.textContent = [p.me && '你', i === 0 && '房主', p.r !== 'lobby' && '比賽中'].filter(Boolean).join('　');
+      li.append(img, n, t);
+      return li;
+    });
+    while (seats.length < SEATS) {
+      const li = document.createElement('li');
+      li.className = 'free';
+      li.textContent = c.level === 'none' ? '空位' : '電腦補位';
+      seats.push(li);
+    }
+    this.el.seats.replaceChildren(...seats);
+    if (!this.el.netRiders.childElementCount) {
+      this.el.netRiders.replaceChildren(...[...this.el.riders.children].map((b) => b.cloneNode(true)));
+      this.el.minis.replaceChildren(
+        ...MAPS.map((m) => {
+          const b = document.createElement('button');
+          b.className = 'mini';
+          b.dataset.netmap = m.id;
+          b.setAttribute('role', 'radio');
+          b.innerHTML = `<img src="${THUMBS[m.id]}" alt=""><b>${m.name}</b>`;
+          return b;
+        }),
+      );
+    }
+    const me = l.find((p) => p.me);
+    for (const b of this.el.netRiders.children) {
+      b.setAttribute('aria-checked', b.dataset.char === me.char);
+      b.disabled = l.some((p) => !p.me && p.char === b.dataset.char);
+    }
+    for (const b of this.el.minis.children) b.setAttribute('aria-checked', b.dataset.netmap === c.map);
+    for (const k of ['mode', 'time', 'level']) for (const b of this.root.querySelector(`[data-seg=net${k[0].toUpperCase()}${k.slice(1)}]`).children) {
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', b.dataset.v === c[k]);
+    }
+    for (const e of [this.el.minis, ...this.root.querySelectorAll('[data-seg^=net]')]) e.toggleAttribute('data-lock', !net.isHost);
+    const busy = net.waiting();
+    const b = this.el.begin;
+    b.disabled = !net.isHost || busy.length > 0;
+    b.textContent = busy.length ? `等${busy.length > 1 ? `${busy.length} 個人` : busy[0].name}跑完` : net.isHost ? '開始比賽' : '等房主開始';
+    if (net.isHost) this.board4?.post({ code: this.code, name: me.name, n: l.length });
+  }
+
+  /** 門口：正在等人的房間 */
+  #renderDoor() {
+    if (!this.board4) return;
+    const l = this.board4.rooms().slice(0, 4);
+    const key = JSON.stringify(l);
+    if (key === this.doorKey) return;
+    this.doorKey = key;
+    this.el.netOpen.hidden = !l.length;
+    this.el.netOpen.replaceChildren(
+      '現在開著的房間',
+      ...l.map((r) => {
+        const b = document.createElement('button');
+        b.className = 'btn';
+        b.dataset.room = r.code;
+        b.textContent = `${nick(r.name, '朋友')}的房間　${r.code}`;
+        return b;
+      }),
+    );
+  }
+
+  #netTick(dt) {
+    if (this.current === 'online') this.#renderDoor();
+    const { net } = this;
+    if (!net) return;
+    net.tick(dt);
+    for (const e of net.out.splice(0)) {
+      if (e.type === 'start') this.#netStart(e.cfg);
+      else if (e.type === 'go') this.#netGo();
+      else if (e.type === 'gone' || e.type === 'full') {
+        this.#leave();
+        this.#toDoor(e.type);
+      } else if (e.type === 'char') {
+        if (this.current === 'lobby') this.el.lobbyNote.textContent = `你選的小動物有人先選了，先換成${charById(e.id).name}。`;
+      } else if (e.type === 'host') {
+        if (this.current === 'lobby') this.el.lobbyNote.textContent = '房主離開了，換你當房主。';
+        this.lobbyKey = '';
+      } else if (e.type === 'left' && this.state !== 'title') this.hud.toast(`${e.name}離開了，電腦接手`);
+    }
+    if (!this.net) return;
+    if (this.current === 'online' && net.met) this.#toLobby();
+    else if (this.current === 'lobby') this.#renderLobby();
+    if (this.hold && !this.talk) {
+      const late = net.late().filter((p) => !p.me);
+      this.el.wait.textContent = late.length ? `等${late.length > 1 ? `${late.length} 個人` : late[0].name}準備好` : '準備開始';
+      this.el.wait.hidden = !!this.current;
+    }
+  }
+
+  async #netStart(cfg) {
+    this.mode = cfg.mode;
+    this.store.data.map = cfg.map;
+    const fresh = this.sim.map.id !== cfg.map;
+    await this.#enter(cfg.map);
+    if (!this.net) return void (fresh && this.#loaded());
+    this.root.dataset.map = cfg.map;
+    this.stage.setTime(cfg.time);
+    this.board = 'net';
+    this.hold = true;
+    this.#toGrid(Net.racers(cfg, this.net.id), cfg.level === 'none' ? 'normal' : cfg.level);
+    this.net.attach(this.sim, cfg);
+    if (fresh) this.#loaded();
+  }
+
+  /** 房主喊開始：大家同時繞到車後、倒數 */
+  #netGo() {
+    if (this.talk) this.#endTalk();
+    this.hold = false;
+    this.el.wait.hidden = true;
+    this.introT = 0;
+    this.sim.t = T0 - COUNT - SWOOP;
+  }
+
+  /** 切到別的 App 時比賽不會等人：回來把時間補上 */
+  #nap(off) {
+    if (off) {
+      this.napAt = performance.now();
+      return;
+    }
+    const s = (performance.now() - (this.napAt ?? performance.now())) / 1000;
+    if (!this.net?.race || this.state !== 'race' || s < 0.3) return;
+    this.sim.raceT += s;
+    this.sim.t += s;
   }
 
   /* ------------------------------------------------------------ 開賽前嗆聲 */
@@ -647,6 +945,7 @@ export class Game {
     this.stage.setExposure(1);
     this.sim.t = T0 - COUNT - SWOOP;
     this.introT = 0;
+    this.net?.ready();
     this.show(this.current);
   }
 
@@ -711,10 +1010,11 @@ export class Game {
 
   /* ------------------------------------------------------------ 主迴圈 */
   frame(dt) {
+    if (this.net || this.current === 'online') this.#netTick(Math.min(dt, 0.5));
     if (this.lost || this.busy) return;
     const raw = dt;
     dt = Math.min(dt, 0.1);
-    const run = !this.paused;
+    const run = !this.paused || !!this.net?.race; // 連線時比賽不會停下來等選單
     RacerView.tags = ['count', 'race', 'finish'].includes(this.state);
     if (this.current) this.#padMenu();
     else if (this.talk) this.#padTalk();
@@ -766,6 +1066,7 @@ export class Game {
     const { sim } = this;
     if (this.state === 'intro') {
       if (this.talk) return void this.#talking();
+      if (this.hold) return;
       this.introT += DT;
       if (this.introT >= SWOOP) this.#toCount();
     } else if (this.state === 'count') {
@@ -803,7 +1104,7 @@ export class Game {
       this.finT += DT;
       if (this.finT > 3.4) this.#toResult();
     }
-    if (this.state === 'title' && sim.order && sim.t > T0 + 1500) this.toTitle();
+    if (this.state === 'title' && this.current === 'title' && sim.order && sim.t > T0 + 1500) this.toTitle();
   }
 
   #toCount() {
@@ -818,6 +1119,7 @@ export class Game {
 
   #events() {
     const { sim, stage } = this;
+    this.net?.collect(sim.events);
     const me = sim.player;
     const cam = stage.camera.position;
     const spray = stage.q.sprayGain;
@@ -921,27 +1223,36 @@ export class Game {
           break;
         case 'use':
           say({ snack: 'munch', bubble: 'shoot', banana: 'drop', magnet: 'magnet', shield: 'shield', cloud: 'rain', onigiri: 'grow' }[e.id], 0.8);
-          if (mine && e.id === 'snack') stage.chase.kick(0.22);
+          if (sim.items && !mine) stage.items?.badge(i, e.id);
+          if (mine && !quiet) {
+            if (e.id !== 'snack') stage.chase.kick(e.id === 'onigiri' ? 0.4 : 0.16);
+            this.#buzz(20);
+            if (sim.items) this.hud.used(this.icons[ICON_OF[e.id]], ITEMS[e.id].name, e.id === 'magnet' && e.to ? `吸住${e.to.char.name}` : e.id === 'bubble' && e.to ? `瞄準${e.to.char.name}` : '');
+          }
           break;
         case 'struck': {
           const p = e.ski.p;
-          if (d < 90 && e.kind !== 'cloud') fx?.pickup(p.x, p.y + 0.4, p.z, e.ski.v);
+          if (d < 90 && e.kind !== 'cloud') {
+            fx?.pickup(p.x, p.y + 0.4, p.z, e.ski.v);
+            fx?.hit(p.x, p.y + 0.4, p.z, 0.9, mine ? spray : near, true);
+          }
+          if (!mine) stage.items?.badge(i, BY[e.kind], true);
+          if (!quiet) this.#feed(e);
           say(e.kind === 'bubble' ? 'trap' : e.kind === 'cloud' ? 'rain' : 'slip', 0.9);
           if (mine && !quiet) {
             this.sfx(`v_${me.char.id}`, 0.8, 1.15);
             stage.chase.kick(0.45);
             this.#buzz(70);
-            this.hud.toast(e.by && e.by !== me ? `中了${e.by.char.name}的${KIND[e.kind]}` : `踩到${KIND[e.kind]}了`);
-          } else if (e.by === me && !quiet) {
-            this.sfx('lv2', 0.8);
-            this.hud.toast(`${KIND[e.kind]}命中${e.ski.char.name}！`, true);
-          }
+            const by = e.by && e.by !== me ? e.by.char : null;
+            const [a, b] = OUCH[e.kind];
+            this.hud.ouch(e.kind, this.icons[ICON_OF[BY[e.kind]]], by && this.faces[by.id], by ? a + by.name + b : `踩到自己的${KIND[e.kind]}了`, e.last);
+          } else if (e.by === me && !quiet) this.#landed(e, i);
           break;
         }
         case 'block':
           stage.items?.pop(e.ski.p.x, e.ski.p.y + 0.3, e.ski.p.z, 1.8, 34);
           say('pop', 1, 0.8);
-          if (mine && !quiet) this.hud.toast('泡泡盾擋下來了！', true);
+          if (mine && !quiet) this.hud.toast(`泡泡盾擋下${KIND[e.kind]}！`, true);
           else if (e.by === me && !quiet) this.hud.toast(`被${e.ski.char.name}的泡泡盾擋住了`);
           break;
         case 'wake':
@@ -985,6 +1296,28 @@ export class Game {
       }
     }
     sim.events.length = 0;
+  }
+
+  /** 打中別人：右邊跳出小視窗，拍牠中招的樣子。同一招打中好幾台就算在一起 */
+  #landed(e, i) {
+    const now = this.sim.t;
+    const icon = this.icons[ICON_OF[BY[e.kind]]];
+    const L = this.lastHit;
+    if (L && L.kind === e.kind && now - L.t < 0.3) L.n++;
+    else {
+      this.lastHit = { kind: e.kind, t: now, n: 1, name: e.ski.char.name };
+      this.sfx('lv3', 0.8);
+      this.#buzz(40);
+      this.stage.spot(i, Math.max(1.9, e.last + 0.4));
+    }
+    const { n, name } = this.lastHit;
+    this.hud.landed(icon, n > 1 ? `命中${n}台！` : `命中${name}！`);
+  }
+
+  /** 誰打中了誰 */
+  #feed(e) {
+    const { player } = this.sim;
+    this.hud.feed(e.by && e.by !== e.ski ? this.faces[e.by.char.id] : '', this.icons[ICON_OF[BY[e.kind]]], this.faces[e.ski.char.id], e.by === player || e.ski === player);
   }
 
   #buzz(ms) {
@@ -1041,7 +1374,7 @@ export class Game {
     this.stage.scenery.cheer.value = 2.4;
     this.show(null);
     this.finAng = this.stage.chase.yaw + Math.PI;
-    this.newRec = this.store.placing(this.boardKey, p.finishTime);
+    this.newRec = this.net ? 0 : this.store.placing(this.boardKey, p.finishTime);
     const { ghosts } = this.store.data;
     const id = this.sim.map.id;
     if (this.rec && (!ghosts[id] || p.finishTime < ghosts[id].t)) {
@@ -1062,14 +1395,16 @@ export class Game {
       ? this.ghostSaved
         ? '這趟已存成幻影，下次計時賽會陪你一起跑。'
         : `幻影紀錄 ${fmt(this.store.data.ghosts[this.sim.map.id].t)}，還差 ${(p.finishTime - this.store.data.ghosts[this.sim.map.id].t).toFixed(2)} 秒。`
-      : `${this.sim.map.name}，對手強度：${LEVEL_NAME[this.store.data.level]}`;
+      : this.net
+        ? `${this.sim.map.name}，${this.sim.list.filter((s) => s.human).length} 個人連線`
+        : `${this.sim.map.name}，對手強度：${LEVEL_NAME[this.store.data.level]}`;
     this.el.entry.hidden = !this.newRec;
     if (this.newRec) {
       this.el.entryLab.textContent = `${this.sim.map.name}${LEVEL_NAME[this.board]}排行榜第 ${this.newRec} 名，留個名字吧`;
       this.el.entry.querySelector('input').value = this.store.data.name || p.char.name;
     }
     const st = p.lapTimes.map((t, i) => [`第 ${i + 1} 圈`, fmt(t) + (t === best ? ' ★' : '')]);
-    st.push(['最高時速', `${Math.round(p.topSpeed * 3.6)} km/h`], ['甩尾', `${p.driftTotal.toFixed(1)} 秒`], ['最長騰空', `${p.airBest.toFixed(1)} 秒`], this.mode === 'item' ? ['中招', `${p.struck} 次`] : ['碰撞', `${p.hits} 次`]);
+    st.push(['最高時速', `${Math.round(p.topSpeed * 3.6)} km/h`], ['甩尾', `${p.driftTotal.toFixed(1)} 秒`], ['最長騰空', `${p.airBest.toFixed(1)} 秒`], this.mode === 'item' ? ['命中／中招', `${p.landed}／${p.struck} 次`] : ['碰撞', `${p.hits} 次`]);
     this.el.resStats.innerHTML = st.map(([a, b], i) => `<dt style="--i:${i}">${a}</dt><dd style="--i:${i}">${b}</dd>`).join('');
     // 一項一項亮出來，音越來越高
     this.el.resStats.classList.add('roll');
@@ -1117,6 +1452,7 @@ export class Game {
     const k = sim.order.map((s) => s.index + (s.finished ? 'f' : '')).join();
     if (k === this.resKey) return;
     this.resKey = k;
+    if (this.net) this.el.resPlace.textContent = ORD[sim.finishOrder.indexOf(sim.player) + 1]; // 別人的時間可能晚一點才傳到
     const t0 = sim.finishOrder[0]?.finishTime ?? 0;
     this.el.resList.replaceChildren(
       ...sim.order.map((s, i) => this.#li(i + 1, s.char.id, s.char.name, s.finished ? (i ? `+${(s.finishTime - t0).toFixed(2)}` : fmt(s.finishTime)) : '還在跑', '', s === sim.player, s === sim.player ? '你' : '')),
@@ -1205,6 +1541,7 @@ export class Game {
         }
       }
       if (dt > 0) this.hud.update(sim, me, dt, gp, this.tele);
+      stage.pipBox = this.state === 'race' ? this.hud.pip(!!stage.pip?.on) : null;
       this.#items(me);
       if (this.state === 'race') this.#landmark(me);
     }
@@ -1222,6 +1559,8 @@ export class Game {
   /** 道具欄與「後面有泡泡彈」的警告 */
   #items(me) {
     const it = this.sim.items;
+    const nx = me.items[0];
+    this.hud.controls.next(it && nx && nx.wait <= 0 && nx.id !== 'snack' ? this.icons[ICON_OF[nx.id]] : '');
     const view = me.items.map((x) => ({ icon: this.icons[ICON_OF[x.id]], name: ITEMS[x.id].name, wait: x.wait > 0 }));
     this.hud.items(view, Object.values(this.icons), this.sim.t);
     if (!it) return;
