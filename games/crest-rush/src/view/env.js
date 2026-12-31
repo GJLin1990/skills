@@ -19,10 +19,10 @@ export const TIMES = {
     glowPow: 0.35,
     ground: c('#6d8b8a'),
     hemi: 1.15,
-    deep: c('#04506e'),
-    scatter: c('#0b8f9e'),
+    deep: c('#063e60'),
+    scatter: c('#12808f'),
     sand: c('#ecdfb8'),
-    sss: c('#2be0c2'),
+    sss: c('#46cdb4'),
     cloud: c('#ffffff'),
     cloudShade: c('#a9c0d2'),
     cover: 0.7,
@@ -42,7 +42,7 @@ export const TIMES = {
     glowPow: 1.0,
     ground: c('#6b4a58'),
     hemi: 1.15,
-    deep: c('#1c3f78'),
+    deep: c('#16356a'),
     scatter: c('#3f86a8'),
     sand: c('#d8a98a'),
     sss: c('#ff9d6b'),
@@ -91,7 +91,6 @@ export const U = {
   uFog: { value: 0.001 },
   uNight: { value: 0 },
   uNoise: { value: null },
-  uRipple: { value: null },
   uSea: { value: null },
   uCloud: { value: new THREE.Color() },
   uCloudShade: { value: new THREE.Color() },
@@ -230,6 +229,20 @@ export class Sky {
             vec3 cc = mix(uCloudShade, uCloud, sh);
             cc += uGlow * pow(s, 8.0) * 0.55 * (1.0 - a * 0.6);
             col = mix(col, cc, a * smoothstep(0.004, 0.16, d.y) * 0.92);
+          }
+          // 遠方海平線上堆起來的積雲：底平、頂蓬，受光面亮
+          if (d.y > 0.0 && d.y < 0.30) {
+            float az = atan(d.x, d.z) * 0.1591549 + uTime * 0.00004; // 一圈 = 1，倍率用整數才沒有接縫
+            float big = textureLod(uNoise, vec2(az * 3.0 + 0.13, 0.37), 2.0).r;
+            float top = 0.015 + 0.24 * smoothstep(0.42, 0.70, big);
+            vec2 q = vec2(az * 9.0, d.y * 1.5);
+            float puff = textureLod(uNoise, q, 1.0).r * 0.70 + textureLod(uNoise, q * 3.0 + 0.2, 1.0).r * 0.30;
+            vec2 o = vec2(clamp(uSun.x, -1.0, 1.0) * 0.010, 0.014);
+            float up = textureLod(uNoise, q + o, 1.0).r * 0.70 + textureLod(uNoise, (q + o) * 3.0 + 0.2, 1.0).r * 0.30;
+            float a = smoothstep(0.0, 0.17, puff - 0.20 - 0.46 * d.y / top) * smoothstep(0.010, 0.035, d.y);
+            float lit = clamp(0.40 + (puff - up) * 4.2 + d.y / top * 0.42, 0.0, 1.0);
+            vec3 cc = mix(mix(uCloudShade, uHorizon, 0.5), uCloud, lit) + uGlow * pow(s, 6.0) * 0.4;
+            col = mix(col, cc, a * 0.82);
           }
           // 太陽 / 月亮
           float disc = smoothstep(0.99958, 0.99975, dot(d, uSun));

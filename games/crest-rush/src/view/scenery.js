@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { Rails } from './rails.js';
 import { BRIDGE, QUAY, WHALE, HALF, FIELD_N, WORLD_SIZE, mulberry, noise2, lerp, smooth } from '../sim/world.js';
 import { patchMaterial, U } from './env.js';
+import { Life } from './life.js';
+import { MIRROR_LAYER } from './mirror.js';
 import { Builder, mat4, canvasTexture } from './kit.js';
 
 const CREAM = '#f1ead9';
@@ -52,6 +54,11 @@ export class Scenery {
     this.#plants();
     this.#crowd();
     this.#beam();
+    this.life = new Life(this);
+    // 哪些東西要出現在水面倒影裡：不透明、夠大的都算
+    this.group.traverse((o) => {
+      if (o.isMesh && !o.material.transparent && !o.userData.noMirror) o.layers.enable(MIRROR_LAYER);
+    });
   }
 
   h(x, z) {
@@ -182,15 +189,15 @@ export class Scenery {
         }`,
       rough: 'roughnessFactor = mix(roughnessFactor, 0.32, smoothstep(1.3, 0.2, vWPos.y));',
     });
-    const make = (list, yaw) => {
+    const make = (this.columnsOf = (list, yaw) => {
       const g = geo.clone();
       g.setAttribute('rnd', new THREE.InstancedBufferAttribute(Float32Array.from(list, (c) => c[5]), 1));
       const im = new THREE.InstancedMesh(g, mat, list.length);
-      list.forEach(([x, z, r, bot, top], i) => im.setMatrixAt(i, mat4(x, bot, z, 0, yaw, 0, r * 1.02, top - bot, r * 1.02)));
+      list.forEach(([x, z, r, bot, top], i) => im.setMatrixAt(i, mat4(x, bot, z, 0, yaw ?? list[i][6], 0, r * 1.02, top - bot, r * 1.02)));
       im.computeBoundingSphere();
       im.matrixAutoUpdate = false;
       this.group.add(im);
-    };
+    });
     // 依區塊分組，讓視錐剔除有效
     const cells = new Map();
     for (const c of this.sim.columns) {
@@ -773,6 +780,7 @@ export class Scenery {
     list.forEach((x, i) => m.setMatrixAt(i, x));
     m.count = list.length;
     m.computeBoundingSphere();
+    m.userData.noMirror = true;
     this.group.add(m);
   }
 
@@ -803,6 +811,7 @@ export class Scenery {
       m.setColorAt(i, cols[(rnd() * cols.length) | 0]);
     }
     m.computeBoundingSphere();
+    m.userData.noMirror = true;
     this.group.add(m);
   }
 
@@ -832,8 +841,9 @@ export class Scenery {
     this.group.add(this.beam);
   }
 
-  update(t, dt, cam) {
+  update(t, dt, cam, spray) {
     const { sim } = this;
+    this.life.update(t, dt, cam, spray);
     // 風車
     this.turbines.forEach((w, i) => {
       m4.compose(v3.set(w.x, w.y, w.z), q4.setFromEuler(eu.set(0, w.yaw, t * 0.9 + w.ph, 'YXZ')), one);

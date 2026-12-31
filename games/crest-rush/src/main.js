@@ -17,6 +17,7 @@ async function boot() {
   } catch (e) {
     console.warn('這個瀏覽器沒有 Web Audio，改為無聲模式', e);
   }
+  const tune = game.audio?.prepare();
   const css = getComputedStyle(document.documentElement);
   const f = css.getPropertyValue('--disp');
   await Promise.race([Promise.allSettled(['900 40px "CR Display"', '500 40px "CR Body"', 'italic 800 40px "CR Num"', 'italic 700 40px "CR Num"', '600 40px "CR Num"'].map((s) => document.fonts.load(s, `${document.getElementById('ui').textContent}獵犬藍鵲玄武墨影黑棘橫行第一二分段方向反了0`))), new Promise((r) => setTimeout(r, 2500))]);
@@ -24,6 +25,8 @@ async function boot() {
   game.toTitle(true);
   // 暖機：先把著色器編譯完、每種材質都畫過，再交給開場動畫
   for (let i = 0; i < 4; i++) game.frame(1 / 60);
+
+  await tune;
 
   let last = 0;
   let live = false;

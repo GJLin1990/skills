@@ -39,9 +39,12 @@ node tools/fonts.mjs                         # 改了中文文案後要重跑，
 
 - `src/sim/`：海浪、物理、AI、賽道，不碰 DOM，可以在 Node 裡測。
 - `src/view/`：Three.js 場景、水面、水花、後製、第一人稱座艙。
+  - 水面：`waves.js` 的大浪（物理同源）＋`spectrum.js` 每幀即時算的風浪頻譜（短波依真實頻散前進）＋`mirror.js` 的真倒影，在 `ocean.js` 合成。
+  - `life.js`：海蝕柱、棕櫚、刀旗、熱氣球、燕鷗、海豚、風帆、箱網漁場、摩天輪、渡輪、直升機、夜晚的水燈與煙火。
+- `src/audio/`：`audio.js` 音效；`music.js` 電音配樂引擎，鼓組與合成器都由程式即時算出，沒有音檔。
 - `src/ui/`：介面、輸入、儀表繪製。
 - 網址加 `?qa` 會開放 `window.__game` 供測試使用。
 
 ## 使用的開源元件
 
-Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、00GameDevs VFX 的煙火特效（MIT）、TsubuNova 的動畫圖集（MIT，縮製成 `src/assets/vfx.webp`）、NumberFlow（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。
+Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、00GameDevs VFX 的煙火特效（MIT）、NumberFlow（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。

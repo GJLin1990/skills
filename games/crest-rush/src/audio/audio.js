@@ -1,6 +1,7 @@
-// 音效與音樂：所有聲音都由 ZzFX 即時合成，沒有任何音檔。
+// 音效由 ZzFX 即時合成；配樂在 music.js。沒有任何音檔。
 import { ZZFX } from 'zzfx';
-import { clamp, lerp } from '../sim/world.js';
+import { Music } from './music.js';
+import { clamp } from '../sim/world.js';
 
 const SR = 44100;
 const Z = (...p) => ZZFX.buildSamples(...p);
@@ -39,17 +40,6 @@ function loopify(s, fade = 6000) {
   return o;
 }
 
-const note = (n) => 440 * 2 ** ((n - 69) / 12); // MIDI
-
-// 十六小節，D 大調。A 段輕快、B 段往上推
-const LEAD = [
-  '78 . 81 . 83 81 . 78', '74 . 78 . 76 . 74 71', '74 . 71 74 . 76 . 79', '76 . . 73 76 . 81 .',
-  '78 . 81 . 86 . 83 81', '78 . 76 78 . 74 . .', '79 . 78 . 76 . 74 .', '76 . 78 . 76 . . .',
-  '79 . . 76 79 . 83 .', '81 . . 78 81 . 85 .', '83 . 81 . 79 . 78 .', '76 . 78 . 79 . 81 .',
-  '83 . . 78 83 . 86 .', '85 . . 81 85 . 88 .', '86 . 83 . 79 . 83 .', '81 . . . 81 83 85 .',
-].map((b) => b.split(' ').map((x) => (x === '.' ? 0 : +x)));
-const CHORD = [[50, 66, 69, 74], [47, 62, 66, 71], [43, 62, 67, 71], [45, 61, 64, 69], [50, 66, 69, 74], [47, 62, 66, 71], [43, 62, 67, 71], [45, 61, 64, 69], [52, 64, 67, 71], [54, 66, 69, 73], [43, 62, 67, 71], [45, 64, 69, 73], [47, 66, 71, 74], [45, 64, 69, 73], [43, 62, 67, 74], [45, 61, 64, 69]];
-
 export class GameAudio {
   constructor() {
     const c = (this.ctx = ZZFX.audioContext);
@@ -70,6 +60,7 @@ export class GameAudio {
     this.voices = 0;
     this.loops = null;
     this.duck = 1;
+    this.score = new Music(c, this.musicBus);
     this.apply();
   }
 
@@ -77,7 +68,7 @@ export class GameAudio {
     this.vol = v;
     this.sfxBus.gain.value = v.sfx * 0.62;
     this.loopBus.gain.value = v.sfx * 0.5;
-    this.musicBus.gain.value = v.music * 0.36;
+    this.musicBus.gain.value = v.music * 0.34;
   }
 
   unlock() {
@@ -161,78 +152,25 @@ export class GameAudio {
   }
 
   /* ------------------------------------------------------------ 音樂 */
-  #buf(key, make) {
-    let b = this.cache.get(key);
-    if (!b) {
-      const s = make();
-      b = this.ctx.createBuffer(1, s.length, SR);
-      b.getChannelData(0).set(s);
-      this.cache.set(key, b);
-    }
-    return b;
-  }
-
-  #hit(buf, t, vol, pan = 0) {
-    const s = this.ctx.createBufferSource();
-    s.buffer = buf;
-    const g = this.ctx.createGain();
-    g.gain.value = vol;
-    const p = new StereoPannerNode(this.ctx, { pan });
-    s.connect(g).connect(p).connect(this.musicBus);
-    s.start(t);
-  }
-
   music(mode) {
-    if (this.mode === mode) return;
-    this.mode = mode;
-    this.beat = 0;
-    this.next = 0;
+    this.score.play(mode);
   }
 
-  /** 每幀呼叫：提前 0.25 秒排好音符 */
-  tickMusic() {
-    if (!this.mode || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    if (!this.next || this.next < now - 0.4) this.next = now + 0.06;
-    const bpm = { title: 104, race: 136, final: 146, result: 112 }[this.mode];
-    const step = 60 / bpm / 2;
-    while (this.next < now + 0.25) {
-      this.#step(this.beat, this.next, step);
-      this.beat = (this.beat + 1) % 128;
-      this.next += step;
+  /** 配樂的取樣先算好（載入畫面時呼叫），每算一點就讓出主執行緒 */
+  async prepare() {
+    let t = performance.now();
+    while (this.score.prepare()) {
+      if (performance.now() - t < 14) continue;
+      await new Promise((r) => setTimeout(r));
+      t = performance.now();
     }
   }
 
-  #step(i, t, step) {
-    const bar = (i >> 3) % 16;
-    const e = i % 8;
-    const calm = this.mode === 'title' || this.mode === 'result';
-    const pluck = (n, v, pan) => this.#hit(this.#buf('p' + n, () => Z(0.8, 0, note(n), 0.002, 0.02, 0.42, 0, 1.4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.45, 0.09)), t, v, pan);
-    const pad = (n, v, pan) => this.#hit(this.#buf('c' + n, () => Z(0.5, 0, note(n), 0.004, 0.03, 0.2, 1, 1.2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.05)), t, v, pan);
-    const bass = (n, v) => this.#hit(this.#buf('b' + n, () => Z(0.9, 0, note(n), 0.004, 0.09, 0.12, 1, 1.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.7, 0.05)), t, v);
-    const ch = CHORD[bar];
-    const lead = LEAD[bar][e];
-    if (lead && !(calm && bar % 4 === 3 && e > 4)) {
-      pluck(lead, calm ? 0.4 : 0.5, 0.12);
-      if (!calm) pluck(lead - 12, 0.18, -0.2);
-    }
-    if (calm ? e === 0 || e === 3 || e === 6 : [0, 2, 3, 5, 6].includes(e)) bass(ch[0] - (e === 6 ? 0 : 0) + (e === 5 || e === 6 ? 12 : 0), calm ? 0.42 : 0.6);
-    if (e % 2 === 1 || calm) pad(ch[1 + (calm ? e % 3 : (e >> 1) % 3)], calm ? 0.16 : 0.24, e % 4 < 2 ? -0.35 : 0.35);
-    const kick = () => this.#hit(this.#buf('k', () => Z(1.2, 0, 118, 0.001, 0.03, 0.16, 0, 1.2, -22, 5)), t, 0.7);
-    const snare = (v) => this.#hit(this.#buf('s', () => Z(0.9, 0, 320, 0.001, 0.02, 0.13, 4, 1.4, -4, 0, 0, 0, 0, 5, 0, 0, 0, 0.6, 0.03, 0, -900)), t, v);
-    const hat = (v) => this.#hit(this.#buf('h', () => Z(0.6, 0, 5200, 0.001, 0.004, 0.035, 4, 1.3, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0.5, 0.01, 0, -5200)), t, v, 0.25);
-    if (calm) {
-      if (e === 0) kick();
-      if (e % 2 === 0) hat(0.12);
-      if (e === 4) snare(0.12);
-    } else {
-      if (e === 0 || e === 4 || (e === 3 && bar % 2)) kick();
-      if (e === 2 || e === 6) snare(0.42);
-      hat(e % 2 ? 0.26 : 0.14);
-      if (bar % 8 === 7 && e > 4) snare(0.3);
-    }
-    void step;
+  /** 每幀呼叫 */
+  tickMusic(s) {
+    if (this.ctx.state !== 'running') return;
+    this.score.react(s ? { nitro: s.nitro, air: s.air } : undefined);
+    this.score.tick();
   }
 }
 export const SFX_NAMES = Object.keys(SFX);
-void lerp;

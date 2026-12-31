@@ -514,10 +514,8 @@ export class Game {
     this.landIn = -1;
     this.hud.reset(this.sim, this.trial);
     this.tele.reset(this.boardKey, this.sim, this.pb);
-    this.stage.flips.clear();
     this.lastPick = this.passT = -99;
     this.wasRank = this.chain = 0;
-    this.lit = false;
     this.#syncView();
     this.show(null);
     this.audio?.music(null);
@@ -553,13 +551,11 @@ export class Game {
     if (this.audio) {
       const p = this.sim.player;
       const on = run && p && ['count', 'race', 'finish'].includes(this.state);
-      this.audio.drive(
-        on
+      const s = on
           ? { speed: p.speed, throttle: this.state === 'count' ? (this.input.wantGo ? 0.9 : 0.15) : p.controls.throttle, air: p.airborne, nitro: p.nitroOn ? 1 : p.mini > 0 ? 0.55 : 0, slip: Math.min(1, Math.abs(p.slip) * 1.6), drift: !!p.drift }
-          : null,
-        dt,
-      );
-      this.audio.tickMusic();
+          : null;
+      this.audio.drive(s, dt);
+      this.audio.tickMusic(s);
     }
   }
 
@@ -612,23 +608,10 @@ export class Game {
       const me = sim.player;
       this.rec?.sample(sim.raceT, me);
       this.#overtake();
-      // 最後一圈快到終點：拱門兩側升起光柱
-      if (!this.lit && me.lap === sim.laps - 1 && sim.track.length - me.s < 78) {
-        this.lit = true;
-        this.#pillars();
-      }
     }
     if (this.goT > 0 && (this.goT -= DT) <= 0) this.hud.lights(-1);
     if (this.state === 'finish') {
       this.finT += DT;
-      // 領獎畫面：煙火那一側的水面接連升起光柱
-      if (this.fw?.group.visible && this.pops < 3 && this.finT > 0.8 + this.pops * 0.75) {
-        const { p, v } = sim.player;
-        const [x, z] = this.fwDir;
-        const k = this.pops++;
-        const l = 42 + k * 8; // 車子還在往前滑，位置要抓前面一點
-        for (const s of [-1, 1]) this.stage.flips.play('pillar', p.x + v.x * 1.5 + x * l - z * (13 + k * 7) * s, 0, p.z + v.z * 1.5 + z * l + x * (13 + k * 7) * s, 26);
-      }
       if (this.finT > 3.4) this.#toResult();
     }
     if (this.state === 'title' && sim.order && sim.t > T0 + 1500) this.toTitle();
@@ -700,8 +683,6 @@ export class Game {
           break;
         case 'nitro':
           say('nitro', 0.8);
-          if (d < 90 && !(mine && stage.chase.first)) stage.flips.play('nitro', e.ski.p.x, e.ski.p.y + 0.35, e.ski.p.z, 8, e.ski);
-          else if (mine) stage.flips.play('nitro', e.ski.p.x + e.ski.v.x * 0.3 + e.ski.fwd.x * 3, e.ski.p.y + 0.7, e.ski.p.z + e.ski.v.z * 0.3 + e.ski.fwd.z * 3, 6.4); // 第一人稱：從光環中間穿過去
           if (mine && !quiet) {
             stage.chase.kick(0.22);
             this.#buzz(30);
@@ -709,7 +690,6 @@ export class Game {
           break;
         case 'pickup':
           if (d < 90) fx?.pickup(e.p.x, e.p.y, e.p.z, e.ski.v);
-          if (d < 90) stage.flips.play('orb', e.p.x + e.ski.v.x * 0.1, e.p.y - (e.p.lift ? 0.2 : 0.7), e.p.z + e.ski.v.z * 0.1, stage.chase.first ? 4.4 : 6.4);
           if (mine && !quiet) this.#collect(e.p);
           else say('pickup', 0.6, 1 + (e.p.id % 3) * 0.122);
           break;
@@ -778,11 +758,6 @@ export class Game {
     this.sfx(me.rank === 1 ? 'lv3' : 'lv2', 0.6);
   }
 
-  #pillars() {
-    const g = this.sim.gates[0];
-    [-1, 1].forEach((s) => this.stage.flips.play('pillar', g.x - g.tz * (g.half + 3.5) * s, 0, g.z + g.tx * (g.half + 3.5) * s, 34));
-  }
-
   #finish() {
     const p = this.sim.player;
     this.state = 'finish';
@@ -807,7 +782,6 @@ export class Game {
       const l = Math.hypot(rx * 0.6 + g.tx, rz * 0.6 + g.tz);
       this.fwDir = [(rx * 0.6 + g.tx) / l, (rz * 0.6 + g.tz) / l];
       this.fw.group.visible = true;
-      this.pops = 0;
       this.fw.reset?.();
     }
   }

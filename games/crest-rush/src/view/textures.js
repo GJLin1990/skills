@@ -104,52 +104,8 @@ export function makeNoiseTexture() {
   return tex(d);
 }
 
-/** 可拼接的水面細波：RG 與 BA 是兩組不同方向的斜率 */
-export function makeRippleTexture() {
-  const rnd = mulberry(5);
-  const set = (n, lo, hi, dir, spread) => {
-    const list = [];
-    for (let i = 0; i < n; i++) {
-      const f = lo + (hi - lo) * rnd() ** 1.4;
-      const a = dir + (rnd() - 0.5) * spread;
-      const kx = Math.round(Math.cos(a) * f);
-      const ky = Math.round(Math.sin(a) * f);
-      if (!kx && !ky) continue;
-      const k = Math.hypot(kx, ky);
-      list.push([kx, ky, rnd() * 6.283, 1 / k ** 1.15, k]);
-    }
-    return list;
-  };
-  const A = set(26, 2, 17, 0.5, 2.6);
-  const B = set(26, 3, 22, 1.9, 3.2);
-  const sinT = new Float32Array(N);
-  for (let i = 0; i < N; i++) sinT[i] = Math.sin((i / N) * Math.PI * 2);
-  const out = new Float32Array(N * N * 4);
-  const m = [0, 0, 0, 0];
-  [A, B].forEach((S, ch) => {
-    for (let y = 0; y < N; y++)
-      for (let x = 0; x < N; x++) {
-        let sx = 0;
-        let sy = 0;
-        for (const [kx, ky, ph, a] of S) {
-          const idx = ((kx * x + ky * y + ph * 40.7) | 0) & (N - 1);
-          const c = sinT[idx] * a;
-          sx += c * kx;
-          sy += c * ky;
-        }
-        const i = (y * N + x) * 4 + ch * 2;
-        out[i] = sx;
-        out[i + 1] = sy;
-        m[ch] = Math.max(m[ch], Math.abs(sx), Math.abs(sy));
-      }
-  });
-  const d = new Uint8Array(N * N * 4);
-  for (let i = 0; i < d.length; i++) d[i] = 127.5 + (out[i] / m[(i & 3) >> 1]) * 127;
-  return tex(d);
-}
-
 /** 海圖：R 浪高倍率　G 水深　B 離岸距離　A 日照高度（低於此高度就在陰影裡） */
-export function makeSeaTexture(sea, columns, sunDir) {
+export function makeSeaTexture(sea, columns, sunDir, stacks = []) {
   const n = sea.n;
   const H = new Float32Array(sea.height);
   const cell = sea.cell;
@@ -160,6 +116,20 @@ export function makeSeaTexture(sea, columns, sunDir) {
     if (i0 < 0 || j0 < 0 || i0 >= n || j0 >= n) continue;
     const id = j0 * n + i0;
     H[id] = Math.max(H[id], top);
+  }
+  // 海蝕柱：讓周圍也有拍岸的白浪和影子
+  const shore = Float32Array.from(sea.shore);
+  for (const k of stacks) {
+    const n0 = Math.ceil(26 / cell);
+    const ci = Math.round((k.x + half) / cell);
+    const cj = Math.round((k.z + half) / cell);
+    for (let j = Math.max(0, cj - n0); j <= Math.min(n - 1, cj + n0); j++)
+      for (let i = Math.max(0, ci - n0); i <= Math.min(n - 1, ci + n0); i++) {
+        const d = Math.hypot(i * cell - half - k.x, j * cell - half - k.z) - k.r;
+        const id = j * n + i;
+        shore[id] = Math.min(shore[id], d);
+        if (d < 0) H[id] = Math.max(H[id], k.top * 0.8);
+      }
   }
   const l = Math.hypot(sunDir.x, sunDir.z);
   const dx = sunDir.x / l;
@@ -188,7 +158,7 @@ export function makeSeaTexture(sea, columns, sunDir) {
       const o = id * 4;
       data[o] = h(sea.amp[id]);
       data[o + 1] = h(Math.max(-1, -sea.height[id]));
-      data[o + 2] = h(sea.shore[id]);
+      data[o + 2] = h(shore[id]);
       data[o + 3] = h(s);
     }
   const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat, THREE.HalfFloatType);

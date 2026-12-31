@@ -3,10 +3,10 @@ import { frame } from '../ui/frame.js';
 import * as THREE from 'three';
 import { TIERS, guessTier } from './quality.js';
 import { TIMES, U, applyTime, Sky } from './env.js';
-import { makeNoiseTexture, makeRippleTexture, makeSeaTexture } from './textures.js';
+import { makeNoiseTexture, makeSeaTexture } from './textures.js';
 import { Ocean, WakeField } from './ocean.js';
 import { Scenery } from './scenery.js';
-import { Flipbooks } from './flip.js';
+import { Mirror, MIRROR_LAYER } from './mirror.js';
 import { SkiView, skiMaterials, refreshLiveries, cockpitMaterial } from './skis.js';
 import { Cockpit } from './cockpit.js';
 import { Spray } from './spray.js';
@@ -15,6 +15,7 @@ import { ChaseCamera } from './camera.js';
 import { Post } from './post.js';
 import { Streaks } from './streaks.js';
 import { clamp, lerp } from '../sim/world.js';
+import { seaStacks } from './life.js';
 
 export class Stage {
   constructor(canvas, sim, { tier, time }) {
@@ -31,14 +32,13 @@ export class Stage {
     this.chase = new ChaseCamera(this.camera, sim);
 
     U.uNoise.value = makeNoiseTexture();
-    U.uRipple.value = makeRippleTexture();
     this.seaTex = {};
     this.sun = new THREE.DirectionalLight('#fff', 3);
     this.hemi = new THREE.HemisphereLight('#fff', '#888', 1);
     this.scene.add(this.sun, this.sun.target, this.hemi);
     this.sky = new Sky();
     this.scene.add(this.sky.mesh);
-    this.ocean = new Ocean(TIMES.day, this.q);
+    this.ocean = new Ocean(renderer, TIMES.day, this.q);
     this.scene.add(this.ocean.mesh);
     this.wake = new WakeField(renderer, this.q.wake);
     this.pmrem = new THREE.PMREMGenerator(renderer);
@@ -48,8 +48,6 @@ export class Stage {
     this.scene.add(this.spray.mesh);
     this.streaks = new Streaks();
     this.scene.add(this.streaks.mesh);
-    this.flips = new Flipbooks();
-    this.scene.add(this.flips.mesh);
     this.views = [];
     this.fx = [];
     this.scale = 1;
@@ -59,6 +57,9 @@ export class Stage {
     this.t = 0;
     this.ft = 1 / 60;
     this.wakeAcc = 0;
+    this.sun.layers.enable(MIRROR_LAYER);
+    this.hemi.layers.enable(MIRROR_LAYER);
+    if (this.tier > 0) this.mirror = new Mirror(renderer, this.scene, this.camera, this.tier);
     if (this.q.post) this.post = new Post(renderer, this.scene, this.camera, this.q);
     this.#toneMode();
     this.resize();
@@ -75,7 +76,7 @@ export class Stage {
     this.time = t;
     this.timeKey = key;
     applyTime(t);
-    this.seaTex[key] ??= makeSeaTexture(this.sim.sea, [...this.sim.columns, ...this.sim.arch.filter((a) => a[3] < -5)], t.sun);
+    this.seaTex[key] ??= makeSeaTexture(this.sim.sea, [...this.sim.columns, ...this.sim.arch.filter((a) => a[3] < -5)], t.sun, seaStacks(this.sim));
     U.uSea.value = this.seaTex[key];
     this.sun.position.copy(t.sun).multiplyScalar(100);
     this.sun.color.copy(t.sunCol);
@@ -153,6 +154,9 @@ export class Stage {
     if (fps < 50 && this.scale > this.q.minScale) {
       this.scale = Math.max(this.q.minScale, this.scale * (fps < 36 ? 0.8 : 0.9));
       this.resize();
+    } else if (fps < 46 && this.mirror) {
+      this.mirror.dispose();
+      this.mirror = null;
     } else if (fps < 34 && this.post) {
       this.dropPost();
     } else if (fps > 58 && this.scale < 1) {
@@ -224,8 +228,8 @@ export class Stage {
 
   dispose() {
     this.post?.dispose();
-    this.flips.dispose();
     this.wake.dispose();
+    this.ocean.spectrum.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }
@@ -266,7 +270,6 @@ export class Stage {
     });
     for (let i = list.length; i < 6; i++) ocean.uniforms.uBlob.value[i].set(1e5, 0, 0, 0);
     this.spray.update(steps > 0 ? dt : 0);
-    this.flips.update(steps > 0 ? dt : 0);
 
     // 尾流：固定 60 Hz 推進
     if (steps > 0) {
@@ -288,13 +291,13 @@ export class Stage {
       const cz = c ? c.p.z + d3.z * look : cam.z;
       this.wake.update(cx, cz, src, steps);
     }
-    this.scenery.update(sim.t, dt, cam);
+    this.scenery.update(sim.t, dt, cam, steps > 0 ? this.spray : null);
     this.scenery.lamps.forEach((l, i) => {
       ocean.uniforms.uLamp.value[i].copy(l);
       ocean.uniforms.uLampCol.value[i].setRGB(2.4, 2.2, 1.6);
     });
     this.sun.target.position.set(0, 0, 0);
-    ocean.update(this.camera, this.wake);
+    ocean.update(this.camera, this.wake, this.mirror);
 
     if (focus) {
       const target = focus.nitroOn ? 1 : focus.mini > 0 ? 0.6 : clamp((focus.speed - 24) / 40, 0, 0.32);
@@ -308,6 +311,7 @@ export class Stage {
 
   render(dt) {
     this.renderer.info.reset();
+    this.mirror?.render();
     if (this.post) this.post.render(dt);
     else this.renderer.render(this.scene, this.camera);
   }

@@ -8,7 +8,7 @@ import { Builder, canvasTexture, mat4 } from './kit.js';
 
 const STEP = 1.5; // 沿賽道每幾公尺一圈頂點
 const CHUNK = 102; // 每段長度，方便視錐剔除
-const VERT = /* glsl */ `
+export const VERT = /* glsl */ `
 ${SEA_GLSL}
 uniform float uTime;
 ${wavesGLSL()}
@@ -60,6 +60,7 @@ export class Rails {
           float a = 0.34 * (1.0 - v * 0.7) + chev * 0.6 * (0.5 + 0.5 * (1.0 - v)) + top * 0.95;
           vec3 col = mix(vec3(1.0, 0.11, 0.01), vec3(1.0, 0.62, 0.16), chev * 0.75 + top * 0.3);
           col = mix(col, vec3(1.0, 0.96, 0.85), clamp(hit, 0.0, 1.0));
+          a *= mix(0.5, 1.0, smoothstep(0.0, 0.4, uNight)) + 0.5 * top; // 白天淡一點，讓得出後面的風景
           a = (a + hit * 0.7) * smoothstep(420.0, 200.0, d) * smoothstep(0.8, 3.0, d);
           gl_FragColor = vec4(col * (1.0 + 0.7 * uNight + hit), clamp(a, 0.0, 1.0));
         }`,

@@ -1,8 +1,9 @@
-// 海面：Gerstner 大浪（與物理同源）+ 即時波動方程尾流 + 細波法線 + 泡沫
+// 海面：Gerstner 大浪（與物理同源）+ 風浪頻譜細波 + 即時波動方程尾流 + 泡沫
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { wavesGLSL } from '../sim/waves.js';
 import { U, SKY_GLSL, SEA_GLSL } from './env.js';
+import { Spectrum, TILES } from './spectrum.js';
 
 const WAKE_SPAN = 132; // 尾流模擬覆蓋的公尺數
 
@@ -142,16 +143,23 @@ export class WakeField {
 }
 
 export class Ocean {
-  constructor(time, q) {
+  constructor(renderer, time, q) {
+    this.spectrum = new Spectrum(renderer, [128, 192, 256][q.level], 2);
+    const [rip0, rip1] = this.spectrum.maps;
     this.uniforms = {
       ...U,
       uDeep: { value: new THREE.Color() },
       uScatter: { value: new THREE.Color() },
       uSand: { value: new THREE.Color() },
       uSss: { value: new THREE.Color() },
+      uRip0: { value: rip0.texture },
+      uRip1: { value: rip1.texture },
       uWake: { value: null },
       uWakeRect: { value: new THREE.Vector4(0, 0, 1, 0) },
       uWakeTexel: { value: 1 / 512 },
+      uMirror: { value: null },
+      uMirrorM: { value: new THREE.Matrix4() },
+      uMirrorOn: { value: 0 },
       uAmpScale: { value: 1 },
       uBlob: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, -99)) },
       uLamp: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) },
@@ -160,7 +168,7 @@ export class Ocean {
     this.setTime(time);
     this.mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
-      defines: { DETAIL: q.waterDetail },
+      defines: { DETAIL: q.waterDetail, TILE0: TILES[0].toFixed(2), TILE1: TILES[1].toFixed(2) },
       vertexShader: /* glsl */ `
         uniform float uTime, uAmpScale;
         uniform sampler2D uWake;
@@ -169,8 +177,16 @@ export class Ocean {
         varying vec2 vP;
         varying vec3 vSlope;
         varying float vH;
+        varying vec3 vFoam; // 剛碎的浪、碎過的浪、風的強弱
+        varying vec3 vBig; // 大尺度的斑塊：沙洲、礁石、泡沫帶（變化很慢，在頂點取樣就夠）
+        uniform sampler2D uNoise, uRip0;
         ${SEA_GLSL}
         ${wavesGLSL()}
+        float broke(vec2 p, float t, float amp, vec2 fade) {
+          vec3 d, s;
+          gerstner(p, t, amp, fade, d, s);
+          return s.y * 1.18 + d.y * 0.17;
+        }
         void main() {
           vec2 p = (modelMatrix * vec4(position, 1.0)).xz;
           float dist = length(p - cameraPosition.xz);
@@ -179,6 +195,21 @@ export class Ocean {
           vec3 disp, slope;
           gerstner(p, uTime, amp, fade, disp, slope);
           vec3 w = vec3(p.x, 0.0, p.y) + disp;
+          // 貓掌風：一塊一塊的粗糙海面；近處讓短浪真的隆起來
+          float cat = 0.50 + 0.95 * smoothstep(0.30, 0.70, textureLod(uNoise, p * 0.0045 + uTime * 0.0006, 1.0).r);
+          cat *= 0.72 + 0.28 * min(amp, 1.2);
+          if (dist < 60.0) w.y += textureLod(uRip0, p / TILE0, 1.0).b * cat * (1.0 - smoothstep(22.0, 60.0, dist));
+          // 浪往前走，碎掉的泡沫留在原地：回頭看這個點剛剛有沒有碎過
+          float now = slope.y * 1.18 + disp.y * 0.17, was = now;
+          #if DETAIL > 0
+            if (dist < 420.0) {
+              was = max(was, broke(p, uTime - 0.55, amp, fade) - 0.03);
+              was = max(was, broke(p, uTime - 1.25, amp, fade) - 0.08);
+              was = max(was, broke(p, uTime - 2.3, amp, fade) - 0.15);
+            }
+          #endif
+          vFoam = vec3(now, was, cat);
+          vBig = vec3(textureLod(uNoise, w.xz * 0.0046 + 0.17, 0.0).r, textureLod(uNoise, w.zx * 0.0083 + 0.43, 0.0).r, textureLod(uNoise, vec2(dot(p, vec2(0.82, 0.57)), dot(p, vec2(-0.57, 0.82))) * 0.0071 + 0.6, 0.0).r);
           vec2 wu = (w.xz - uWakeRect.xy) / uWakeRect.z + 0.5;
           if (uWakeRect.w > 0.5 && dist < 46.0 && wu.x > 0.0 && wu.x < 1.0 && wu.y > 0.0 && wu.y < 1.0)
             w.y += clamp(texture2D(uWake, wu).r, -0.45, 0.5) * (1.0 - smoothstep(24.0, 46.0, dist));
@@ -190,36 +221,45 @@ export class Ocean {
         varying vec2 vP;
         varying vec3 vSlope;
         varying float vH;
-        uniform sampler2D uNoise, uRipple, uWake;
+        varying vec3 vFoam;
+        varying vec3 vBig;
+        uniform sampler2D uNoise, uRip0, uRip1, uWake;
         uniform vec4 uWakeRect;
         uniform float uWakeTexel, uCover;
         uniform vec3 uDeep, uScatter, uSand, uSss, uHemi, uCloud;
+        #if DETAIL > 0
+          uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrorOn;
+        #endif
         uniform vec4 uBlob[6];
         uniform vec4 uLamp[6];
         uniform vec3 uLampCol[6];
         ${SKY_GLSL}
         ${SEA_GLSL}
-        vec4 rip(vec2 p) { return texture2D(uRipple, p) * 2.0 - 1.0; }
+        const mat2 M1 = mat2(0.8, 0.6, -0.6, 0.8), M2 = mat2(0.28, -0.96, 0.96, 0.28);
         void main() {
           vec3 toCam = cameraPosition - vW;
           float dist = length(toCam);
           vec3 V = toCam / dist;
           vec4 sea = seaMap(vW.xz);
           float amp = sea.r;
-          float near = 1.0 - smoothstep(20.0, 150.0, dist);
           float far = smoothstep(60.0, 420.0, dist);
 
-          // --- 法線：大浪 + 兩層細波 + 尾流梯度 ---
+          // --- 法線：大浪 + 風浪頻譜（轉不同角度疊起來，看不出重複）+ 尾流梯度 ---
           vec2 sl = vSlope.xz;
-          vec2 q = vP;
-          vec4 r1 = rip(q * 0.043 + uTime * vec2(0.018, 0.011));
-          vec4 r2 = rip(q * vec2(0.121, 0.109) + uTime * vec2(-0.026, 0.031));
-          float cat = (0.55 + 0.75 * texture2D(uNoise, q * 0.0045 + uTime * 0.0006).r); // 貓掌風：一塊一塊的粗糙海面
-          sl += (r1.rg * 0.30 + r1.ba * 0.10 * near) * cat * (1.0 - far * 0.55);
-          sl += (r2.rg * 0.17 + r2.ba * 0.10) * cat * (0.25 + 0.75 * near);
-          #if DETAIL > 0
-            sl += rip(q * 0.41 + uTime * vec2(0.05, -0.043)).rg * 0.13 * (1.0 - smoothstep(4.0, 46.0, dist));
+          float cat = vFoam.z;
+          vec4 a0 = texture2D(uRip0, vP / TILE0);
+          vec4 a1 = texture2D(uRip1, M1 * vP / TILE1);
+          vec2 chop = a0.rg + a1.rg * M1 * 0.9;
+          float pinch = a0.a * 0.5 + a1.a * 0.12;
+          #if DETAIL > 1
+            chop = chop * 0.82 + texture2D(uRip0, M2 * vP / (TILE0 * 1.83)).rg * M2 * 0.62;
+            float cap1 = 1.0 - smoothstep(3.0, 16.0, dist);
+            if (cap1 > 0.0) chop += (texture2D(uRip1, M2 * vP.yx / (TILE1 * 0.27)).rg * M2).yx * 0.42 * cap1;
           #endif
+          sl += chop * cat;
+          // 看不清的細波不會消失，而是變成「粗糙度」：反射變糊、反光變寬
+          float s2 = 0.0011 + cat * cat * 0.040 * smoothstep(5.0, 150.0, dist);
+          float sv = sqrt(s2);
 
           float wf = 0.0; vec2 wg = vec2(0.0);
           vec2 wu = (vW.xz - uWakeRect.xy) / uWakeRect.z + 0.5;
@@ -227,47 +267,51 @@ export class Ocean {
           if (uWakeRect.w > 0.5 && min(we.x, we.y) > 0.004) {
             vec4 wk = texture2D(uWake, wu);
             wf = wk.b;
-            float x1 = texture2D(uWake, wu + vec2(uWakeTexel, 0.0)).r - texture2D(uWake, wu - vec2(uWakeTexel, 0.0)).r;
-            float y1 = texture2D(uWake, wu + vec2(0.0, uWakeTexel)).r - texture2D(uWake, wu - vec2(0.0, uWakeTexel)).r;
-            wg = vec2(x1, y1) / (2.0 * uWakeTexel * uWakeRect.z);
+            wg = (vec2(texture2D(uWake, wu + vec2(uWakeTexel, 0.0)).r, texture2D(uWake, wu + vec2(0.0, uWakeTexel)).r) - wk.r) / (uWakeTexel * uWakeRect.z);
             sl += clamp(wg * 1.6, -0.9, 0.9);
           }
           vec3 N = normalize(vec3(-sl.x, 1.0 - vSlope.y, -sl.y));
           // 遠處把法線往上壓，避免閃爍
-          N = normalize(mix(N, vec3(0.0, 1.0, 0.0), far * 0.55));
+          N = normalize(mix(N, vec3(0.0, 1.0, 0.0), far * 0.35));
           if (dot(N, V) < 0.02) N = normalize(N + V * (0.02 - dot(N, V)));
 
-          float shade = sunShade(vW + vec3(0.0, 0.3, 0.0));
+          float shade = smoothstep(sea.a - 1.6, sea.a + 0.7, vW.y + 0.3);
           float NV = max(dot(N, V), 0.0);
-          float F = 0.02 + 0.98 * pow(1.0 - NV, 5.0);
-          F = mix(F, min(F, 0.62), far); // 遠處粗糙海面不會全反射
+          // 粗糙海面的平均菲涅耳（Bruneton 2010）：遠處不會變成一面鏡子
+          float F = 0.02 + 0.98 * pow(1.0 - NV, 5.0 * exp(-2.69 * sv)) / (1.0 + 22.7 * pow(sv, 1.5));
 
           // --- 水體顏色：吸收 + 散射，淺處透出沙底與焦散 ---
           float dep = max(sea.g + vH * 0.6, 0.02);
+          // 澎湖的海是拼布：沙洲透亮、礁石和海草暗沉，中間才是深藍
+          float fl2 = texture2D(uNoise, vW.xz * 0.019).b;
+          float bar = smoothstep(0.53, 0.68, vBig.x + (fl2 - 0.5) * 0.22);
+          float reef = smoothstep(0.55, 0.70, vBig.y + (fl2 - 0.5) * 0.45);
+          dep = mix(dep, min(dep, 1.7 + fl2 * 1.6), bar * 0.86 * smoothstep(2.0, 7.0, dep));
           float path = dep * (1.0 + 0.7 * (1.0 - NV));
           vec3 absorb = exp(-path * vec3(0.62, 0.115, 0.085));
           vec3 L = uSun;
           float sunUp = max(L.y, 0.0);
           vec3 amb = uHemi;
-          vec3 light = uSunCol * (0.25 + 0.75 * shade) * (0.34 + 0.66 * sunUp) * 0.30 + amb * 0.62;
-          vec3 bed = uSand;
+          vec3 light = uSunCol * (0.25 + 0.75 * shade) * (0.34 + 0.66 * mix(sunUp, max(dot(N, L), 0.0), 0.65)) * 0.30 + amb * 0.62;
+          light = mix(light, vec3(dot(light, vec3(0.3, 0.55, 0.15))), 0.45); // 水裡來回散射過的光會變得比較中性
+          vec3 bed = mix(uSand, uSand * vec3(0.16, 0.25, 0.20), reef * 0.85);
           #if DETAIL > 0
-            if (dep < 7.0) {
+            if (dep < 6.0) {
               vec2 cp = vW.xz + V.xz / max(V.y, 0.25) * dep * -0.5 + sl * 1.4;
-              float ca = min(texture2D(uNoise, cp * 0.062 + uTime * 0.012).a, texture2D(uNoise, cp * 0.055 - uTime * 0.014 + 0.4).a);
-              bed *= 0.72 + ca * 2.6 * shade;
+              float ca = min(texture2D(uNoise, cp * 0.118 + uTime * 0.017).a, texture2D(uNoise, cp * 0.101 - uTime * 0.019 + 0.4).a);
+              bed *= mix(1.0, 0.80 + pow(ca, 1.3) * 2.3 * shade, smoothstep(6.0, 2.5, dep));
             }
           #endif
-          vec3 water = mix(uScatter, uDeep, 1.0 - exp(-dep * 0.17));
+          vec3 water = mix(uScatter, uDeep, 1.0 - exp(-dep * 0.17)) * (1.0 - 0.34 * reef * smoothstep(9.0, 3.0, dep));
           vec3 body = (bed * absorb + water * (1.0 - absorb)) * light;
           // 浪尖透光
           float back = pow(max(dot(V, -normalize(vec3(L.x, 0.12, L.z))), 0.0), 3.0);
           float crest = clamp(vH * 0.75 + 0.22 + length(vSlope.xz) * 0.35, 0.0, 1.6);
-          body += uSss * uSunCol * (0.018 + 0.17 * back) * crest * crest * (0.3 + 0.7 * shade) * (0.4 + amp * 0.6);
+          body += uSss * uSunCol * (0.03 + 0.24 * back) * crest * crest * (0.3 + 0.7 * shade) * (0.4 + amp * 0.6);
 
           // --- 反射：天空 + 雲 ---
           vec3 R = reflect(-V, N);
-          R.y = abs(R.y) + 0.02;
+          R.y = abs(R.y) + 0.015 + s2 * 3.0; // 遠處看得到的都是朝向自己的波面，映的是比較高的天空
           R = normalize(R);
           vec3 refl = skyBase(R);
           #if DETAIL > 0
@@ -276,34 +320,69 @@ export class Ocean {
           #endif
           // 岸邊的崖壁倒影：離岸近且視線往岸邊時，把反射壓暗
           float cliff = 1.0 - smoothstep(0.0, 15.0, sea.b);
+          float mir = 0.0;
+          #if DETAIL > 0
+          mir = uMirrorOn;
+          #endif
           vec3 rockRef = mix(vec3(0.055, 0.05, 0.045), uHemi * 0.12, 0.4) * (0.6 + 0.8 * shade);
-          refl = mix(refl, rockRef, cliff * 0.62 * smoothstep(0.75, 0.15, R.y) * step(0.0, 9.0 - dep));
+          refl = mix(refl, rockRef, (1.0 - mir) * cliff * 0.62 * smoothstep(0.75, 0.15, R.y) * step(0.0, 9.0 - dep));
 
-          // --- 陽光碎片 ---
+          #if DETAIL > 0
+            if (mir > 0.5) {
+              // 真倒影：波面斜率把影子上下拉長、左右揉碎；越遠越模糊
+              vec4 mp = uMirrorM * vec4(vW.x, vW.y * 0.3, vW.z, 1.0);
+              vec2 vd = normalize(V.xz + 1e-5);
+              vec2 ns = N.xz * (0.35 + 0.65 * smoothstep(3.0, 40.0, dist));
+              vec2 mu = mp.xy / mp.w + vec2((ns.x * vd.y - ns.y * vd.x) * 0.11, dot(ns, vd) * 0.24);
+              vec2 me = min(mu, 1.0 - mu);
+              vec4 mc = texture2D(uMirror, mu, 0.6 + 1.6 * smoothstep(20.0, 220.0, dist));
+              mc *= smoothstep(0.0, 0.05, min(me.x, me.y)) * (1.0 - far * 0.35);
+              refl = refl * (1.0 - mc.a) + mc.rgb;
+              F = mix(F, min(0.85, F * 1.3 + 0.07), mc.a);
+            }
+          #endif
+
+          // --- 陽光碎片：依波面斜率的機率分布（Cox–Munk）算反光，太陽下方自然拉出一條光路 ---
           vec3 H = normalize(L + V);
-          float NH = max(dot(N, H), 0.0);
-          float rough = mix(0.085, 0.23, smoothstep(10.0, 300.0, dist));
-          float a2 = rough * rough * rough * rough + 1e-5;
-          float dn = NH * NH * (a2 - 1.0) + 1.0;
-          float spec = a2 / (3.14159 * dn * dn);
           float Fs = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0);
-          vec3 sunSpec = uSunCol * min(spec * Fs * 0.26 * max(dot(N, L), 0.0), 9.0) * shade;
-
+          vec2 dz = N.xz / N.y - H.xz / max(H.y, 0.08);
+          float sg = s2 + 0.0009;
+          float pd = exp(-0.5 * dot(dz, dz) / sg) / (6.2832 * sg);
+          float hy = H.y * H.y;
+          vec3 sunSpec = uSunCol * min(pd * Fs / (4.0 * max(NV, 0.14) * hy * hy) * 0.42, 10.0) * shade;
+          #if DETAIL > 0
+            // 中距離：一個像素裡只有少數波面剛好反光，所以是閃爍的亮點而不是一片霧
+            if (pd > 0.02 && dist > 8.0 && dist < 260.0) {
+            float g1 = texture2D(uNoise, vP * 0.83 + uTime * vec2(0.035, 0.021)).b * texture2D(uNoise, vP * 1.31 - uTime * vec2(0.027, 0.033)).b;
+            sunSpec *= mix(1.0, 0.35 + 3.4 * smoothstep(0.26, 0.52, g1), smoothstep(8.0, 40.0, dist) * (1.0 - smoothstep(90.0, 260.0, dist)));
+            }
+          #endif
           vec3 col = mix(body, refl, F) + sunSpec;
 
-          // --- 泡沫 ---
-          float lace = texture2D(uNoise, vP * 0.115 + sl * 0.03).g;
+          // --- 泡沫：剛碎的又厚又白，舊的散成半透明的網 ---
+          float lace = texture2D(uNoise, vP * 0.115 + sl * 0.05).g;
           float lace2 = texture2D(uNoise, vP * 0.036 + uTime * 0.003).g;
-          float cap = smoothstep(0.30, 0.62, vSlope.y * 1.15 + vH * 0.16 + (lace2 - 0.5) * 0.12) * (1.0 - far * 0.6);
+          vec4 fine = texture2D(uNoise, vP * 0.43 + sl * 0.07);
+          float grain = mix(fine.g, 0.45, smoothstep(12.0, 60.0, dist));
+          float fresh = smoothstep(0.33, 0.62, vFoam.x + (lace2 - 0.5) * 0.12 + pinch * 0.05) * (1.0 - far * 0.6);
+          float old = smoothstep(0.29, 0.66, vFoam.y + (lace2 - 0.5) * 0.20) * (1.0 - far * 0.7);
+          // 風把碎浪拖成一條一條的泡沫線
+          vec2 wd = vec2(dot(vP, vec2(0.82, 0.57)), dot(vP, vec2(-0.57, 0.82)));
+          float st = texture2D(uNoise, vec2(wd.x * 0.008 + uTime * 0.004, wd.y * 0.062)).g * vBig.z;
+          float streak = smoothstep(0.26, 0.52, st) * smoothstep(0.6, 1.2, amp) * (1.0 - smoothstep(50.0, 240.0, dist)) * 0.36;
           float shoreD = sea.b + (lace2 - 0.5) * 3.0 + sin(uTime * 0.7 + vP.x * 0.11 + vP.y * 0.09) * 0.8;
           float shoreF = smoothstep(4.6, -0.4, shoreD) * 0.95 + smoothstep(1.1, 0.0, abs(shoreD - 7.4 + sin(uTime * 0.45) * 1.8)) * 0.32 * (1.0 - cliff * 0.3);
-          float amt = clamp(max(cap * 0.8, max(shoreF * 0.8, wf * 1.08)), 0.0, 1.0);
-          float foam = smoothstep(1.0 - amt, 1.0 - amt + 0.36, lace * 0.62 + lace2 * 0.30 + 0.10) * smoothstep(0.02, 0.16, amt);
-          foam = max(foam, smoothstep(0.80, 1.0, wf) * 0.88);
+          float amt = clamp(max(max(fresh * 0.80, max(old * 0.52, streak)), max(shoreF * 0.8, wf * 0.96)), 0.0, 1.0);
+          float web = lace * 0.46 + lace2 * 0.18 + grain * 0.22 + fine.b * 0.16;
+          float foam = smoothstep(1.0 - amt, 1.40 - amt * 0.92, web) * smoothstep(0.02, 0.2, amt);
+          foam = max(foam, smoothstep(0.62, 1.0, wf) * (0.55 + 0.45 * smoothstep(0.25, 0.6, web)));
+          foam *= 0.62 + 0.38 * smoothstep(0.35, 0.95, amt);
           vec3 foamCol = (uSunCol * (0.24 + 0.2 * max(dot(N, L), 0.0)) * (0.22 + 0.78 * shade) + amb * 0.62);
-          foamCol = mix(foamCol, vec3(dot(foamCol, vec3(0.3, 0.5, 0.2))), 0.4);
+          foamCol = mix(foamCol, vec3(dot(foamCol, vec3(0.3, 0.5, 0.2))), 0.4) * (0.80 + 0.26 * smoothstep(0.1, 0.8, grain));
+          // 泡沫底下打進水裡的氣泡：一圈淺綠的乳光
+          col = mix(col, (uSss * 0.42 + uScatter * 0.35) * light, clamp(amt * 1.1 - 0.12, 0.0, 0.42) * (1.0 - F));
           // 夜光浪：晚上的尾流會發出藍綠光
-          vec3 biolum = vec3(0.05, 0.9, 1.0) * uNight * step(0.5, uNight) * (wf * wf * 1.5 + min(length(wg), 1.0) * 0.45 + cap * 0.2) * (0.35 + lace);
+          vec3 biolum = vec3(0.05, 0.9, 1.0) * uNight * step(0.5, uNight) * (wf * wf * 1.5 + min(length(wg), 1.0) * 0.45 + fresh * 0.2) * (0.35 + lace);
           col = mix(col, foamCol, foam * 0.93);
           col += biolum;
 
@@ -377,7 +456,14 @@ export class Ocean {
     return g;
   }
 
-  update(camera, wake) {
+  update(camera, wake, mirror) {
+    const u = this.uniforms;
+    this.spectrum.update(U.uTime.value);
+    u.uMirrorOn.value = mirror ? 1 : 0;
+    if (mirror) {
+      u.uMirror.value = mirror.rt.texture;
+      u.uMirrorM.value = mirror.matrix;
+    }
     this.mesh.position.set(camera.position.x, 0, camera.position.z);
     this.mesh.updateMatrixWorld();
     if (wake) {
