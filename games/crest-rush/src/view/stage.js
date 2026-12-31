@@ -413,6 +413,7 @@ export class Stage {
     });
     const at = focus ? this.views[list.indexOf(focus)]?.root.position : null;
     if (at) this.chase.update(focus, at, dt);
+    this.focus = at ? focus : null;
 
     if (sim.land) this.scenery.shadows(this.views);
     this.items?.update(sim.t, dt, this.camera, this.views);
@@ -503,8 +504,10 @@ export class Stage {
     this.light.update(dt, this.camera, this.chase.reduced);
     this.renderer.info.reset();
     this.mirror?.render();
+    const shy = this.#tooClose();
     if (this.post) this.post.render(dt);
     else this.renderer.render(this.scene, this.camera);
+    for (const v of shy) v.root.visible = true;
     const { pip } = this;
     if (!pip) return;
     if (pip.on && !this.pipBox) pip.stop();
@@ -520,6 +523,21 @@ export class Stage {
         pip.stop();
       }
     }
+  }
+
+  /** 緊跟在後面的車會剛好塞在鏡頭前，這一格先不畫牠，不然擋住半個畫面 */
+  #tooClose() {
+    if (!this.focus) return [];
+    this.camera.updateMatrixWorld();
+    const m = this.camera.matrixWorldInverse;
+    return this.views.filter((v, i) => {
+      if (this.sim.list[i] === this.focus || !v.root.visible) return false;
+      d3.copy(v.root.position).applyMatrix4(m);
+      const k = v.grow ?? 1;
+      if (d3.z < -2.7 * k || d3.z > 3 || Math.abs(d3.x) > 2.3 * k) return false;
+      v.root.visible = false;
+      return true;
+    });
   }
 
   ground = (x, z) => this.sim.waves.height(x, z, this.sim.t);

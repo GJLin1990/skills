@@ -350,16 +350,18 @@ export class Items {
     const L = sim.track.length;
     this.shots = this.shots.filter((b) => {
       b.t += dt;
-      b.s = (b.s + b.v * dt) % L;
       const o = b.target;
+      b.s = (b.s + (b.u ?? b.v) * dt + L) % L;
       let d = 999;
       if (o && !o.finished) {
         d = o.s - b.s;
         if (d < -L / 2) d += L;
         if (d > L / 2) d -= L;
-        if (d > -3 && d < b.v * 1.6) b.off += clamp((o.near.off ?? b.off) - b.off, -16 * dt, 16 * dt);
+        if (d < b.v * 1.6) b.off += clamp((o.near.off ?? b.off) - b.off, -16 * dt, 16 * dt);
         b.near = d;
         b.v = Math.max(b.v, o.speed + 14); // 對方衝刺也追得上
+        // 靠近就黏上去，不會衝過頭；前搖的時候自己先超過對方了，泡泡會回頭
+        b.u = d > 4 ? b.v : o.speed + clamp(d * 6, -16, 16);
       }
       const a = sim.track.at(b.s, b.off, (b.at ??= {}));
       b.x = a.x;
@@ -373,7 +375,7 @@ export class Items {
         sim.emit({ type: 'pop', x: b.x, y: b.y, z: b.z });
         return false;
       }
-      if (b.t > SHOT.life || d < -9) {
+      if (b.t > SHOT.life || (o?.ghost > 0 && Math.abs(d) < 5)) {
         sim.emit({ type: 'pop', x: b.x, y: b.y, z: b.z });
         return false;
       }
@@ -388,7 +390,7 @@ export class Items {
       if (!best || t < best.t) best = { kind, by, t, T };
     };
     for (const c of this.casts) if (c.to.includes(s)) see(c.kind, c.by, c.T - c.t + (c.kind === 'bubble' ? 1 : 0), c.T + (c.kind === 'bubble' ? 1 : 0));
-    for (const b of this.shots) if (b.target === s && b.near > 0) see('bubble', b.by, b.near / Math.max(6, b.v - s.speed), 2.2);
+    for (const b of this.shots) if (b.target === s && b.near !== undefined) see('bubble', b.by, Math.abs(b.near) / Math.max(6, Math.abs(b.u - s.speed)), 2.2);
     return best;
   }
 
