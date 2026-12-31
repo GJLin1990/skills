@@ -17,15 +17,16 @@ def jobs(D, only=None):  # 同一個聲音唸同一句只錄一次
 def takes(OUT, k): return sorted(((load(p)['bad'], p[:-5]) for p in glob.glob(f'{OUT}/{k}_*.json')), key=lambda a: a[0])
 def gen(D, OUT, MD, SRC, rd, only=None):
     sys.path.insert(0, SRC); import torch; torch.set_num_threads(4); torch.manual_seed(1000 + rd); from voxcpm import VoxCPM; import fast
-    J = {k: v for k, v in jobs(D, only).items() if not os.path.exists(f'{OUT}/{k}_{rd}.wav') and not (takes(OUT, k) or [(1,)])[0][0] <= OKAY}; print('第', rd, '輪', len(J), '句', flush=True)
+    J = {k: v for k, v in jobs(D, only).items() if not os.path.exists(f'{OUT}/{k}_{rd}.wav') and not (takes(OUT, k) or [(1,)])[0][0] <= (OKAY if rd < 5 else 0.27)}; print('第', rd, '輪', len(J), '句', flush=True)
     if not J: return
     M = VoxCPM(MD, enable_denoiser=False, optimize=False, device='cpu').tts_model; sr = M.sample_rate; refs = {}; t0 = time.time(); st = [0, 0.0]
     for r in {D['voices'][i]['ref'] for i, _, _ in J.values()}: refs[r] = M.build_prompt_cache(reference_wav_path=f'{HERE}/ref/{r}.flac')
     def done(k, w, cut):
         sf.write(f'{OUT}/{k}_{rd}.tmp.wav', w, sr); os.replace(f'{OUT}/{k}_{rd}.tmp.wav', f'{OUT}/{k}_{rd}.wav'); st[0] += 1; st[1] += len(w) / sr
         if st[0] % 20 == 0: print(st[0], '/', len(J), round(time.time() - t0), '秒，聲音', round(st[1]), '秒', flush=True)
+    # 第五輪起只補真的有問題的，改用平一點的標點，專治唸出一片安靜的短句
     # 單數輪不加語氣說明，只照著聲音唸：短句加了說明反而容易亂加字
-    def job(k, i, s, h): v = D['voices'][i]; return k, refs[v['ref']], (f"({v['soft']})" if h == 'soft' else '' if rd % 2 else f"({v['how']})") + say(s), int(len(han(s)) * 3.2 + 14)
+    def job(k, i, s, h): v = D['voices'][i]; return k, refs[v['ref']], (f"({v['soft']})" if h == 'soft' else '' if rd % 2 else f"({v['how']})") + (say(s) if rd < 5 else say(s).replace('！', '。').replace('⋯⋯', '，').rstrip('，') + '。'), int(len(han(s)) * 3.2 + 14)
     fast.Batch(M, 8).go([job(k, *v) for k, v in J.items()], done); print('唸完', round(time.time() - t0), '秒', flush=True)
 def check(D, OUT, WH, I, N):
     import parselmouth as pm; from faster_whisper import WhisperModel; from pypinyin import lazy_pinyin; from scipy.signal import resample_poly, butter, sosfilt, sosfiltfilt
