@@ -670,7 +670,7 @@ export class RaceSim {
           s.lap = lap;
           if (lap >= this.laps) {
             s.finished = true;
-            s.finishTime = tt;
+            s.finishTime = Math.round(tt * 1000) / 1000; // 連線時每台裝置要顯示同一個數字
             this.#home(s);
             if (s === this.player) {
               this.phase = 'done';

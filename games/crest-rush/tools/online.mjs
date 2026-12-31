@@ -3,14 +3,21 @@
 //   room：假裝在 Claude 的頁面裡（用 BroadcastChannel 模擬平台的房間）　p2p：真的走 Trystero + WebRTC，中繼站在本機
 import path from 'node:path';
 import http from 'node:http';
-import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/')('playwright');
 const [kind = 'room', at, shots = ''] = process.argv.slice(2);
-const url = at || pathToFileURL(path.resolve(import.meta.dirname, '../release/ZOOM.html')).href;
 const LAPS = +(process.env.LAPS ?? 1);
 const QUICK = !!process.env.QUICK; // 只測到比賽中，不等跑完
 const stop = [];
+let url = at;
+if (!url) {
+  const html = fs.readFileSync(path.resolve(import.meta.dirname, '../release/ZOOM.html'));
+  const srv = http.createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(html));
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  stop.push(() => (srv.closeAllConnections(), srv.close()));
+  url = `http://127.0.0.1:${srv.address().port}/?qa`;
+}
 
 /** 平台的房間長這樣：presence 合併、只送最新、離開就消失 */
 const mockRoom = () => {
@@ -44,6 +51,8 @@ const mockRoom = () => {
       },
       peers: () => [row(id, mine, true), ...[...see].map(([k, s]) => row(k, s, false))],
       leave: async () => {
+        clearTimeout(due);
+        due = 1;
         ch.postMessage({ k: 'by', id });
         ch.close();
       },
@@ -165,7 +174,7 @@ try {
   const gap = pos[0][1].map((a, i) => Math.hypot(a[0] - pos[1][1][i][0], a[1] - pos[1][1][i][1]));
   console.log('同一時間兩邊看到的位置差（公尺）', gap.map((v) => v.toFixed(1)).join(' '), '取樣差', Math.abs(pos[0][0] - pos[1][0]), 'ms');
   check(gap.every((v) => v < 14), '位置差太多');
-  check(pos[0][1].filter((x) => x[2]).length === 1 && pos[1][1].filter((x) => x[2]).length === 5, '車子分配不對');
+  check(pos[0][1].every((x, i) => x[2] !== pos[1][1][i][2]), '有車子沒人負責，或兩邊都在算');
   // 比賽中打開選單，比賽要繼續走
   await B.evaluate(() => __game.pause(true));
   const t1 = await B.evaluate(() => __game.sim.raceT);

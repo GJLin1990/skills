@@ -81,10 +81,10 @@ input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--hot);touch-a
 .modal .panel.door{width:min(720px,100%)}
 .door input,.row input:not([type=range]){min-width:0;height:46px;border:2px solid var(--cell2);border-bottom:4px solid var(--hot);border-radius:12px;background:#fff;color:#2b2320;padding:0 14px;font-size:18px;user-select:text;-webkit-user-select:text}
 .door .row input{flex:0 1 240px}
-.ways{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .ways>*{background:var(--cell);border-radius:16px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px}
-.ways h3{font:900 20px/1.2 var(--disp)}.ways p{flex:1;font-size:15px;line-height:1.55}
-.ways .code{flex:1;height:auto;min-height:58px;text-align:center;font:italic 800 40px/1.1 var(--num);letter-spacing:.2em;padding:0 0 0 .2em}
+.ways h3{margin:0;font:900 20px/1.2 var(--disp)}.ways p{flex:1;margin:0;font-size:15px;line-height:1.55}
+.ways .code{flex:1;width:100%;height:auto;min-height:58px;text-align:center;font:italic 800 40px/1.1 var(--num);letter-spacing:.2em;padding:0 0 0 .2em}
 .ways .code::placeholder{color:#d9c8a8}
 .open{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px;color:var(--mute)}
 .open .btn{min-height:42px;padding:5px 18px;font-size:16px}

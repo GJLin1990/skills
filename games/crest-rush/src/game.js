@@ -39,6 +39,8 @@ const LOST = {
   gone: '找不到這個房間，再確認一下房號。',
   full: '這個房間已經有六個人了。',
 };
+/** 這個畫面看得到的主要按鈕 */
+const mainBtn = (s) => [...s.querySelectorAll('.btn.main'), ...s.querySelectorAll('.btn')].find((b) => b.offsetParent && !b.disabled);
 const SWOOP = 1.7; // 嗆完聲，鏡頭繞到車後幾秒
 const v3 = new THREE.Vector3();
 const q4 = new THREE.Quaternion();
@@ -261,7 +263,7 @@ export class Game {
     const s = this.screens[this.current];
     if (!s) return;
     if (a === 'next' || a === 'prev') this.#move(s, a === 'next' ? 1 : -1);
-    else if (a === 'ok') s.contains(document.activeElement) ? document.activeElement.click() : s.querySelector('.btn.main,.btn')?.click();
+    else if (a === 'ok') s.contains(document.activeElement) ? document.activeElement.click() : mainBtn(s)?.click();
     else if (this.current === 'pause') this.pause(false);
     else s.querySelector('[data-act=back],[data-act=home]')?.click();
   }
@@ -360,7 +362,7 @@ export class Game {
     this.el.talk.hidden = !this.talk || !!name;
     this.input.enabled = live && !name;
     if (!this.input.enabled) this.input.release();
-    if (name && !this.touchMode) this.screens[name].querySelector('.btn.main,.btn')?.focus({ preventScroll: true });
+    if (name && !this.touchMode) mainBtn(this.screens[name])?.focus({ preventScroll: true });
   }
 
   #syncView() {

@@ -408,7 +408,8 @@ export class LandView {
       }
       f.rx += f.wx * dt;
       f.rz += f.wz * dt;
-      const shrink = f.life > 6.6 ? Math.max(0, 1 - (f.life - 6.6) * 2.5) : 1;
+      const near = clamp((Math.hypot(f.x - cam.x, f.y - cam.y, f.z - cam.z) - 2.6) / 2, 0, 1); // 飛到鏡頭前就縮掉，不擋視線
+      const shrink = near * (f.life > 6.6 ? Math.max(0, 1 - (f.life - 6.6) * 2.5) : 1);
       T.view.M.compose(v3.set(f.x, f.y, f.z), q4.setFromEuler(eu.set(f.rx, T.yaw, f.rz)), s3.setScalar(T.view.k * shrink + 1e-4));
       return true;
     });

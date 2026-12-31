@@ -110,7 +110,7 @@ export class GameAudio {
     this.vol = v;
     this.sfxBus.gain.value = v.sfx * 0.62;
     this.loopBus.gain.value = v.sfx * 0.5;
-    this.musicBus.gain.value = v.music * 0.34;
+    this.musicBus.gain.value = v.music * 0.46;
   }
 
   unlock() {
