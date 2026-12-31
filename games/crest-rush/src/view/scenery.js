@@ -159,9 +159,9 @@ export class Scenery {
     geo.computeVertexNormals();
     const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.86 }), {
       key: 'basalt',
-      vertPars: 'varying float vTopF; varying float vRnd; varying float vFace; attribute float rnd;',
+      vertPars: 'varying float vTopF; flat varying float vRnd; varying float vFace; attribute float rnd;',
       vert: 'vTopF = step(0.5, normal.y) - step(0.5, -normal.y); vRnd = rnd; vFace = uv.x * 6.0;',
-      fragPars: 'varying float vTopF; varying float vRnd; varying float vFace;',
+      fragPars: 'varying float vTopF; flat varying float vRnd; varying float vFace;',
       color: /* glsl */ `
         {
           float n1 = texture2D(uNoise, vec2(vWPos.x + vWPos.z, vWPos.y * 0.35) * 0.05).r;

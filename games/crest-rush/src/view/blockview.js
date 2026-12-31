@@ -104,9 +104,13 @@ export class BlockView {
         vec3 R = reflect(d, N); R.y = abs(R.y);
         ${kind === 'city'
     ? `// 霓虹倒影：一條一條拉長的光
-        vec3 neon = mix(vec3(1.0, 0.18, 0.55), vec3(0.10, 0.85, 1.0), smoothstep(0.35, 0.65, texture2D(uNoise, vec2(q.x * 0.05 + w.x * 0.06, 0.3)).r));
-        neon = mix(neon, vec3(1.0, 0.66, 0.15), smoothstep(0.55, 0.7, texture2D(uNoise, vec2(q.x * 0.11 + w.y * 0.05, 0.7)).b));
-        col += neon * uNight * (0.16 + 0.85 * smoothstep(0.45, 0.75, texture2D(uNoise, vec2(q.x * 0.21 + w.x * 0.10, 0.52)).r)) * (1.0 - rim * 0.6);`
+        // 真的倒影永遠朝著看的人拉長，所以用視線的方位當橫軸
+        vec2 vd = normalize(vW.xz - cameraPosition.xz + 1e-3);
+        float ax = dot(vW.xz, vec2(-vd.y, vd.x)) * 0.16 + w.x * 0.16;
+        float hue = 0.5 + 0.5 * sin(ax * 2.3);
+        vec3 neon = mix(vec3(1.0, 0.16, 0.52), vec3(0.08, 0.72, 1.0), hue);
+        float streak = pow(0.5 + 0.5 * sin(ax * 9.0 + sin(ax * 3.7) * 2.0), 3.0);
+        col += neon * uNight * (0.05 + 0.30 * streak) * (1.0 - rim * 0.6);`
     : ''}
         col = mix(col, skyBase(R), min(f, ${{ forest: '0.07', city: '0.55', tale: '0.14' }[kind]}));
         col += uSunCol * pow(max(dot(R, uSun), 0.0), ${kind === 'forest' ? '140.0' : '260.0'}) * ${kind === 'tale' ? '0.9' : '0.5'};

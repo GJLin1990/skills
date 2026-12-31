@@ -159,18 +159,28 @@ const WHITE = C('#ffffff');
 export function facades() {
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.6 }), {
     key: 'facade',
-    vertPars: 'attribute vec3 aP; varying vec3 vP; varying vec3 vNl; varying float vSeed;',
-    vert: 'vP = aP; vNl = normal; vSeed = fract(instanceMatrix[3].x * 0.137 + instanceMatrix[3].z * 0.071);',
-    fragPars: 'varying vec3 vP; varying vec3 vNl; varying float vSeed; float gLit; float hash2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+    // 法線和亂數種子一定要 flat：內插會帶進每個像素不同的誤差，亂數把它放大成滿窗雜點
+    vertPars: 'attribute vec3 aP, aD; varying vec3 vP; flat varying vec3 vNl, vD; flat varying float vSeed;',
+    vert: 'vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vP = aP * sc; vD = aD * sc; vNl = normal; vSeed = fract(instanceMatrix[3].x * 0.137 + instanceMatrix[3].z * 0.071);',
+    fragPars: 'varying vec3 vP; flat varying vec3 vNl, vD; flat varying float vSeed; float gLit; float hash2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
     color: /* glsl */ `{
       gLit = 0.0;
       if (abs(vNl.y) < 0.5) {
-        vec2 q = vec2(abs(vNl.x) > 0.5 ? vP.z : vP.x, vP.y);
-        vec2 g = q / vec2(2.3, 3.0);
+        // 窗格照這棟樓實際的寬高排，角落不會切到半扇窗，樓頂留一圈女兒牆
+        float W = abs(vNl.x) > 0.5 ? vD.z : vD.x, n = max(2.0, floor(W / 2.3 + 0.5));
+        vec2 g = vec2(((abs(vNl.x) > 0.5 ? vP.z : vP.x) / W + 0.5) * n, vP.y / 3.0);
         vec2 f = fract(g);
-        float win = step(0.18, f.x) * step(f.x, 0.82) * step(0.26, f.y) * step(f.y, 0.80) * step(3.4, vP.y);
-        float on = step(hash2(floor(g) + vSeed * 57.0 + vNl.x * 3.0 + vNl.z), 0.26);
-        diffuseColor.rgb = mix(diffuseColor.rgb * (0.82 + 0.18 * step(0.05, f.y)), mix(vec3(0.16, 0.25, 0.33), vec3(1.0, 0.76, 0.42), on * (0.25 + 0.6 * uNight)), win);
+        float wall = step(3.4, vP.y) * step(floor(g.y) * 3.0 + 3.0, vD.y - 0.8);
+        float win = step(0.18, f.x) * step(f.x, 0.82) * step(0.26, f.y) * step(f.y, 0.80) * wall;
+        float on = step(hash2(floor(g) + floor(vSeed * 57.0) + floor(vNl.x * 3.0 + vNl.z + 0.5)), 0.26);
+        // 窗戶小到只剩一兩個像素時，改用整面牆的平均亮度，遠處才不會一直閃
+        vec2 pw = fwidth(g);
+        float far = smoothstep(0.30, 0.95, max(pw.x, pw.y));
+        win = mix(win, 0.35 * wall, far);
+        on = mix(on, 0.26, far);
+        vec3 base = diffuseColor.rgb * (0.82 + 0.18 * step(0.05, f.y));
+        base = mix(base, base * 1.35, step(vD.y - 0.5, vP.y));
+        diffuseColor.rgb = mix(base, mix(vec3(0.16, 0.25, 0.33), vec3(1.0, 0.76, 0.42), on * (0.25 + 0.6 * uNight)), win);
         gLit = win * on;
         if (vP.y < 3.4) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.72, 0.40), 0.35); gLit = 0.25; }
       } else diffuseColor.rgb *= 0.75;
@@ -184,7 +194,8 @@ export function facades() {
       return (cache[[w, h, d]] ??= (() => {
         const g = new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0);
         const p = g.attributes.position.array;
-        g.setAttribute('aP', new THREE.Float32BufferAttribute(Float32Array.from(p, (v, i) => v + (i % 3 === 1 ? 0 : 50.4)), 3));
+        g.setAttribute('aP', new THREE.Float32BufferAttribute(Float32Array.from(p), 3));
+        g.setAttribute('aD', new THREE.Float32BufferAttribute(Array.from({ length: p.length }, (_, i) => [w, h, d][i % 3]), 3));
         return g;
       })());
     },

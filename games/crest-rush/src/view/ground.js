@@ -120,6 +120,7 @@ const ROAD = {
     float wet = smoothstep(0.50, 0.66, texture2D(uNoise, vWPos.xz * 0.009 + 0.3).r);
     ro = mix(0.72, 0.16, wet * (0.35 + 0.65 * uNight));
     c *= mix(1.0, 0.7, wet);
+    gl += vec3(0.0125, 0.0130, 0.0215) * uNight * (0.75 + 0.5 * n1); // 城市的光害：沒有路燈的地方也看得到路
     if (vR.w > 0.5) { c = mix(vec3(0.19, 0.20, 0.22), vec3(0.25, 0.26, 0.28), n2); c *= 0.4 + 0.6 * smoothstep(0.0, 0.006, abs(fract(vR.x / 24.0) - 0.5)); ro = 0.6; }
     float white = step(abs(e + 0.36), 0.11);
     white = max(white, step(abs(vR.y), 0.09) * step(fract(vR.x / 9.0), 0.5));
@@ -505,6 +506,8 @@ export function terrain(sim, ws, lamps, cell) {
       const e = o.under ? 30 : o.dist - o.w;
       // 路面下的地形壓低，免得從路面冒出來；橋下維持原樣
       h[k] = land.terrain(x, z) - (o.deck < 0.5 ? 0.9 * smooth(3.4, 0.8, e) + 0.06 : 0);
+      // 橋頭橋尾：橋面離地不到一公尺，地形格子又粗，不壓低就會從路面冒出來
+      if (o.deck > 0.01 && e < 3.6 + c * 1.5) h[k] = Math.min(h[k], o.y - 0.9 - 0.4 * o.deck);
       // 往地下挖的路段：引道兩側多挖一點，缺口由 lids 補上，斜面才不會跑進車道
       if (o.bore > 0.02 && e < 3.6 + c * 1.5) h[k] = Math.min(h[k], lerp(h[k], o.y - 1, o.bore));
       aT[k * 2] = ws.length ? Math.min(shore(ws, x, z), 60) : 60;
