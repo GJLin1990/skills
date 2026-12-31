@@ -102,7 +102,7 @@ const bad = [];
 const open = async (name) => {
   const p = await c.newPage();
   p.on('pageerror', (e) => bad.push(`${name} ${e.message.slice(0, 200)}`));
-  p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/ReadPixels|GPU stall/.test(m.text()) && bad.push(`${name} ${m.text().slice(0, 200)}`));
+  p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/ReadPixels|GPU stall|AudioContext was not allowed/.test(m.text()) && bad.push(`${name} ${m.text().slice(0, 200)}`)); // 沒有真人點擊，瀏覽器不開聲音；聲音由 sound.mjs 測
   await p.goto(url);
   await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await p.evaluate(() => {

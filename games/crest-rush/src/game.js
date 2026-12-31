@@ -1256,7 +1256,7 @@ export class Game {
         case 'use':
           if (!quiet) {
             // 每種道具有自己的聲音，遠一點也聽得到；叫聲緊接在後面
-            this.sfx(`u_${e.id}`, mine ? 1 : 0.8 * clamp(1 - d / 105, 0, 1) ** 1.4, 1, pan);
+            this.sfx(`u_${e.id}`, mine ? 0.85 : 0.75 * clamp(1 - d / 105, 0, 1) ** 1.4, 1, pan);
             this.#cry(e.ski, d, pan, 0.16);
           }
           if (sim.items && e.id === 'shield') stage.items?.shock(e.ski.p.x, e.ski.p.y, e.ski.p.z, 'shield', 5);
