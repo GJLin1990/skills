@@ -24,6 +24,11 @@ const TOP = 10;
 // 舊版（水上摩托車）的車手對應到現在的小動物，舊成績才不會消失
 const OLD = { hound: 'shiba', magpie: 'sparrow', basalt: 'bear', ink: 'cat', thorn: 'cavy', crab: 'elephant' };
 
+/** 賽道改過幾次。路線不一樣，舊的時間和幻影就不能拿來比：資料還留著，只是不列出來 */
+const REV = { forest: 2, city: 2, tale: 2, sea: 1 };
+export const revOf = (map) => REV[map] ?? 1;
+const now = (map) => (r) => (r.r ?? 1) === revOf(map);
+
 const num = (v, a, b, d) => (typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b ? v : d);
 const known = (c) => CHARS.some((x) => x.id === c);
 
@@ -60,11 +65,11 @@ function clean(input) {
       if (!Array.isArray(l)) continue;
       o.boards[k] = l
         .filter((r) => r && num(r.t, 60, 3600, 0) && num(r.lap, 15, 1200, 0) && known(r.c))
-        .map((r) => ({ n: String(r.n ?? '').slice(0, 8), t: r.t, lap: r.lap, c: r.c, d: num(r.d, 0, 1e14, 0) }))
-        .slice(0, TOP);
+        .map((r) => ({ n: String(r.n ?? '').slice(0, 8), t: r.t, lap: r.lap, c: r.c, d: num(r.d, 0, 1e14, 0), r: num(r.r, 1, 99, 1) }))
+        .slice(0, TOP * 2);
     }
     const g = raw.ghosts?.[m.id];
-    if (g && num(g.t, 60, 3600, 0) && typeof g.data === 'string' && g.data.length < 400000 && known(g.c)) o.ghosts[m.id] = { t: g.t, c: g.c, data: g.data };
+    if (g && num(g.t, 60, 3600, 0) && typeof g.data === 'string' && g.data.length < 400000 && known(g.c)) o.ghosts[m.id] = { t: g.t, c: g.c, data: g.data, r: num(g.r, 1, 99, 1) };
   }
   return o;
 }
@@ -92,7 +97,7 @@ export class Store {
   /** 玩家紀錄與預設 AI 紀錄合併排序；key 是「地圖.分類」 */
   board(key) {
     const [map, b] = key.split('.');
-    const mine = (this.data.boards[key] ?? []).map((r) => ({ ...r, me: true }));
+    const mine = this.#mine(key).map((r) => ({ ...r, me: true }));
     const ai = (RECORDS[map]?.[b] ?? []).map((r) => ({ n: CHARS.find((c) => c.id === r.c).name, ...r, me: false }));
     return [...mine, ...ai].sort((a, b) => a.t - b.t).slice(0, TOP);
   }
@@ -106,20 +111,31 @@ export class Store {
   }
 
   add(key, rec) {
-    const l = (this.data.boards[key] ??= []);
-    l.push(rec);
-    l.sort((a, b) => a.t - b.t);
-    l.length = Math.min(l.length, TOP);
+    const map = key.split('.')[0];
+    const old = (this.data.boards[key] ?? []).filter((r) => !now(map)(r)).slice(0, TOP);
+    const l = [...this.#mine(key), { ...rec, r: revOf(map) }].sort((a, b) => a.t - b.t).slice(0, TOP);
+    this.data.boards[key] = [...l, ...old];
     this.save();
   }
 
+  /** 自己在現在這版賽道上跑的 */
+  #mine(key) {
+    return (this.data.boards[key] ?? []).filter(now(key.split('.')[0]));
+  }
+
+  /** 自己最快那次的幻影；賽道改過就不能用 */
+  ghost(map) {
+    const g = this.data.ghosts[map];
+    return g && now(map)(g) ? g : null;
+  }
+
   bestLap(key) {
-    return Math.min(Infinity, ...(this.data.boards[key] ?? []).map((r) => r.lap));
+    return Math.min(Infinity, ...this.#mine(key).map((r) => r.lap));
   }
 
   /** 這張地圖自己跑過的最佳總時間（所有分類） */
   bestOf(map) {
-    return Math.min(Infinity, ...BOARDS.flatMap((b) => (this.data.boards[`${map}.${b}`] ?? []).map((r) => r.t)));
+    return Math.min(Infinity, ...BOARDS.flatMap((b) => this.#mine(`${map}.${b}`).map((r) => r.t)));
   }
 }
 

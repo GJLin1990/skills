@@ -205,6 +205,7 @@ try {
   await A.waitForTimeout(900);
   console.log('A 先準備好，畫面顯示：', await A.evaluate(() => (__game.el.wait.hidden ? '（沒有）' : __game.el.wait.textContent)));
   await snap(A, 'wait');
+  if (shots) await B.bringToFront(); // 截過圖的分頁會搶走前景，另一頁就不動了
   await B.tap('[data-act=skip]');
   const at = await Promise.all([A, B].map((p) => p.waitForFunction(() => __game.state === 'race' && Date.now(), null, { timeout: 30000, polling: 16 }).then((h) => h.jsonValue())));
   console.log('起跑時間差', Math.abs(at[0] - at[1]), 'ms');

@@ -16,7 +16,7 @@ import { Hud } from './ui/hud.js';
 import { NITRO } from './ui/controls.js';
 import { Input } from './ui/input.js';
 import { GameAudio } from './audio/audio.js';
-import { Store, fmt, BOARDS } from './store.js';
+import { Store, fmt, BOARDS, revOf } from './store.js';
 import { Telemetry } from './ui/telemetry.js';
 import { GhostRecorder, GhostPlayer } from './ghost.js';
 import { Net, SEATS, LEAD, nick } from './net/net.js';
@@ -160,7 +160,7 @@ export class Game {
     this.lost = false;
     this.makeStage(c, force);
     this.stage.setRiders(this.sim.list.map((s) => s.char), this.font ?? 'sans-serif', this.sim.list.indexOf(this.sim.player));
-    if (this.ghost) this.stage.setGhost(charById(this.store.data.ghosts[this.sim.map.id].c));
+    if (this.ghost) this.stage.setGhost(charById(this.store.ghost(this.sim.map.id).c));
     if (this.sim.items) this.stage.setItems(true);
     if (this.sim.player) this.stage.chase.snap(this.sim.player);
     this.#buildRiders();
@@ -644,14 +644,13 @@ export class Game {
   #toGrid(list, level) {
     this.paused = false;
     this.stack.length = 0;
-    const d = this.store.data;
     const { map } = this.sim;
     this.#field(list, list.findIndex((r) => r.kind === 'player'), level, LAPS, this.mode === 'item');
     this.boardKey = `${map.id}.${this.board}`;
     this.root.toggleAttribute('data-items', this.mode === 'item');
     this.pb = this.store.bestLap(this.boardKey);
     this.ghost = null;
-    const past = d.ghosts[map.id];
+    const past = this.store.ghost(map.id);
     if (this.trial && past) {
       this.ghost = new GhostPlayer(past.data);
       this.stage.setGhost(charById(past.c));
@@ -1525,8 +1524,8 @@ export class Game {
     this.newRec = this.net ? 0 : this.store.placing(this.boardKey, p.finishTime);
     const { ghosts } = this.store.data;
     const id = this.sim.map.id;
-    if (this.rec && (!ghosts[id] || p.finishTime < ghosts[id].t)) {
-      ghosts[id] = { t: p.finishTime, c: p.char.id, data: this.rec.encode() };
+    if (this.rec && !(p.finishTime >= this.store.ghost(id)?.t)) {
+      ghosts[id] = { t: p.finishTime, c: p.char.id, data: this.rec.encode(), r: revOf(id) };
       this.store.save();
       this.ghostSaved = true;
     } else this.ghostSaved = false;
@@ -1542,7 +1541,7 @@ export class Game {
     this.el.resNote.textContent = this.trial
       ? this.ghostSaved
         ? '這趟已存成幻影，下次計時賽會陪你一起跑。'
-        : `幻影紀錄 ${fmt(this.store.data.ghosts[this.sim.map.id].t)}，還差 ${(p.finishTime - this.store.data.ghosts[this.sim.map.id].t).toFixed(2)} 秒。`
+        : `幻影紀錄 ${fmt(this.store.ghost(this.sim.map.id).t)}，還差 ${(p.finishTime - this.store.ghost(this.sim.map.id).t).toFixed(2)} 秒。`
       : this.net
         ? `${this.sim.map.name}，${this.sim.list.filter((s) => s.human).length} 個人連線`
         : `${this.sim.map.name}，對手強度：${LEVEL_NAME[this.store.data.level]}`;
