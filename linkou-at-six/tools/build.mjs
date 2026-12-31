@@ -24,7 +24,7 @@ await build({
   logLevel: 'warning', loader: { '.json': 'json' },
 });
 
-for (const d of ['tx', 'snd', 'people']) if (fs.existsSync(path.join(root, 'assets', d))) fs.cpSync(path.join(root, 'assets', d), path.join(root, 'dist', d), { recursive: true });
+for (const d of ['tx', 'snd', 'people', 'real']) if (fs.existsSync(path.join(root, 'assets', d))) fs.cpSync(path.join(root, 'assets', d), path.join(root, 'dist', d), { recursive: true });
 for (const f of ['outlet.bin', 'hands.bin']) fs.copyFileSync(path.join(root, 'assets', f), path.join(root, 'dist', f));
 if (!args.entry) {
   let html = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
