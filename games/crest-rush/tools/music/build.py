@@ -25,7 +25,7 @@ POST = 0.2
 XF = 0.3  # 交叉淡化秒數
 OUT = Path(__file__).resolve().parents[2] / "src/assets/music"
 TARGET = -14.0  # 每首歌壓成一樣的響度
-PLAY = -7.6  # 遊戲裡的音量基準
+PLAY = -6.8  # 遊戲裡的音量基準
 
 
 def grid(m, bpm):
@@ -75,7 +75,7 @@ def loop(x, bpm, bars, lo, hi):
             B = F[:, b - w0 : b + w1]
             s = float((A * B).mean() / np.sqrt((A**2).mean() * (B**2).mean()))
             down = low[a : a + 4].max() / (np.median(low) * 2 + 1e-6)  # 起點最好踩在大鼓上
-            s += 0.05 * min(1.0, float(down)) + 0.02 * (nb == max(bars))
+            s += 0.05 * min(1.0, float(down)) + 0.014 * L  # 越長越不膩
             if best is None or s > best[0]:
                 best = (s, t0, L, nb)
     s, t0, L, nb = best
@@ -96,8 +96,10 @@ def cut(x, a, b):
     if a >= n:
         k = np.linspace(0, 1, n)[:, None]
         body[-n:] = body[-n:] * np.cos(k * np.pi / 2) ** 2 + x[a - n : a] * np.sin(k * np.pi / 2) ** 2
-    p = int(PRE * SR)
-    return np.vstack([body[-p:], body, body[: int(POST * SR)]])
+    else:  # 從頭唱到尾的歌：最後 0.12 秒收掉，再從頭來
+        t = int(0.12 * SR)
+        body[-t:] *= np.linspace(1, 0, t)[:, None]
+    return body
 
 
 def main():
@@ -114,13 +116,28 @@ def main():
             a, b, real, nb, s = int(q["from"] * SR), int(q["to"] * SR), q["bpm"], 0, 1
         else:
             a, b, real, nb, s = loop(x, q["bpm"], q["bars"], q.get("from", 0.4), q.get("to", 1e9))
+        b = a + round((b - a) / 480) * 480  # 長度取 10 毫秒的倍數：換成 44.1k 或 32k 取樣率時，接點仍落在整數格上
         y = cut(x, a, b)
         y = y * 10 ** ((TARGET - pyloudnorm.Meter(SR).integrated_loudness(y)) / 20)
-        with tempfile.NamedTemporaryFile(suffix=".wav") as w:
-            sf.write(w.name, y, SR, subtype="FLOAT")
-            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", w.name, "-af", "alimiter=limit=0.9:level=0,aresample=44100", "-c:a", "libmp3lame", "-b:a", q.get("rate", "112k"), "-map_metadata", "-1", str(OUT / f"{name}.mp3")], check=True)
-        cues[name] = {"start": PRE, "end": round(PRE + (b - a) / SR, 5), "bpm": round(float(real), 2), "gain": round(10 ** ((PLAY - TARGET) / 20), 2), "final": 1.06}
-        print(f"{name}：{q['file']} 從 {a / SR:.2f} 秒剪 {(b - a) / SR:.2f} 秒（{nb} 小節、每分鐘 {real:.2f} 拍）　接縫相似 {s:.2f}　{(OUT / f'{name}.mp3').stat().st_size / 1e6:.2f} MB")
+        with tempfile.TemporaryDirectory() as d:
+            # 連放三遍再壓峰值，只取中間那一遍：壓限器的狀態前後一致，跳回去才不會忽大忽小
+            sf.write(f"{d}/a.wav", np.vstack([y, y, y]), SR, subtype="FLOAT")
+            ff = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i"]
+            subprocess.run([*ff, f"{d}/a.wav", "-af", "alimiter=limit=0.9:level=0", "-c:a", "pcm_f32le", f"{d}/b.wav"], check=True)
+            z, _ = sf.read(f"{d}/b.wav", always_2d=True)
+            sf.write(f"{d}/c.wav", z[len(y) - int(PRE * SR) : 2 * len(y) + int(POST * SR)], SR, subtype="FLOAT")
+            subprocess.run([*ff, f"{d}/c.wav", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", q.get("rate", "112k"), "-map_metadata", "-1", str(OUT / f"{name}.mp3")], check=True)
+        # 起跑點：GO 的那一刻從最有力的四小節切進去（夠接近最大聲的裡面挑最早的）
+        go = 0.0
+        if nb:
+            four = (b - a) / SR / (nb / 4)
+            m = y.mean(1)
+            e = [np.sqrt((m[int(k * four * SR) : int((k + 1) * four * SR)] ** 2).mean()) for k in range(nb // 4)]
+            head = [np.sqrt((m[int(k * four * SR) : int((k * four + 1.2) * SR)] ** 2).mean()) for k in range(nb // 4)]
+            v = np.minimum(e, head)
+            go = four * next(k for k in range(len(v)) if v[k] > 0.9 * v.max())
+        cues[name] = {"start": PRE, "end": round(PRE + (b - a) / SR, 5), "go": round(PRE + go, 3), "bpm": round(float(real), 2), "gain": round(10 ** ((PLAY - TARGET) / 20), 2), "final": 1.06}
+        print(f"{name}：{q['file']} 從 {a / SR:.2f} 秒剪 {(b - a) / SR:.2f} 秒（{nb} 小節、每分鐘 {real:.2f} 拍）　接縫相似 {s:.2f}　起跑點 {go:.1f} 秒　{(OUT / f'{name}.mp3').stat().st_size / 1e6:.2f} MB")
     f.write_text(json.dumps(cues, indent=1) + "\n")
 
 

@@ -87,7 +87,7 @@ export class Music {
       const t = this.ctx.currentTime;
       g.gain.setValueAtTime(this.race ? 1 : 0, t);
       if (!this.race) g.gain.linearRampToValueAtTime(1, t + 0.4);
-      s.start(t, c.start);
+      s.start(t, this.race ? c.go : c.start); // 比賽從最高潮切進去，繞一圈再回到開頭
       this.src = s;
       this.env = g;
       this.#level(1, true);

@@ -19,13 +19,22 @@ const out = await Promise.all(Object.keys(NAME).map(async (key) => {
     const [A, B] = [buf.getChannelData(0), buf.getChannelData(1)];
     const L = A.subarray(s0, s1);
     const R = B.subarray(s0, s1);
-    // 接縫：跳回去前後各 20 毫秒，和檔案裡真正接下去的波形比，差越小越聽不出來
+    // 接縫聽不聽得出來看兩件事：
+    // 1. 波形有沒有斷：跳回去那一格的落差，和歌裡平常每一格的起伏比（大於 1 才會有「啪」一聲）
+    let step = 0;
+    for (let i = s0; i < s0 + SR * 4; i++) step = Math.max(step, Math.abs(A[i + 1] - A[i]));
+    const click = Math.abs(A[s0] - A[s1 - 1]) / step;
+    // 2. 內容接不接得上：前後各 20 毫秒，只比人耳最敏感的 3 kHz 以下（以上是 MP3 自己的雜散）
     const w = Math.round(0.02 * SR);
     let dif = 0;
     let ref = 1e-9;
-    for (let i = -w; i < w; i++) {
-      dif += (A[s0 + i] - A[s1 + i]) ** 2;
-      ref += A[s1 + i] ** 2 + A[s0 + i] ** 2;
+    let [p0, p1] = [0, 0];
+    for (let i = -w * 2; i < w; i++) {
+      p0 += (A[s0 + i] - p0) * 0.45;
+      p1 += (A[s1 + i] - p1) * 0.45;
+      if (i < -w) continue;
+      dif += (p0 - p1) ** 2;
+      ref += p0 ** 2 + p1 ** 2;
     }
     const seam = Math.sqrt((2 * dif) / ref);
     const N = L.length;
@@ -109,7 +118,7 @@ const out = await Promise.all(Object.keys(NAME).map(async (key) => {
       const mean = o.reduce((a, v) => a + v, 0) / 48;
       return [...o].map((v) => v / mean - 1);
     });
-    return { bpm: cue.bpm, sec: N / SR, seam, rms: Math.sqrt(sq / N) * cue.gain, peak: peak * cue.gain, cen: cen / frames, mb: (buf.length * 8) / 1048576, timbre: [...timbre].map((v) => v / frames), chroma: [...chroma], rhythm };
+    return { bpm: cue.bpm, sec: N / SR, seam, click, rms: Math.sqrt(sq / N) * cue.gain, peak: peak * cue.gain, cen: cen / frames, mb: (buf.length * 8) / 1048576, timbre: [...timbre].map((v) => v / frames), chroma: [...chroma], rhythm };
   }, [fs.readFileSync(path.join(DIR, `${key}.mp3`)).toString('base64'), CUES[key]]);
   await p.close();
   return { name: NAME[key], ...r };
@@ -126,9 +135,9 @@ const cos = (a, b) => {
 const harm = (a, b) => Math.max(...Array.from({ length: 12 }, (_, k) => cos(a, a.map((_, i) => b[(i + k) % 12]))));
 let bad = 0;
 for (const o of out) {
-  const ok = o.seam < 0.35 && Math.abs(20 * Math.log10(o.rms / out[0].rms)) < 4;
+  const ok = o.seam < 0.35 && o.click < 1 && Math.abs(20 * Math.log10(o.rms / out[0].rms)) < 4;
   bad += !ok;
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${o.name}　${o.sec.toFixed(1)} 秒一輪、每分鐘 ${o.bpm} 拍　音量 ${o.rms.toFixed(3)}（最大 ${o.peak.toFixed(2)}）　接縫誤差 ${o.seam.toFixed(3)}　亮度 ${o.cen.toFixed(0)} Hz　解碼後 ${o.mb.toFixed(1)} MB`);
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${o.name}　${o.sec.toFixed(1)} 秒一輪、每分鐘 ${o.bpm} 拍　音量 ${o.rms.toFixed(3)}（最大 ${o.peak.toFixed(2)}）　接縫誤差 ${o.seam.toFixed(3)}、落差 ${o.click.toFixed(2)}　亮度 ${o.cen.toFixed(0)} Hz　解碼後 ${o.mb.toFixed(1)} MB`);
 }
 let sum = 0;
 let k = 0;

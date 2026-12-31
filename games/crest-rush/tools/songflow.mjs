@@ -37,13 +37,14 @@ const r = await p.evaluate(async () => {
     for (const [mode, key] of [['title', 'title'], ['select', map], ['race', map], ['final', map], ['result', map]]) {
       const had = !!M.songs.get(key)?.length;
       const src = M.src;
+      const on = M.mode === mode && M.key === key; // 已經在放同一首就不該重來
       A.music(mode, map);
       A.tickMusic(null);
       const lv = await level();
       const rate = M.src?.playbackRate.value ?? 0;
       const want = mode === 'final' ? 1.06 : 1;
-      const goes = ['final', 'result'].includes(mode) ? M.src === src : M.src !== src; // 最後一圈與結算接著放，其他從頭
-      out.push({ map, mode, ok: M.key === key && had && lv > 0.008 && Math.abs(rate - want) < 0.01 && goes, key: M.key, had, lv: +lv.toFixed(3), rate: +rate.toFixed(3), goes, mb: +mb().toFixed(1) });
+      const goes = on || ['final', 'result'].includes(mode) ? M.src === src : M.src !== src; // 最後一圈與結算接著放，其他從頭
+      out.push({ map, mode, ok: M.key === key && had && lv > (M.race ? 0.05 : 0.02) && Math.abs(rate - want) < 0.01 && goes, key: M.key, had, lv: +lv.toFixed(3), rate: +rate.toFixed(3), goes, mb: +mb().toFixed(1) });
     }
   }
   return out;
