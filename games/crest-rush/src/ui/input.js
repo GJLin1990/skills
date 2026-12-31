@@ -1,6 +1,6 @@
 // 輸入：鍵盤、手把、觸控三合一，輸出同一組控制量
 import { clamp } from '../sim/world.js';
-import { keySteer } from '../sim/assist.js';
+import { keySteer, TouchSteer } from '../sim/assist.js';
 import { toFrame } from './frame.js';
 
 const KEYS = {
@@ -46,54 +46,58 @@ export class Input {
     this.down = {};
     Object.assign(this.touch, { steer: 0, drift: false, nitro: false, brake: false });
     this.stickId = null;
-    this.stick?.classList.remove('on');
+    if (this.stick) {
+      this.stick.classList.remove('on');
+      this.stick.style.left = this.stick.style.top = '';
+      this.stick.style.setProperty('--s', 0);
+      this.stick.querySelector('.t-knob').style.transform = '';
+    }
     for (const b of this.btns ?? []) b.classList.remove('on');
   }
 
   #bindTouch(root) {
     const pad = root.querySelector('.t-steer');
-    this.stick = root.querySelector('.t-stick');
-    const knob = root.querySelector('.t-knob');
+    this.stick = pad.querySelector('.t-stick'); // 教學頁也有一份示範用的，別抓錯
+    const knob = pad.querySelector('.t-knob');
     this.stickId = null;
-    let x0 = 0;
-    const R = 62;
+    const ts = (this.ts = new TouchSteer());
+    const show = () => {
+      this.stick.style.left = `${ts.x0 - pad.offsetLeft}px`;
+      knob.style.transform = `translateX(${ts.d}px) rotate(${ts.d * 0.5}deg)`;
+      this.stick.style.setProperty('--s', this.touch.steer.toFixed(2));
+    };
     pad.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' || this.stickId !== null || e.target.closest('button')) return;
+      if (e.pointerType === 'mouse' || e.target.closest('button')) return;
+      // 新的手指優先：舊手指的放開事件就算漏掉，也不會卡在同一個方向
       this.stickId = e.pointerId;
       try {
         pad.setPointerCapture(e.pointerId);
       } catch {
         /* 合成事件沒有 capture */
       }
+      this.stick.style.left = '';
       const f = toFrame(e);
-      x0 = f.x;
-      this.stick.style.left = `${clamp(f.x - pad.offsetLeft, 80, pad.offsetWidth - 30)}px`;
+      this.touch.steer = ts.down(f.x, pad.offsetLeft + this.stick.offsetLeft + this.stick.offsetWidth / 2);
       this.stick.style.top = `${clamp(f.y - pad.offsetTop, 40, pad.offsetHeight - 40)}px`;
       this.stick.classList.add('on');
       this.touch.used = true;
-      knob.style.transform = '';
+      show();
     });
     pad.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.stickId) return;
-      let d = toFrame(e).x - x0;
-      if (Math.abs(d) > R) {
-        // 手指拉過頭時底座跟著走，回拉立刻有反應
-        x0 += d - Math.sign(d) * R;
-        d = Math.sign(d) * R;
-      }
-      const v = d / R;
-      this.touch.steer = Math.sign(v) * clamp((Math.abs(v) - 0.06) / 0.94, 0, 1) ** 1.15;
-      knob.style.transform = `translateX(${d}px)`;
+      this.touch.steer = ts.move(toFrame(e).x);
+      show();
     });
     const up = (e) => {
       if (e.pointerId !== this.stickId) return;
       this.stickId = null;
       this.touch.steer = 0;
       this.stick.classList.remove('on');
+      this.stick.style.left = this.stick.style.top = '';
+      this.stick.style.setProperty('--s', 0);
       knob.style.transform = '';
     };
-    pad.addEventListener('pointerup', up);
-    pad.addEventListener('pointercancel', up);
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, up);
     this.btns = [...root.querySelectorAll('[data-hold]')];
     for (const b of this.btns) {
       const k = b.dataset.hold;

@@ -355,6 +355,18 @@ export class RaceSim {
     if (!ski || (flip && b.type !== 'ski')) return;
     if (other.type === 'buoy') other.ref.hit = 0.5;
     if (other.type === 'ramp' || (other.type === 'sand' && impulse < 3)) return;
+    if (other.type !== 'ski' && other.type !== 'buoy') {
+      // 牆面法線：最近的表面點指向車身。車子下一步會自己讓開
+      const w = this.world.getCollider(flip ? e.collider1() : e.collider2())?.projectPoint(ski.p, false)?.point;
+      const dx = w ? ski.p.x - w.x : 0;
+      const dz = w ? ski.p.z - w.z : 0;
+      const l = Math.hypot(dx, dz);
+      if (l > 0.05) {
+        ski.wallN.x = dx / l;
+        ski.wallN.z = dz / l;
+        ski.wallT = 0.3;
+      }
+    }
     if (impulse < 0.7) return;
     const now = this.t;
     const power = clamp(impulse / 11, 0, 1.4);

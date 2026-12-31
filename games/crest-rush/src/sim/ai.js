@@ -1,5 +1,6 @@
 // AI 對手：沿賽車線前視轉向，入彎減速或甩尾，閃避障礙與其他車手，直線才開氮氣。
 import { clamp, lerp, smooth, wrapAngle } from './world.js';
+import { TUNE } from './ski.js';
 
 export const LEVELS = {
   easy: { pace: 0.7, nitroAt: 88, latAcc: 11, jitter: 2.6, band: 0.14, rocket: 0 },
@@ -56,14 +57,24 @@ export class Pilot {
     const room = a.w - 4;
     let off = a.line + Math.sin(this.wander + ski.index * 2.1) * this.L.jitter + this.persona.line;
     let dodge = 0;
+    let press = 0;
+    let yieldTo = 0;
     for (const o of sim.skis) {
       if (o === ski || o.ghost > 0) continue;
       let ds = o.dist - ski.dist;
       const wrapL = tr.length;
       ds = ((ds % wrapL) + wrapL) % wrapL;
       if (ds > wrapL / 2) ds -= wrapL;
-      if (ds > -3 && ds < 17 && o.near.off !== undefined && ski.near.off !== undefined) {
+      if (ds > -4.5 && ds < 17 && o.near.off !== undefined && ski.near.off !== undefined) {
         const lat = o.near.off - ski.near.off;
+        // 並排貼身時主動讓開，不會把別人往牆上擠；對玩家讓得最乾脆
+        if (ds < 4.4 && ds > -4.4 && Math.abs(lat) < 3.6) {
+          const w = smooth(3.6, 2.1, Math.abs(lat)) * (o === sim.player ? 1 : 0.5);
+          if (w > press) {
+            press = w;
+            yieldTo = lat > 0 ? -1 : 1;
+          }
+        }
         if (Math.abs(lat) < 3.4) dodge += (lat > 0 ? -1 : 1) * (3.8 - Math.abs(lat)) * smooth(18, 4, Math.abs(ds));
       }
     }
@@ -93,8 +104,8 @@ export class Pilot {
     const need = (-2 * Math.sin(clamp(err, -1.4, 1.4))) / dist;
     const rate = need * Math.max(sp, 8); // 需要的轉向率
     let steer;
-    if (ski.drift) steer = clamp((((rate * ski.drift) / 1.7 - 0.62) / 0.5) * ski.drift, -1, 1);
-    else steer = clamp(rate, -1, 1);
+    steer = clamp(rate / (ski.drift ? TUNE.yawDrift : TUNE.yawNormal), -1, 1);
+    if (press > 0) steer = lerp(steer, yieldTo, press * 0.85);
     if (ski.airborne) steer *= 0.3;
 
     // 甩尾
@@ -106,7 +117,7 @@ export class Pilot {
       c.drift = this.driftT > 0;
     } else {
       c.drift = false;
-      if (tight && Math.abs(kNow) > 0.013 && kNow * steer > 0 && sp > 17 && Math.abs(steer) > 0.45 && this.rnd() < this.persona.drift * dt * 5) {
+      if (tight && Math.abs(kNow) > 0.013 && kNow * steer > 0 && sp > 17 && Math.abs(steer) > 0.32 && this.rnd() < this.persona.drift * dt * 5) {
         this.driftT = 2.4;
         c.drift = true;
       }
@@ -114,6 +125,7 @@ export class Pilot {
     c.steer = steer;
     const over = sp - vt;
     c.throttle = over > 1.5 && !c.drift ? clamp(1 - over * 0.25, 0, 1) : clamp(pace, 0, 1.05);
+    if (press > 0.3) c.throttle *= 1 - 0.3 * press;
     c.brake = over > 8 ? clamp((over - 8) * 0.12, 0, 0.7) : 0;
 
     // 氮氣：直線且油量夠

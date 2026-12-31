@@ -14,11 +14,12 @@ export const TUNE = {
   nitroThrust: 27,
   miniThrust: 23,
   gripNormal: 5.4,
-  gripDrift: 2.8, // 甩尾時行進方向每秒轉「側滑角 × 這個值」
-  yawNormal: 1.02,
+  gripDrift: 3.4,
+  yawNormal: 1.16, // 高速時行進方向每秒最多轉幾弧度
   yawSlow: 1.7,
-  slipHold: 0.3, // 甩尾側滑角（弧度）：不打方向
-  slipSteer: 0.16, // 往彎內打再加、往外打就減
+  yawDrift: 1.42,
+  slipHold: 0.28, // 甩尾側滑角（弧度）：不打方向
+  slipSteer: 0.18, // 往彎內打再加
   nitroMax: 100,
   nitroBurn: 30,
   driftCharge: 17,
@@ -84,6 +85,7 @@ export class Ski {
     this.left = { x: 1, y: 0, z: 0 };
     this.surf = [makeSurface(), makeSurface(), makeSurface(), makeSurface()];
     this.near = {};
+    this.wallN = { x: 0, z: 0 };
     this.reset(0, 0, 0);
   }
 
@@ -110,6 +112,8 @@ export class Ski {
     this.mini = 0;
     this.nitroOn = false;
     this.stun = 0;
+    this.wallT = 0;
+    this.flick = 0;
     this.air = 0;
     this.airborne = false;
     this.imm = 1;
@@ -280,6 +284,12 @@ export class Ski {
       this.driftLevel = 0;
       this.driftCharge = 0;
     }
+    // 甩尾中往反方向打：立刻換邊甩（保留蓄力），絕不繼續往原本那邊轉
+    this.flick = this.drift && this.steer * this.drift < -0.25 ? this.flick + dt : 0;
+    if (this.flick > 0.05) {
+      this.drift = -this.drift;
+      this.flick = 0;
+    }
     if (this.drift) {
       const a = Math.min(1, Math.abs(this.slip) / 0.4);
       if (imm > 0) {
@@ -349,36 +359,65 @@ export class Ski {
       }
     }
 
-    const grip = (this.drift ? TUNE.gripDrift * stats.turn : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * water;
-    const lat = -ls * grip;
-    fx += -hz * lat * m;
-    fz += hx * lat * m;
-    // 側滑損失的速度還一部分給前進方向（刻滑感）
-    const carve = Math.abs(ls) * grip * (this.drift ? 0.42 : 0.15);
-    fx += hx * carve * m;
-    fz += hz * carve * m;
-
-    // --- 轉向（正 steer = 右轉 = 負 yaw）---
-    let yawT;
+    // --- 轉向（steer、drift 正 = 往右）---
+    // 核心原則：玩家打哪邊，「行進方向」當下就往哪邊彎；車頭跟著行進方向走，再加上一點側滑角。
+    // 真的騰空（浪頭小跳不算）才減弱，空中仍保留一部分操控
+    const fly = clamp((this.air - 0.18) / 0.3, 0, 1);
+    const hold = lerp(1, 0.5, fly);
+    let rateT;
+    let slipT;
     if (this.drift) {
-      // 控制的是側滑角，不是轉速：車頭先甩進彎，之後和行進方向一起轉，不會原地打轉
-      const hold = -(this.drift * TUNE.slipHold + this.steer * TUNE.slipSteer);
-      yawT = clamp(this.slip * TUNE.gripDrift * stats.turn + (hold - this.slip) * 3.6, -1.75, 1.75);
+      const e = clamp(this.steer + this.drift * 0.25 * (1 - Math.abs(this.steer)), -1, 1);
+      rateT = e * TUNE.yawDrift * stats.turn;
+      slipT = this.steer * this.drift < -0.1 ? this.steer * 0.2 : this.drift * TUNE.slipHold + this.steer * TUNE.slipSteer;
     } else {
       const y = lerp(TUNE.yawSlow, TUNE.yawNormal, clamp(sp / 26, 0, 1)) * stats.turn;
-      const auth = clamp(0.25 + sp / 9, 0, 1) * (fs < -0.5 ? -0.7 : 1);
-      yawT = -this.steer * y * auth;
+      rateT = this.steer * y * clamp(0.25 + sp / 9, 0, 1) * (fs < -0.5 ? -0.7 : 1);
+      slipT = this.steer * 0.1 * clamp(sp / 16, 0, 1);
     }
-    // 真的騰空才把車頭對回行進方向；在浪頭上小跳（0.18 秒內）時舵還是你的
-    const fly = clamp((this.air - 0.18) / 0.3, 0, 1);
-    if (fly > 0) yawT = lerp(yawT, clamp(this.slip * -2.4, -1.5, 1.5) - this.steer * 0.45, fly);
-    const yawAuth = lerp(1, 0.55, fly) * ctrl;
+    if (sp > 2 && fs > 0) {
+      // 垂直於行進方向的力：只改方向，不吃速度
+      const k = (rateT * hold * ctrl * clamp(sp / 8, 0, 1) * m);
+      fx += -v.z * k;
+      fz += v.x * k;
+    }
+    // 抓水：把側滑拉回該有的角度，被浪推或被撞歪時才會站得住
+    const grip = (this.drift ? TUNE.gripDrift * stats.turn : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * water;
+    let dls = ls + Math.sin(slipT) * sp;
+    // 抓水絕不把行進方向往玩家的反方向拉（車頭還沒擺過去的那一瞬間）
+    if (dls * rateT > 0) dls *= 0.1;
+    fx += hz * dls * grip * m;
+    fz -= hx * dls * grip * m;
+    // 轉彎耗掉一點速度；甩尾省一些
+    const scrub = Math.abs(rateT) * (this.drift ? 0.03 : 0.06) * water;
+    fx -= v.x * scrub * m;
+    fz -= v.z * scrub * m;
+
+    // 車頭：跟上行進方向 + 側滑角。slip 為負 = 車頭在行進方向右邊
+    let yawT = -rateT * hold - (slipT + this.slip) * (sp > 4 ? 4 : 0);
+    yawT = clamp(yawT, -2.6, 2.6);
+    // 貼到牆：把車頭帶離牆面、輕推出去；往外打時更快
+    this.wallT = Math.max(0, this.wallT - dt);
+    if (this.wallT > 0) {
+      const { x: wx, z: wz } = this.wallN;
+      const vn = v.x * wx + v.z * wz;
+      if (vn < 2.2) {
+        fx += wx * (2.2 - vn) * 9 * m;
+        fz += wz * (2.2 - vn) * 9 * m;
+      }
+      const face = hx * wx + hz * wz; // <0 = 車頭朝牆
+      if (face < 0.12) {
+        const turn = Math.sign(hz * wx - hx * wz) || 1; // 往哪邊轉會離開牆（正 = 左轉）
+        yawT = turn * lerp(2.4, 1, clamp((face + 0.7) / 0.8, 0, 1));
+      }
+    }
+    const yawAuth = lerp(1, 0.6, fly) * ctrl;
     const { I } = this;
     let ax = 0;
     let ay = 0;
     let az = 0;
     const wy = w.x * up.x + w.y * up.y + w.z * up.z;
-    const yk = (yawT - wy) * (this.drift ? 9 : 11) * yawAuth;
+    const yk = (yawT - wy) * 13 * yawAuth;
     ax += up.x * yk;
     ay += up.y * yk;
     az += up.z * yk;

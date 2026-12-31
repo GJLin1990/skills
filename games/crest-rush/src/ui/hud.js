@@ -1,6 +1,7 @@
 // 比賽中的介面更新。只在數值真的變了才動 DOM。
 import { fmt } from '../store.js';
 import { paintGauge, paintStrip } from './cluster.js';
+import { Controls } from './controls.js';
 
 export class Hud {
   constructor(root, el) {
@@ -9,6 +10,7 @@ export class Hud {
     this.last = {};
     this.gctx = el.gauge.getContext('2d');
     this.sctx = el.strip.getContext('2d');
+    this.controls = new Controls(root);
     this.mapT = 0;
     this.gapT = 0;
   }
@@ -184,6 +186,7 @@ export class Hud {
 
   update(sim, me, dt, ghostPos, tele) {
     const fp = this.root.hasAttribute('data-fp');
+    if (this.root.hasAttribute('data-touch')) this.controls.update(tele, dt);
     this.gT = (this.gT ?? 0) + dt;
     if (!fp && this.gT > 1 / 31) {
       this.gT = 0;

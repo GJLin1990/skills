@@ -148,6 +148,8 @@ export class Game {
       if (!(e.target instanceof HTMLInputElement)) this.setTouch(false);
       this.#menuKeys(e);
     });
+    // 空白鍵在 keyup 才觸發按鈕，兩邊都要攔
+    addEventListener('keyup', (e) => this.#testKeys(e, false) && e.preventDefault());
     this.root.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -162,6 +164,7 @@ export class Game {
     for (const r of this.root.querySelectorAll('[data-opt]'))
       r.addEventListener('input', () => {
         this.opts[r.dataset.opt] = r.value / 100;
+        r.style.setProperty('--v', `${r.value}%`);
         this.applyOpts();
         this.store.save();
       });
@@ -185,7 +188,18 @@ export class Game {
     this.setTouch(this.input.touch.on);
   }
 
+  /** 操作頁開著時，按下的鍵在圖上亮起；空白鍵留給試按，選單改用 Enter 確認 */
+  #testKeys(e, on) {
+    if (this.current !== 'settings' || this.deckTab !== 'how' || this.device !== 'keys') return false;
+    this.hud.controls.light(e.code, on);
+    return e.code === 'Space';
+  }
+
   #menuKeys(e) {
+    if (this.#testKeys(e, true)) {
+      e.preventDefault();
+      return;
+    }
     const s = Object.values(this.screens).find((x) => !x.hidden);
     if (!s || (e.target instanceof HTMLInputElement && e.target.type !== 'range')) return;
     const dir = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.code];
@@ -246,12 +260,17 @@ export class Game {
     const pc = (v, a, b) => `${Math.round(clamp((v - a) / (b - a), 0.18, 1) * 100)}%`;
     this.el.bars.innerHTML = [['極速', pc(c.stats.speed, 0.984, 1.013)], ['過彎', pc(c.stats.turn, 0.95, 1.06)], ['氮氣', pc(c.stats.nitro, 0.975, 1.045)]].map(([n, v]) => `<div>${n}<i style="--v:${v}"></i></div>`).join('');
     const o = d.opts;
-    const val = { level: d.level, time: d.time, quality: o.quality, assist: o.assist ? 'on' : 'off', auto: o.auto ? 'on' : 'off', far: o.far ? 'on' : 'off', view: String(o.view), steerMode: o.steerMode, boardTab: this.boardTab ?? d.level };
+    const val = { level: d.level, time: d.time, quality: o.quality, assist: o.assist ? 'on' : 'off', auto: o.auto ? 'on' : 'off', far: o.far ? 'on' : 'off', view: String(o.view), steerMode: o.steerMode, boardTab: this.boardTab ?? d.level, deckTab: this.deckTab ?? 'how', device: this.device ?? 'touch' };
+    for (const e of this.root.querySelectorAll('[data-tab]')) e.hidden = e.dataset.tab !== val.deckTab;
+    for (const e of this.root.querySelectorAll('[data-dev]')) e.hidden = e.dataset.dev !== val.device;
     for (const s of this.root.querySelectorAll('[data-seg]')) for (const b of s.children) {
-      b.setAttribute('role', s.dataset.seg === 'boardTab' ? 'tab' : 'radio');
+      b.setAttribute('role', /Tab$/.test(s.dataset.seg) ? 'tab' : 'radio');
       b.setAttribute('aria-checked', b.dataset.v === val[s.dataset.seg]);
     }
-    for (const r of this.root.querySelectorAll('[data-opt]')) r.value = Math.round(o[r.dataset.opt] * 100);
+    for (const r of this.root.querySelectorAll('[data-opt]')) {
+      r.value = Math.round(o[r.dataset.opt] * 100);
+      r.style.setProperty('--v', `${r.value}%`);
+    }
   }
 
   #segPick(seg, v) {
@@ -264,6 +283,9 @@ export class Game {
     } else if (seg === 'boardTab') {
       this.boardTab = v;
       this.#renderBoard();
+    } else if (seg === 'deckTab' || seg === 'device') {
+      this[seg] = v;
+      this.hud.controls.clear();
     } else if (seg === 'quality') {
       if (o.quality !== v) {
         o.quality = v;
@@ -355,6 +377,9 @@ export class Game {
         break;
       case 'settings':
         this.stack.push(this.current);
+        this.deckTab = 'how';
+        this.device = this.touchMode ? 'touch' : [...(navigator.getGamepads?.() ?? [])].some((g) => g?.connected) ? 'pad' : 'keys';
+        this.hud.controls.clear();
         this.#syncSelect();
         this.show('settings');
         break;
@@ -504,6 +529,7 @@ export class Game {
     const run = !this.paused;
     SkiView.tags = ['count', 'race', 'finish'].includes(this.state);
     if (this.current) this.#padMenu();
+    if (this.current === 'settings' && this.device === 'pad') this.hud.controls.lightPad();
     let steps = 0;
     if (run && this.state !== 'boot') {
       this.acc = Math.min(this.acc + dt, DT * 6);

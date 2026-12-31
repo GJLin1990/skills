@@ -1,4 +1,6 @@
 // 介面骨架。文字集中在這裡，方便抽字做子集字型。
+import { HOW, RAIL, arrow, pad } from './controls.js';
+
 export const MARKUP = `
 <div class="shade"></div><div class="visor"></div>
 <section class="screen title" data-screen="title">
@@ -11,7 +13,7 @@ export const MARKUP = `
     <button class="btn main" data-act="race">對手賽</button>
     <button class="btn" data-act="trial">計時賽</button>
     <button class="btn" data-act="board">排行榜</button>
-    <button class="btn" data-act="settings">設定與操作</button>
+    <button class="btn" data-act="settings">操作與設定</button>
   </nav>
 </section>
 
@@ -42,10 +44,10 @@ export const MARKUP = `
 </section>
 
 <section class="screen modal" data-screen="settings" hidden>
-  <div class="panel">
-    <header><h2>設定與操作</h2><button class="btn small" data-act="back">返回</button></header>
-    <div class="cols">
-      <div>
+  <div class="panel deck">
+    <header><h2>操作與設定</h2><div class="seg tabs" data-seg="deckTab" role="tablist" aria-label="分頁"><button data-v="how">操作</button><button data-v="opts">設定</button></div><button class="btn small" data-act="back">返回</button></header>
+    <div data-tab="how">${HOW}</div>
+    <div class="opts" data-tab="opts" hidden>
         <label class="row"><span class="lab">音效</span><input type="range" min="0" max="100" data-opt="sfx"></label>
         <label class="row"><span class="lab">音樂</span><input type="range" min="0" max="100" data-opt="music"></label>
         <div class="row"><span class="lab">畫質</span><div class="seg" data-seg="quality"><button data-v="auto">自動</button><button data-v="0">流暢</button><button data-v="1">均衡</button><button data-v="2">精緻</button></div></div>
@@ -54,15 +56,6 @@ export const MARKUP = `
         <div class="row"><span class="lab">轉向輔助</span><div class="seg" data-seg="assist"><button data-v="on">開</button><button data-v="off">關</button></div></div>
         <div class="row"><span class="lab">觸控轉向</span><div class="seg" data-seg="steerMode"><button data-v="drag">左右滑</button><button data-v="arrows">方向鍵</button></div></div>
         <div class="row"><span class="lab">自動油門</span><div class="seg" data-seg="auto"><button data-v="on">觸控時開</button><button data-v="off">關</button></div></div>
-      </div>
-      <dl class="keys">
-        <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵</dt><dd>油門、轉向、煞車</dd></div>
-        <div><dt><kbd>空白鍵</kbd></dt><dd>按住甩尾，火花變色再放開就會加速</dd></div>
-        <div><dt><kbd>Shift</kbd></dt><dd>氮氣，靠甩尾、騰空與玻璃浮球補充</dd></div>
-        <div><dt><kbd>C</kbd> <kbd>V</kbd></dt><dd>切換第一與第三人稱、往後看</dd></div>
-        <div><dt><kbd>R</kbd> <kbd>Esc</kbd></dt><dd>回到航道、暫停</dd></div>
-        <div><dt>手把</dt><dd>RT 油門、LT 煞車、A 甩尾、X 氮氣、Y 視角</dd></div>
-      </dl>
     </div>
   </div>
 </section>
@@ -72,7 +65,7 @@ export const MARKUP = `
     <h2>暫停</h2>
     <button class="btn main wide" data-act="resume">繼續比賽</button>
     <button class="btn wide" data-act="restart">重新開始</button>
-    <button class="btn wide" data-act="settings">設定與操作</button>
+    <button class="btn wide" data-act="settings">操作與設定</button>
     <button class="btn wide" data-act="home">回主選單</button>
   </div>
 </section>
@@ -122,11 +115,6 @@ export const MARKUP = `
 </div>
 
 <div class="touch" hidden>
-  <div class="t-steer"><div class="t-stick"><div class="t-knob"></div></div>
-    <div class="t-arrows"><button data-hold="left" aria-label="左轉"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-hold="right" aria-label="右轉"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
-  <div class="t-right">
-    <button class="t-brake" data-hold="brake">煞車</button>
-    <button class="t-nitro" data-hold="nitro">氮氣</button>
-    <button class="t-drift" data-hold="drift">甩尾</button>
-  </div>
+  <div class="t-steer"><div class="t-stick">${RAIL}</div><div class="t-arrows">${arrow('left', '左轉')}${arrow('right', '右轉')}</div></div>
+  <div class="t-right">${pad('brake', '煞車')}${pad('nitro', '氮氣')}${pad('drift', '甩尾')}</div>
 </div>`;
