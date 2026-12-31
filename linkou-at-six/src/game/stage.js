@@ -12,7 +12,7 @@ export function createStage({ camera, site }) {
     const th = Math.max(h / kh / (2 * D), w / kw / (2 * asp * (D - fr))), f = S.fov = Math.min(66, Math.atan(th) * 360 / Math.PI), tf = tan(f);
     S.cam.set(ctr.x + Math.sin(S.yaw) * D, Math.max(cy, floor + 0.6), ctr.z + Math.cos(S.yaw) * D); S.look.copy(ctr);
     // 面板在右邊（直拿時在下面），畫面往另一邊讓
-    if (por) S.look.y -= 0.36 * D * tf; else for (const p of [S.cam, S.look]) { p.x += Math.cos(S.yaw) * 0.40 * (D - fr * 0.8) * tf * asp; p.z -= Math.sin(S.yaw) * 0.40 * (D - fr * 0.8) * tf * asp; } S.on = true; };
+    for (const p of [S.cam, S.look]) { p.x += Math.cos(S.yaw) * 0.40 * (D - fr * 0.8) * tf * asp; p.z -= Math.sin(S.yaw) * 0.40 * (D - fr * 0.8) * tf * asp; } S.on = true; };
   S.end = (now) => { S.on = false; if (now) S.mix = 0; };
   S.update = (real, P) => { S.mix = Math.max(0, Math.min(1, S.mix + (S.on ? real / 0.55 : -real / 0.45))); if (S.mix <= 0) return; const k = ss(S.mix); camera.position.lerp(S.cam, k); m.lookAt(S.cam, S.look, UP); q.setFromRotationMatrix(m); camera.quaternion.slerp(q, k); camera.fov = P.fovNow + (S.fov - P.fovNow) * k; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); };
   return S;
