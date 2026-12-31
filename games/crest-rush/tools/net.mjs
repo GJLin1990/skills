@@ -1,5 +1,5 @@
 // 連線測試：在 Node 裡開兩到三台「裝置」，中間用會延遲、會抖動的假網路連起來，跑完整場比賽。
-// 用法：node tools/net.mjs [地圖] [race|item] [人數] [延遲毫秒] [情境: '' | leave | host | sleep]
+// 用法：node tools/net.mjs [地圖] [race|item] [人數] [延遲毫秒] [情境: '' | leave | host | sleep] [off：不要電腦]
 import R from '@dimforge/rapier3d-compat';
 import { RaceSim, DT } from '../src/sim/race.js';
 import { mapById } from '../src/sim/maps.js';
@@ -7,7 +7,7 @@ import { CHARS } from '../src/sim/chars.js';
 import { mulberry } from '../src/sim/world.js';
 import { Net } from '../src/net/net.js';
 await R.init();
-const [map = 'forest', mode = 'item', N = '2', lag = '80', plot = ''] = process.argv.slice(2);
+const [map = 'forest', mode = 'item', N = '2', lag = '80', plot = '', bots = 'on'] = process.argv.slice(2);
 const rnd = mulberry(+(process.env.SEED ?? 7)); // 換亂數：SEED=1
 let clock = 1000;
 let bytes = 0;
@@ -58,7 +58,7 @@ class Room {
 const room = new Room();
 const dev = Array.from({ length: +N }, (_, i) => {
   const d = { i, id: `p${'cab'[i % 3]}${i}`, skew: i * 5000 + 137 };
-  d.net = new Net(room.join(d.id), { name: `玩家${i + 1}`, char: 'shiba', host: i === 0, setup: i === 0 ? { map, mode, level: 'normal' } : null }, () => clock + d.skew);
+  d.net = new Net(room.join(d.id), { name: `玩家${i + 1}`, char: 'shiba', host: i === 0, setup: i === 0 ? { map, mode, level: 'normal', bots } : null }, () => clock + d.skew);
   d.sim = new RaceSim(R, 1, mapById(map));
   d.log = [];
   d.wait = 0;
@@ -86,7 +86,7 @@ for (let f = 0; f < 60 * 420; f++) {
       d.log.push(`${((clock - t0) / 1000).toFixed(1)}s ${e.type}${e.id ?? e.name ?? ''}`);
       if (e.type === 'start') {
         d.sim.t = 40 - 3;
-        d.sim.setup({ racers: Net.racers(e.cfg, d.id), level: e.cfg.level === 'none' ? 'normal' : e.cfg.level, seed: e.cfg.seed, items: e.cfg.mode === 'item' });
+        d.sim.setup({ racers: Net.racers(e.cfg, d.id), level: e.cfg.level, seed: e.cfg.seed, items: e.cfg.mode === 'item' });
         d.net.attach(d.sim, e.cfg);
         d.load = 60 + d.i * 50;
       }
@@ -127,7 +127,7 @@ for (let f = 0; f < 60 * 420; f++) {
       d.dead = true;
     }
   }
-  if (dev.every((d) => d.dead || d.sim.finishOrder.length === 6)) break;
+  if (dev.every((d) => d.dead || (d.sim.cars.length && d.sim.finishOrder.length === d.sim.cars.length))) break;
 }
 err.sort((a, b) => a - b);
 const q = (u) => err[Math.floor(err.length * u)]?.toFixed(2);
@@ -145,9 +145,11 @@ const n = (d, t) => (hits[d.i] ?? []).filter((h) => h[1] === t).length;
 console.log('  中招/擋下/使用 各裝置看到的次數', dev.map((d) => ['struck', 'block', 'use'].map((t) => n(d, t)).join('/')).join('　'));
 const bad = [];
 if (!same) bad.push('名次不一致');
-if (!live.every((d) => d.sim.finishOrder.length === 6)) bad.push('有人沒跑完');
+if (!live.every((d) => d.sim.finishOrder.length === d.sim.cars.length)) bad.push('有人沒跑完');
+const want = bots === 'off' ? live.length : 6;
+if (!live.every((d) => d.sim.cars.length === want)) bad.push(`應該有 ${want} 台車，實際 ${live.map((d) => d.sim.cars.length)}`);
 // 同樣的延遲，車子越快就差越遠：容許的是「約 0.09 秒內開過的距離」，延遲越大再放寬
-const pace = live[0].sim.track.length * live[0].sim.laps / Math.max(1, Math.min(...live[0].sim.list.map((s) => s.finishTime || 999)));
+const pace = live[0].sim.track.length * live[0].sim.laps / Math.max(1, Math.min(...live[0].sim.cars.map((s) => s.finishTime || 999)));
 if (+q(0.9) > pace * (0.03 + +lag * 0.00065)) bad.push(`位置差太多，容許 ${(pace * (0.03 + +lag * 0.00065)).toFixed(2)}`);
 if (biggest > 4000) bad.push('超過 4 KB');
 if (!plot && new Set(dev.map((d) => n(d, 'struck'))).size > 1) bad.push('中招次數不一致');

@@ -23,6 +23,19 @@ async function run(rate) {
   await p.goto(url);
   await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await p.waitForTimeout(2500);
+  // Logo 動畫還在的時候，主題曲不能先出聲
+  await p.evaluate(() => {
+    window.__logo = { early: 0, gone: 0, song: 0 };
+    const id = setInterval(() => {
+      const L = window.__logo;
+      const on = !!document.getElementById('cavis-splash');
+      const song = !!__game.audio?.score?.src;
+      if (on && song) L.early++;
+      if (!on && !L.gone) L.gone = performance.now();
+      if (song && !L.song) L.song = performance.now();
+      if (L.gone && L.song) clearInterval(id);
+    }, 20);
+  });
   await p.touchscreen.tap(420, 200);
   await p.waitForFunction(() => window.__ready, null, { timeout: 60000 });
   const ok = await p.evaluate(() => {
@@ -60,6 +73,9 @@ async function run(rate) {
   if (ok) {
     await p.waitForTimeout(1500);
     out.標題 = await read();
+    const l = await p.evaluate(() => window.__logo);
+    out.動畫 = l.early ? '主題曲太早放' : l.song ? `動畫消失後 ${Math.round(l.song - l.gone)} 毫秒開始放` : '主題曲沒有放';
+    if (l.early || !l.song) bad.push(out.動畫);
     await p.tap('[data-act=race]');
     await p.waitForTimeout(500);
     await p.tap('.mapcard');

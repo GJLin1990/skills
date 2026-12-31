@@ -164,6 +164,7 @@ export class Ski {
     this.hits = 0;
     this.respawns = 0;
     this.crossed = false;
+    this.gone = false; // 只有玩家的比賽，中途離開的人
     this.gateKey = 0;
     this.rank = 0;
   }

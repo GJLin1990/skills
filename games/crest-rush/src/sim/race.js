@@ -20,7 +20,7 @@ import { RAIL, Ski, G_STATIC, G_BUOY, TUNE, SEA, LAND } from './ski.js';
 import { MAPS } from './maps.js';
 import { Land, toys } from './land.js';
 import { MOODS, Pilot } from './ai.js';
-import { Items } from './items.js';
+import { Items, clearItems } from './items.js';
 import { layout, sway, inMud } from './blocks.js';
 
 export const DT = 1 / 60;
@@ -72,6 +72,7 @@ export class RaceSim {
     this.phase = 'idle'; // idle | grid | race | done
     this.raceT = 0;
     this.finishOrder = [];
+    this.cars = [];
     this.laps = LAPS;
   }
 
@@ -227,7 +228,7 @@ export class RaceSim {
   #draft(s, dt) {
     let want = 0;
     if (s.speed > 14)
-      for (const o of this.list) {
+      for (const o of this.cars) {
         if (o === s || o.speed < 12) continue;
         const dx = o.p.x - s.p.x;
         const dz = o.p.z - s.p.z;
@@ -452,7 +453,8 @@ export class RaceSim {
     this.items = items ? this.store : null;
     for (const p of this.pickups) p.taken = items && this.store.owns(p) ? Infinity : 0;
     for (const q of this.toys) q.t = 0;
-    this.list = this.skis.filter((s) => s.enabled);
+    this.list = this.skis.filter((s) => s.enabled); // 這場的名單，順序不變（連線時用第幾台來指車）
+    this.cars = [...this.list]; // 還在賽場上的
     this.#park(true);
     this.store.reset();
   }
@@ -473,6 +475,20 @@ export class RaceSim {
     if (i >= 0) this.pilots.splice(i, 1);
   }
 
+  /** 只有玩家的比賽，有人離開了：車子收掉，不留在路上擋人 */
+  retire(s) {
+    if (s.gone || s.finished || !this.cars.includes(s)) return;
+    s.setRemote(null);
+    s.reset(-400 + s.index * 6, 440, 0);
+    s.body.setEnabled(false);
+    clearItems(s);
+    s.gone = true;
+    s.near = {};
+    s.dist = s.maxDist = -1e6 + s.index;
+    this.cars = this.cars.filter((o) => o !== s);
+    this.#score();
+  }
+
   /** 別台裝置回報：這台車跑完了 */
   arrive(s, time) {
     if (s.finished) return;
@@ -489,9 +505,9 @@ export class RaceSim {
 
   /** 這台電腦車跟著誰調整快慢：平均分給還在跑的真人，領先的人和落後的人身邊都有對手。用平均位置的話，有人落後大家就一起放水 */
   rival(ski) {
-    const l = this.list.filter((s) => s.human && !s.finished).sort((a, b) => b.dist - a.dist);
+    const l = this.cars.filter((s) => s.human && !s.finished).sort((a, b) => b.dist - a.dist);
     if (!l.length) return null;
-    return l[this.list.filter((s) => !s.human).indexOf(ski) % l.length] ?? l[0];
+    return l[this.cars.filter((s) => !s.human).indexOf(ski) % l.length] ?? l[0];
   }
 
   /** 起跑格上煞車拉死：只能上下晃，誰都不能往前。綠燈才放開 */
@@ -562,7 +578,7 @@ export class RaceSim {
 
     this.#moveBlocks();
     if (this.racing) for (const p of this.pilots) p.update(dt);
-    for (const s of this.list) {
+    for (const s of this.cars) {
       this.#draft(s, dt);
       s.preStep(dt);
     }
@@ -570,7 +586,7 @@ export class RaceSim {
     this.world.step(this.queue);
     this.queue.drainContactForceEvents((e) => this.#contact(e));
 
-    for (const s of this.list) {
+    for (const s of this.cars) {
       s.readBody();
       if (this.land) {
         // 從很高的地方落地：車身最多壓到輪子縮到底，不會沉進路面
@@ -668,7 +684,7 @@ export class RaceSim {
 
   #score() {
     const L = this.track.length;
-    for (const s of this.list) {
+    for (const s of this.cars) {
       if (s.finished || s.remote) continue;
       const lap = Math.floor(s.maxDist / L);
       if (lap > s.lap || (lap === 0 && s.lap === 0 && !s.crossed && s.maxDist >= 0)) {
@@ -703,6 +719,7 @@ export class RaceSim {
       }
     }
     const order = [...this.list].sort((a, b) => {
+      if (!a.gone !== !b.gone) return a.gone ? 1 : -1;
       if (a.finished && b.finished) return a.finishTime - b.finishTime;
       if (a.finished !== b.finished) return a.finished ? -1 : 1;
       return b.dist - a.dist;

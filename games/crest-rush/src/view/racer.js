@@ -227,6 +227,7 @@ export class RacerView {
   /** ski 為模擬物件；alpha 為固定步長的插值比例 */
   update(ski, alpha, dt, t) {
     const r = this.root;
+    if (ski.gone) return void (r.visible = false);
     r.position.set(lerp(ski.pp.x, ski.p.x, alpha), lerp(ski.pp.y, ski.p.y, alpha), lerp(ski.pp.z, ski.p.z, alpha));
     r.quaternion.copy(ski.pq).slerp(q0.copy(ski.q), alpha);
     // 道具賽：變大、打轉、包在泡泡裡搖晃

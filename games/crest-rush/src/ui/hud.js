@@ -32,7 +32,7 @@ export class Hud {
     this.el.msg.className = 'msg';
     this.el.wrong.hidden = true;
     this.set('best', '');
-    this.set('rankOf', trial ? '' : `/${sim.list.length}`);
+    this.set('rankOf', trial ? '' : `/${sim.cars.length}`);
     this.el.rank.closest('.rank').hidden = trial;
     this.slotKey = '';
     for (const d of this.el.slots.children) this.#slot(d, '', '');
@@ -325,7 +325,7 @@ export class Hud {
       g.stroke();
     };
     if (ghost) dot(ghost.x, ghost.z, 8, '#7ff0ff', 'rgba(8,34,44,.8)');
-    for (const s of sim.list) if (s !== me) dot(s.p.x, s.p.z, 8, s.char.color, '#0b1014');
+    for (const s of sim.cars) if (s !== me) dot(s.p.x, s.p.z, 8, s.char.color, '#0b1014');
     const [u, v] = this.mp(me.p.x, me.p.z);
     g.save();
     g.translate(u, v);
@@ -348,6 +348,7 @@ export class Hud {
   #tower(sim) {
     sim.order.forEach((s, i) => {
       const r = this.rows[sim.list.indexOf(s)];
+      r.li.hidden = s.gone;
       if (r.pos === i) return;
       r.pos = i;
       r.li.style.transform = `translateY(${i * 110}%)`;
@@ -396,6 +397,7 @@ export class Hud {
       if (this.gapT <= 0 && sim.order) {
         this.gapT = 0.2;
         this.#tower(sim);
+        this.set('rankOf', `/${sim.cars.length}`);
       }
     }
     this.el.wrong.hidden = !(me.wrong > 1 && !me.finished);

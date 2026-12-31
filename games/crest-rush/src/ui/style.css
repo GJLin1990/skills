@@ -110,6 +110,7 @@ input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--hot);touch-a
 .mini[aria-checked=true]{box-shadow:0 0 0 4px var(--hot)}
 .mini:focus-visible{outline:3px solid #1487b8;outline-offset:3px}
 .pair{display:grid;grid-template-columns:2fr 3fr;gap:12px}
+.seg[data-off]{pointer-events:none;opacity:.35}
 [data-lock]{pointer-events:none}[data-lock] button:not([aria-checked=true]){opacity:.45}
 .btn:disabled{cursor:default}.btn:disabled::before{background:var(--cell2);box-shadow:none}.btn.main:disabled{color:var(--mute)}
 .lobby .row .lab{flex-basis:44px}

@@ -40,7 +40,7 @@ async function boot() {
   const go = () => {
     live = true;
     last = 0;
-    game.screens.title.classList.add('enter');
+    game.opening();
     requestAnimationFrame(loop);
   };
   if (new URLSearchParams(location.search).has('qa')) {

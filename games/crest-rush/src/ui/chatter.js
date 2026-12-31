@@ -179,7 +179,7 @@ export class Chatter {
     const { sim, trial } = this;
     const me = sim.player;
     if (trial) return this.want(me, 'solo', 1);
-    const l = sim.list.filter((s) => !s.finished).sort((a, b) => b.dist - a.dist);
+    const l = sim.cars.filter((s) => !s.finished).sort((a, b) => b.dist - a.dist);
     const i = l.indexOf(me);
     if (i < 0) return;
     const gap = (a, b) => l[a] && l[b] && l[a].dist - l[b].dist < 42;
@@ -200,7 +200,7 @@ export class Chatter {
   /** 誰追過了誰（只看跟你有關的） */
   #passes() {
     const me = this.sim.player;
-    for (const o of this.sim.list) {
+    for (const o of this.sim.cars) {
       if (o === me || o.finished) continue;
       const d = o.dist - me.dist;
       const was = this.side.get(o);
@@ -227,7 +227,7 @@ export class Chatter {
       if (!(a < x && s >= x && s - a < 60) || this.spotLap.get(n) === lap) continue;
       this.spotLap.set(n, lap);
       if (Math.random() > 0.62) continue;
-      const by = this.sim.list.filter((o) => !o.finished && this.#near(o, 26));
+      const by = this.sim.cars.filter((o) => !o.finished && this.#near(o, 26));
       this.want(one(by), 'spot', 3.5, SPOT[n]);
     }
   }

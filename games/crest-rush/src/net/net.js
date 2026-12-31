@@ -6,7 +6,7 @@ import { ITEMS } from '../sim/items.js';
 import { clamp } from '../sim/world.js';
 
 export const SEATS = 6;
-const VER = 6; // 玩法或格式一改就加一，新舊版不會連到同一間
+const VER = 7; // 玩法或格式一改就加一，新舊版不會連到同一間
 const RATE = 1 / 15; // 每秒傳幾次位置
 const LOAD = 45; // 等大家載入最多幾秒
 /** 房主喊開始到綠燈亮，總共幾秒（鏡頭繞到車後＋倒數） */
@@ -14,7 +14,8 @@ export const LEAD = 4.7;
 const HITS = ['banana', 'bubble', 'cloud', 'giant', 'flip', 'magnet'];
 const IDS = Object.keys(ITEMS);
 const MODES = ['race', 'item'];
-const LEVELS = ['easy', 'normal', 'hard', 'none'];
+const LEVELS = ['easy', 'normal', 'hard'];
+const BOTS = ['on', 'off']; // on：電腦補滿六台　off：賽場上只有真人
 const TIMES = ['day', 'dusk', 'night'];
 
 const has = (l, v, d) => (l.includes(v) ? v : d);
@@ -49,7 +50,7 @@ export class Net {
     this.link = link;
     this.now = now;
     this.me = { v: VER, n: nick(name), c: char, j: host ? 0 : Date.now() % 1e10, r: 'lobby', g: 0 };
-    this.host = host ? { map: 'forest', mode: 'race', level: 'normal', time: 'day', g: 0, go: 0, grid: [], ...setup } : null;
+    this.host = host ? { map: 'forest', mode: 'race', level: 'normal', bots: 'on', time: 'day', g: 0, go: 0, grid: [], ...setup } : null;
     this.seen = new Map();
     this.born = now();
     this.list = [];
@@ -99,7 +100,7 @@ export class Net {
   #cfg(h) {
     if (!h || typeof h !== 'object') return null;
     const grid = (Array.isArray(h.grid) ? h.grid : []).slice(0, SEATS).filter((x) => Array.isArray(x) && known(x[0])).map(([c, o, n]) => [c, typeof o === 'string' ? o.slice(0, 64) : '', nick(n)]);
-    return { map: has(MAPS.map((m) => m.id), h.map, 'forest'), mode: has(MODES, h.mode, 'race'), level: has(LEVELS, h.level, 'normal'), time: has(TIMES, h.time, 'day'), g: int(h.g, 0, 1e6), go: int(h.go, 0, 1e6), at: int(h.at, 0, 1e13, 0), seed: int(h.seed, 0, 1e6), grid };
+    return { map: has(MAPS.map((m) => m.id), h.map, 'forest'), mode: has(MODES, h.mode, 'race'), level: has(LEVELS, h.level, 'normal'), bots: has(BOTS, h.bots, 'on'), time: has(TIMES, h.time, 'day'), g: int(h.g, 0, 1e6), go: int(h.go, 0, 1e6), at: int(h.at, 0, 1e13, 0), seed: int(h.seed, 0, 1e6), grid };
   }
 
   /** 每幀呼叫一次 */
@@ -207,9 +208,14 @@ export class Net {
     return this.list.filter((p) => p.r !== 'lobby');
   }
 
+  /** 不要電腦的時候，至少要兩個人才跑得起來 */
+  lonely() {
+    return this.cfg?.bots === 'off' && this.list.length < 2;
+  }
+
   /** 房主按下開始 */
   begin(rnd = Math.random) {
-    if (!this.host || this.waiting().length) return false;
+    if (!this.host || this.waiting().length || this.lonely()) return false;
     const people = this.list.slice(0, SEATS);
     const used = new Set();
     const grid = people.map((p) => {
@@ -217,7 +223,7 @@ export class Net {
       used.add(c);
       return [c, p.id, p.name];
     });
-    if (this.host.level !== 'none') for (const c of CHARS) if (!used.has(c.id) && grid.length < SEATS) grid.push([c.id, '', '']);
+    if (this.host.bots === 'on') for (const c of CHARS) if (!used.has(c.id) && grid.length < SEATS) grid.push([c.id, '', '']);
     // 起跑位置：電腦在前、真人在後，各自打散
     const mix = (a) => a.map((x) => [rnd(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
     this.loadT = 0;
@@ -258,7 +264,7 @@ export class Net {
   }
 
   attach(sim, cfg) {
-    this.race = { sim, g: cfg.g, own: cfg.grid.map((x) => x[1]), ev: [], fin: [], term: 0, boss: '' };
+    this.race = { sim, g: cfg.g, bots: cfg.bots === 'on', own: cfg.grid.map((x) => x[1]), ev: [], fin: [], term: 0, boss: '' };
     this.link.set({ k: null, a: null, e: null, f: null, b: null });
   }
 
@@ -313,8 +319,9 @@ export class Net {
         R[`t${i}`] ??= this.now();
         if (this.now() - R[`t${i}`] < 6000 && l.every((p) => p.id !== o)) return;
         R[`out${i}`] = true;
-        this.out.push({ type: 'left', name: s.char.name });
+        this.out.push({ type: 'left', name: s.char.name, bots: R.bots });
       }
+      if (!R.bots) return void sim.retire(s); // 只有玩家的比賽：人走了，車也收掉
       if (boss === this.id) {
         if (s.remote || !sim.pilots.includes(s.pilot)) sim.adopt(s);
       } else {

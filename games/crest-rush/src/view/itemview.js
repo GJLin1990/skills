@@ -304,7 +304,8 @@ export class ItemView {
 
     sim.list.forEach((s, i) => {
       const root = views[i]?.root;
-      if (!root) return;
+      if (s.gone) this.tags[i].o.visible = false;
+      if (!root || s.gone) return;
       const p = root.position;
       const E = this.ease.get(s) ?? this.ease.set(s, { b: 0, r: 0, s: 0 }).get(s);
       const k = (v) => 1 - Math.exp(-dt * v);

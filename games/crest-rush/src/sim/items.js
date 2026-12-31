@@ -6,7 +6,7 @@ import { clamp, lerp } from './world.js';
 export const ITEMS = {
   snack: { name: '氮氣', tip: '整條加滿，猛衝八秒' },
   banana: { name: '香蕉皮', tip: '往車後丟一整排，踩到就打轉，站穩後還會再滑五秒' },
-  bubble: { name: '泡泡彈', tip: '追著前面那台飛，多遠都追得到，包起來浮在半空' },
+  bubble: { name: '泡泡彈', tip: '追著前車飛，多遠都追得到，包起來浮在半空' },
   magnet: { name: '磁鐵', tip: '吸住離你最近的前車，超過牠再吸下一台，持續八秒' },
   flip: { name: '方向相反', tip: '前面兩台的左右全部顛倒，持續八秒' },
   shield: { name: '泡泡盾', tip: '十五秒內擋掉一次攻擊，破掉時再推你一把' },
@@ -16,9 +16,12 @@ export const ITEMS = {
 export const ITEM_IDS = Object.keys(ITEMS);
 
 // 名次越後面，越容易拿到翻盤的道具　[領先, 中段, 最後]
+// 不管第幾名，十次大約有八次是攻擊或加速；領先時攻擊會改打後面的車
 const ODDS = {
-  snack: [2, 2.2, 2.2], banana: [4.2, 2, 0], bubble: [0.6, 2.6, 1.8], magnet: [0.5, 2, 3.2], flip: [0.5, 2, 2.4], shield: [3.6, 1.8, 0.5], cloud: [0, 1.2, 2.6], onigiri: [0, 1, 2.8],
+  snack: [2.6, 2.4, 2.4], onigiri: [1.4, 1.6, 2.8], magnet: [1.6, 2.2, 3], bubble: [2.6, 2.6, 2], flip: [1.8, 2, 2.2], cloud: [1.2, 1.6, 2.4], banana: [1.5, 1.1, 0], shield: [1.5, 1, 0.4],
 };
+/** 剛拿過的不會馬上再來：上一個、上上個、再上一個 */
+const AGAIN = [0.04, 0.25, 0.55];
 /** 前搖幾秒：鎖定之後過多久才真的生效 */
 export const WIND = { bubble: 1, magnet: 1.5, flip: 1.8, cloud: 1.8, onigiri: 0.8 };
 const SHOT = { over: 17, min: 44, max: 105, fly: 2.6, life: 9, hit: 3 };
@@ -65,19 +68,24 @@ export class Items {
     return this.rows.includes(p.row);
   }
 
-  #pick(s) {
-    const n = this.sim.list.length;
+  /** 抽一個道具 */
+  pick(s) {
+    const n = this.sim.cars.length;
     const u = n > 1 ? (s.rank - 1) / (n - 1) : 0.5;
-    const w = Object.entries(ODDS).map(([id, [a, b, c]]) => [id, (u < 0.5 ? lerp(a, b, u * 2) : lerp(b, c, u * 2 - 1)) * (s.items.some((i) => i.id === id) ? 0.35 : 1)]);
+    const w = Object.entries(ODDS).map(([id, [a, b, c]]) => {
+      const seen = s.drawn.indexOf(id);
+      return [id, (u < 0.5 ? lerp(a, b, u * 2) : lerp(b, c, u * 2 - 1)) * (s.items.some((i) => i.id === id) ? 0.35 : 1) * (seen < 0 ? 1 : AGAIN[seen])];
+    });
     let r = this.sim.rnd() * w.reduce((t, x) => t + x[1], 0);
-    for (const [id, v] of w) if ((r -= v) <= 0) return id;
-    return 'shield';
+    const [id] = w.find(([, v]) => (r -= v) <= 0) ?? w[0];
+    s.drawn = [id, ...s.drawn.filter((x) => x !== id)].slice(0, AGAIN.length);
+    return id;
   }
 
   step(dt) {
     const { sim } = this;
-    const lead = Math.max(...sim.list.map((s) => s.dist));
-    for (const s of sim.list) {
+    const lead = Math.max(...sim.cars.map((s) => s.dist));
+    for (const s of sim.cars) {
       s.behind = clamp((lead - s.dist - 30) / 220, 0, 1); // 落後越多，衝刺類的道具越有力
       if (s.tug > 0 && !(s.tugBy?.magnet > 0 && s.tugBy.pull === s)) s.tug = Math.min(s.tug, 0.3); // 磁鐵放開了
       this.#pull(s);
@@ -86,7 +94,7 @@ export class Items {
       if (b.taken > 0) b.taken -= dt;
       if (!sim.land) b.y = sim.waves.height(b.x, b.z, sim.t) + 0.75;
     }
-    for (const s of sim.list) {
+    for (const s of sim.cars) {
       this.#boxes(s);
       for (const it of s.items) if (it.wait > 0 && (it.wait -= dt) <= 0) sim.emit({ type: 'got', ski: s, id: it.id });
       this.#giant(s, dt);
@@ -103,7 +111,7 @@ export class Items {
       if (b.taken > 0 || (b.x - s.p.x) ** 2 + (b.z - s.p.z) ** 2 > r * r || Math.abs(b.y - s.p.y) > 2.6) continue;
       b.taken = 5;
       if (s.remote) return; // 抽到什麼由牠自己那台裝置決定
-      s.items.push({ id: this.#pick(s), wait: ROLL });
+      s.items.push({ id: this.pick(s), wait: ROLL });
       this.sim.emit({ type: 'box', ski: s, p: b });
       return;
     }
@@ -133,7 +141,7 @@ export class Items {
   ahead(s, far = Infinity) {
     let best = null;
     let bd = far;
-    for (const o of this.sim.list) {
+    for (const o of this.sim.cars) {
       if (o === s || o.finished) continue;
       const d = this.gap(s, o);
       if (d > 2 && d < bd) {
@@ -161,17 +169,20 @@ export class Items {
     return true;
   }
 
-  /** 離自己最近的 n 台：先看前面的，前面沒人才看後面 */
+  /** 離自己最近的 n 台：先看前面的；自己領先的話，改看後面的 */
   prey(s, n = 1) {
-    const l = this.sim.list.filter((o) => o !== s && !o.finished).map((o) => [o.dist - s.dist, o]);
+    const l = this.sim.cars.filter((o) => o !== s && !o.finished).map((o) => [o.dist - s.dist, o]);
     const front = l.filter(([d]) => d > 0).sort((a, b) => a[0] - b[0]);
-    return (front.length ? front : l.sort((a, b) => b[0] - a[0]).slice(0, 1)).slice(0, n).map((x) => x[1]);
+    return (front.length ? front : l.sort((a, b) => b[0] - a[0])).slice(0, n).map((x) => x[1]);
   }
 
   #aim(s, id) {
     if (id === 'flip') return this.prey(s, 2);
-    if (id === 'magnet' || id === 'bubble') return this.prey(s).filter((o) => id === 'magnet' || o.dist > s.dist);
-    if (id === 'cloud') return this.sim.list.filter((o) => o !== s && !o.finished && o.rank < s.rank);
+    if (id === 'magnet' || id === 'bubble') return this.prey(s);
+    if (id === 'cloud') {
+      const up = this.sim.cars.filter((o) => o !== s && !o.finished && o.rank < s.rank);
+      return up.length ? up : this.prey(s, 2);
+    }
     return [];
   }
 
@@ -224,8 +235,9 @@ export class Items {
     else if (kind === 'bubble') {
       const o = to[0];
       const d = o ? Math.max(0, o.dist - s.dist) : 0;
+      const back = !!o && o.dist < s.dist; // 自己領先：往回飛，去找後面那台
       const v = clamp(Math.max(s.speed + SHOT.over, (o?.speed ?? 0) + d / SHOT.fly), SHOT.min, SHOT.max); // 越遠飛越快，兩三秒就到
-      this.shots.push({ id: ++this.n, s: s.s + 2.6, off: clamp(s.near.off ?? 0, -9, 9), v, by: s, target: o, t: 0, x: s.p.x, y: s.p.y, z: s.p.z });
+      this.shots.push({ id: ++this.n, back, s: s.s + (back ? -2.6 : 2.6), off: clamp(s.near.off ?? 0, -9, 9), v, by: s, target: o, t: 0, x: s.p.x, y: s.p.y, z: s.p.z });
     } else if (kind === 'magnet') this.lock(s, to[0], LAST.magnet);
     else for (const o of to) this.strike(o, kind, s);
     sim.emit({ type: 'cast', ski: s, kind, to });
@@ -315,7 +327,7 @@ export class Items {
   /** 變大的時候碰到誰，誰就轉圈飛開 */
   #giant(s) {
     if (s.big <= 0) return;
-    for (const o of this.sim.list) {
+    for (const o of this.sim.cars) {
       if (o === s || o.big > 0) continue;
       const dx = o.p.x - s.p.x;
       const dz = o.p.z - s.p.z;
@@ -334,7 +346,7 @@ export class Items {
       d.y = Math.max(h, d.y + d.vy * dt);
       if (d.y <= h) d.vy = 0;
       if (d.t > 45) return false;
-      for (const s of sim.list) {
+      for (const s of sim.cars) {
         if ((s === d.by && d.t < 1.6) || s.ghost > 0 || s.finished || (s.remote && s.big <= 0)) continue; // 別台裝置的車踩到了沒，等牠回報
         if ((s.p.x - d.x) ** 2 + (s.p.z - d.z) ** 2 > PEEL_R ** 2 || s.p.y - d.y > 1.5) continue;
         if (s.big > 0) sim.emit({ type: 'squash', ski: s, x: d.x, y: d.y, z: d.z });
@@ -361,14 +373,14 @@ export class Items {
         b.near = d;
         b.v = Math.max(b.v, o.speed + 14); // 對方衝刺也追得上
         // 靠近就黏上去，不會衝過頭；前搖的時候自己先超過對方了，泡泡會回頭
-        b.u = d > 4 ? b.v : o.speed + clamp(d * 6, -16, 16);
+        b.u = b.back && d < -4 ? o.speed - clamp(-d / 1.1, 22, SHOT.max) : d > 4 ? b.v : o.speed + clamp(d * 6, -16, 16);
       }
       const a = sim.track.at(b.s, b.off, (b.at ??= {}));
       b.x = a.x;
       b.z = a.z;
       const y = o && Math.abs(d) < 14 ? Math.max(o.p.y, sim.waves.height(a.x, a.z, sim.t)) + 0.5 : sim.waves.height(a.x, a.z, sim.t) + 1; // 對方飛在半空也跟上去
       b.y = b.t < 0.05 ? y : lerp(b.y, y, 1 - Math.exp(-dt * 14));
-      for (const s of sim.list) {
+      for (const s of sim.cars) {
         if (s === b.by || s.ghost > 0 || s.finished || (s !== b.target && (s.safe > 0 || s.out > 0))) continue;
         if ((s.p.x - b.x) ** 2 + (s.p.z - b.z) ** 2 > SHOT.hit ** 2 || Math.abs(s.p.y - b.y) > 3.4) continue;
         this.strike(s, 'bubble', b.by);
@@ -417,14 +429,14 @@ export class Items {
     } else pilot.duty = '';
     if (pilot.itemT > 0) return;
     // 剛被瞄過的真人，電腦先放過一陣子，不會大家輪流打同一個人
-    const front = this.prey(s).find((o) => o.dist > s.dist && !(o.human && o.aimed > 0));
+    const foe = this.prey(s).find((o) => !(o.human && o.aimed > 0));
     let go = pilot.holdT > 9; // 拿太久就用掉
-    if (it.id === 'banana') go ||= this.sim.list.some((o) => o !== s && this.gap(s, o) < -3 && this.gap(s, o) > -26);
-    else if (it.id === 'bubble') go ||= !!front;
-    else if (it.id === 'magnet') go ||= !!front && front.dist - s.dist > 8;
-    else if (it.id === 'flip') go ||= !!front;
+    if (it.id === 'banana') go ||= this.sim.cars.some((o) => o !== s && this.gap(s, o) < -3 && this.gap(s, o) > -26);
+    else if (it.id === 'bubble') go ||= !!foe && Math.abs(foe.dist - s.dist) < 160;
+    else if (it.id === 'magnet') go ||= !!foe && (foe.dist > s.dist ? foe.dist - s.dist > 8 : s.dist - foe.dist < 30);
+    else if (it.id === 'flip') go ||= !!foe && Math.abs(foe.dist - s.dist) < 160;
     else if (it.id === 'shield') go ||= pilot.holdT > 4;
-    else if (it.id === 'cloud') go ||= s.rank > 1;
+    else if (it.id === 'cloud') go ||= s.rank > 1 || !!foe;
     else if (it.id === 'onigiri') go ||= !!this.ahead(s, 24) || pilot.holdT > 4;
     if (go) this.use(s);
   }
@@ -432,6 +444,7 @@ export class Items {
 
 function clear(s) {
   s.items = [];
+  s.drawn = [];
   s.nitroHeld = false;
   Object.assign(s, { snack: 0, snackT: CAN, shield: 0, big: 0, magnet: 0, pull: null, push: false, rain: 0, dizzy: 0, slick: 0, out: 0, outT: 1, outKind: '', safe: 0, tug: 0, tugBy: null, aimed: 0, behind: 0, struck: 0, landed: 0 });
 }

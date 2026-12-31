@@ -101,7 +101,7 @@ export class Pilot {
     let dodge = 0;
     let press = 0;
     let yieldTo = 0;
-    for (const o of sim.skis) {
+    for (const o of sim.cars) {
       if (o === ski || o.ghost > 0) continue;
       let ds = o.dist - ski.dist;
       const wrapL = tr.length;

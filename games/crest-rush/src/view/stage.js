@@ -421,7 +421,7 @@ export class Stage {
     // 水花
     list.forEach((s, i) => {
       const v = this.views[i];
-      if (!v) return;
+      if (!v || s.gone) return;
       const d = v.root.position.distanceTo(cam);
       const g = this.q.sprayGain * (s === focus ? 1 : clamp(1 - (d - 12) / 85, 0, 1) * 0.42);
       if (steps > 0) {

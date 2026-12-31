@@ -1,5 +1,5 @@
 // 道具規則：前搖時放盾擋不擋得住（盾在第一格、第二格）、每個效果幾秒、一場比賽平均中招多久
-// node tools/itemrules.mjs rules | load <地圖>
+// node tools/itemrules.mjs rules | load <地圖> | draw（各名次抽到什麼）
 import R from '@dimforge/rapier3d-compat';
 import { RaceSim } from '../src/sim/race.js';
 import { mapById } from '../src/sim/maps.js';
@@ -64,6 +64,24 @@ if (what === 'rules') {
       else check(`${id} ${plan}`, blocked && !hit, `警告 ${seen.toFixed(1)} 秒　擋到 ${blocked}　中招 ${hit.toFixed(1)}　剩盾 ${o.shield.toFixed(1)}　名次 ${o.rank} 飛彈 ${store.shots.length}`);
     }
   }
+  // 自己領先的時候，攻擊要打得到後面那台
+  for (const id of ['bubble', 'magnet', 'flip', 'cloud']) {
+    wipe();
+    const by = sim.list.find((s) => s.rank === 1);
+    const o = store.prey(by)[0];
+    if (id === 'bubble') for (const s of sim.list) if (s !== o) s.safe = 9;
+    by.items.push({ id, wait: 0 });
+    store.use(by);
+    let hit = 0;
+    let seen = 0;
+    for (let t = 0; t < 7; t += 1 / 60) {
+      if (store.threat(o)) seen += 1 / 60;
+      sim.step();
+      sim.events.length = 0;
+      if (!hit && hurtBy[id](o)) hit = t;
+    }
+    check(`領先時 ${id} 打後面`, hit > 0 && seen >= WIND[id] - 0.05, `警告 ${seen.toFixed(1)} 秒，${hit.toFixed(1)} 秒後打中第 2 名`);
+  }
   for (const [id, k, sec] of [['snack', 'snack', LAST.snack], ['shield', 'shield', LAST.shield], ['onigiri', 'big', LAST.big]]) {
     wipe();
     const s = sim.list.find((x) => x.rank === 1);
@@ -77,6 +95,30 @@ if (what === 'rules') {
       else if (on) break;
     }
     check(`${id} 持續時間`, Math.abs(on - sec) < 0.2, `${on.toFixed(1)} 秒`);
+  }
+} else if (what === 'draw') {
+  // 每一名各抽很多次（一場大約抽八次，連著抽才看得出會不會一直重複）
+  begin(1, 0);
+  const RUSH = ['snack', 'onigiri', 'magnet'];
+  const HIT = ['bubble', 'flip', 'cloud', 'banana'];
+  for (let rank = 1; rank <= 6; rank++) {
+    const n = {};
+    let kinds = 0;
+    let twice = 0;
+    const GAMES = 1500;
+    for (let g = 0; g < GAMES; g++) {
+      const s = sim.list[rank - 1];
+      s.drawn = [];
+      s.items = [];
+      s.rank = rank;
+      const got = Array.from({ length: 8 }, () => sim.store.pick(s));
+      kinds += new Set(got).size / GAMES;
+      twice += got.filter((x, i) => i && x === got[i - 1]).length / GAMES;
+      for (const x of got) n[x] = (n[x] ?? 0) + 1;
+    }
+    const all = GAMES * 8;
+    const pct = (l) => (l.reduce((t, k) => t + (n[k] ?? 0), 0) / all) * 100;
+    check(`第 ${rank} 名抽八次`, pct([...RUSH, ...HIT]) - pct(['banana']) >= 74 && kinds >= 5, `加速 ${pct(RUSH).toFixed(0)}%　攻擊 ${pct(HIT).toFixed(0)}%（香蕉皮 ${pct(['banana']).toFixed(0)}%）　盾 ${pct(['shield']).toFixed(0)}%　平均看到 ${kinds.toFixed(1)} 種　連續重複 ${twice.toFixed(2)} 次`);
   }
 } else {
   const N = 2;

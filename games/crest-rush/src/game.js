@@ -527,8 +527,19 @@ export class Game {
     this.sim.events.length = 0;
     this.cine = { t: 0, k: 0 };
     this.show('title');
+    if (first) return; // 第一次進來先放工作室的 Logo 動畫，主題曲等它播完（opening）
     this.audio?.music('title', this.sim.map.id);
-    if (!first) this.screens.title.classList.remove('enter');
+    this.screens.title.classList.remove('enter');
+  }
+
+  /** Logo 動畫開始淡出：標題進場；等它整個消失，主題曲才開始 */
+  opening() {
+    this.screens.title.classList.add('enter');
+    const wait = () => {
+      if (document.getElementById('cavis-splash')) return void setTimeout(wait, 60);
+      if (this.state === 'title') this.audio?.music('title', this.sim.map.id);
+    };
+    wait();
   }
 
   /** 換到另一張地圖：佈景要重建，先讓載入畫面顯示出來 */
@@ -774,7 +785,7 @@ export class Game {
     const c = net?.cfg;
     if (!c) return;
     const l = net.players();
-    const key = JSON.stringify([l.map((p) => [p.id, p.name, p.char, p.r, !!p.h]), c.map, c.mode, c.level, c.time, net.isHost]);
+    const key = JSON.stringify([l.map((p) => [p.id, p.name, p.char, p.r, !!p.h]), c.map, c.mode, c.level, c.bots, c.time, net.isHost]);
     if (key === this.lobbyKey) return;
     this.lobbyKey = key;
     const seats = l.slice(0, SEATS).map((p, i) => {
@@ -794,7 +805,7 @@ export class Game {
     while (seats.length < SEATS) {
       const li = document.createElement('li');
       li.className = 'free';
-      li.textContent = c.level === 'none' ? '空位' : '電腦補位';
+      li.textContent = c.bots === 'off' ? '空位' : '電腦補位';
       seats.push(li);
     }
     this.el.seats.replaceChildren(...seats);
@@ -817,15 +828,17 @@ export class Game {
       b.disabled = l.some((p) => !p.me && p.char === b.dataset.char);
     }
     for (const b of this.el.minis.children) b.setAttribute('aria-checked', b.dataset.netmap === c.map);
-    for (const k of ['mode', 'time', 'level']) for (const b of this.root.querySelector(`[data-seg=net${k[0].toUpperCase()}${k.slice(1)}]`).children) {
+    for (const k of ['mode', 'time', 'bots', 'level']) for (const b of this.root.querySelector(`[data-seg=net${k[0].toUpperCase()}${k.slice(1)}]`).children) {
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', b.dataset.v === c[k]);
     }
     for (const e of [this.el.minis, ...this.root.querySelectorAll('[data-seg^=net]')]) e.toggleAttribute('data-lock', !net.isHost);
+    this.root.querySelector('[data-seg=netLevel]').toggleAttribute('data-off', c.bots === 'off'); // 沒有電腦，就不用挑電腦的強度
     const busy = net.waiting();
     const b = this.el.begin;
-    b.disabled = !net.isHost || busy.length > 0;
-    b.textContent = busy.length ? `等${busy.length > 1 ? `${busy.length} 個人` : busy[0].name}跑完` : net.isHost ? '開始比賽' : '等房主開始';
+    const solo = net.lonely();
+    b.disabled = !net.isHost || busy.length > 0 || solo;
+    b.textContent = busy.length ? `等${busy.length > 1 ? `${busy.length} 個人` : busy[0].name}跑完` : solo ? '等朋友進來' : net.isHost ? (c.bots === 'off' ? `開始比賽，${Math.min(SEATS, l.length)} 台車` : '開始比賽') : '等房主開始';
     if (net.isHost) this.board4?.post({ code: this.code, name: me.name, n: l.length });
   }
 
@@ -868,7 +881,7 @@ export class Game {
         this.lobbyKey = '';
       } else if (e.type === 'old') {
         if (this.current === 'lobby') this.el.lobbyNote.textContent = '有朋友開的版本不一樣，看不到彼此。請大家都重新整理網頁。';
-      } else if (e.type === 'left' && this.state !== 'title') this.hud.toast(`${e.name}離開了，電腦接手`);
+      } else if (e.type === 'left' && this.state !== 'title') this.hud.toast(e.bots ? `${e.name}離開了，電腦接手` : `${e.name}離開了`);
     }
     if (!this.net) return;
     if (this.current === 'online' && net.met) this.#toLobby();
@@ -890,7 +903,7 @@ export class Game {
     this.stage.setTime(cfg.time);
     this.board = 'net';
     this.hold = true;
-    this.#toGrid(Net.racers(cfg, this.net.id), cfg.level === 'none' ? 'normal' : cfg.level);
+    this.#toGrid(Net.racers(cfg, this.net.id), cfg.level);
     this.net.attach(this.sim, cfg);
     if (fresh) this.#loaded();
   }
@@ -1519,13 +1532,13 @@ export class Game {
       this.el.resList.replaceChildren(...l.map((r, i) => this.#li(i + 1, r.c, r.n, fmt(r.t), '', r.me, r.me ? '' : '對手')));
       return;
     }
-    const k = sim.order.map((s) => s.index + (s.finished ? 'f' : '')).join();
+    const k = sim.order.map((s) => s.index + (s.gone ? 'g' : s.finished ? 'f' : '')).join();
     if (k === this.resKey) return;
     this.resKey = k;
     if (this.net) this.el.resPlace.textContent = ORD[sim.finishOrder.indexOf(sim.player) + 1]; // 別人的時間可能晚一點才傳到
     const t0 = sim.finishOrder[0]?.finishTime ?? 0;
     this.el.resList.replaceChildren(
-      ...sim.order.map((s, i) => this.#li(i + 1, s.char.id, s.char.name, s.finished ? (i ? `+${(s.finishTime - t0).toFixed(2)}` : fmt(s.finishTime)) : '還在跑', '', s === sim.player, s === sim.player ? '你' : '')),
+      ...sim.order.map((s, i) => this.#li(i + 1, s.char.id, s.char.name, s.gone ? '離開了' : s.finished ? (i ? `+${(s.finishTime - t0).toFixed(2)}` : fmt(s.finishTime)) : '還在跑', '', s === sim.player, s === sim.player ? '你' : '')),
     );
   }
 

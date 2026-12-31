@@ -31,7 +31,7 @@ export const MARKUP = `
     <header><h2>多人連線</h2><button class="btn small" data-act="home">返回</button></header>
     <label class="row"><span class="lab">名字</span><input data-id="netName" maxlength="8" autocomplete="off" placeholder="最多 8 字"></label>
     <div class="ways">
-      <div><h3>開新房間</h3><p>會拿到四位數房號，唸給朋友聽。最多六個人一起玩。</p><button class="btn main wide" data-act="host">開房間</button></div>
+      <div><h3>開新房間</h3><p>會拿到四位數房號，唸給朋友聽。兩到六個人一起玩，也可以不要電腦。</p><button class="btn main wide" data-act="host">開房間</button></div>
       <form data-id="joinForm"><h3>加入朋友</h3><input data-id="netCode" class="code" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0000" aria-label="四位數房號"><button class="btn main alt wide" type="submit">加入</button></form>
     </div>
     <div class="open" data-id="netOpen" hidden></div>
@@ -48,7 +48,7 @@ export const MARKUP = `
         <div class="riders" data-id="netRiders" role="radiogroup" aria-label="小動物"></div>
         <div class="minis" data-id="minis" role="radiogroup" aria-label="地圖"></div>
         <div class="pair"><div class="seg" data-seg="netMode" role="radiogroup" aria-label="玩法"><button data-v="race">競速</button><button data-v="item">道具</button></div><div class="seg" data-seg="netTime" role="radiogroup" aria-label="時段"><button data-v="day">白天</button><button data-v="dusk">黃昏</button><button data-v="night">夜晚</button></div></div>
-        <div class="row"><span class="lab">電腦</span><div class="seg" data-seg="netLevel" role="radiogroup" aria-label="電腦對手"><button data-v="easy">輕鬆</button><button data-v="normal">標準</button><button data-v="hard">硬派</button><button data-v="none">不要電腦</button></div></div>
+        <div class="pair crew"><div class="seg" data-seg="netBots" role="radiogroup" aria-label="賽場上有誰"><button data-v="on">電腦補滿</button><button data-v="off">只有玩家</button></div><div class="seg" data-seg="netLevel" role="radiogroup" aria-label="電腦強度"><button data-v="easy">輕鬆</button><button data-v="normal">標準</button><button data-v="hard">硬派</button></div></div>
         <button class="btn main wide" data-act="begin" data-id="begin">開始比賽</button>
       </div>
     </div>
