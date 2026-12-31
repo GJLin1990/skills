@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf8"><style>body{margin:0}</style><canvas id="c"></canvas>
+<script type="module">
+// 道具合照：?ids=a,b,c（每件自動縮放到同樣大小）
+import * as THREE from 'three';
+import { model, solidMaterial } from '/src/view/solid.js';
+import { TIMES, U, applyTime, Sky } from '/src/view/env.js';
+import { makeNoiseTexture } from '/src/view/textures.js';
+const P = new URLSearchParams(location.search);
+const W = +P.get('w') || 1600, H = +P.get('h') || 900;
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping;
+const T = TIMES[P.get('t') || 'day']; applyTime(T); U.uNoise.value = makeNoiseTexture();
+const flat = new THREE.DataTexture(new Float32Array([1, 0, 80, -1000]), 1, 1, THREE.RGBAFormat, THREE.FloatType); flat.needsUpdate = true; U.uSea.value = flat;
+const s = new THREE.Scene(); s.background = new THREE.Color(P.get('bg') || '#bcd8c8');
+const sky = new Sky(); const es = new THREE.Scene(); es.add(new THREE.Mesh(sky.mesh.geometry, sky.mat));
+const mat = solidMaterial(); mat.envMap = new THREE.PMREMGenerator(r).fromScene(es, 0, .1, 1000).texture; mat.envMapIntensity = .8;
+const sun = new THREE.DirectionalLight(T.sunCol, T.sunI); sun.position.set(-2.5, 5, 5); s.add(sun);
+s.add(new THREE.HemisphereLight(T.mid.clone().lerp(T.horizon, .55), T.ground, T.hemi * 1.55));
+const ids = P.get('ids').split(','), cols = +P.get('cols') || 7, rows = Math.ceil(ids.length / cols);
+const tint = { oak: '#79b84a', pin: '#4d9a5c', bus: '#6fae45', fer: '#6db04a', flo: '#ff9fc0', apt: '#f3d9b8', sco: '#ff8a5c', ven: '#ff6a5a', cot: '#ffb3d1', gum: '#ff7a9a', bal: '#ff9f5c', gon: '#ff8fb0', twr: '#ffffff' };
+ids.forEach((id, i) => {
+  const m = model(id, +(P.get('lod') || 0)); const g = m.geo; g.computeBoundingSphere(); const b = g.boundingSphere;
+  const o = new THREE.InstancedMesh(g, mat, 1); const k = 1 / b.radius;
+  o.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3((i % cols - (cols - 1) / 2) * 2, ((rows - 1) / 2 - Math.floor(i / cols)) * 2, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(+(P.get('pitch') || .16), +(P.get('yaw') || .5), 0)), new THREE.Vector3(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-b.center.x, -b.center.y, -b.center.z)));
+  o.setColorAt(0, new THREE.Color(tint[id.slice(0, 3)] || '#ffffff')); o.frustumCulled = false; s.add(o);
+});
+const cam = new THREE.PerspectiveCamera(18, W / H, .1, 200); cam.position.z = Math.max(rows * 2, cols * 2 * H / W) * 3.25; r.render(s, cam);
+window.done = r.info.render.triangles;
+</script>

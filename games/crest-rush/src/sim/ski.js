@@ -1,13 +1,11 @@
-// 水上摩托：Rapier 剛體 + 四點浮力 + 噴射推進 + 側向抓水。
+// 小動物賽車：Rapier 剛體 + 四點支撐（海上是浮力，陸地是懸吊）+ 推進 + 側向抓地。
 // 座標慣例：車頭 +Z、左側 +X、上方 +Y。
 import { clamp, lerp, wrapAngle } from './world.js';
 import { makeSurface } from './waves.js';
+import { clearItems, SLOTS } from './items.js';
 
 export const TUNE = {
   mass: 320,
-  gravity: 13.5, // 比真實重一點，騰空更俐落
-  buoyK: 5200, // 每個浮力點 N/m
-  buoyC: 920,
   thrust: 15.5, // m/s²
   dragLin: 0.08,
   dragQuad: 0.0112,
@@ -21,24 +19,26 @@ export const TUNE = {
   slipHold: 0.28, // 甩尾側滑角（弧度）：不打方向
   slipSteer: 0.18, // 往彎內打再加
   nitroMax: 100,
-  nitroBurn: 30,
   driftCharge: 17,
 };
-const HULL = [
-  [0.46, -0.3, 1.05],
-  [-0.46, -0.3, 1.05],
-  [0.5, -0.28, -1.15],
-  [-0.5, -0.28, -1.15],
-];
+/** 兩種地面的支撐參數。ride：上坡時車身跟著抬的比例　upN：貼合坡面的程度 */
+export const SEA = {
+  hull: [[0.46, -0.3, 1.05], [-0.46, -0.3, 1.05], [0.5, -0.28, -1.15], [-0.5, -0.28, -1.15]],
+  K: 5200, C: 920, cap: 0.9, max: 16000, ride: 0.62, side: 0.55, im0: 0.3, im1: 0.55, upN: 0.72, gravity: 13.5, ka: 30, da: 7.5,
+};
+export const LAND = {
+  hull: [[0.7, -0.43, 0.88], [-0.7, -0.43, 0.88], [0.7, -0.43, -0.88], [-0.7, -0.43, -0.88]],
+  K: 17000, C: 1750, cap: 0.5, max: 16000, ride: 1, side: 0.35, im0: 0.12, im1: 0.17, upN: 0.97, gravity: 18, ka: 60, da: 11,
+};
 // 兩側浮欄：at = 浮欄中心離航道邊界的距離，lim = 車身中心最多能超出多少
 export const RAIL = { at: 1.8, lim: 0.5 };
 export const DRIFT_LEVELS = [0.7, 1.6, 2.8];
 
-// 船殼碰撞外形（凸包）
+// 車身碰撞外形（凸包），寬度對齊輪子
 const HULL_POINTS = new Float32Array([
-  0.0, -0.42, 1.0, 0.0, 0.05, 1.72, 0.0, 0.42, 1.25, 0.5, -0.2, 0.75, -0.5, -0.2, 0.75, 0.56, 0.2, 0.7, -0.56, 0.2, 0.7,
-  0.58, -0.26, -1.4, -0.58, -0.26, -1.4, 0.6, 0.22, -1.42, -0.6, 0.22, -1.42, 0.26, 0.62, 0.2, -0.26, 0.62, 0.2, 0.26,
-  0.6, -1.1, -0.26, 0.6, -1.1,
+  0.0, -0.42, 1.0, 0.0, 0.05, 1.6, 0.0, 0.42, 1.2, 0.66, -0.2, 0.9, -0.66, -0.2, 0.9, 0.74, 0.2, 0.85, -0.74, 0.2, 0.85,
+  0.74, -0.26, -1.34, -0.74, -0.26, -1.34, 0.76, 0.22, -1.36, -0.76, 0.22, -1.36, 0.3, 0.62, 0.2, -0.3, 0.62, 0.2, 0.3,
+  0.6, -1.1, -0.3, 0.6, -1.1,
 ]);
 
 export const GROUP = { STATIC: 0x0001, SKI: 0x0002, BUOY: 0x0004 };
@@ -48,19 +48,22 @@ export const G_SKI = groups(GROUP.SKI, GROUP.STATIC | GROUP.SKI | GROUP.BUOY);
 export const G_GHOST = groups(GROUP.SKI, GROUP.STATIC);
 export const G_BUOY = groups(GROUP.BUOY, GROUP.STATIC | GROUP.SKI | GROUP.BUOY);
 
+const OFF = { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 };
+
 export class Ski {
   constructor(sim, index) {
     const R = sim.R;
     this.sim = sim;
     this.index = index;
     this.name = '';
-    this.stats = { speed: 1, turn: 1, nitro: 1 };
+    this.m = TUNE.mass;
+    this.draft = 0;
     const I = { x: 230, y: 260, z: 95 };
     const desc = R.RigidBodyDesc.dynamic()
       .setAdditionalMassProperties(TUNE.mass, { x: 0, y: -0.12, z: -0.05 }, I, { x: 0, y: 0, z: 0, w: 1 })
       .setCcdEnabled(true)
       .setCanSleep(false)
-      .setGravityScale(TUNE.gravity / 9.81);
+      .setGravityScale(sim.ground.gravity / 9.81);
     this.I = I;
     this.body = sim.world.createRigidBody(desc);
     this.collider = sim.world.createCollider(
@@ -87,6 +90,8 @@ export class Ski {
     this.left = { x: 1, y: 0, z: 0 };
     this.surf = [makeSurface(), makeSurface(), makeSurface(), makeSurface()];
     this.near = {};
+    this.pushX = this.pushZ = this.held = 0;
+    clearItems(this);
     this.wallN = { x: 0, z: 0 };
     this.reset(0, 0, 0);
   }
@@ -114,6 +119,12 @@ export class Ski {
     this.mini = 0;
     this.nitroOn = false;
     this.stun = 0;
+    this.mud = 0;
+    this.around = null;
+    this.draft = 0;
+    this.boost = 0;
+    this.out = 0;
+    this.squash = 0;
     this.wallT = 0;
     this.flick = 0;
     this.air = 0;
@@ -130,7 +141,7 @@ export class Ski {
   }
 
   resetRace() {
-    this.nitro = 35;
+    this.nitro = 50; // 起跑先給半條
     this.dist = 0;
     this.s = 0;
     this.lap = 0;
@@ -151,7 +162,14 @@ export class Ski {
     this.rank = 0;
   }
 
-  setGhost(sec) {
+  /** held：被泡泡包住，暫時不跟別人相撞，但不算重生保護 */
+  setGhost(sec, held = false) {
+    if (held) {
+      this.held = sec;
+      this.collider.setCollisionGroups(G_GHOST);
+      return;
+    }
+    this.held = 0;
     this.ghost = sec;
     this.collider.setCollisionGroups(sec > 0 ? G_GHOST : G_SKI);
   }
@@ -182,10 +200,13 @@ export class Ski {
     Object.assign(this.pp, this.p);
     Object.assign(this.pq, this.q);
     this.readBody();
-    const { p, v, w, up, fwd, left, stats } = this;
-    const c = this.controls;
+    const { p, v, w, up, fwd, left } = this;
+    const out = this.out > 0;
+    const c = out ? OFF : this.controls;
     const t = this.sim.t;
-    const m = TUNE.mass;
+    const { m } = this;
+    const G = this.sim.ground;
+    const mk = m / TUNE.mass;
     const ctrl = 1 - 0.5 * clamp(this.stun, 0, 1); // 撞到後仍保留一半以上的操控，馬上就能救車
 
     this.steer = lerp(this.steer, clamp(c.steer, -1, 1), 1 - Math.exp(-dt * 24));
@@ -206,7 +227,7 @@ export class Ski {
     let nz = 0;
     const lift = 1 + 0.35 * clamp(sp / 32, 0, 1);
     for (let i = 0; i < 4; i++) {
-      const [hx, hy, hz] = HULL[i];
+      const [hx, hy, hz] = G.hull[i];
       const rx = left.x * hx + up.x * hy + fwd.x * hz;
       const ry = left.y * hx + up.y * hy + fwd.y * hz;
       const rz = left.z * hx + up.z * hy + fwd.z * hz;
@@ -216,19 +237,19 @@ export class Ski {
       nz += s.nz;
       const depth = s.h - (p.y + ry);
       // 滑水板效應：離水面 0.3 m 內仍保有部分抓水與噴射推力，小浪不會讓車失控
-      const im = clamp((depth + 0.3) / 0.55, 0, 1);
+      const im = clamp((depth + G.im0) / G.im1, 0, 1);
       imm += im / 4;
       if (hz < 0) rear += im / 2;
       if (depth <= 0) {
-        if (im > 0) fy -= 420 * im * clamp(v.y, 0, 3);
+        if (im > 0) fy -= 420 * mk * im * clamp(v.y, 0, 3);
         continue;
       }
       const pvy = v.y + (w.z * rx - w.x * rz);
       const ride = -(s.nx * v.x + s.nz * v.z) / s.ny;
-      const rel = s.vy + ride * 0.62 - pvy;
-      const f = clamp(TUNE.buoyK * lift * Math.min(depth, 0.9) + TUNE.buoyC * rel, 0, 16000);
-      const gx = f * s.nx * 0.55;
-      const gz = f * s.nz * 0.55;
+      const rel = s.vy + ride * G.ride - pvy;
+      const f = clamp(G.K * lift * Math.min(depth, G.cap) + G.C * rel, 0, G.max) * mk;
+      const gx = f * s.nx * G.side;
+      const gz = f * s.nz * G.side;
       fx += gx;
       fy += f;
       fz += gz;
@@ -248,6 +269,7 @@ export class Ski {
     if (imm === 0) {
       this.air += dt;
       if (this.air > 0.22) this.airborne = true;
+      // 滑翔：往下掉的時候張開翅膀慢慢飄
     } else {
       if (this.airborne) {
         const drop = -v.y;
@@ -309,21 +331,22 @@ export class Ski {
     }
 
     // --- 氮氣 ---
-    const want = c.nitro && this.nitro > 0 && !this.finished;
-    if (want && !this.nitroOn && this.nitro > 6) {
-      this.nitroOn = true;
-      this.sim.emit({ type: 'nitro', ski: this });
-    } else if (!want) this.nitroOn = false;
-    if (this.nitroOn) {
-      this.nitro = Math.max(0, this.nitro - TUNE.nitroBurn * dt);
-      if (this.nitro <= 0) this.nitroOn = false;
-    }
+    // 氮氣條跑滿就得到一個氮氣，放進格子；按衝刺用掉一個。競速賽和道具賽都一樣
+    this.snack = Math.max(0, this.snack - dt);
+    if (c.nitro && !this.nitroHeld) this.sim.store.boost(this);
+    this.nitroHeld = c.nitro;
+    this.#can();
+    const want = this.snack > 0 && !this.finished;
+    if (want && !this.nitroOn) this.sim.emit({ type: 'nitro', ski: this });
+    this.nitroOn = want;
     this.mini = Math.max(0, this.mini - dt);
 
     // --- 推力與阻力 ---
-    let acc = c.throttle * TUNE.thrust * stats.speed;
-    if (this.mini > 0) acc = Math.max(acc, TUNE.miniThrust * stats.speed);
-    if (this.nitroOn) acc = TUNE.nitroThrust * stats.nitro;
+    let acc = c.throttle * TUNE.thrust;
+    if (this.mini > 0) acc = Math.max(acc, TUNE.miniThrust);
+    if (this.nitroOn) acc = TUNE.nitroThrust;
+    acc += this.draft * 1.4 * c.throttle; // 跟在別人車尾的氣流裡
+    if (this.sim.items) acc = this.#effects(dt, acc, c);
     acc *= this.jet * ctrl;
     // 卡住約 1 秒：收掉往牆裡頂的推力，把車推向航道、車頭轉過去，通常不必傳送就能脫身
     const esc = this.stuck > 0.9 && this.near.off !== undefined ? this.sim.track.at(this.s + 12, 0, (this.esc ??= {})) : null;
@@ -356,8 +379,19 @@ export class Ski {
     if (c.brake > 0 && fs > 0) drag += 0.95 * c.brake * water;
     if (this.beach > 0) drag += 1.6;
     if (this.rail > 0) drag += 0.1; // 貼著浮欄會慢一點
+    // 泥巴、水窪：慢下來、車尾有點滑，方向盤照樣聽話
+    this.mud = Math.max(0, this.mud - dt);
+    if (this.mud > 0) drag += 0.62 * water;
     fx -= v.x * drag * m;
     fz -= v.z * drag * m;
+    if (out) drag += this.outKind === 'bubble' ? 2.4 : 1.25;
+    fx += this.pushX;
+    fz += this.pushZ;
+    if (this.outKind === 'bubble' && out) {
+      // 包在泡泡裡飄起來
+      const want = this.surf[0].h + 1.75 - p.y;
+      fy = m * (G.gravity + clamp(want * 26, -14, 30) - v.y * 7);
+    }
     if (c.brake > 0 && fs < 6) {
       // 倒車
       const back = clamp((fs + 6) * 1.2, 0, 7) * c.brake * water;
@@ -426,10 +460,10 @@ export class Ski {
     let slipT;
     if (this.drift) {
       const e = clamp(this.steer + this.drift * 0.25 * (1 - Math.abs(this.steer)), -1, 1);
-      rateT = e * TUNE.yawDrift * stats.turn;
+      rateT = e * TUNE.yawDrift;
       slipT = this.steer * this.drift < -0.1 ? this.steer * 0.2 : this.drift * TUNE.slipHold + this.steer * TUNE.slipSteer;
     } else {
-      const y = lerp(TUNE.yawSlow, TUNE.yawNormal, clamp(sp / 26, 0, 1)) * stats.turn;
+      const y = lerp(TUNE.yawSlow, TUNE.yawNormal, clamp(sp / 26, 0, 1));
       rateT = this.steer * y * clamp(0.25 + sp / 9, 0, 1) * (fs < -0.5 ? -0.7 : 1);
       slipT = this.steer * 0.1 * clamp(sp / 16, 0, 1);
     }
@@ -448,7 +482,7 @@ export class Ski {
       fz += v.x * k;
     }
     // 抓水：把側滑拉回該有的角度，被浪推或被撞歪時才會站得住
-    const grip = (this.drift ? TUNE.gripDrift * stats.turn : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * water * (slide ? 0.06 : 1); // 正被浮欄帶著轉時先別抓水，才不會煞停
+    const grip = (this.drift ? TUNE.gripDrift : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * (this.mud > 0 ? 0.6 : 1) * water * (slide ? 0.06 : 1); // 正被浮欄帶著轉時先別抓水，才不會煞停
     let dls = ls + Math.sin(slipT) * sp;
     // 抓水絕不把行進方向往玩家的反方向拉（車頭還沒擺過去的那一瞬間）
     if (dls * rateT > 0) dls *= 0.1;
@@ -482,8 +516,34 @@ export class Ski {
       }
     }
     if (slide) yawT = slide;
+    // 撞到障礙：車身往旁邊滑、車頭帶回賽道方向，一下子就能繞過去
+    let free = 0;
+    const g = this.around;
+    if (g) {
+      const a = this.at;
+      const L = this.sim.track.length;
+      let ds = g.b.s - this.s;
+      if (ds > L / 2) ds -= L;
+      if (ds < -L / 2) ds += L;
+      const clear = g.b.r + 1.25;
+      const lat = ((this.near.off ?? 0) - (g.b.now ?? g.b.off)) * g.e;
+      if ((g.t -= dt) <= 0 || ds < -g.b.r - 1 || lat > clear + 0.6 || ds > g.b.r + 9) this.around = null;
+      else {
+        const side = clamp((clear + 0.3 - lat) / 1.2, 0, 1);
+        const ox = -a.tz * g.e;
+        const oz = a.tx * g.e;
+        const vo = v.x * ox + v.z * oz;
+        const va = v.x * a.tx + v.z * a.tz;
+        const po = Math.max(0, 7.5 * side - vo) * 9 * m;
+        const pa = Math.max(0, lerp(9, 2, side) - va) * 7 * m;
+        fx += ox * po + a.tx * pa;
+        fz += oz * po + a.tz * pa;
+        yawT = clamp(wrapAngle(Math.atan2(a.tx + ox * side * 0.7, a.tz + oz * side * 0.7) - Math.atan2(hx, hz)) * 6, -4.5, 4.5);
+        free = 1;
+      }
+    }
     if (esc) yawT = clamp(wrapAngle(Math.atan2(ex0, ez0) - Math.atan2(hx, hz)) * 3, -2.4, 2.4);
-    const yawAuth = lerp(1, 0.6, fly) * ctrl;
+    const yawAuth = free || lerp(1, 0.6, fly) * ctrl;
     const { I } = this;
     let ax = 0;
     let ay = 0;
@@ -500,9 +560,9 @@ export class Ski {
     let uz;
     const lean = clamp(this.steer * 0.12 + this.drift * 0.16, -0.32, 0.32) * clamp(sp / 14, 0, 1);
     if (water > 0) {
-      ux = nx * 0.72;
-      uy = ny * 0.72 + 0.28;
-      uz = nz * 0.72;
+      ux = nx * G.upN;
+      uy = ny * G.upN + 1 - G.upN;
+      uz = nz * G.upN;
       // 往彎內壓（右彎 → 上方向量往右倒）
       ux += -hz * lean;
       uz += hx * lean;
@@ -528,8 +588,8 @@ export class Ski {
       ey += fwd.y;
       ez += fwd.z;
     }
-    const ka = (water > 0 ? 30 : 13) * (1 - 0.7 * clamp(this.stun, 0, 1));
-    const da = water > 0 ? 7.5 : 4;
+    const ka = (water > 0 ? G.ka : 13) * (1 - 0.7 * clamp(this.stun, 0, 1));
+    const da = water > 0 ? G.da : 4;
     ax += ex * ka - (w.x - wy * up.x) * da;
     ay += ey * ka - (w.y - wy * up.y) * da;
     az += ez * ka - (w.z - wy * up.z) * da;
@@ -546,6 +606,7 @@ export class Ski {
     this.body.applyTorqueImpulse({ x: tx * dt, y: ty * dt, z: tz * dt }, true);
 
     this.stun = Math.max(0, this.stun - dt * 2.4);
+    if (this.held > 0 && (this.held -= dt) <= 0 && this.ghost <= 0) this.setGhost(0);
     if (this.ghost > 0) {
       this.ghost -= dt;
       if (this.ghost <= 0) this.setGhost(0);
@@ -553,8 +614,67 @@ export class Ski {
     this.topSpeed = Math.max(this.topSpeed, sp);
   }
 
+  /** 道具賽：各種效果的倒數與推力 */
+  #effects(dt, acc, c) {
+    for (const k of ['shield', 'big', 'magnet', 'rain', 'safe']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+    this.pushX = this.pushZ = 0;
+    if (this.out > 0) {
+      this.out -= dt;
+      if (this.out <= 0) {
+        this.out = 0;
+        this.mini = Math.max(this.mini, 0.8); // 醒來推一把，不會一直落後
+        this.sim.emit({ type: 'wake', ski: this });
+      }
+      return 0;
+    }
+    if (this.big > 0) acc = Math.max(acc, TUNE.thrust * 1.32 * c.throttle);
+    if (this.rain > 0) acc *= 0.6;
+    const o = this.pull;
+    if (this.magnet > 0 && o) {
+      const dx = o.p.x - this.p.x;
+      const dz = o.p.z - this.p.z;
+      const d = Math.hypot(dx, dz) || 1;
+      if (o.finished || this.dist > o.dist + 1 && d < 12 || d > 150) this.magnet = 0;
+      else {
+        acc = Math.max(acc, TUNE.miniThrust * 1.08);
+        // 只借一點點側向的力，方向盤還是玩家的
+        const k = d < 5 ? 0 : 3.2 * this.m;
+        this.pushX = (dx / d) * k;
+        this.pushZ = (dz / d) * k;
+      }
+    }
+    return acc;
+  }
+
   addNitro(n) {
-    this.nitro = clamp(this.nitro + n, 0, TUNE.nitroMax);
+    this.nitro += n;
+    this.#can();
+  }
+
+  #can() {
+    // 道具賽最多存一格氮氣，另一格留給道具
+    const room = this.items.length < SLOTS && !(this.sim.items && this.items.some((i) => i.id === 'snack'));
+    if (this.nitro >= TUNE.nitroMax && room) {
+      this.nitro -= TUNE.nitroMax;
+      this.items.push({ id: 'snack', wait: 0 });
+      this.sim.emit({ type: 'can', ski: this });
+    }
+    this.nitro = clamp(this.nitro, 0, TUNE.nitroMax);
+  }
+
+  /** 撞上障礙時決定從哪邊繞：玩家正往哪邊打就走哪邊，沒打方向就走比較近的那一邊 */
+  goAround(b) {
+    if (this.around?.b === b) {
+      this.around.t = 1.2;
+      return;
+    }
+    if (this.near.off === undefined || !this.at) return;
+    const off = b.now ?? b.off;
+    const lat = this.near.off - off;
+    const room = (e) => this.near.w + 0.5 - off * e - b.r > 2.6;
+    let e = Math.abs(this.steer) > 0.25 && Math.abs(lat) < b.r ? Math.sign(this.steer) : Math.abs(lat) > 0.35 ? Math.sign(lat) : off > 0 ? -1 : 1;
+    if (!room(e)) e = -e;
+    this.around = { b, e, t: 1.2 };
   }
 
   /** 賽道進度、卡住與翻覆偵測 */
@@ -581,12 +701,12 @@ export class Ski {
     const trying = this.controls.throttle > 0.3;
     // 看有沒有真的離開原地：卡在岩柱縫裡晃動也算卡住
     const an = (this.anchor ??= { x: p.x, z: p.z });
-    if (!trying || !this.sim.racing || Math.hypot(p.x - an.x, p.z - an.z) > 4) {
+    if (!trying || !this.sim.racing || this.out > 0 || Math.hypot(p.x - an.x, p.z - an.z) > 4) {
       an.x = p.x;
       an.z = p.z;
       this.stuck = 0;
     } else this.stuck += dt;
-    const why = this.off > 1 ? 'off' : this.flip > 1.4 ? 'flip' : this.stuck > 2.8 ? 'stuck' : this.beach > 1.6 || p.y < -9 ? 'beach' : '';
+    const why = this.off > 1 ? 'off' : this.flip > 1.4 ? 'flip' : this.stuck > 2.8 ? 'stuck' : this.beach > 1.6 || p.y < this.sim.floor(p.x, p.z) ? 'beach' : '';
     if (why) this.respawn(why);
   }
 

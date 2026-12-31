@@ -1,6 +1,7 @@
-// 音效由 ZzFX 即時合成；配樂在 music.js。沒有任何音檔。
+// 音效由 ZzFX 即時合成，配樂在 music.js；只有小動物的叫聲是真的錄音（voices.js）。
 import { ZZFX } from 'zzfx';
 import { Music } from './music.js';
+import { CLIPS, loadVoices } from './voices.js';
 import { clamp } from '../sim/world.js';
 
 const SR = 44100;
@@ -32,6 +33,42 @@ const SFX = {
   win: () => Z(1, 0, 523.25, 0.004, 0.5, 0.9, 1, 1.2, 0, 0, 130.8, 0.13, 0, 0, 0, 0, 0.12, 0.7, 0.06),
 };
 
+/** 幾段接在一起：[取樣, 開始秒數] */
+const seq = (...parts) => {
+  const o = new Float32Array(Math.max(...parts.map(([s, at]) => Math.round(at * SR) + s.length)));
+  for (const [s, at] of parts) for (let i = 0, k = Math.round(at * SR); i < s.length; i++) o[i + k] += s[i];
+  return Array.from(o);
+};
+const note = (n) => 440 * 2 ** ((n - 69) / 12);
+const run = (notes, gap, f) => seq(...notes.map((n, i) => [f(note(n)), i * gap]));
+
+// 陸地賽車、道具賽與小動物的聲音
+Object.assign(SFX, {
+  thud: () => Z(1.1, 0.12, 96, 0.002, 0.03, 0.2, 0, 1.4, -2, 0, 0, 0, 0, 0.5, 0, 0, 0, 0.6, 0.05, 0, 700),
+  toy: () => Z(0.8, 0.15, 310, 0.001, 0.02, 0.14, 1, 1.4, -7, 0, 0, 0, 0, 0.4, 0, 0, 0, 0.5, 0.03),
+  pad: () => run([76, 81, 88], 0.045, (f) => Z(0.55, 0, f, 0.002, 0.04, 0.2, 2, 1.3, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0.6, 0.03, 0, 3200)),
+  bounce: () => Z(1, 0, 190, 0.004, 0.08, 0.34, 0, 1.3, 9, -12, 0, 0, 0, 0, 14, 0, 0, 0.7, 0.05),
+  roll: () => run([84, 88, 91, 84, 88, 91, 84, 88, 91], 0.075, (f) => Z(0.35, 0, f, 0.001, 0.012, 0.05, 1, 1.4)),
+  got: () => run([79, 84, 91], 0.06, (f) => Z(0.6, 0, f, 0.002, 0.04, 0.22, 0, 1.2, 0, 0, 0, 0, 0, 0, 0, 0, 0.05, 0.6, 0.04)),
+  munch: () => seq([Z(0.8, 0.1, 210, 0.002, 0.02, 0.07, 4, 1.5, -4, 0, 0, 0, 0, 1.2, 0, 0, 0, 0.6, 0.02, 0, 1500), 0], [Z(0.7, 0.1, 180, 0.002, 0.02, 0.08, 4, 1.5, -4, 0, 0, 0, 0, 1.2, 0, 0, 0, 0.6, 0.02, 0, 1300), 0.11], [Z(0.55, 0, 1046.5, 0.002, 0.04, 0.2, 0, 1.2, 0, 0, 523, 0.05), 0.2]),
+  shoot: () => Z(0.9, 0, 380, 0.004, 0.06, 0.22, 0, 1.2, 14, -30),
+  drop: () => Z(0.8, 0, 620, 0.003, 0.05, 0.16, 0, 1.2, -6),
+  magnet: () => Z(0.7, 0, 150, 0.02, 0.5, 0.3, 2, 0.8, 1.2, 0, 0, 0, 0, 0, 0, 0, 0, 0.8, 0.05, 0.55, 1700),
+  shield: () => run([72, 79, 84, 88], 0.05, (f) => Z(0.45, 0, f, 0.01, 0.08, 0.3, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0.06, 0.6, 0.05)),
+  rain: () => seq([Z(0.8, 0.1, 70, 0.02, 0.2, 0.5, 4, 1.4, -0.4, 0, 0, 0, 0, 2, 0, 0, 0, 0.6, 0.1, 0, 500), 0], [Z(0.5, 0, 392, 0.01, 0.1, 0.25, 0, 1, -2), 0.08]),
+  grow: () => run([60, 64, 67, 72, 76, 79], 0.055, (f) => Z(0.55, 0, f, 0.002, 0.05, 0.14, 3, 1.1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0.7, 0.02, 0, 2200)),
+  trap: () => Z(1, 0, 260, 0.01, 0.18, 0.4, 0, 1, 3, -4, 0, 0, 0, 0, 22, 0, 0, 0.7, 0.05),
+  slip: () => Z(0.9, 0, 1250, 0.004, 0.12, 0.36, 0, 1.1, -5, 0.6),
+  pop: () => Z(1.1, 0.1, 540, 0.001, 0.012, 0.09, 0, 1.6, 26, 0, 0, 0, 0, 0.6),
+  warn: () => Z(0.6, 0, 1174.7, 0.001, 0.03, 0.05, 1, 1.2),
+  v_shiba: () => seq([Z(1.2, 0.03, 560, 0.004, 0.05, 0.08, 2, 1.5, -5, 0, 0, 0, 0, 0.35, 0, 0, 0, 0.8, 0.02, 0, 2300), 0], [Z(1.3, 0.03, 600, 0.004, 0.06, 0.1, 2, 1.5, -5, 0, 0, 0, 0, 0.35, 0, 0, 0, 0.8, 0.02, 0, 2300), 0.19]),
+  v_sparrow: () => seq(...[0, 0.1, 0.22].map((t, i) => [Z(0.55, 0.02, 3300 + i * 260, 0.004, 0.02, 0.05, 0, 1, i === 1 ? 24 : -20), t])),
+  v_cavy: () => seq(...[0, 0.13, 0.26, 0.39].map((t, i) => [Z(0.6, 0.02, 950 + i * 130, 0.008, 0.04, 0.06, 1, 1.1, 14), t])),
+  v_elephant: () => Z(1, 0.02, 290, 0.03, 0.34, 0.24, 2, 0.8, 1.6, -3, 95, 0.08, 0, 0, 38, 0, 0, 0.85, 0.04, 0.1, 2600),
+  v_bear: () => Z(1.5, 0.03, 88, 0.05, 0.3, 0.3, 2, 1.2, -0.05, 0, 0, 0, 0, 0.5, 26, 0, 0, 0.8, 0.05, 0.25, 850),
+  v_cat: () => Z(1, 0.02, 520, 0.05, 0.16, 0.2, 1, 0.75, 6, -30, 0, 0, 0, 0, 0, 0, 0, 0.8, 0.05, 0, 2400),
+});
+
 /** 頭尾交叉淡化，做成無縫循環 */
 function loopify(s, fade = 6000) {
   const n = s.length - fade;
@@ -59,7 +96,8 @@ export class GameAudio {
     this.cache = new Map();
     this.voices = 0;
     this.loops = null;
-    this.duck = 1;
+    this.talking = [];
+    loadVoices(c).then((b) => (this.tape = b)).catch((e) => console.warn('叫聲沒有載入，改用合成的', e));
     try {
       this.score = new Music(c, this.musicBus);
     } catch (e) {
@@ -88,6 +126,7 @@ export class GameAudio {
   /** 依名稱播放；distance 讓遠處的聲音變小 */
   play(name, vol = 1, rate = 1, pan = 0) {
     if (this.ctx.state !== 'running' || this.voices > 18 || vol < 0.02) return;
+    if (this.tape && name.startsWith('v_')) return void this.#clip(name.slice(2), 0, vol, rate, pan);
     let s = this.cache.get(name);
     if (!s) this.cache.set(name, (s = SFX[name]()));
     const src = ZZFX.playSamples([s], vol, rate, clamp(pan, -1, 1));
@@ -98,6 +137,60 @@ export class GameAudio {
       this.voices--;
       src.gainNode.disconnect();
     };
+  }
+
+  /** 播一聲錄音，when 秒後開始。回傳這一聲多長 */
+  #clip(id, when, vol, rate = 1, pan = 0) {
+    const c = this.ctx;
+    const list = CLIPS[id];
+    let i;
+    do i = Math.floor(Math.random() * list.length);
+    while (list.length > 1 && i === this.lastClip);
+    this.lastClip = i;
+    const [at, len] = list[i];
+    const src = c.createBufferSource();
+    src.buffer = this.tape;
+    src.playbackRate.value = rate * (0.95 + Math.random() * 0.12);
+    const g = c.createGain();
+    g.gain.value = vol * 1.5;
+    const p = c.createStereoPanner?.();
+    if (p) p.pan.value = clamp(pan, -1, 1);
+    src.connect(g);
+    (p ? g.connect(p) : g).connect(this.sfxBus);
+    src.start(c.currentTime + when, at - 0.02, len + 0.06);
+    this.voices++;
+    src.onended = () => {
+      this.voices--;
+      (p ?? g).disconnect();
+      this.talking = this.talking.filter((x) => x !== src);
+    };
+    this.talking.push(src);
+    return len / src.playbackRate.value;
+  }
+
+  /** 用叫聲「講」一句大約 sec 秒的話。回傳每一聲的 [開始, 結束]，嘴巴照著動 */
+  speak(id, sec, pan = 0) {
+    this.hush();
+    if (this.ctx.state !== 'running' || !this.tape) return null;
+    const beats = [];
+    let t = 0.05;
+    do {
+      const d = this.#clip(id, t, 0.95, 1, pan);
+      beats.push([t, t + d]);
+      t += d + 0.03 + Math.random() * 0.13;
+    } while (t < sec);
+    return beats;
+  }
+
+  hush() {
+    for (const s of this.talking) {
+      try {
+        s.stop();
+      } catch {
+        /* 已經播完 */
+      }
+    }
+    this.talking.length = 0;
   }
 
   #loop(samples, filterHz, type = 'lowpass') {
@@ -133,6 +226,8 @@ export class GameAudio {
       wind: this.#loop(wind, 800),
       nitro: this.#loop(water, 1100),
       sea: this.#loop(wind, 420),
+      road: this.#loop(water, 520),
+      skid: this.#loop(water, 1500, 'bandpass'),
     };
   }
 
@@ -147,25 +242,30 @@ export class GameAudio {
     const thr = s ? s.throttle : 0;
     const air = s?.air ? 1 : 0;
     const nitro = s?.nitro ?? 0;
-    const rev = 0.75 + sp * 1.25 + thr * 0.28 + air * 0.42 + nitro * 0.3 + (s?.drift ? 0.12 : 0);
+    const land = s?.land ? 1 : 0;
+    const rev = (land ? 1.22 : 1) * (0.75 + sp * 1.25 + thr * 0.28 + air * 0.42 + nitro * 0.3 + (s?.drift ? 0.12 : 0));
     set(L.eng.rate, rev);
     set(L.buzz.rate, rev);
     set(L.eng.freq, 480 + sp * 1300 + thr * 500 + nitro * 900);
     set(L.eng.gain, on * (0.13 + thr * 0.11 + sp * 0.05));
     set(L.buzz.gain, on * (0.015 + thr * 0.035 + nitro * 0.03));
-    set(L.water.gain, on * (1 - air) * sp * (0.12 + (s?.slip ?? 0) * 0.34));
+    set(L.road.gain, land * on * (1 - air) * sp * 0.3);
+    set(L.road.rate, 0.5 + sp * 0.5);
+    set(L.skid.gain, land * on * (1 - air) * Math.min(1, sp * 1.6) * Math.max(0, (s?.slip ?? 0) - 0.12) * (s?.drift ? 0.62 : 0.4), 0.04);
+    set(L.skid.rate, 1.1 + sp * 0.35);
+    set(L.water.gain, (1 - land) * on * (1 - air) * sp * (0.12 + (s?.slip ?? 0) * 0.34));
     set(L.water.rate, 0.75 + sp * 0.4);
     set(L.wind.gain, on * sp * sp * 0.17);
     set(L.wind.rate, 0.8 + sp * 0.7);
     set(L.nitro.gain, on * nitro * 0.4, 0.05);
     set(L.nitro.rate, 0.55 + nitro * 0.3);
-    set(L.sea.gain, 0.12);
+    set(L.sea.gain, land ? 0.03 : 0.12);
     void dt;
   }
 
   /* ------------------------------------------------------------ 音樂 */
-  music(mode) {
-    this.score?.play(mode);
+  music(mode, map) {
+    this.score?.play(mode, map);
   }
 
   /** 循環音與配樂的取樣先算好（載入畫面時呼叫），每算一點就讓出主執行緒 */

@@ -7,7 +7,7 @@ class RushEffect extends Effect {
     super(
       'RushEffect',
       /* glsl */ `
-      uniform float uRush, uWet, uTimeE, uHit, uFp;
+      uniform float uRush, uWet, uTimeE, uHit;
       float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       // 鏡頭上的水珠：回傳折射位移
       vec2 drops(vec2 uv, float scale, float amt, float sp) {
@@ -29,8 +29,6 @@ class RushEffect extends Effect {
         float r = length(c * vec2(aspect, 1.0) / max(aspect, 1.0));
         float k = uRush * smoothstep(0.16, 0.62, r);
         // 第一人稱：儀表與手臂不做速度模糊和色散，數字永遠看得清
-        vec2 dq = abs(uv - vec2(0.5, 0.12)) - vec2(0.17 / min(1.0, aspect * 0.8), 0.14);
-        k *= mix(1.0, smoothstep(0.0, 0.16, max(dq.x, dq.y)) * mix(0.15, 1.0, smoothstep(0.05, 0.3, uv.y)), uFp);
         vec3 col = inputColor.rgb;
         if (k > 0.004 || uWet > 0.01) {
           vec2 st = -c * k * 0.105 / 7.0;
@@ -53,7 +51,6 @@ class RushEffect extends Effect {
           ['uWet', new THREE.Uniform(0)],
           ['uHit', new THREE.Uniform(0)],
           ['uTimeE', new THREE.Uniform(0)],
-          ['uFp', new THREE.Uniform(0)],
         ]),
       },
     );
@@ -92,12 +89,11 @@ export class Post {
     if (!q.msaa) this.composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.LOW })));
   }
 
-  set(rush, wet, hit, t, fp) {
+  set(rush, wet, hit, t) {
     const u = this.rush.uniforms;
     u.get('uRush').value = rush;
     u.get('uWet').value = wet;
     u.get('uHit').value = hit;
-    u.get('uFp').value = fp ? 1 : 0;
     u.get('uTimeE').value = t % 100;
   }
 

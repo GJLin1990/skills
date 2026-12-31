@@ -13,6 +13,7 @@ const splash = () => ({
 
 export default defineConfig({
   base: './',
+  assetsInclude: ['**/*.bin'],
   plugins: [splash(), viteSingleFile({ removeViteModuleLoader: true })],
   build: { target: 'es2022', assetsInlineLimit: 1e8, chunkSizeWarningLimit: 6000, modulePreload: false },
   server: { hmr: false },

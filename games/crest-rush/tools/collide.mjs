@@ -2,14 +2,15 @@
 import R from '@dimforge/rapier3d-compat';
 import { RaceSim } from '../src/sim/race.js';
 import { CHARS } from '../src/sim/chars.js';
+import { mapById } from '../src/sim/maps.js';
 await R.init();
-const sim = new RaceSim(R, 1);
+const sim = new RaceSim(R, 1, mapById(process.env.MAP ?? 'forest'));
 const C = CHARS;
 const part = process.argv[2];
-const solo = () => { sim.setup({ racers: [{ kind: 'player', char: C[0], stats: C[0].stats }], level: 'normal', seed: 5 }); sim.start(); return sim.player; };
+const solo = () => { sim.setup({ racers: [{ kind: 'player', char: C[0] }], level: 'normal', seed: 5 }); sim.start(); return sim.player; };
 const fire = (p, x, z, tx, tz, v, sec = 2.2) => {
   const yaw = Math.atan2(tx - x, tz - z);
-  p.reset(x, z, yaw, v); p.setGhost(0); p.nitro = 100;
+  p.reset(x, z, yaw, v); p.setGhost(0); p.snack = 9;
   let maxV = 0, hits = 0, nan = false, minD = 1e9, yAt = 0, resp = 0;
   for (let i = 0; i < sec * 60; i++) {
     Object.assign(p.controls, { throttle: 1, steer: 0, brake: 0, drift: false, nitro: true });
@@ -54,7 +55,7 @@ if (part === 'props') {
   }
 }
 if (part === 'ski') {
-  sim.setup({ racers: C.map((c, i) => ({ kind: i ? 'ai' : 'player', char: c, stats: c.stats, persona: c.persona })), level: 'hard', seed: 9 }); sim.start();
+  sim.setup({ racers: C.map((c, i) => ({ kind: i ? 'ai' : 'player', char: c })), level: 'hard', seed: 9 }); sim.start();
   let deep = 0, hits = 0, nan = 0, maxV = 0, worst = 9;
   for (let k = 0; k < 24; k++) {
     const a = sim.track.at(120 + k * 11, 0); const yaw = a.yaw;

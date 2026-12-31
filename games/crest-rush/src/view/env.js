@@ -78,6 +78,27 @@ export const TIMES = {
   },
 };
 
+/** 陸地地圖各自的天色：蓋在 TIMES 上面 */
+const LAND = {
+  forest: {
+    day: { sun: dir(140, 46), sunCol: c('#fff0c8'), sunI: 3.5, zenith: c('#2f82d2'), mid: c('#7fc4ea'), horizon: c('#e2f0d8'), ground: c('#6b8a45'), hemi: 1.3, fog: 0.0024, cover: 0.55 },
+    dusk: { sun: dir(112, 24), sunCol: c('#ffb768'), sunI: 3.8, zenith: c('#4766ac'), mid: c('#d59a8c'), horizon: c('#ffd09a'), ground: c('#7c6a42'), hemi: 1.25, fog: 0.0028, night: 0.3 },
+    night: { sun: dir(118, 40), sunI: 1.9, zenith: c('#070f28'), mid: c('#143660'), horizon: c('#2e6074'), ground: c('#1c3426'), hemi: 2.3, fog: 0.0026, fill: c('#8a8a90') },
+  },
+  city: {
+    day: { sun: dir(140, 48), sunI: 3.3, zenith: c('#3a86d4'), mid: c('#8cc2ea'), horizon: c('#e6edf2'), ground: c('#9a9490'), hemi: 1.3, fog: 0.0019, cover: 0.55 },
+    dusk: { sun: dir(112, 24), sunCol: c('#ffa66a'), sunI: 3.4, zenith: c('#40489a'), mid: c('#c07aa8'), horizon: c('#ffbd90'), ground: c('#7a5a68'), hemi: 1.3, fog: 0.0023, night: 0.6, fill: c('#6a5a5c') },
+    night: { sun: dir(118, 42), sunCol: c('#a9b4ff'), sunI: 0.9, zenith: c('#05071c'), mid: c('#141640'), horizon: c('#372a5c'), glow: c('#b070b0'), ground: c('#241d30'), hemi: 1.15, fill: c('#a08c90'), cloud: c('#2e2850'), cloudShade: c('#0f0e26'), fog: 0.0022, exposure: 1.0 },
+  },
+  tale: {
+    day: { sun: dir(140, 46), sunCol: c('#fff0dc'), sunI: 2.9, zenith: c('#4f9cf0'), mid: c('#96ccfa'), horizon: c('#ffe0ea'), ground: c('#a9c08c'), hemi: 1.08, cloud: c('#fffafc'), cloudShade: c('#e6c8de'), fog: 0.0019, cover: 0.78 },
+    dusk: { sun: dir(112, 25), sunCol: c('#ffc08a'), sunI: 3.5, zenith: c('#7480da'), mid: c('#e6a0cc'), horizon: c('#ffd6b8'), glow: c('#ffb070'), ground: c('#a87f8c'), hemi: 1.3, cloud: c('#ffd9d6'), cloudShade: c('#b586c0'), fog: 0.0021, night: 0.35 },
+    night: { sun: dir(118, 42), sunCol: c('#cdbdff'), sunI: 1.8, zenith: c('#15124a'), mid: c('#3d3286'), horizon: c('#8f68b8'), glow: c('#ffb0e0'), ground: c('#4a3a68'), hemi: 2.0, fill: c('#9a8aa8'), cloud: c('#7a62b0'), cloudShade: c('#2c2460'), fog: 0.0021, exposure: 1.18 },
+  },
+};
+const NONE = new THREE.Color(0, 0, 0);
+export const timeOf = (map, key) => ({ ...TIMES[key], ...LAND[map]?.[key] });
+
 /** 全域共用 uniform：水、天空、地形、摩托全部指向同一份 */
 export const U = {
   uTime: { value: 0 },
@@ -96,6 +117,7 @@ export const U = {
   uCloudShade: { value: new THREE.Color() },
   uCover: { value: 0.5 },
   uHemi: { value: new THREE.Color() },
+  uFill: { value: new THREE.Color(0) }, // 夜裡打在車手身上的補光
 };
 
 export function applyTime(t) {
@@ -111,6 +133,7 @@ export function applyTime(t) {
   U.uCloud.value.copy(t.cloud);
   U.uCloudShade.value.copy(t.cloudShade);
   U.uCover.value = t.cover;
+  U.uFill.value.copy(t.fill ?? NONE);
   U.uHemi.value.copy(t.mid).lerp(t.horizon, 0.5).multiplyScalar(t.night > 0.5 ? 1.1 : t.hemi);
 }
 
@@ -145,10 +168,11 @@ float sunShade(vec3 w) {
 /** 讓內建 PBR 材質也吃烘焙日照與大氣透視。extra 可再插入自訂片段 */
 export function patchMaterial(mat, extra = {}) {
   mat.onBeforeCompile = (sh) => {
-    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uNight', 'uTime', 'uSea', 'uNoise']) sh.uniforms[k] = U[k];
+    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uNight', 'uTime', 'uSea', 'uNoise', 'uFill']) sh.uniforms[k] = U[k];
     Object.assign(sh.uniforms, extra.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${extra.vertPars ?? ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${extra.begin ?? ''}`)
       .replace(
         '#include <project_vertex>',
         `${extra.vert ?? ''}
@@ -161,9 +185,10 @@ export function patchMaterial(mat, extra = {}) {
         #include <project_vertex>`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\nuniform sampler2D uNoise;\n${SKY_GLSL}\n${SEA_GLSL}\n${extra.fragPars ?? ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\nuniform sampler2D uNoise; uniform vec3 uFill;\n${SKY_GLSL}\n${SEA_GLSL}\n${extra.fragPars ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${extra.color ?? ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${extra.rough ?? ''}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${extra.metal ?? ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${extra.emissive ?? ''}`)
       .replace(
         '#include <lights_fragment_begin>',

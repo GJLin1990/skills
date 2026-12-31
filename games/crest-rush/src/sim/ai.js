@@ -1,12 +1,23 @@
 // AI 對手：沿賽車線前視轉向，入彎減速或甩尾，閃避障礙與其他車手，直線才開氮氣。
 import { clamp, lerp, smooth, wrapAngle } from './world.js';
 import { TUNE } from './ski.js';
+import { sway } from './blocks.js';
 
 export const LEVELS = {
-  easy: { pace: 0.7, nitroAt: 88, latAcc: 11, jitter: 2.6, band: 0.14, rocket: 0, wait: 1.6 },
-  normal: { pace: 0.81, nitroAt: 68, latAcc: 14.6, jitter: 1.7, band: 0.09, rocket: 0.2, wait: 2 },
-  hard: { pace: 1.02, nitroAt: 28, latAcc: 20, jitter: 0.8, band: 0.045, rocket: 0.8, wait: 1 },
+  easy: { pace: 0.7, nitro: 0.3, latAcc: 11, jitter: 2.6, band: 0.14, rocket: 0, wait: 1.6, think: 4.2, sharp: 0.02, eyes: 0.35 },
+  normal: { pace: 0.81, nitro: 0.7, latAcc: 14.6, jitter: 1.7, band: 0.09, rocket: 0.2, wait: 2, think: 2.2, sharp: 0.05, eyes: 0.6 },
+  hard: { pace: 1.02, nitro: 3, latAcc: 20, jitter: 0.8, band: 0.045, rocket: 0.8, wait: 1, think: 1, sharp: 0.2, eyes: 0.9 },
 };
+
+/** 六種開車個性：drift 愛甩尾　nitro 敢開氮氣　line 習慣偏哪一邊 */
+export const MOODS = [
+  { drift: 0.6, nitro: 0.7, line: 0.3 },
+  { drift: 0.8, nitro: 0.5, line: -0.5 },
+  { drift: 0.6, nitro: 1.0, line: -1.0 },
+  { drift: 0.5, nitro: 0.9, line: 0.8 },
+  { drift: 0.4, nitro: 0.6, line: 0 },
+  { drift: 1.0, nitro: 0.5, line: 0.7 },
+];
 
 export class Pilot {
   constructor(sim, ski, rnd, level, persona) {
@@ -14,14 +25,39 @@ export class Pilot {
     this.ski = ski;
     this.rnd = rnd;
     this.L = LEVELS[level];
-    this.persona = persona ?? { drift: 0.6, nitro: 0.5, line: 0 };
+    this.persona = persona ?? MOODS[4];
     this.offset = 0;
     this.wander = rnd() * 100;
     this.dodge = 0;
     this.driftT = 0;
-    this.nitroHold = 0;
+    this.itemT = 2;
+    this.holdT = 0;
     this.a = {};
     this.b = {};
+  }
+
+  /** 前面有擋路的東西：選一邊，瞄準它旁邊的空隙開過去。會動的看「我到的時候它在哪裡」 */
+  #pass(off, cur, room, sp) {
+    const { ski, sim } = this;
+    const L = sim.track.length;
+    let best = null;
+    for (const b of sim.solids) {
+      let ds = b.s - ski.s;
+      if (ds > L / 2) ds -= L;
+      if (ds < -L / 2) ds += L;
+      if (ds < -1.5 || ds > 12 + sp * 1.5) continue;
+      const at = b.kind === 'cross' ? sway(b, sim.t + Math.max(0, ds) / sp) : b.off;
+      const need = b.r + 1.75;
+      // 沿著目前到目標的連線，經過它的時候會在哪裡
+      const there = lerp(cur, off, clamp(ds / Math.max(8, 7 + sp * 0.72), 0, 1));
+      if (Math.abs(there - at) >= need && Math.abs(off - at) >= need) continue;
+      if (best && best.ds < ds) continue;
+      if (this.side?.b !== b) this.side = { b, e: there > at ? 1 : -1 };
+      let { e } = this.side;
+      if (Math.abs(at + e * need) > room + 0.4) e = this.side.e = -e;
+      best = { ds, off: clamp(at + e * need, -room, room) };
+    }
+    return best;
   }
 
   update(dt) {
@@ -50,14 +86,17 @@ export class Pilot {
       const vc2 = this.L.latAcc / Math.max(2e-3, Math.abs(k));
       vt = Math.min(vt, Math.sqrt(vc2 + 2 * 5 * Math.max(0, d - 8)));
     }
+    this.kmax = kmax;
     vt *= lerp(1, pace, 0.6);
     const kNow = tr.lk[tr.idx(Math.round((ski.s + sp * 0.22) / tr.step))];
 
     // 前視點與閃避
-    const look = 7 + sp * 0.72; // 前視時間要大於轉向延遲的兩倍，否則會蛇行
+    let look = 7 + sp * 0.72; // 前視時間要大於轉向延遲的兩倍，否則會蛇行
     const a = tr.at(ski.s + look, 0, this.a);
-    const room = a.w - 4;
+    const room = a.w - (sim.land ? 2.2 : 4);
     let off = a.line + Math.sin(this.wander + ski.index * 2.1) * this.L.jitter + this.persona.line;
+    const box = sim.items?.lure(ski, ski.near.off ?? off);
+    if (box !== null && box !== undefined) off = lerp(off, box, 0.85);
     let dodge = 0;
     let press = 0;
     let yieldTo = 0;
@@ -81,20 +120,36 @@ export class Pilot {
       }
     }
     for (const h of sim.hazards) {
+      if (h.b) continue; // 會擋路的另外處理
       let ds = h.s - ski.s;
       if (ds > tr.length / 2) ds -= tr.length;
       if (ds < -tr.length / 2) ds += tr.length;
       if (ds > -4 && ds < 42) {
         const lat = h.off - (off + this.dodge);
-        const need = h.r + 2.4;
+        const need = h.r + (h.soft ? 1 : 2.4);
         if (Math.abs(lat) < need) dodge += (lat > 0 ? -1 : 1) * (need - Math.abs(lat)) * 1.5;
       }
     }
+    // 閃開地上的香蕉皮（眼力看難度）
+    if (sim.items)
+      for (const d of sim.items.drops) {
+        let ds = d.s - ski.s;
+        if (ds > tr.length / 2) ds -= tr.length;
+        if (ds < -tr.length / 2) ds += tr.length;
+        if (ds < 0 || ds > 34 || (d.id * 37 + ski.index * 11) % 100 > this.L.eyes * 100) continue;
+        const lat = d.off - (off + this.dodge);
+        if (Math.abs(lat) < 3) dodge += (lat > 0 ? -1 : 1) * (3 - Math.abs(lat)) * 1.6;
+      }
     this.dodge = lerp(this.dodge, clamp(dodge, -9, 9), 1 - Math.exp(-dt * 4));
     off = clamp(off + this.dodge, -room, room);
     // 偏離太多時分段回到賽車線，不急切
     const cur = ski.near.off ?? off;
     off = clamp(off, cur - 9, cur + 9);
+    const pass = this.#pass(off, cur, room, sp);
+    if (pass) {
+      off = pass.off;
+      look = clamp(pass.ds + 2, 7, look);
+    }
     const g = tr.at(ski.s + look, off, this.b);
     const want = Math.atan2(g.x - ski.p.x, g.z - ski.p.z);
     // 用「車頭與行進方向的平均」當參考，甩尾時才不會過度修正
@@ -130,11 +185,10 @@ export class Pilot {
     if (press > 0.3) c.throttle *= 1 - 0.3 * press;
     c.brake = over > 8 ? clamp((over - 8) * 0.12, 0, 0.7) : 0;
 
-    // 氮氣：直線且油量夠
+    // 氮氣：存好了，等直線再用。nitro 是每秒會不會想到要按的機率
     const straight = Math.abs(kmax) < 0.0085 && Math.abs(err) < 0.22;
-    if (this.nitroHold > 0) this.nitroHold -= dt;
-    else if (straight && ski.nitro > this.L.nitroAt * lerp(1.3, 0.8, this.persona.nitro) && this.rnd() < dt * 1.6) this.nitroHold = 1.2 + this.rnd() * 1.2;
-    c.nitro = this.nitroHold > 0 && Math.abs(kmax) < 0.012;
+    c.nitro = straight && ski.items.some((i) => i.id === 'snack') && ski.snack <= 0 && this.rnd() < dt * this.L.nitro * (0.5 + this.persona.nitro);
     c.pitch = 0;
+    if (sim.items) sim.items.think(this, dt);
   }
 }

@@ -2,11 +2,12 @@
 import R from '@dimforge/rapier3d-compat';
 import { RaceSim, DT } from '../src/sim/race.js';
 import { CHARS } from '../src/sim/chars.js';
+import { mapById } from '../src/sim/maps.js';
 import { assist, keySteer } from '../src/sim/assist.js';
 await R.init();
-const sim = new RaceSim(R, 1); const tr = sim.track; const c0 = CHARS[0];
+const sim = new RaceSim(R, 1, mapById(process.env.MAP ?? 'forest')); const tr = sim.track; const c0 = CHARS[0];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); const D = 180 / Math.PI;
-function start(at, t) { sim.t = t; sim.setup({ racers: [{ kind: 'player', char: c0, stats: c0.stats, persona: c0.persona }], level: 'normal', seed: 1 }); sim.start(); const m = sim.player; m.s = at * tr.length; const a = tr.at(at * tr.length, 0); const q = { x: 0, y: Math.sin(a.yaw / 2), z: 0, w: Math.cos(a.yaw / 2) }; m.body.setTranslation({ x: a.x, y: 0.4, z: a.z }, true); m.body.setRotation(q, true); m.body.setLinvel({ x: a.tx * 24, y: 0, z: a.tz * 24 }, true); return m; }
+function start(at, t) { sim.t = t; sim.setup({ racers: [{ kind: 'player', char: c0 }], level: 'normal', seed: 1 }); sim.start(); const m = sim.player; m.s = at * tr.length; const a = tr.at(at * tr.length, 0); const q = { x: 0, y: Math.sin(a.yaw / 2), z: 0, w: Math.cos(a.yaw / 2) }; m.body.setTranslation({ x: a.x, y: 0.4, z: a.z }, true); m.body.setRotation(q, true); m.body.setLinvel({ x: a.tx * 24, y: 0, z: a.tz * 24 }, true); return m; }
 function run(name, at, plan, useAssist) {
   const out = []; let wetLow = 0, n = 0; const st = { v: 0 }; const m = start(at, 20 + at * 50);
   let h0, c1, log = [];

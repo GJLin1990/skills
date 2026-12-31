@@ -1,0 +1,80 @@
+<!doctype html><meta charset="utf-8"><title>land preview</title>
+<style>html,body{margin:0;background:#222;overflow:hidden}canvas{display:block;width:100vw;height:100vh}#e{position:fixed;left:8px;bottom:8px;color:#fff;font:12px monospace;white-space:pre;text-shadow:0 1px 2px #000}</style>
+<canvas id="c"></canvas><div id="e"></div>
+<script type="module">
+// 佈景預覽：?map=forest&t=day&u=0.02&tier=2&view=chase|top|fly|fp&h=30&me=0&run=秒數
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { RaceSim, DT } from '/src/sim/race.js';
+import { MAPS } from '/src/sim/maps.js';
+import { CHARS } from '/src/sim/chars.js';
+import { frame } from '/src/ui/frame.js';
+import { Stage } from '/src/view/stage.js';
+const Q = Object.fromEntries(new URLSearchParams(location.search));
+const N = (k, d) => (Q[k] === undefined ? d : +Q[k]);
+await RAPIER.init();
+const t0 = performance.now();
+const map = MAPS.find((m) => m.id === (Q.map ?? 'forest'));
+const sim = new RaceSim(RAPIER, 3, map);
+Object.assign(frame, { w: innerWidth, h: innerHeight, k: 1 });
+const t1 = performance.now();
+const stage = (window.stage = new Stage(document.getElementById('c'), sim, { tier: N('tier', 2), time: Q.t ?? 'day' }));
+stage.q.dpr = N('dpr', 1);
+stage.resize();
+const t2 = performance.now();
+const me = N('me', 0);
+const list = [CHARS[me], ...CHARS.filter((_, i) => i !== me)].map((c) => ({ kind: 'ai', char: c }));
+window.sim = sim;
+sim.setup({ racers: list, level: 'normal', laps: 3, seed: 3, items: Q.items === '1' });
+stage.setRiders(sim.list.map((s) => s.char), 'sans-serif', 0);
+sim.start?.();
+if (Q.items === '1') stage.setItems(true);
+const u = N('u', 0.01);
+const L = sim.track.length;
+const run = N('run', 0);
+const hero = sim.list[0];
+if (Q.u !== undefined && !run) {
+  sim.list.forEach((s, i) => {
+    const a = sim.track.at(u * L + 6 - i * 4.5, (i % 3 - 1) * 3.2, {});
+    s.reset(a.x, a.z, a.yaw, 24); s.s = (u * L + 6 - i * 4.5 + L) % L; s.dist = s.maxDist = s.s;
+  });
+}
+stage.chase.view = Q.view === 'fp' ? 1 : 0;
+let steps = 0;
+for (let t = 0; t < run + 0.1; t += DT) { sim.step(DT); steps++; for (const e of sim.events) if (e.type === 'toy') stage.scenery.knock?.(e.q, e.v); sim.events.length = 0; }
+const fx = (Q.fx ?? '').split(',');
+const [h0, h1, h2] = sim.list;
+if (fx.includes('all')) { h1.big = 5; h2.rain = 5; sim.list[3].out = 1.6; sim.list[3].outT = 1.9; sim.list[3].outKind = 'bubble'; sim.list[4].shield = 9; }
+if (fx.includes('shot')) { h0.items = [{ id: 'bubble', wait: 0 }]; sim.items.use(h0); }
+if (fx.includes('magnet')) { h0.items = [{ id: 'magnet', wait: 0 }]; sim.items.use(h0); }
+if (fx.includes('shield')) h0.shield = 9;
+if (fx.includes('peel')) for (const o of [18, 24, 30]) { const q = sim.track.at(h0.s + o, (o - 24) * 0.5, {}); sim.items.drops.push({ id: 90 + o, x: q.x, y: q.y, z: q.z, vy: 0, s: h0.s + o, off: 0, by: h0, t: 0.4, yaw: o }); }
+stage.chase.snap(hero);
+for (let i = 0; i < 40; i++) { sim.step(DT); sim.events.length = 0; stage.update(DT, 1, hero, 1, null); }
+const cam = stage.camera;
+const a = sim.track.at(u * L, 0, {});
+const view = Q.view ?? 'chase';
+if (view === 'top') { cam.position.set(N('x', 0), N('up', 420), N('z', 0) + 1); cam.fov = 60; cam.updateProjectionMatrix(); cam.lookAt(N('x', 0), 0, N('z', 0)); }
+if (view === 'fly') { const b = N('back', 34); const s = N('side', 0); cam.position.set(a.x - a.tx * b - a.tz * s, a.y + N('up', 16), a.z - a.tz * b + a.tx * s); cam.fov = N('fov', 55); cam.updateProjectionMatrix(); const f = N('fwd', 20); cam.lookAt(a.x + a.tx * f, a.y + 1, a.z + a.tz * f); }
+if (view === 'at') { cam.position.set(N('x', 0), N('y', 20), N('z', 0)); cam.fov = N('fov', 55); cam.updateProjectionMatrix(); cam.lookAt(N('tx', 0), N('ty', 0), N('tz', 0)); }
+stage.scenery.update(sim.t, 0.016, cam); stage.scenery.scatter?.update(cam, true);
+stage.render(DT);
+const t3 = performance.now();
+stage.render(DT);
+stage.renderer.getContext().finish();
+const r = stage.renderer.info;
+const msg = `${map.id} ${Q.t ?? 'day'} u=${u} sim ${(t1 - t0) | 0}ms stage ${(t2 - t1) | 0}ms first ${(t3 - t2) | 0}ms | tris ${r.render.triangles} calls ${r.render.calls} geos ${r.memory.geometries} tex ${r.memory.textures}`;
+if (Q.info !== '0') document.getElementById('e').textContent = msg;
+const by = {};
+const F = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+stage.scene.traverseVisible((o) => {
+  if (!o.isMesh || (o.frustumCulled && !F.intersectsObject(o))) return;
+  let g = o; while (g.parent && g.parent !== stage.scene && g.parent !== stage.scenery.group) g = g.parent;
+  const n = ((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : o.geometry.instanceCount && isFinite(o.geometry.instanceCount) ? o.geometry.instanceCount : 1);
+  const id = Object.keys(stage.scenery.names ?? {}).find((k) => stage.scenery.names[k] === o.geometry);
+  const k = o.isSkinnedMesh ? (o.geometry.instanceCount ? 'fur' : 'skin') : o.name || id || (g.type === 'Group' ? 'grp' + stage.scenery.group.children.indexOf(g) : g.type);
+  (by[k] ??= [0, 0])[0] += n; by[k][1]++;
+});
+window.by = Object.entries(by).sort((a, b) => b[1][0] - a[1][0]).slice(0, 14).map(([k, v]) => `${k}:${(v[0] / 1e3).toFixed(0)}k/${v[1]}`).join('  ');
+window.done = msg + '\n   ' + window.by;
+</script>

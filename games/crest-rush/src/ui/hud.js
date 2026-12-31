@@ -1,7 +1,7 @@
 // 比賽中的介面更新。只在數值真的變了才動 DOM。
 import 'number-flow';
 import { fmt } from '../store.js';
-import { paintGauge, paintStrip } from './cluster.js';
+import { paintDash } from './cluster.js';
 import { Controls } from './controls.js';
 
 export class Hud {
@@ -9,8 +9,7 @@ export class Hud {
     this.root = root;
     this.el = el;
     this.last = {};
-    this.gctx = el.gauge.getContext('2d');
-    this.sctx = el.strip.getContext('2d');
+    this.dash = el.strip.getContext('2d');
     this.controls = new Controls(root);
     this.mapT = 0;
     this.gapT = 0;
@@ -32,27 +31,27 @@ export class Hud {
     this.el.toast.replaceChildren();
     this.el.msg.className = 'msg';
     this.el.wrong.hidden = true;
-    this.set('gap', '');
     this.set('best', '');
     this.set('rankOf', trial ? '' : `/${sim.list.length}`);
     this.el.rank.closest('.rank').hidden = trial;
-    this.lights(-1);
+    this.slotKey = '';
+    for (const d of this.el.slots.children) this.#slot(d, '', '');
+    this.alert('');
     this.#mapBase(sim);
     this.#towerBase(sim);
   }
 
   /**
-   * 光點從 (x, y) 飛進氮氣格，到了才呼叫 land。座標是畫面比例 0～1；to 省略時飛向第三人稱儀表。
+   * 光點從 (x, y) 飛進衝刺鈕，到了才呼叫 land。座標是畫面比例 0～1。
    */
-  orb(x, y, to, n, land) {
+  orb(x, y, n, land) {
     const hud = this.el.orbs;
     const W = hud.offsetWidth;
     const H = hud.offsetHeight;
-    if (!to) {
-      const touch = this.root.hasAttribute('data-touch');
-      const c = touch ? this.el.strip : this.el.gauge;
-      to = { x: (c.offsetLeft + c.offsetWidth * (touch ? 0.64 : 0.51)) / W, y: (c.offsetTop + c.offsetHeight * (touch ? 0.6 : 0.85)) / H };
-    }
+    if (!W) return land(); // 介面沒顯示時不必演
+    const b = this.controls.boost;
+    const q = b.offsetParent;
+    const to = { x: (q.offsetLeft + b.offsetLeft + b.offsetWidth / 2) / W, y: (q.offsetTop + b.offsetTop + b.offsetHeight / 2) / H };
     const token = (this.orbRun ??= 0);
     const done = () => {
       if (token !== this.orbRun) return;
@@ -62,7 +61,7 @@ export class Hud {
       r.addEventListener('animationend', () => r.remove());
       const p = document.createElement('em');
       p.textContent = `+${n}`;
-      p.style.translate = `${to.x * W}px ${to.y * H}px`;
+      p.style.translate = `${to.x * W - b.offsetWidth}px ${to.y * H}px`; // 數字放在鈕的左邊，不會被道具格蓋住
       p.addEventListener('animationend', () => p.remove());
       hud.append(r, p);
       land();
@@ -109,6 +108,47 @@ export class Hud {
     t.append(d);
   }
 
+  /** 道具格：抽道具時圖示快速輪轉，決定後彈一下 */
+  items(list, reel, t) {
+    const spin = Math.floor(t * 14);
+    const key = list.map((x) => (x.wait ? `w${spin}` : x.name)).join();
+    if (key === this.slotKey) return;
+    this.slotKey = key;
+    [...this.el.slots.children].forEach((d, i) => {
+      const x = list[i];
+      this.#slot(d, !x ? '' : x.wait ? reel[(spin + i * 3) % reel.length] : x.icon, !x || x.wait ? '' : x.name);
+    });
+  }
+
+  #slot(d, src, label) {
+    const img = d.querySelector('img');
+    const name = d.querySelector('b');
+    d.toggleAttribute('data-empty', !src);
+    d.toggleAttribute('data-ready', !!label);
+    if (d.dataset.src !== src) {
+      d.dataset.src = src;
+      if (src) img.src = src;
+      else img.removeAttribute('src');
+    }
+    if (name.textContent === label) return;
+    name.textContent = label;
+    d.classList.remove('got');
+    if (!label) return;
+    void d.offsetWidth;
+    d.classList.add('got');
+  }
+
+  /** 後面有泡泡彈追來：剩幾秒撞上 */
+  alert(icon, t = 0) {
+    const a = this.el.alert;
+    if (a.hidden === !icon) {
+      if (icon) a.style.setProperty('--n', Math.max(0, Math.min(1, t / 2.2)).toFixed(2));
+      return;
+    }
+    a.hidden = !icon;
+    if (icon) a.firstElementChild.src = icon;
+  }
+
   land(name) {
     const l = this.el.land;
     l.textContent = name;
@@ -118,6 +158,7 @@ export class Hud {
   }
 
   #mapBase(sim) {
+    this.accent = getComputedStyle(this.root).getPropertyValue('--hot').trim() || '#ff4a22';
     const c = document.createElement('canvas');
     const S = 260;
     c.width = c.height = S;
@@ -153,7 +194,7 @@ export class Hud {
     g.lineTo(...this.mp(b.x, b.z));
     g.moveTo(...this.mp(tr.at(0, -34).x, tr.at(0, -34).z));
     g.lineTo(...this.mp(tr.at(0, 34).x, tr.at(0, 34).z));
-    g.strokeStyle = '#ff4a22';
+    g.strokeStyle = this.accent;
     g.lineWidth = 6;
     g.stroke();
     this.base = c;
@@ -194,31 +235,15 @@ export class Hud {
     g.restore();
   }
 
-  /** 起跑燈：n 顆紅燈；go 時全綠後收掉 */
-  lights(n, go = false) {
-    const l = this.el.lights;
-    l.hidden = n < 0;
-    l.classList.toggle('go', go);
-    [...l.children].forEach((x, i) => x.classList.toggle('on', go || i < n));
-  }
-
-  #tower(sim, me) {
-    const lead = sim.order[0];
+  /** 即時排名：名次一變，整條滑到新的位置 */
+  #tower(sim) {
     sim.order.forEach((s, i) => {
       const r = this.rows[sim.list.indexOf(s)];
-      if (r.pos !== i) {
-        r.pos = i;
-        r.li.style.transform = `translateY(${i * 100}%)`;
-        r.n.textContent = i + 1;
-      }
-      const d = Math.abs(lead.dist - s.dist) / Math.max(14, lead.speed);
-      const t = !sim.racing ? '' : !i ? '領先' : s.finished ? `+${(s.finishTime - lead.finishTime).toFixed(1)}` : d > 60 ? '落後' : `+${d.toFixed(1)}`;
-      if (r.t !== t) {
-        r.t = t;
-        r.gap.textContent = t;
-      }
+      if (r.pos === i) return;
+      r.pos = i;
+      r.li.style.transform = `translateY(${i * 110}%)`;
+      r.n.textContent = i + 1;
     });
-    void me;
   }
 
   #towerBase(sim) {
@@ -227,24 +252,24 @@ export class Hud {
       li.style.setProperty('--c', s.char.color);
       if (s === sim.player) li.className = 'me';
       const n = document.createElement('b');
+      const img = document.createElement('img');
+      img.alt = '';
+      if (this.faces) img.src = this.faces[s.char.id];
       const nm = document.createElement('span');
       nm.textContent = s.char.name;
-      const gap = document.createElement('em');
-      li.append(n, nm, gap);
-      return { li, n, gap, pos: -1, t: '' };
+      li.append(n, img, nm);
+      return { li, n, pos: -1 };
     });
     this.el.tower.replaceChildren(...this.rows.map((r) => r.li));
     this.el.tower.hidden = this.trial;
   }
 
   update(sim, me, dt, ghostPos, tele) {
-    const fp = this.root.hasAttribute('data-fp');
-    if (this.root.hasAttribute('data-touch')) this.controls.update(tele, dt);
+    this.controls.update(tele, dt);
     this.gT = (this.gT ?? 0) + dt;
-    if (!fp && this.gT > 1 / 31) {
+    if (this.gT > 1 / 31) {
       this.gT = 0;
-      if (this.root.hasAttribute('data-touch')) paintStrip(this.sctx, tele, me.char);
-      else paintGauge(this.gctx, tele, me.char);
+      paintDash(this.dash, tele, me.char);
     }
     const t = sim.racing ? (me.finished ? me.finishTime : sim.raceT) : 0;
     this.set('time', fmt(t).slice(0, -2));
@@ -261,17 +286,7 @@ export class Hud {
       this.gapT -= dt;
       if (this.gapT <= 0 && sim.order) {
         this.gapT = 0.2;
-        this.#tower(sim, me);
-        const i = sim.order.indexOf(me);
-        const o = sim.order[i === 0 ? 1 : i - 1];
-        if (sim.racing && o && !o.finished) {
-          const d = Math.abs(o.dist - me.dist) / Math.max(12, (i === 0 ? o : me).speed);
-          tele.gap = `${i === 0 ? '領先' : '落後'}${o.char.name} ${d.toFixed(1)} 秒`;
-          this.set('gap', tele.gap);
-        } else {
-          tele.gap = '';
-          this.set('gap', '');
-        }
+        this.#tower(sim);
       }
     }
     this.el.wrong.hidden = !(me.wrong > 1 && !me.finished);

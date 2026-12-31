@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '../src');
-const files = fs.readdirSync(root, { recursive: true }).filter((f) => f.endsWith('.js') && !f.startsWith('vendor'));
+const files = fs.readdirSync(root, { recursive: true }).filter((f) => f.endsWith('.js'));
 let src = '';
 for (const f of files) src += fs.readFileSync(path.join(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 const cjk = [...new Set(src.match(/[\u2010-\u203b\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/g))].sort().join('');

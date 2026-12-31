@@ -1,0 +1,792 @@
+// 陸地的地面：賽道路面、地形、橋、河與瀑布、跳台、加速帶。夜間路燈的光直接烘焙在頂點上。
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LAND_SIZE } from '../sim/land.js';
+import { clamp, lerp, noise2, smooth } from '../sim/world.js';
+import { U, SKY_GLSL, patchMaterial } from './env.js';
+import { canvasTexture } from './kit.js';
+import { paint, solidMaterial } from './solid.js';
+
+const HALF = LAND_SIZE / 2;
+const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
+
+/* ------------------------------------------------------------ 水域與地形雕刻 */
+/** 每張地圖的水：path 是中線 [x, z, 半寬]，y 是水面 */
+export function waters(sim) {
+  const { map, track, waves: land } = sim;
+  const L = track.length;
+  if (map.id === 'tale') {
+    const [x, z] = [176, -146];
+    return [{ kind: 'lake', path: [[x - 1, z, 40], [x + 1, z, 40]], y: land.baseAt(x, z) - 1.6, depth: 6, col: ['#ff9fc4', '#ffd6e6'] }];
+  }
+  if (map.river === undefined) return [];
+  const p = track.at(map.river * L, 0);
+  const o = [-p.tz, p.tx]; // 往賽道右側
+  const e = o[0] > 0 ? 1 : -1; // 一律往東流到地圖外
+  const at = (d, bend = 0) => [p.x + o[0] * e * d + p.tx * bend, p.z + o[1] * e * d + p.tz * bend];
+  const y = land.baseAt(p.x, p.z);
+  if (map.id === 'forest') {
+    // 山崖 → 瀑布 → 木橋下 → 內側小湖
+    const fall = at(64, 6);
+    return [
+      { kind: 'river', path: [[...at(-62, -6), 15], [...at(-46, -4), 11], [...at(-20), 7], [...at(0), 7], [...at(30, 3), 7.5], [...at(56, 6), 10], [...at(63, 6), 10]], y: y - 2.6, depth: 5.5, col: ['#1f6f73', '#6fc3b2'], fall: { x: fall[0], z: fall[1], dx: -o[0] * e, dz: -o[1] * e, w: 8, h: 13 } },
+    ];
+  }
+  return [{ kind: 'river', path: [[...at(-30), 14], [...at(-8), 15], [...at(30), 17], [...at(80, 10), 24], [...at(190, 20), 40]], y: y - 3.4, depth: 7, col: ['#12405e', '#3f93a8'], bank: true }];
+}
+
+const segDist = (x, z, a, b) => {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+  return [Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), lerp(a[2], b[2], t)];
+};
+/** 離水邊多遠（負值＝在水裡） */
+export const shore = (ws, x, z) => {
+  let best = 1e9;
+  for (const w of ws) for (let i = 1; i < w.path.length; i++) { const [d, r] = segDist(x, z, w.path[i - 1], w.path[i]); best = Math.min(best, d - r); }
+  return best;
+};
+export function carver(ws, land, map) {
+  if (!ws.length) return null;
+  const o = {};
+  return (x, z) => {
+    let c = 0;
+    if (map === 'tale') {
+      // 彩虹橋下是山谷，橋才像架在半空中
+      land.road(x, z, o);
+      if (o.deck > 0) c -= Math.max(0, land.baseAt(x, z) - (o.y - 11)) * o.deck * smooth(200, 90, o.dist);
+    }
+    for (const w of ws) {
+      const d = shore([w], x, z);
+      if (d < 9) c = Math.min(c, -w.depth * smooth(w.bank ? 1.5 : 7, w.bank ? -1.5 : -5, d));
+      if (w.fall) {
+        // 瀑布後面是山崖
+        const f = w.fall;
+        const back = -((x - f.x) * f.dx + (z - f.z) * f.dz);
+        const side = Math.abs(-(x - f.x) * f.dz + (z - f.z) * f.dx);
+        c += (f.h + 2.5 + 2.5 * noise2(x * 0.08, z * 0.08)) * smooth(-1, 3.5, back) * smooth(46, 24, side) * smooth(60, 30, back);
+        if (back > -1 && side < f.w + 1) c = Math.min(c, f.h - 0.6);
+      }
+    }
+    return c;
+  };
+}
+
+/* ------------------------------------------------------------ 光：路燈烘焙到頂點 */
+function lightAt(lamps, x, y, z, out) {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (const l of lamps) {
+    const dx = l.x - x;
+    const dz = l.z - z;
+    if (dx > l.r || dx < -l.r || dz > l.r || dz < -l.r) continue;
+    const d = Math.sqrt(dx * dx + dz * dz + (l.y - y) ** 2 * 0.4);
+    if (d >= l.r) continue;
+    const k = (1 - d / l.r) ** 2;
+    r += l.c[0] * k;
+    g += l.c[1] * k;
+    b += l.c[2] * k;
+  }
+  out.push(r, g, b);
+}
+
+/* ------------------------------------------------------------ 路面 */
+const ROAD = {
+  forest: /* glsl */ `
+    float streak = texture2D(uNoise, vec2(vR.y * 0.10, vR.x * 0.0045)).r;
+    vec3 c = mix(vec3(0.30, 0.185, 0.095), vec3(0.50, 0.335, 0.185), n1 * 0.7 + streak * 0.5);
+    c *= 0.86 + 0.28 * n2;
+    float peb = smoothstep(0.74, 0.80, texture2D(uNoise, vWPos.xz * 0.42).b);
+    c = mix(c, vec3(0.62, 0.55, 0.45), peb * 0.55);
+    vec3 grass = mix(vec3(0.13, 0.27, 0.06), vec3(0.30, 0.46, 0.12), n2);
+    c = mix(c, grass, smoothstep(-0.5, 0.5, e + (n2 - 0.5) * 1.6 + 0.1));
+    // 路緣石：一顆一顆的淺色石頭，彎道一眼就看得出邊界
+    vec2 q = vec2(fract(vR.x / 1.15) - 0.5, (e + 0.42) / 0.62);
+    float st = smoothstep(0.50, 0.40, max(abs(q.x) * 1.08, abs(q.y))) ;
+    c = mix(c, vec3(0.86, 0.80, 0.68) * (0.75 + 0.4 * hash(floor(vR.x / 1.15))), st);
+    ro = mix(0.95, 0.7, st);
+    if (vR.w > 0.5) {
+      float id = floor(vR.x / 0.46);
+      vec3 w = mix(vec3(0.33, 0.18, 0.09), vec3(0.56, 0.35, 0.18), hash(id) * 0.8 + 0.2 * texture2D(uNoise, vec2(vR.y * 0.05, id * 0.37)).r);
+      w *= 0.35 + 0.65 * smoothstep(0.0, 0.07, abs(fract(vR.x / 0.46 + 0.5) - 0.5));
+      w = mix(w, vec3(0.9, 0.84, 0.7), step(abs(e + 0.42), 0.12));
+      c = w; ro = 0.7;
+    }`,
+  city: /* glsl */ `
+    vec3 c = mix(vec3(0.070, 0.074, 0.090), vec3(0.115, 0.118, 0.135), n1 * 0.6 + n2 * 0.5);
+    float wet = smoothstep(0.50, 0.66, texture2D(uNoise, vWPos.xz * 0.009 + 0.3).r);
+    ro = mix(0.72, 0.16, wet * (0.35 + 0.65 * uNight));
+    c *= mix(1.0, 0.7, wet);
+    if (vR.w > 0.5) { c = mix(vec3(0.19, 0.20, 0.22), vec3(0.25, 0.26, 0.28), n2); c *= 0.4 + 0.6 * smoothstep(0.0, 0.006, abs(fract(vR.x / 24.0) - 0.5)); ro = 0.6; }
+    float white = step(abs(e + 0.36), 0.11);
+    white = max(white, step(abs(vR.y), 0.09) * step(fract(vR.x / 9.0), 0.5));
+    white = max(white, step(abs(vR.x - 7.5), 1.7) * step(fract(vR.y / 1.3), 0.52) * step(e, -0.6));
+    c = mix(c, vec3(0.86) * (0.86 + 0.14 * n2), white); ro = mix(ro, 0.45, white);
+    if (e > 0.0) {
+      vec3 kerb = mix(vec3(0.80, 0.075, 0.05), vec3(0.88), step(0.5, fract(vR.x / 3.0)));
+      vec2 t = fract(vec2(vR.x, vR.y) / 0.62);
+      float seam = step(0.05, min(t.x, t.y));
+      vec3 pave = mix(vec3(0.34, 0.24, 0.21), vec3(0.42, 0.36, 0.33), hash(floor(vR.x / 0.62) + 7.0 * floor(vR.y / 0.62))) * (0.65 + 0.35 * seam);
+      c = e < 0.55 ? kerb : pave; ro = 0.6;
+    }`,
+  tale: /* glsl */ `
+    float row = floor(vR.x / 0.92);
+    vec2 b = vec2(fract(vR.x / 0.92), fract(vR.y / 1.7 + mod(row, 2.0) * 0.5));
+    float h = hash(row * 1.7 + floor(vR.y / 1.7 + mod(row, 2.0) * 0.5) * 9.1);
+    vec3 c = h < 0.30 ? vec3(0.98, 0.80, 0.70) : h < 0.55 ? vec3(0.97, 0.66, 0.68) : h < 0.78 ? vec3(0.99, 0.88, 0.72) : vec3(0.80, 0.70, 0.92);
+    c = pow(c, vec3(1.7)) * (0.86 + 0.2 * n2);
+    float seam = smoothstep(0.0, 0.07, min(min(b.x, 1.0 - b.x) * 0.92, min(b.y, 1.0 - b.y) * 1.7));
+    c = mix(vec3(0.93, 0.84, 0.80), c, seam);
+    ro = 0.55;
+    if (vR.w > 0.5) {
+      float k = clamp((vR.y / vR.z) * 0.5 + 0.5, 0.0, 0.999) * 7.0;
+      vec3 bow[7]; bow[0] = vec3(1.0, 0.20, 0.27); bow[1] = vec3(1.0, 0.46, 0.14); bow[2] = vec3(1.0, 0.80, 0.18); bow[3] = vec3(0.30, 0.80, 0.33); bow[4] = vec3(0.18, 0.66, 0.95); bow[5] = vec3(0.33, 0.40, 0.95); bow[6] = vec3(0.70, 0.34, 0.92);
+      int i = int(floor(k));
+      vec3 a = bow[i], z = bow[i < 6 ? i + 1 : 6];
+      c = mix(a, z, smoothstep(0.93, 1.0, fract(k)));
+      c = mix(c, vec3(1.0), 0.03 + 0.07 * sin(vR.x * 0.7) * sin(vR.x * 0.7)); c = pow(c, vec3(1.35));
+      ro = 0.2; gl += c * (0.10 + 0.45 * uNight);
+    }
+    // 糖霜邊：波浪狀的白色奶油
+    float cr = e + 0.42 + 0.12 * sin(vR.x * 2.6);
+    c = mix(c, vec3(1.0, 0.97, 0.95), smoothstep(0.34, 0.28, abs(cr)));
+    c = mix(c, vec3(0.98, 0.52, 0.66), smoothstep(-0.1, 0.0, e));
+    ro = mix(ro, 0.22, step(-0.8, e));`,
+};
+const HASH = 'float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }';
+
+export function road(sim, lamps) {
+  const { track: t, map, waves: land } = sim;
+  const L = t.length;
+  const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.9 }), {
+    key: `road-${map.id}`,
+    vertPars: 'attribute vec4 aR; attribute vec3 aL; varying vec4 vR; varying vec3 vL;',
+    vert: 'vR = aR; vL = aL;',
+    fragPars: `varying vec4 vR; varying vec3 vL; float gRo; vec3 gGl; ${HASH}`,
+    color: /* glsl */ `{
+      float n1 = texture2D(uNoise, vWPos.xz * 0.021).r;
+      float n2 = texture2D(uNoise, vWPos.xz * 0.17).b;
+      float e = abs(vR.y) - vR.z;
+      float ro = 0.9; vec3 gl = vec3(0.0);
+      ${ROAD[map.id]}
+      // 起跑線
+      float sl = min(vR.x, ${L.toFixed(2)} - vR.x);
+      if (sl < 1.3 && e < 0.0) { float ck = mod(floor(vR.y / 0.65) + floor((vR.x + 1.3) / 0.65), 2.0); c = mix(vec3(0.02), vec3(0.92), ck); ro = 0.4; }
+      diffuseColor.rgb = c; gRo = ro; gGl = gl; }`,
+    rough: 'roughnessFactor = gRo;',
+    emissive: 'totalEmissiveRadiance += gGl + diffuseColor.rgb * vL * smoothstep(0.1, 0.9, uNight);',
+  });
+  const group = new THREE.Group();
+  const n = Math.round(L / 2);
+  const per = 48;
+  const a = {};
+  const p0 = {};
+  const p1 = {};
+  for (let c = 0; c < n; c += per) {
+    const len = Math.min(per, n - c);
+    const pos = [];
+    const nor = [];
+    const R = [];
+    const lit = [];
+    const idx = [];
+    let cols = 0;
+    for (let i = 0; i <= len; i++) {
+      const s = ((c + i) / n) * L;
+      t.at(s, 0, a);
+      const w = a.w;
+      const offs = [-w - 3.2, -w - 3.2, -w - 1.9, -w, -w * 0.5, 0, w * 0.5, w, w + 1.9, w + 3.2, w + 3.2];
+      cols = offs.length;
+      const deck = land.deck[t.idx(Math.round(s / t.step))];
+      offs.forEach((o, k) => {
+        t.at(s, o, a);
+        t.at(s - 1.5, o, p0);
+        t.at(s + 1.5, o, p1);
+        const skirt = k === 0 || k === cols - 1;
+        const y = a.y - (skirt ? 1.3 : 0);
+        pos.push(a.x, y, a.z);
+        const sl = (p1.y - p0.y) / 3;
+        const bk = t.at(s, o - 1, p0).y - t.at(s, o + 1, p1).y; // 2·bank
+        const gx = sl * a.tx + (bk / 2) * a.tz;
+        const gz = sl * a.tz - (bk / 2) * a.tx;
+        const l = 1 / Math.hypot(gx, 1, gz);
+        nor.push(-gx * l, l, -gz * l);
+        R.push(s, o, w, deck);
+        lightAt(lamps, a.x, y, a.z, lit);
+      });
+      if (i === len) break;
+      for (let k = 0; k < cols - 1; k++) {
+        const q = i * cols + k;
+        idx.push(q, q + 1, q + cols, q + 1, q + cols + 1, q + cols);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', f32(pos, 3)).setAttribute('normal', f32(nor, 3)).setAttribute('aR', f32(R, 4)).setAttribute('aL', f32(lit, 3));
+    g.setIndex(idx);
+    const m = new THREE.Mesh(g, mat);
+    m.receiveShadow = true;
+    m.castShadow = true;
+    m.matrixAutoUpdate = false;
+    group.add(m);
+  }
+  return group;
+}
+
+/** 貼著路面的一塊布：加速帶、跳台都用它。u 由左到右、v 沿前進方向 */
+export function patch(sim, s, off, w, l, { nu = 4, nv = 8, lift = 0.03, ramp = false } = {}) {
+  const { track: t, waves: land } = sim;
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  const a = {};
+  for (let j = 0; j <= nv; j++)
+    for (let i = 0; i <= nu; i++) {
+      t.at(s + (j / nv - 0.5) * l * 0.998, off + (i / nu - 0.5) * w * (ramp ? 0.998 : 1), a);
+      pos.push(a.x, (ramp ? land.height(a.x, a.z) : a.y) + lift, a.z);
+      uv.push(i / nu, j / nv);
+      if (i < nu && j < nv) {
+        const q = j * (nu + 1) + i;
+        idx.push(q, q + 1, q + nu + 1, q + 1, q + nu + 2, q + nu + 1);
+      }
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', f32(pos, 3)).setAttribute('uv', f32(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/* ------------------------------------------------------------ 跳台：木板坡、工地坡、攤開的故事書 */
+const arrow = (g, x, y, s) => {
+  g.beginPath();
+  for (const [px, py] of [[-1, 0.35], [0, -0.55], [1, 0.35], [1, 0.85], [0, -0.05], [-1, 0.85]]) g.lineTo(x + px * s, y + py * s);
+  g.fill();
+};
+const RAMP = {
+  forest(g, w, h) {
+    for (let i = 0; i < 12; i++) {
+      g.fillStyle = `hsl(${26 + (i % 3) * 3} 48% ${38 + ((i * 7) % 5) * 3}%)`;
+      g.fillRect(0, (i * h) / 12, w, h / 12 - 5);
+    }
+    g.fillStyle = '#ffd45a';
+    for (const y of [0.24, 0.5, 0.76]) arrow(g, w / 2, h * y, w * 0.17);
+    g.fillStyle = '#e8402e';
+    g.fillRect(0, 0, w, h * 0.035);
+  },
+  city(g, w, h) {
+    g.fillStyle = '#1c2028';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffc21f';
+    for (let i = -2; i < 14; i++) {
+      for (const x of [0, w * 0.9]) {
+        g.save();
+        g.beginPath();
+        g.rect(x, 0, w * 0.1, h);
+        g.clip();
+        g.beginPath();
+        for (const [px, py] of [[0, 0], [w * 0.1, -w * 0.1], [w * 0.1, 0], [0, w * 0.1]]) g.lineTo(x + px, (i * h) / 12 + py);
+        g.fill();
+        g.restore();
+      }
+    }
+    g.fillStyle = '#2ff0ff';
+    for (const y of [0.24, 0.5, 0.76]) arrow(g, w / 2, h * y, w * 0.17);
+  },
+  tale(g, w, h, font) {
+    g.fillStyle = '#fff6df';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e3cda0';
+    g.fillRect(w / 2 - 5, 0, 10, h);
+    g.fillStyle = '#d8436c';
+    g.fillRect(0, 0, w, h * 0.03);
+    g.fillRect(0, h * 0.97, w, h * 0.03);
+    g.fillRect(0, 0, w * 0.03, h);
+    g.fillRect(w * 0.97, 0, w * 0.03, h);
+    g.fillStyle = '#6a4632';
+    g.textAlign = 'center';
+    g.font = `900 ${w * 0.062}px ${font}`;
+    ['很久很久以前', '有六隻小動物', '開著小車車', '一路衝向天空'].forEach((s, i) => g.fillText(s, w * 0.265, h * (0.2 + i * 0.09)));
+    g.fillStyle = '#ffb52e';
+    for (const y of [0.62, 0.8]) arrow(g, w * 0.265, h * y, w * 0.1);
+    // 右頁：彩虹和太陽
+    ['#ff5a6a', '#ffb52e', '#ffe05a', '#7ed36a', '#5fb8f0', '#a884ee'].forEach((c, i) => {
+      g.strokeStyle = c;
+      g.lineWidth = w * 0.022;
+      g.beginPath();
+      g.arc(w * 0.735, h * 0.52, w * (0.18 - i * 0.021), Math.PI, 0);
+      g.stroke();
+    });
+    g.fillStyle = '#ffc83d';
+    g.beginPath();
+    g.arc(w * 0.84, h * 0.2, w * 0.05, 0, 7);
+    g.fill();
+    g.fillStyle = '#ff6f9f';
+    for (const y of [0.7, 0.86]) arrow(g, w * 0.735, h * y, w * 0.1);
+  },
+};
+const RAMP_SIDE = { forest: '#7a4c2c', city: '#e8a81c', tale: '#d8436c' };
+
+export function ramps(sim) {
+  const { map, waves: land, track: t } = sim;
+  const group = new THREE.Group();
+  const tex = canvasTexture(512, 768, () => {});
+  const draw = (font) => {
+    const c = tex.image;
+    RAMP[map.id](c.getContext('2d'), c.width, c.height, font);
+    tex.needsUpdate = true;
+  };
+  draw('sans-serif');
+  const top = patchMaterial(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.22 }), { key: 'ramp' });
+  const sides = [];
+  for (const r of land.ramps) {
+    const m = new THREE.Mesh(patch(sim, r.s, r.off, r.w, r.l, { nu: 14, nv: 12, ramp: true }), top);
+    m.receiveShadow = m.castShadow = true;
+    group.add(m);
+    // 後方與兩側的立面
+    const pos = [];
+    const a = {};
+    const quad = (p, q) => {
+      const y = (v) => t.at(v[0], v[1], a) && [a.x, land.height(a.x, a.z) + 0.03, a.z, a.y - 0.3];
+      const A = y(p);
+      const B = y(q);
+      pos.push(A[0], A[1], A[2], B[0], B[1], B[2], A[0], A[3], A[2], B[0], B[1], B[2], B[0], B[3], B[2], A[0], A[3], A[2]);
+    };
+    const end = r.s + r.l * 0.499;
+    for (let i = 0; i < 14; i++) quad([end, r.off + (i / 14 - 0.5) * r.w * 0.998], [end, r.off + ((i + 1) / 14 - 0.5) * r.w * 0.998]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', f32(pos, 3));
+    g.computeVertexNormals();
+    sides.push(paint(g, RAMP_SIDE[map.id], { rough: 0.7 }));
+  }
+  if (sides.length) {
+    const back = new THREE.Mesh(mergeGeometries(sides), solidMaterial(true));
+    back.receiveShadow = true;
+    group.add(back);
+  }
+  group.userData.draw = draw;
+  return group;
+}
+
+/** 加速帶：會往前跑的箭頭 */
+export function pads(sim) {
+  const col = { forest: ['#ffb52e', '#fff2a8'], city: ['#19e3ff', '#ff3fa8'], tale: ['#ff6fae', '#fff07a'] }[sim.map.id];
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { ...U, uA: { value: new THREE.Color(col[0]) }, uB: { value: new THREE.Color(col[1]) } },
+    vertexShader: 'varying vec2 vU; varying vec3 vW; void main() { vU = uv; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+      varying vec2 vU; varying vec3 vW; uniform vec3 uA, uB; uniform float uTime, uNight;
+      void main() {
+        float x = abs(vU.x - 0.5) * 2.0;
+        float k = fract(vU.y * 3.0 + x * 0.75 - uTime * 2.2);
+        float ch = smoothstep(0.0, 0.06, k) * smoothstep(0.56, 0.48, k);
+        float ed = smoothstep(0.90, 0.94, x) * smoothstep(1.0, 0.985, x);
+        float fr = smoothstep(0.0, 0.03, vU.y) * smoothstep(1.0, 0.97, vU.y);
+        vec3 c = mix(uA, uB, ch * (0.5 + 0.5 * vU.y));
+        float a = (0.42 + ch * 0.55 + ed) * fr * smoothstep(1.0, 0.98, x);
+        float d = length(vW - cameraPosition);
+        gl_FragColor = vec4(c * (1.15 + 0.9 * ch + 0.5 * uNight), min(a, 1.0) * smoothstep(260.0, 160.0, d));
+      }`,
+  });
+  mat.polygonOffset = true;
+  mat.polygonOffsetFactor = -2;
+  mat.polygonOffsetUnits = -2;
+  const group = new THREE.Group();
+  for (const p of sim.pads) {
+    const m = new THREE.Mesh(patch(sim, p.s, p.off, p.w * 2, p.l + 1.4, { nu: 6, nv: 6, lift: 0.045 }), mat);
+    m.renderOrder = 4;
+    group.add(m);
+  }
+  return group;
+}
+
+/* ------------------------------------------------------------ 地形 */
+const TERRAIN = {
+  forest: /* glsl */ `
+    vec3 g1 = mix(vec3(0.115, 0.235, 0.050), vec3(0.285, 0.440, 0.105), n1 * 1.25);
+    vec3 c = mix(g1, vec3(0.42, 0.52, 0.16), smoothstep(0.45, 0.85, n2) * 0.45);
+    float leaf = smoothstep(0.70, 0.78, texture2D(uNoise, vWPos.xz * 0.37).b) * smoothstep(0.40, 0.62, texture2D(uNoise, vWPos.xz * 0.012 + 0.4).r);
+    c = mix(c, mix(vec3(0.72, 0.24, 0.05), vec3(0.88, 0.52, 0.10), n2), leaf * 0.8);
+    c = mix(c, vec3(0.36, 0.24, 0.13), smoothstep(0.62, 0.80, n1) * 0.55);
+    vec3 rock = mix(vec3(0.20, 0.19, 0.17), vec3(0.42, 0.39, 0.34), n2);
+    c = mix(rock, c, smoothstep(0.62, 0.84, up));
+    c = mix(mix(vec3(0.42, 0.36, 0.26), vec3(0.60, 0.53, 0.40), n2), c, smoothstep(0.0, 2.6, vT.x + (n2 - 0.5) * 2.0));
+    c *= 0.72 + 0.28 * smoothstep(0.0, 3.0, vT.y);`,
+  city: /* glsl */ `
+    vec2 t = fract(vWPos.xz / 2.4);
+    float seam = smoothstep(0.0, 0.03, min(min(t.x, 1.0 - t.x), min(t.y, 1.0 - t.y)));
+    vec3 c = mix(vec3(0.27, 0.26, 0.27), vec3(0.36, 0.345, 0.34), hash(dot(floor(vWPos.xz / 2.4), vec2(1.0, 57.0)))) * (0.78 + 0.22 * seam);
+    c *= 0.85 + 0.3 * n1;
+    vec3 lawn = mix(vec3(0.10, 0.24, 0.07), vec3(0.24, 0.40, 0.12), n2);
+    c = mix(c, lawn, smoothstep(0.56, 0.60, texture2D(uNoise, floor(vWPos.xz / 2.4) * 2.4 * 0.0062).r) * step(6.0, vT.y));
+    vec3 wall = mix(vec3(0.40, 0.40, 0.40), vec3(0.52, 0.50, 0.48), n2) * (0.7 + 0.3 * step(0.06, fract(vWPos.y * 0.9)));
+    c = mix(wall, c, smoothstep(0.62, 0.86, up));`,
+  tale: /* glsl */ `
+    float hill = sin(vWPos.x * 0.11 + n1 * 3.0) * sin(vWPos.z * 0.10 + n1 * 2.0);
+    vec3 c = mix(vec3(0.26, 0.62, 0.32), vec3(0.50, 0.80, 0.40), smoothstep(-0.5, 0.6, hill) * 0.75 + n2 * 0.25);
+    c = mix(c, vec3(0.86, 0.60, 0.72), smoothstep(0.58, 0.72, texture2D(uNoise, vWPos.xz * 0.0085 + 0.2).r) * 0.75);
+    // 滿地小花
+    vec2 fc = floor(vWPos.xz / 0.9); vec2 fq = fract(vWPos.xz / 0.9) - 0.5;
+    float r = hash(dot(fc, vec2(1.0, 73.0)));
+    fq += 0.28 * vec2(hash(r * 91.0) - 0.5, hash(r * 37.0) - 0.5);
+    float an = atan(fq.y, fq.x), rr = length(fq) / (0.115 + 0.04 * cos(an * 5.0));
+    vec3 fcol = r < 0.05 ? vec3(1.0, 0.95, 0.96) : r < 0.10 ? vec3(1.0, 0.45, 0.62) : vec3(1.0, 0.80, 0.25);
+    float far = smoothstep(75.0, 30.0, length(vWPos - cameraPosition));
+    c = mix(c, mix(fcol, vec3(1.0, 0.78, 0.15), smoothstep(0.42, 0.32, rr)), step(r, 0.15) * smoothstep(1.0, 0.85, rr) * far);
+    c = mix(vec3(0.95, 0.80, 0.70) * (0.85 + 0.2 * n2), c, smoothstep(0.3, 2.6, vT.x + (n2 - 0.5)));
+    vec3 cliff = mix(vec3(0.80, 0.55, 0.42), vec3(0.95, 0.76, 0.62), fract(vWPos.y * 0.4));
+    c = mix(cliff, c, smoothstep(0.55, 0.78, up));`,
+};
+
+export function terrain(sim, ws, lamps, cell) {
+  const { map, waves: land } = sim;
+  const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
+    key: `terrain-${map.id}`,
+    vertPars: 'attribute vec2 aT; attribute vec3 aL; varying vec2 vT; varying vec3 vL;',
+    vert: 'vT = aT; vL = aL;',
+    fragPars: `varying vec2 vT; varying vec3 vL; ${HASH}`,
+    color: /* glsl */ `{
+      float up = normalize(vNormalW()).y;
+      float n1 = texture2D(uNoise, vWPos.xz * 0.013).r;
+      float n2 = texture2D(uNoise, vWPos.xz * 0.12).b;
+      ${TERRAIN[map.id]}
+      diffuseColor.rgb = c; }`,
+    emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vL * smoothstep(0.1, 0.9, uNight);',
+  });
+  const inner = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh) => {
+    inner(sh);
+    sh.fragmentShader = sh.fragmentShader.replace('varying vec2 vT;', 'varying vec2 vT; vec3 vNormalW() { return abs(cross(dFdx(vWPos), dFdy(vWPos))); }');
+  };
+  const n = Math.round(LAND_SIZE / cell);
+  const c = LAND_SIZE / n;
+  const N = n + 1;
+  const h = new Float32Array(N * N);
+  const lit = [];
+  const aT = new Float32Array(N * N * 2);
+  const o = {};
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const x = i * c - HALF;
+      const z = j * c - HALF;
+      const k = j * N + i;
+      land.road(x, z, o);
+      const e = o.dist - o.w;
+      // 路面下的地形壓低，免得從路面冒出來；橋下維持原樣
+      h[k] = land.terrain(x, z) - (o.deck < 0.5 ? 0.9 * smooth(3.4, 0.8, e) + 0.06 : 0);
+      aT[k * 2] = ws.length ? Math.min(shore(ws, x, z), 60) : 60;
+      aT[k * 2 + 1] = e;
+      lightAt(lamps, x, h[k], z, lit);
+    }
+  const group = new THREE.Group();
+  const B = 6;
+  for (let bj = 0; bj < B; bj++)
+    for (let bi = 0; bi < B; bi++) {
+      const [i0, i1] = [Math.floor((bi * n) / B), Math.floor(((bi + 1) * n) / B)];
+      const [j0, j1] = [Math.floor((bj * n) / B), Math.floor(((bj + 1) * n) / B)];
+      const pos = [];
+      const nor = [];
+      const T = [];
+      const l = [];
+      const idx = [];
+      const W = i1 - i0 + 1;
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+          const k = j * N + i;
+          pos.push(i * c - HALF, h[k], j * c - HALF);
+          const gx = (h[j * N + Math.min(i + 1, n)] - h[j * N + Math.max(i - 1, 0)]) / (2 * c);
+          const gz = (h[Math.min(j + 1, n) * N + i] - h[Math.max(j - 1, 0) * N + i]) / (2 * c);
+          const q = 1 / Math.hypot(gx, 1, gz);
+          nor.push(-gx * q, q, -gz * q);
+          T.push(aT[k * 2], aT[k * 2 + 1]);
+          l.push(lit[k * 3], lit[k * 3 + 1], lit[k * 3 + 2]);
+          if (i < i1 && j < j1) {
+            const v = (j - j0) * W + (i - i0);
+            idx.push(v, v + W, v + 1, v + 1, v + W, v + W + 1);
+          }
+        }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', f32(pos, 3)).setAttribute('normal', f32(nor, 3)).setAttribute('aT', f32(T, 2)).setAttribute('aL', f32(l, 3));
+      g.setIndex(idx);
+      const m = new THREE.Mesh(g, mat);
+      m.receiveShadow = m.castShadow = true;
+      m.matrixAutoUpdate = false;
+      group.add(m);
+    }
+  // 地圖外圍往外延伸到遠方
+  const ring = [];
+  for (let i = 0; i < n; i++) ring.push([i, 0]);
+  for (let j = 0; j < n; j++) ring.push([n, j]);
+  for (let i = n; i > 0; i--) ring.push([i, n]);
+  for (let j = n; j > 0; j--) ring.push([0, j]);
+  const pos = [];
+  const T = [];
+  const l = [];
+  const idx = [];
+  const M = ring.length;
+  for (let r = 0; r < 4; r++)
+    for (const [i, j] of ring) {
+      const x = i * c - HALF;
+      const z = j * c - HALF;
+      const k = [1, 1.35, 2.2, 5][r];
+      const y = h[j * N + i];
+      const hill = map.id === 'city' ? 0 : [0, 10, 4, -20][r] * (0.6 + 0.8 * noise2(x * 0.02, z * 0.02));
+      pos.push(x * k, r ? y * 0.85 + hill : y, z * k);
+      T.push(60, 30);
+      l.push(0, 0, 0);
+    }
+  for (let r = 0; r < 3; r++) for (let i = 0; i < M; i++) { const a = r * M + i; const b = r * M + ((i + 1) % M); idx.push(a, b, a + M, b, b + M, a + M); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', f32(pos, 3)).setAttribute('aT', f32(T, 2)).setAttribute('aL', f32(l, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const far = new THREE.Mesh(g, mat);
+  mat.side = THREE.DoubleSide;
+  far.frustumCulled = false;
+  group.add(far);
+  return group;
+}
+
+/* ------------------------------------------------------------ 水面與瀑布 */
+export function water(sim, ws) {
+  const group = new THREE.Group();
+  if (!ws.length) return group;
+  const mk = (w, fall) =>
+    new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      uniforms: { ...U, uDeep: { value: new THREE.Color(w.col[0]) }, uShal: { value: new THREE.Color(w.col[1]) } },
+      vertexShader: `attribute vec2 aW; varying vec2 vQ; varying vec3 vW; void main() { vQ = aW; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        varying vec2 vQ; varying vec3 vW; uniform sampler2D uNoise; uniform vec3 uDeep, uShal, uHemi;
+        ${SKY_GLSL}
+        void main() {
+          vec3 toF = vW - cameraPosition; float dist = length(toF); vec3 d = toF / dist;
+          ${fall
+    ? /* glsl */ `
+          float s = texture2D(uNoise, vec2(vQ.x * 0.16, vQ.y * 0.035 + uTime * 0.55)).b * 0.6 + texture2D(uNoise, vec2(vQ.x * 0.43, vQ.y * 0.06 + uTime * 0.95)).r * 0.6;
+          float foam = smoothstep(0.42, 0.80, s + vQ.y * 0.02);
+          vec3 lit = uSunCol * 0.18 + uHemi * 0.75;
+          vec3 col = mix(uShal * lit * 1.1, lit * 1.25, foam);
+          float a = smoothstep(0.0, 0.10, vQ.x * 0.0625) * smoothstep(1.0, 0.90, vQ.x * 0.0625) * (0.72 + 0.28 * foam);`
+    : /* glsl */ `
+          vec2 q = vW.xz;
+          vec2 a1 = texture2D(uNoise, q * 0.035 + uTime * vec2(0.012, 0.007)).rg, a2 = texture2D(uNoise, q * 0.09 - uTime * vec2(0.011, 0.019)).rg;
+          vec3 N = normalize(vec3((a1.x + a2.x - 1.0) * 0.30, 1.0, (a1.y + a2.y - 1.0) * 0.30));
+          float f = 0.03 + 0.97 * pow(1.0 - max(dot(N, -d), 0.0), 5.0);
+          vec3 lit = uSunCol * 0.17 + uHemi * 0.55;
+          vec3 col = mix(uDeep, uShal, smoothstep(9.0, 0.0, vQ.x) * 0.8 + a2.x * 0.2) * lit;
+          vec3 r = reflect(d, N); r.y = abs(r.y);
+          col = mix(col, skyBase(r), f);
+          col += uSunCol * pow(max(dot(r, uSun), 0.0), 420.0) * 1.6;
+          float foam = smoothstep(0.55, 0.75, a1.y * 0.5 + a2.y * 0.5 + smoothstep(1.7, 0.0, vQ.x) * 0.42 + vQ.y);
+          col = mix(col, lit * 1.1, foam * 0.8);
+          float a = 0.94;`}
+          gl_FragColor = vec4(aerial(col, d, dist), a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+  for (const w of ws) {
+    // 岸邊由地形遮住，水面只要鋪得比水道寬就好
+    const pts = [];
+    const P = w.path;
+    if (w.kind === 'lake') {
+      const [x, z, r] = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2, P[0][2]];
+      const pos = [x, w.y, z];
+      const q = [r, 0];
+      const idx = [];
+      for (let i = 0; i < 48; i++) for (const k of [0.6, 1.15]) pos.push(x + Math.cos((i / 48) * 6.2832) * r * k, w.y, z + Math.sin((i / 48) * 6.2832) * r * k), q.push(Math.max(0, r * (1 - k)), 0);
+      for (let i = 0; i < 48; i++) { const a = 1 + i * 2; const b = 1 + ((i + 1) % 48) * 2; idx.push(0, b, a, a, b, a + 1, b, b + 1, a + 1); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', f32(pos, 3)).setAttribute('aW', f32(q, 2));
+      g.setIndex(idx);
+      group.add(new THREE.Mesh(g, mk(w)));
+      continue;
+    }
+    const cv = new THREE.CatmullRomCurve3(P.map((p) => new THREE.Vector3(p[0], p[2], p[1])));
+    const nS = 60;
+    const pos = [];
+    const q = [];
+    const idx = [];
+    for (let i = 0; i <= nS; i++) {
+      const c = cv.getPoint(i / nS);
+      const t = cv.getTangent(i / nS);
+      const l = Math.hypot(t.x, t.z);
+      const churn = w.fall ? 0.5 * smooth(0.86, 1, i / nS) : 0;
+      for (const k of [-1.7, -0.6, 0.6, 1.7]) {
+        pos.push(c.x + (-t.z / l) * c.y * k, w.y, c.z + (t.x / l) * c.y * k);
+        q.push(Math.max(0, c.y * (1.1 - Math.abs(k))), churn);
+      }
+      if (i < nS) for (let k = 0; k < 3; k++) { const a = i * 4 + k; idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', f32(pos, 3)).setAttribute('aW', f32(q, 2));
+    g.setIndex(idx);
+    group.add(new THREE.Mesh(g, mk(w)));
+    void pts;
+    if (w.fall) {
+      const F = w.fall;
+      const p2 = [];
+      const q2 = [];
+      const i2 = [];
+      const nv = 14;
+      for (let j = 0; j <= nv; j++)
+        for (let i = 0; i <= 8; i++) {
+          const v = j / nv;
+          const u = i / 8 - 0.5;
+          const out = 3.4 * Math.sqrt(v) - 2.2 + Math.cos(u * 9) * 0.35;
+          const side = u * 2 * F.w * (1 + 0.12 * v);
+          p2.push(F.x + F.dx * out - F.dz * side, w.y + F.h * (1 - v ** 1.7) - 0.2, F.z + F.dz * out + F.dx * side);
+          q2.push((u + 0.5) * 16, F.h * v * -1 + F.h);
+          if (i < 8 && j < nv) { const a = j * 9 + i; i2.push(a, a + 1, a + 9, a + 1, a + 10, a + 9); }
+        }
+      const gf = new THREE.BufferGeometry();
+      gf.setAttribute('position', f32(p2, 3)).setAttribute('aW', f32(q2, 2));
+      gf.setIndex(i2);
+      const m = new THREE.Mesh(gf, mk(w, true));
+      m.renderOrder = 3;
+      group.add(m);
+    }
+  }
+  return group;
+}
+
+/* ------------------------------------------------------------ 橋：側牆、底面、橋墩 */
+const DECK = {
+  forest: { edge: '#6d4427', under: '#4c2f1b', post: '#7d5131', step: 8, r: 0.42 },
+  city: { edge: '#c3c9d1', under: '#8e949d', post: '#b2b8c1', step: 26, r: 1.3 },
+  tale: { edge: '#fff4f8', under: '#ffc4da', post: '#ffe1ec', step: 26, r: 1.2 },
+};
+export function decks(sim) {
+  const { track: t, map, waves: land } = sim;
+  const D = DECK[map.id];
+  const L = t.length;
+  const out = [];
+  const a = {};
+  for (const [u0, u1] of map.decks ?? []) {
+    const s0 = (u0 - 0.002) * L;
+    const n = Math.round(((u1 - u0 + 0.004) * L) / 3);
+    const pos = [];
+    const col = [];
+    const idx = [];
+    const [ce, cu] = [new THREE.Color(D.edge), new THREE.Color(D.under)];
+    // 斷面：由左上往下、經過底面、到右上
+    const sec = (w) => [[-w - 3.35, 0.75, ce], [-w - 3.35, -0.9, ce], [-w - 3.35, -0.9, cu], [-w - 1.2, -1.7, cu], [w + 1.2, -1.7, cu], [w + 3.35, -0.9, cu], [w + 3.35, -0.9, ce], [w + 3.35, 0.75, ce], [w + 3.05, 0.75, ce], [w + 3.05, -0.05, ce]];
+    const K = 10;
+    for (let i = 0; i <= n; i++) {
+      const s = s0 + ((u1 - u0 + 0.004) * L * i) / n;
+      t.at(s, 0, a);
+      const S = sec(a.w);
+      S.unshift([-a.w - 3.05, -0.05, ce], [-a.w - 3.05, 0.75, ce]);
+      for (const [o, dy, c] of S) {
+        t.at(s, o, a);
+        pos.push(a.x, a.y + dy, a.z);
+        col.push(c.r, c.g, c.b);
+      }
+      if (i < n) for (let k = 0; k < K + 1; k++) { const q = i * (K + 2) + k; idx.push(q, q + K + 2, q + 1, q + 1, q + K + 2, q + K + 3); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', f32(pos, 3)).setAttribute('color', f32(col, 3));
+    g.setIndex(idx);
+    const g2 = g.toNonIndexed();
+    g2.computeVertexNormals();
+    out.push(paint(g2, null, { rough: map.id === 'tale' ? 0.35 : 0.8 }));
+    // 橋墩
+    for (let s = s0 + D.step * 0.6; s < u1 * L - 4; s += D.step) {
+      for (const k of map.id === 'forest' ? [-0.95, 0.95] : [-0.55, 0.55]) {
+        t.at(s, 0, a);
+        const w = a.w;
+        t.at(s, k * w, a);
+        const top = a.y - 1.4;
+        const o = land.road(a.x, a.z);
+        const base = land.baseAt(a.x, a.z) + (land.carve?.(a.x, a.z) ?? 0) - 1;
+        // 別立在下面另一條路上
+        if (Math.abs(o.s - ((s % L) + L) % L) > 30 && o.dist < o.w + 3) continue;
+        if (top - base < 0.8) continue;
+        const h = top - base;
+        out.push(paint(new THREE.CylinderGeometry(D.r, D.r * 1.12, h, 12).translate(a.x, base + h / 2, a.z), D.post, { rough: 0.8 }));
+        if (map.id !== 'forest') out.push(paint(new THREE.CylinderGeometry(D.r * 2.2, D.r, 1.6, 12).translate(a.x, top - 0.6, a.z), D.edge, { rough: 0.8 }));
+      }
+      if (map.id !== 'forest') {
+        t.at(s, 0, a);
+        out.push(paint(new THREE.BoxGeometry(a.w * 1.9, 0.9, 1.8).rotateY(a.yaw).translate(a.x, a.y - 2.0, a.z), D.post, { rough: 0.8 }));
+      }
+    }
+  }
+  if (!out.length) return new THREE.Group();
+  const m = new THREE.Mesh(mergeGeometries(out), solidMaterial(true));
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+/* ------------------------------------------------------------ 空心大樹幹（隧道） */
+export function hollow(sim) {
+  const { track: t, map, waves: land } = sim;
+  if (!map.tunnel) return new THREE.Group();
+  const L = t.length;
+  const [s0, s1] = map.tunnel.map((u) => u * L);
+  const n = Math.round((s1 - s0) / 1.5);
+  const A = 28;
+  const pos = [];
+  const col = [];
+  const idx = [];
+  const a = {};
+  const bark = new THREE.Color('#7d4f31');
+  const bark2 = new THREE.Color('#4a2c1a');
+  const moss = new THREE.Color('#7fa845');
+  const wood = new THREE.Color('#c98f55');
+  const wood2 = new THREE.Color('#8b5630');
+  const cut = new THREE.Color('#f0cc92');
+  const c = new THREE.Color();
+  const put = (s, th, r, k) => {
+    t.at(s, 0, a);
+    const R = (a.w + 3.1) * r;
+    const o = Math.cos(th) * R;
+    const y = Math.sin(th) * (9.6 * r) - 0.6;
+    t.at(s, o, a);
+    pos.push(a.x, a.y + y, a.z);
+    c.copy(k);
+    col.push(c.r, c.g, c.b);
+  };
+  const shellAt = (inside) => {
+    const base = pos.length / 3;
+    for (let i = 0; i <= n; i++)
+      for (let k = 0; k <= A; k++) {
+        const th = -0.16 + (k / A) * (Math.PI + 0.32);
+        const s = s0 + ((s1 - s0) * i) / n;
+        const rib = noise2(th * 5.2, s * 0.05);
+        const groove = 0.5 + 0.5 * Math.sin(th * 34 + Math.sin(s * 0.35) * 1.2);
+        // 兩端參差不齊
+        const jag = i === 0 || i === n ? (i ? 1 : -1) * (rib * 1.6 + Math.abs(Math.sin(th * 7)) * 1.4) : 0;
+        if (inside) put(s + jag, th, 1 + rib * 0.012, bark2.clone().lerp(wood2, 0).lerp(wood, 0.25 + 0.5 * groove));
+        else put(s + jag, th, 1.13 + 0.035 * groove + rib * 0.05, bark2.clone().lerp(bark, groove).lerp(moss, smooth(0.75, 0.98, Math.sin(th)) * smooth(0.35, 0.6, noise2(s * 0.09, th * 3))));
+      }
+    for (let i = 0; i < n; i++) for (let k = 0; k < A; k++) { const q = base + i * (A + 1) + k; const v = [q, q + 1, q + A + 1, q + 1, q + A + 2, q + A + 1]; idx.push(...(inside ? v : v.reverse())); }
+    return base;
+  };
+  const b0 = shellAt(false);
+  const b1 = shellAt(true);
+  // 切口年輪
+  for (const e of [0, n]) {
+    const base = pos.length / 3;
+    for (const [b, k] of [[b0, 0], [b1, 1]])
+      for (let i = 0; i <= A; i++) {
+        const q = (b + e * (A + 1) + i) * 3;
+        pos.push(pos[q], pos[q + 1], pos[q + 2]);
+        c.copy(k ? wood : cut);
+        col.push(c.r, c.g, c.b);
+      }
+    for (let k = 0; k < A; k++) { const q = base + k; const v = [q, q + 1, q + A + 1, q + 1, q + A + 2, q + A + 1]; idx.push(...(e ? v.reverse() : v)); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', f32(pos, 3)).setAttribute('color', f32(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(paint(g, null, { rough: 0.9 }), solidMaterial(true));
+  m.castShadow = m.receiveShadow = true;
+  void land;
+  return m;
+}

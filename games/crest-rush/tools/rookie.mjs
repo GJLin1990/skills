@@ -2,13 +2,14 @@
 import R from '@dimforge/rapier3d-compat';
 import { RaceSim, DT } from '../src/sim/race.js';
 import { CHARS } from '../src/sim/chars.js';
+import { mapById } from '../src/sim/maps.js';
 import { assist, keySteer } from '../src/sim/assist.js';
 await R.init();
 const [level = 'easy', nitro = '1', seed = '3', verbose = ''] = process.argv.slice(2);
-const sim = new RaceSim(R, 1);
+const sim = new RaceSim(R, 1, mapById(process.env.MAP ?? 'forest'));
 sim.t = 34;
 const C = CHARS;
-sim.setup({ racers: [1, 2, 0, 3, 4, 5].map((i) => ({ kind: i ? 'ai' : 'player', char: C[i], stats: C[i].stats, persona: C[i].persona })), level: level === 'trial' ? 'hard' : level, seed: +seed });
+sim.setup({ racers: [1, 2, 0, 3, 4, 5].map((i) => ({ kind: i ? 'ai' : 'player', char: C[i] })), level: level === 'trial' ? 'hard' : level, seed: +seed });
 for (let i = 0; i < 180; i++) sim.step();
 sim.start();
 const m = sim.player;
@@ -33,7 +34,7 @@ while (!m.finished && sim.raceT < 400) {
     look.push(Math.atan2(Math.sin(want - c), Math.cos(want - c)));
     // 反應延遲約 0.15～0.3 秒，誤差越大按越久
     pulse = (look[look.length - 2] ?? 0) * -SKILL;
-    nit = nitro === '1' && (m.nitro > 50 || (nit && m.nitro > 4)) && Math.abs(pulse) < 0.45;
+    nit = nitro === '1' && m.items.length > 0 && m.snack <= 0 && Math.abs(pulse) < 0.45;
   }
   key = Math.abs(pulse) > 0.16 && (n % 9) / 9 < Math.abs(pulse) ? Math.sign(pulse) : 0;
   const k = m.controls;

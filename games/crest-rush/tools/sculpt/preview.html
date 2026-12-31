@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf8"><style>body{margin:0}</style><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { Animal, animalMaterials } from '/src/view/animal.js';
+import { TIMES, U, applyTime, Sky } from '/src/view/env.js';
+import { makeNoiseTexture } from '/src/view/textures.js';
+const P = new URLSearchParams(location.search);
+const W = +P.get('w') || 1500, H = +P.get('h') || 900;
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping;
+const T = TIMES[P.get('t') || 'day']; applyTime(T); U.uNoise.value = makeNoiseTexture();
+const flat = new THREE.DataTexture(new Float32Array([1, 0, 80, -50]), 1, 1, THREE.RGBAFormat, THREE.FloatType); flat.needsUpdate = true; U.uSea.value = flat;
+const s = new THREE.Scene();
+const sky = new Sky(); const es = new THREE.Scene(); es.add(new THREE.Mesh(sky.mesh.geometry, sky.mat));
+const env = new THREE.PMREMGenerator(r).fromScene(es, 0, .1, 1000);
+animalMaterials(env.texture);
+s.background = new THREE.Color('#a9d4e8');
+const sun = new THREE.DirectionalLight(T.sunCol, T.sunI); sun.position.set(-2.5, 4, 5); s.add(sun);
+s.add(new THREE.HemisphereLight(T.mid.clone().lerp(T.horizon, .55), T.ground, T.hemi * 1.55));
+const ids = (P.get('ids') || 'shiba,sparrow,cavy,elephant,bear,cat').split(',');
+const yaw = +(P.get('yaw') || 0), fur = +(P.get('fur') ?? 16);
+const cols = +P.get('cols') || Math.min(3, ids.length), rows = Math.ceil(ids.length / cols);
+const A = ids.map((id, i) => { const a = new Animal(id, { fur, lod: +(P.get('lod') || 0) }); const g = new THREE.Group(); g.add(a.root);
+  g.position.set((i % cols - (cols - 1) / 2) * 1.25, ((rows - 1) / 2 - Math.floor(i / cols)) * 1.45 - .6, 0); g.rotation.y = yaw; s.add(g); return a; });
+const cam = new THREE.PerspectiveCamera(22, W / H, .1, 50); cam.position.set(0, 0.35 + +(P.get('up') || 0), Math.max(rows * 1.45, cols * 1.25 * H / W) * 2.75); cam.lookAt(0, 0.05, 0);
+const st = { steer: +(P.get('steer') || 0), drift: 0, speed: +(P.get('sp') || 0), nitro: 0, air: false, vy: 0, ay: 0, stun: 0, finished: P.has('fin'), idle: true, stand: +(P.get('stand') || 0) };
+for (let i = 0; i < 90; i++) for (const a of A) a.animate(st, 1 / 60, i / 60);
+if (P.has('face')) for (const a of A) a.set(+P.get('face')); else for (const a of A) if (!P.has('fin')) a.set(0);
+r.render(s, cam); window.done = r.info.render.triangles;
+</script>

@@ -1,0 +1,455 @@
+// 陸地世界的畫面：地面、佈景、護欄、拱門，還有會動的東西（補給、彈跳蘑菇、被撞飛的小物、摩天輪、捷運、熱氣球、螢火蟲）。
+// 對外介面跟海上的 Scenery 一樣，Stage 不用分兩套。
+import * as THREE from 'three';
+import { Rails } from './rails.js';
+import { road, terrain, water, waters, carver, ramps, pads, decks, hollow } from './ground.js';
+import { Dresser, DRESS } from './dress.js';
+import { U, patchMaterial } from './env.js';
+import { BlockView } from './blockview.js';
+import { canvasTexture, mat4 } from './kit.js';
+import { CHEER, STREET, fanMaterial, model, paint, solidMaterial } from './solid.js';
+import { clamp, lerp, mulberry } from '../sim/world.js';
+
+const THEME = {
+  forest: { gate: 'gateForest', banner: [15, 2.1, 7.6, -0.75], ink: '#fff3d0', back: '#6b4226', line: '#ffcf5a', toys: ['shroomS', 'acorn', 'stump'], toyK: [1.5, 0.9, 0.7], halo: '#ffc94a', street: [0.30, 0.20, 0.10, 0.0], label: '森林' },
+  city: { gate: 'gateCity', banner: [19, 1.75, 7.72, -0.42], ink: '#fff3d0', back: '#a81d18', line: '#ffc843', toys: ['cone', 'carton', 'cone'], toyK: [1.15, 1.1, 1.15], halo: '#ff9ad0', street: [0.30, 0.16, 0.10, 0.16], label: '城市' },
+  tale: { gate: 'gateTale', banner: [11.5, 1.9, 8.1, -0.9], ink: '#ffffff', back: '#ff6f9f', line: '#fff1a8', toys: ['gumdrop', 'gift', 'gumdrop'], toyK: [1.35, 1.0, 1.35], halo: '#fff07a', street: [0.42, 0.28, 0.42, 0.0], label: '童話' },
+};
+const RISE = { acorn: 0.44, stump: 0, shroomS: 0 };
+const TOYC = ['#ff8fb0', '#8fd0ff', '#ffd84a', '#a8ecd0', '#c9b8ff'].map((c) => new THREE.Color(c));
+const m4 = new THREE.Matrix4();
+const v3 = new THREE.Vector3();
+const s3 = new THREE.Vector3();
+const q4 = new THREE.Quaternion();
+const q5 = new THREE.Quaternion();
+const eu = new THREE.Euler();
+const UP = new THREE.Vector3(0, 1, 0);
+
+export class LandView {
+  constructor(scene, sim, q) {
+    this.sim = sim;
+    this.q = q;
+    this.scene = scene;
+    this.group = new THREE.Group();
+    this.theme = THEME[sim.map.id];
+    this.cheer = CHEER;
+    this.lamps = [];
+    STREET.value.set(...this.theme.street);
+    const land = sim.waves;
+    const ws = waters(sim);
+    land.carve = carver(ws, land, sim.map.id);
+    const d = new Dresser(sim, ws, q);
+    // 拱門先佔位置，樹和房子才不會長在門柱上
+    for (const g of sim.gates) for (const s of [-1, 1]) d.zones.push([g.x - g.tz * s * (g.half + 1.6), g.z + g.tx * s * (g.half + 1.6), 3.2]);
+    DRESS[sim.map.id](d);
+    this.dress = d;
+    this.scatter = d.s;
+    const add = (...o) => this.group.add(...o);
+    add(road(sim, d.lamps), terrain(sim, ws, d.lamps, [6.8, 5, 4.25][q.level]), water(sim, ws), decks(sim), hollow(sim), pads(sim));
+    this.rampGroup = ramps(sim);
+    this.#crowd(d.fans);
+    add(this.rampGroup, d.s.build(d.facade), ...d.extra);
+    if (d.wires.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(d.wires, 3));
+      add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: sim.map.id === 'tale' ? '#fff3f8' : '#2b2326' })));
+    }
+    this.rails = new Rails(this.group, sim, q);
+    this.#gates();
+    this.#pickups();
+    this.#toys();
+    this.#bounce();
+    this.blocks = new BlockView(this.group, sim, q);
+    this.#moving(d);
+    this.#motes();
+    this.#blobs();
+    scene.add(this.group);
+  }
+
+  #gates() {
+    this.labels = [];
+    this.big = [];
+    const T = this.theme;
+    for (const g of this.sim.gates) {
+      const m = new THREE.Mesh(model(T.gate, 1).geo, solidMaterial());
+      this.big.push({ m, id: T.gate, near: 34, mid: 90 });
+      m.position.set(g.x, g.y - 0.15, g.z);
+      m.rotation.y = g.yaw;
+      m.scale.x = g.half / 13.5;
+      m.castShadow = m.receiveShadow = true;
+      const [w, h, y, z] = T.banner;
+      const tex = canvasTexture(1024, Math.round((1024 * h) / w), () => {});
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), patchMaterial(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.35 }), { key: 'banner' }));
+      b.position.set(0, y, z);
+      b.rotation.y = Math.PI;
+      b.scale.x = 13.5 / g.half;
+      m.add(b);
+      this.group.add(m);
+      this.labels.push({ tex, index: g.index });
+    }
+    this.drawBanners();
+  }
+
+  drawBanners(font = 'sans-serif') {
+    const T = this.theme;
+    const names = [this.sim.map.name, '第一分段', '第二分段'];
+    for (const { tex, index } of this.labels) {
+      const c = tex.image;
+      const g = c.getContext('2d');
+      const { width: w, height: h } = c;
+      g.fillStyle = T.back;
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = T.line;
+      g.lineWidth = h * 0.05;
+      g.strokeRect(h * 0.09, h * 0.09, w - h * 0.18, h - h * 0.18);
+      g.fillStyle = T.ink;
+      g.font = `900 ${h * 0.6}px ${font}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const s = names[index];
+      const gap = Math.min(h * 0.82, (w * 0.6) / s.length);
+      [...s].forEach((k, i) => g.fillText(k, w / 2 + (i - (s.length - 1) / 2) * gap, h * 0.53));
+      g.fillStyle = T.line;
+      for (const x of [0.1, 0.9]) {
+        g.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * 6.2832 - 1.5708;
+          const r = h * (i % 2 ? 0.11 : 0.25);
+          g.lineTo(w * x + Math.cos(a) * r, h * 0.5 + Math.sin(a) * r);
+        }
+        g.fill();
+      }
+      tex.needsUpdate = true;
+    }
+    this.rampGroup.userData.draw(font);
+    this.dress.signs?.draw(font);
+  }
+
+  /** 觀眾也走 Scatter：遠的用簡化版、畫面外不畫 */
+  #crowd(list) {
+    const ids = ['fanRabbit', 'fanFrog', 'fanChick', 'fanPig'];
+    const mat = fanMaterial();
+    list.forEach(([x, y, z, yaw, k], i) => this.scatter.add(ids[i % 4], x, y, z, yaw, k * 1.15, null, { mat, tiny: 230 }));
+  }
+
+  #pickups() {
+    const n = this.sim.pickups.length;
+    this.pickMesh = new THREE.InstancedMesh(model(this.sim.map.pickup).geo, solidMaterial(), n);
+    this.pickMesh.frustumCulled = false;
+    const g = new THREE.PlaneGeometry(1, 1);
+    this.halo = new THREE.InstancedMesh(
+      g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uC: { value: new THREE.Color(this.theme.halo) }, uTime: U.uTime },
+        vertexShader: 'varying vec2 vU; varying float vF; void main() { vU = uv * 2.0 - 1.0; vec3 c = instanceMatrix[3].xyz; float s = length(instanceMatrix[0].xyz); vec4 q = viewMatrix * vec4(c, 1.0); vF = smoothstep(150.0, 90.0, -q.z); q.xy += position.xy * 2.7 * s; gl_Position = projectionMatrix * q; }',
+        fragmentShader: 'varying vec2 vU; varying float vF; uniform vec3 uC; uniform float uTime; void main() { float r = length(vU); float a = atan(vU.y, vU.x); float ray = 0.5 + 0.5 * cos(a * 6.0 + uTime * 0.9); float k = pow(max(1.0 - r, 0.0), 2.0) * (0.45 + 0.5 * ray * (1.0 - r)); gl_FragColor = vec4(uC * k * vF, 1.0); }',
+      }),
+      n,
+    );
+    this.halo.frustumCulled = false;
+    this.halo.renderOrder = 6;
+    this.group.add(this.pickMesh, this.halo);
+  }
+
+  #toys() {
+    const T = this.theme;
+    this.toyMesh = T.toys.map((id, k) => {
+      const list = this.sim.toys.filter((t) => t.kind === k);
+      const m = new THREE.InstancedMesh(model(id, 1).geo, solidMaterial(), Math.max(1, list.length));
+      m.count = 0;
+      m.frustumCulled = false;
+      m.receiveShadow = true;
+      m.setColorAt(0, TOYC[0]);
+      list.forEach((t) => {
+        t.view = { k: T.toyK[k], rise: (RISE[id] ?? 0) * T.toyK[k], M: new THREE.Matrix4(), c: TOYC[t.id % TOYC.length] };
+        this.#rest(t);
+      });
+      m.userData.list = list;
+      this.group.add(m);
+      return m;
+    });
+    this.flying = [];
+  }
+
+  #rest(t, grow = 1) {
+    const { M, k, rise } = t.view;
+    M.compose(v3.set(t.x, t.y + rise, t.z), q4.setFromAxisAngle(UP, t.yaw), s3.setScalar(k * grow + 1e-4));
+  }
+
+  /** 路邊小物被撞飛 */
+  knock(t, v) {
+    if (this.flying.some((f) => f.t === t)) return;
+    const s = Math.hypot(v.x, v.z);
+    const side = Math.sign(t.off) || 1;
+    const a = this.sim.track.at(t.s, 0, {});
+    this.flying.push({ t, x: t.x, y: t.y + t.view.rise, z: t.z, vx: v.x * 0.9 - a.tz * side * (2 + s * 0.12), vy: 4 + s * 0.13 + Math.random() * 2, vz: v.z * 0.9 + a.tx * side * (2 + s * 0.12), rx: 0, rz: 0, wx: (Math.random() - 0.5) * 16, wz: (Math.random() - 0.5) * 16, life: 0 });
+  }
+
+  #bounce() {
+    this.shrooms = this.sim.bounce.map((b) => {
+      const m = new THREE.Mesh(model('bouncer').geo, solidMaterial());
+      m.position.set(b.x, b.y - 0.12, b.z);
+      this.group.add(m);
+      return m;
+    });
+  }
+
+  /** 會動的大東西 */
+  #moving(d) {
+    const g = this.group;
+    if (d.wheel) {
+      const w = (this.wheel = new THREE.Group());
+      w.position.set(d.wheel.x, d.wheel.y + 21.6, d.wheel.z);
+      w.rotation.y = d.wheel.yaw;
+      this.spin = new THREE.Mesh(model('wheelring').geo, solidMaterial());
+      this.cabins = new THREE.InstancedMesh(model('gondola', 2).geo, solidMaterial(), 16);
+      for (let i = 0; i < 16; i++) this.cabins.setColorAt(i, TOYC[i % 5]);
+      this.cabins.frustumCulled = false;
+      w.add(this.spin, this.cabins);
+      g.add(w);
+    }
+    if (d.train) {
+      this.train = Array.from({ length: 4 }, () => {
+        const m = new THREE.Mesh(model('mrt', 1).geo, solidMaterial());
+        m.rotation.y = Math.PI / 2;
+        m.position.set(0, d.train.y, d.train.z);
+        g.add(m);
+        return m;
+      });
+    }
+    if (d.balloons) {
+      this.balloons = d.balloons;
+      this.balloonMesh = new THREE.InstancedMesh(model('balloon', 1).geo, solidMaterial(), d.balloons.length);
+      d.balloons.forEach((b, i) => this.balloonMesh.setColorAt(i, b.c));
+      this.balloonMesh.frustumCulled = false;
+      g.add(this.balloonMesh);
+    }
+    if (d.clouds) {
+      const puff = new THREE.InstancedMesh(
+        new THREE.IcosahedronGeometry(1, this.q.level ? 3 : 2),
+        patchMaterial(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), {
+          key: 'puff',
+          vertPars: 'uniform float uTime;',
+          begin: '{ float s = instanceMatrix[3].x; transformed *= 1.0 + 0.10 * sin(position.x * 4.0 + s) * sin(position.y * 5.0 + s) * sin(position.z * 4.5); transformed.y *= 0.72; transformed.y += 0.05 * sin(uTime * 0.6 + s); }',
+          emissive: 'totalEmissiveRadiance += vec3(0.30, 0.24, 0.30) * (0.5 + 0.35 * uNight);',
+        }),
+        d.clouds.length * 3,
+      );
+      d.clouds.forEach(([x, y, z, r], i) => [[0, 0, 0, 1], [0.95, -0.15, 0.3, 0.68], [-0.9, -0.2, -0.25, 0.74]].forEach(([a, b, c, k], j) => puff.setMatrixAt(i * 3 + j, mat4(x + a * r, y + b * r, z + c * r, 0, 0, 0, r * k))));
+      puff.computeBoundingSphere();
+      g.add(puff);
+    }
+    // 城市夜空的天燈
+    if (this.sim.map.id === 'city') {
+      const lan = new THREE.LatheGeometry([[0.42, -0.6], [0.62, 0.15], [0.5, 0.62], [0, 0.78]].map(([a, b]) => new THREE.Vector2(a, b)), 9);
+      const rnd = mulberry(4);
+      this.sky = new THREE.InstancedMesh(paint(lan, '#ffb45a', { glow: 3 }), solidMaterial(true), [24, 50, 80][this.q.level]);
+      this.skyList = Array.from({ length: this.sky.count }, () => [(rnd() - 0.5) * 520, rnd() * 120, (rnd() - 0.5) * 520, 0.6 + rnd() * 0.8, rnd() * 6]);
+      this.sky.frustumCulled = false;
+      g.add(this.sky);
+    }
+  }
+
+  /** 空氣裡的小東西：森林的落葉與螢火蟲、童話的花瓣與閃粉 */
+  #motes() {
+    const id = this.sim.map.id;
+    const n = [140, 320, 620][this.q.level];
+    if (id === 'city') return;
+    const rnd = mulberry(8);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, rnd), 3));
+    g.setAttribute('aS', new THREE.Float32BufferAttribute(Array.from({ length: n }, rnd), 1));
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { ...U, uCam: (this.moteCam = { value: new THREE.Vector3() }), uPx: (this.motePx = { value: 900 }) },
+      vertexShader: /* glsl */ `
+        attribute float aS; uniform vec3 uCam; uniform float uTime, uNight, uPx; varying float vS, vG, vA; varying vec3 vC;
+        void main() {
+          vS = aS;
+          vG = step(aS, ${id === 'forest' ? 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))' : 'mix(0.45, 0.80, uNight)'}); // 1 = 會發光的
+          vec3 box = vec3(76.0, 24.0, 76.0);
+          vec3 v = mix(vec3(0.9, -1.15, 0.5), vec3(0.25, 0.10, 0.2), vG);
+          vec3 p = position * box + v * uTime + vec3(sin(uTime * (0.5 + aS) + aS * 40.0), 0.5 * sin(uTime * (0.7 + aS) + aS * 90.0), cos(uTime * (0.45 + aS) + aS * 60.0)) * 1.3;
+          p = mod(p - uCam, box); p = p - vec3(box.x, 0.0, box.z) * 0.5 * vec3(1.0, 0.0, 1.0) + uCam; p.y -= 5.0;
+          vec4 q = viewMatrix * vec4(p, 1.0);
+          float d = -q.z;
+          float far = length(p.xz - uCam.xz);
+          vA = smoothstep(37.0, 28.0, far) * smoothstep(1.5, 4.5, d);
+          ${id === 'forest'
+    ? 'vC = mix(mix(vec3(0.90, 0.42, 0.08), vec3(0.62, 0.72, 0.16), fract(aS * 7.0)), vec3(0.80, 1.0, 0.30), vG); vA *= mix(1.0, 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (1.2 + aS * 2.0) + aS * 70.0), 2.0), vG);'
+    : 'vC = mix(mix(vec3(1.0, 0.62, 0.76), vec3(1.0, 0.90, 0.95), fract(aS * 7.0)), mix(vec3(1.0, 0.92, 0.55), vec3(0.70, 0.92, 1.0), fract(aS * 13.0)), vG); vA *= mix(1.0, pow(0.5 + 0.5 * sin(uTime * (2.0 + aS * 3.0) + aS * 70.0), 3.0), vG);'}
+          gl_Position = projectionMatrix * q;
+          gl_PointSize = uPx * mix(0.16, ${id === 'forest' ? '0.30' : '0.26'}, vG) / max(d, 0.5);
+        }`,
+      fragmentShader: /* glsl */ `
+        varying float vS, vG, vA; varying vec3 vC; uniform float uTime, uNight; uniform vec3 uHemi, uSunCol;
+        void main() {
+          vec2 p = gl_PointCoord * 2.0 - 1.0; float a; vec3 c;
+          if (vG > 0.5) { float r = length(p); a = ${id === 'forest' ? 'pow(max(1.0 - r, 0.0), 2.2) + smoothstep(0.24, 0.10, r)' : 'max(0.0, 1.0 - r) * (smoothstep(0.16, 0.0, abs(p.x * p.y) * 3.0) + 0.2)'}; c = vC * 1.9; }
+          else { float t = uTime * (1.4 + vS * 2.0) + vS * 30.0; p = mat2(cos(t), sin(t), -sin(t), cos(t)) * p; p.y /= 0.42 + 0.5 * abs(sin(t * 0.7)); a = smoothstep(1.0, 0.86, length(p * vec2(1.0, 1.25)) + 0.25 * p.x * p.x); c = vC * (uHemi * 0.7 + uSunCol * 0.14); }
+          gl_FragColor = vec4(c, min(a, 1.0) * vA);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    const m = new THREE.Points(g, mat);
+    m.frustumCulled = false;
+    m.renderOrder = 8;
+    this.group.add(m);
+  }
+
+  /** 車底的柔影：貼著路面，跳起來就變淡變大 */
+  #blobs() {
+    const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.blob = new THREE.InstancedMesh(
+      g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
+        uniforms: { uNight: U.uNight },
+        vertexShader: 'varying vec2 vU; varying float vA; void main() { vU = uv * 2.0 - 1.0; vA = instanceColor.r; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'varying vec2 vU; varying float vA; uniform float uNight; void main() { vec2 p = abs(vU); float d = length(max(p - vec2(0.42, 0.55), 0.0) / vec2(0.58, 0.45)); float a = smoothstep(1.0, 0.0, d); gl_FragColor = vec4(vec3(0.02, 0.02, 0.05), a * a * vA * mix(0.62, 0.5, uNight)); }',
+      }),
+      7,
+    );
+    this.blob.setColorAt(0, TOYC[0]);
+    this.blob.frustumCulled = false;
+    this.blob.renderOrder = 3;
+    this.blob.count = 0;
+    this.group.add(this.blob);
+    this.surf = { h: 0, nx: 0, ny: 1, nz: 0, vy: 0 };
+  }
+
+  shadows(views) {
+    const { blob, surf, sim } = this;
+    let n = 0;
+    for (const v of views) {
+      if (!v?.root.visible) continue;
+      const p = v.root.position;
+      sim.waves.surface(p.x, p.z, 0, surf);
+      const up = clamp(p.y - 0.35 - surf.h, 0, 6);
+      v3.set(0, 0, 1).applyQuaternion(v.root.quaternion);
+      q5.setFromAxisAngle(UP, Math.atan2(v3.x, v3.z));
+      q4.setFromUnitVectors(UP, v3.set(surf.nx, surf.ny, surf.nz)).multiply(q5);
+      const k = 1 + up * 0.12;
+      blob.setMatrixAt(n, m4.compose(v3.set(p.x, surf.h + 0.03, p.z), q4, s3.set(2.35 * k, 1, 3.35 * k)));
+      blob.instanceColor.setXYZ(n, 1 / (1 + up * 0.8), 0, 0);
+      n++;
+    }
+    blob.count = n;
+    blob.instanceMatrix.needsUpdate = blob.instanceColor.needsUpdate = true;
+  }
+
+  update(t, dt, camera) {
+    const { sim } = this;
+    const cam = camera.position;
+    this.scatter.update(camera);
+    for (const b of this.big) {
+      const d = b.m.position.distanceTo(cam);
+      b.m.geometry = model(b.id, this.q.level && d < b.near ? 0 : d < b.mid ? 1 : 2).geo;
+    }
+    let k = 0;
+    for (const p of sim.pickups) {
+      p.show = lerp(p.show ?? 1, p.taken > 0 ? 0 : 1, Math.min(1, dt * 7));
+      if ((p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 > 26000 || p.show < 0.01) continue;
+      const s = p.show * (1 + Math.sin(t * 3 + p.id) * 0.05) + 1e-4;
+      m4.compose(v3.set(p.x, p.y + 0.12 + Math.sin(t * 2.2 + p.id) * 0.13, p.z), q4.setFromEuler(eu.set(0, t * 1.7 + p.id, Math.sin(t * 1.3 + p.id) * 0.14)), s3.setScalar(s * 1.25));
+      this.pickMesh.setMatrixAt(k, m4);
+      this.halo.setMatrixAt(k++, m4);
+    }
+    this.pickMesh.count = this.halo.count = k;
+    this.pickMesh.instanceMatrix.needsUpdate = this.halo.instanceMatrix.needsUpdate = true;
+    // 撞飛的小物：拋出去、彈幾下，一陣子後長回原位
+    this.flying = this.flying.filter((f) => {
+      f.life += dt;
+      const T = f.t;
+      if (f.life > 7) {
+        const g = Math.min(1, (f.life - 7) * 2.5);
+        this.#rest(T, g);
+        return g < 1;
+      }
+      f.vy -= 16 * dt;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.z += f.vz * dt;
+      const h = sim.waves.height(f.x, f.z) + T.view.rise;
+      if (f.y < h) {
+        f.y = h;
+        f.vy = Math.abs(f.vy) > 1.2 ? -f.vy * 0.45 : 0;
+        const fr = Math.exp(-dt * 26);
+        f.vx *= lerp(1, fr, 0.5);
+        f.vz *= lerp(1, fr, 0.5);
+        f.wx *= 0.7;
+        f.wz *= 0.7;
+      }
+      f.rx += f.wx * dt;
+      f.rz += f.wz * dt;
+      const shrink = f.life > 6.6 ? Math.max(0, 1 - (f.life - 6.6) * 2.5) : 1;
+      T.view.M.compose(v3.set(f.x, f.y, f.z), q4.setFromEuler(eu.set(f.rx, T.yaw, f.rz)), s3.setScalar(T.view.k * shrink + 1e-4));
+      return true;
+    });
+    for (const m of this.toyMesh) {
+      let n = 0;
+      for (const q of m.userData.list) {
+        if ((q.x - cam.x) ** 2 + (q.z - cam.z) ** 2 > 14000) continue;
+        m.setMatrixAt(n, q.view.M);
+        m.setColorAt(n++, q.view.c);
+      }
+      m.count = n;
+      m.visible = n > 0;
+      m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
+    }
+    this.shrooms.forEach((m, i) => {
+      const a = sim.t - (sim.bounce[i].t || -99);
+      const w = a < 1.4 ? Math.exp(-a * 4.2) * Math.cos(a * 17) : 0;
+      m.scale.set(1 + w * 0.24, 1 - w * 0.55, 1 + w * 0.24);
+    });
+    this.blocks.update(t, cam);
+    if (this.wheel) {
+      const a = t * 0.075;
+      this.spin.rotation.z = a;
+      for (let i = 0; i < 16; i++) {
+        const b = a + (i / 16) * Math.PI * 2;
+        this.cabins.setMatrixAt(i, m4.makeTranslation(Math.cos(b) * 19, Math.sin(b) * 19, 0));
+      }
+      this.cabins.instanceMatrix.needsUpdate = true;
+    }
+    if (this.train) {
+      const span = 1000;
+      const p = ((t * 17) % (span * 2)) - span;
+      this.train.forEach((m, i) => (m.position.x = clamp(p, -span, span) * 0.55 - i * 16.6 * 1));
+    }
+    if (this.balloonMesh) {
+      this.balloons.forEach((b, i) => this.balloonMesh.setMatrixAt(i, m4.compose(v3.set(b.x + Math.sin(t * 0.05 + i) * 9, b.y + Math.sin(t * 0.22 + i * 2) * 2.4, b.z + Math.cos(t * 0.04 + i) * 9), q4.setFromEuler(eu.set(Math.sin(t * 0.4 + i) * 0.03, t * 0.06 + i, 0)), s3.setScalar(b.k))));
+      this.balloonMesh.instanceMatrix.needsUpdate = true;
+    }
+    if (this.sky) {
+      this.sky.visible = U.uNight.value > 0.5;
+      if (this.sky.visible) {
+        this.skyList.forEach(([x, y, z, k, ph], i) => this.sky.setMatrixAt(i, m4.compose(v3.set(x + Math.sin(t * 0.1 + ph) * 8, 24 + ((y + t * 0.7) % 120), z + t * 0.4 % 30), q4.identity(), s3.setScalar(k * 1.6))));
+        this.sky.instanceMatrix.needsUpdate = true;
+      }
+    }
+    this.moteCam?.value.copy(cam);
+    this.rails.update(dt);
+    this.cheer.value *= Math.exp(-dt * 0.35);
+  }
+
+  dispose() {
+    this.group.removeFromParent();
+    const keep = new Set([solidMaterial(), solidMaterial(true), fanMaterial()]);
+    this.group.traverse((o) => {
+      if (!o.isMesh && !o.isPoints && !o.isLine) return;
+      if (o.isInstancedMesh) o.dispose();
+      if (!o.geometry.userData.shared) o.geometry.dispose();
+      for (const m of [o.material].flat()) if (!keep.has(m)) (m.map?.dispose(), m.dispose());
+    });
+  }
+}

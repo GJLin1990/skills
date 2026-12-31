@@ -1,3 +1,10 @@
+/** 陸地上同一組粒子換成：揚起的煙塵（MIST）與彈起的小碎片（DROP） */
+const LAND_LOOK = {
+  forest: { dust: '#c9a878', a: '#d9822e', b: '#7fa63c', mud: '#7a4a26' },
+  city: { dust: '#c4c4cc', a: '#5a6070', b: '#a9b0bd', mud: '#8fd4ff' },
+  tale: { dust: '#ffe3ee', a: '#ff8fb8', b: '#8fd0ff', mud: '#ff4d7c' },
+};
+
 // 水花：GPU 拋體粒子。每顆只在產生時寫一次，之後的飛行、變大、淡出全在頂點著色器算。
 import * as THREE from 'three';
 import { U, SKY_GLSL, SEA_GLSL } from './env.js';
@@ -25,13 +32,13 @@ export class Spray {
     this.mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { ...U, uNow: { value: 0 }, uPx: { value: 1 }, uDirect: { value: 0 } },
+      uniforms: { ...U, uNow: { value: 0 }, uPx: { value: 1 }, uDirect: { value: 0 }, uLand: { value: 0 }, uDust: { value: new THREE.Color() }, uBitA: { value: new THREE.Color() }, uBitB: { value: new THREE.Color() }, uMud: { value: new THREE.Color() } },
       vertexShader: /* glsl */ `
         attribute vec4 a0, a1, a2;
-        uniform float uNow;
+        uniform float uNow, uLand;
         varying vec2 vQ; varying vec4 vC; varying vec3 vW; varying float vK, vSeed, vAge, vH;
         ${SEA_GLSL}
-        vec3 hue(float h) { return h < 0.5 ? vec3(0.25, 0.95, 1.0) : h < 1.5 ? vec3(1.0, 0.78, 0.2) : h < 2.5 ? vec3(1.0, 0.32, 0.62) : vec3(1.0); }
+        vec3 hue(float h) { return h < 0.5 ? vec3(0.25, 0.95, 1.0) : h < 1.5 ? vec3(1.0, 0.78, 0.2) : h < 2.5 ? vec3(1.0, 0.32, 0.62) : h < 3.5 ? vec3(1.0) : vec3(-1.0); }
         void main() {
           float age = uNow - a0.w;
           float u = age / a1.w;
@@ -40,6 +47,7 @@ export class Spray {
           float k = kind > 1.5 ? 1.2 : kind > 0.5 ? 2.1 : 0.55;
           float grav = kind > 1.5 ? 5.0 : kind > 0.5 ? 3.4 : 11.5;
           float e = (1.0 - exp(-k * age)) / k;
+          if (uLand > 0.5 && kind > 0.5 && kind < 1.5) { k = 2.6; grav = -0.5; e = (1.0 - exp(-k * age)) / k; }
           vec3 p = a0.xyz + a1.xyz * e;
           p.y -= grav * (age - e) / k;
           vec3 vel = a1.xyz * exp(-k * age);
@@ -64,7 +72,7 @@ export class Spray {
         }`,
       fragmentShader: /* glsl */ `
         varying vec2 vQ; varying vec4 vC; varying vec3 vW; varying float vK, vSeed, vAge, vH;
-        uniform sampler2D uNoise; uniform vec3 uHemi; uniform float uDirect;
+        uniform sampler2D uNoise; uniform vec3 uHemi, uDust, uBitA, uBitB, uMud; uniform float uDirect, uLand;
         ${SKY_GLSL}
         ${SEA_GLSL}
         void main() {
@@ -78,6 +86,16 @@ export class Spray {
           vec3 col; float a;
           if (vK > 1.5) {
             a = (1.0 - r2); a *= a; col = vC.rgb * 2.6; a *= vC.a;
+          } else if (uLand > 0.5 && vK > 0.5) {
+            // 煙塵：蓬鬆的一團，邊緣被雜訊咬開
+            float n = texture2D(uNoise, vQ * 0.10 + vSeed * vec2(7.13, 3.71) + vAge * 0.02).r;
+            float edge = 1.0 - r2;
+            a = smoothstep(0.25 + vAge * 0.35, 0.95 + vAge * 0.25, edge * 0.8 + n * 0.55) * edge * vC.a * 0.6 * smoothstep(-0.25, 0.35, vH);
+            lit = mix(lit, vec3(1.0, 0.72, 0.5) * 0.5, uNight * 0.6);
+            col = uDust * lit * (0.82 + 0.25 * vQ.y);
+          } else if (uLand > 0.5) {
+            a = smoothstep(1.0, 0.8, r2) * vC.a;
+            col = (vC.r < 0.0 ? uMud * (0.85 + 0.5 * smoothstep(0.6, 0.0, length(vQ - vec2(-0.25, 0.35)))) : mix(uBitA, uBitB, step(0.5, fract(vSeed * 7.0)))) * mix(lit, vec3(0.7, 0.6, 0.6), uNight * 0.5) * 1.2;
           } else if (vK > 0.5) {
             // 水膜：剛濺起時是一整片，接著被撕成水絲，最後剩薄霧
             vec2 q = vQ * 0.11 + vSeed * vec2(7.13, 3.71);
@@ -102,7 +120,7 @@ export class Spray {
             col = lit * 1.12 + uSunCol * (fwdS * 0.9 + 0.35 * smoothstep(0.5, 0.0, length(vQ - vec2(-0.25, 0.35)))) * shade;
             col += vec3(0.05, 0.8, 0.9) * uNight * step(0.5, uNight) * 0.35;
           }
-          if (vK < 1.5) col *= mix(vec3(1.0), vec3(0.42, 0.72, 0.88), uNight);
+          if (vK < 1.5 && uLand < 0.5) col *= mix(vec3(1.0), vec3(0.42, 0.72, 0.88), uNight);
           col = aerial(col, d, dist);
           // 沒有後製時是在 sRGB 空間混色，水花會偏灰，補亮一點
           if (vK < 1.5) { col *= 1.0 + 0.45 * uDirect; a = min(1.0, a * (1.0 + 0.5 * uDirect)); }
@@ -157,6 +175,17 @@ export class Spray {
         a.needsUpdate = true;
       }
     }
+  }
+
+  setLand(id) {
+    const u = this.mat.uniforms;
+    this.land = id;
+    u.uLand.value = id ? 1 : 0;
+    if (!id) return;
+    u.uDust.value.set(LAND_LOOK[id].dust);
+    u.uBitA.value.set(LAND_LOOK[id].a);
+    u.uBitB.value.set(LAND_LOOK[id].b);
+    u.uMud.value.set(LAND_LOOK[id].mud);
   }
 
   clear() {

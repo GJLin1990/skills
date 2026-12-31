@@ -3,13 +3,10 @@ import * as THREE from 'three';
 import { clamp, lerp, wrapAngle } from '../sim/world.js';
 
 const v = new THREE.Vector3();
-// 站姿的眼睛高度：看得到車頭前方的水面，儀表壓在畫面最下面
-export const EYE = new THREE.Vector3(0, 1.62, -0.5);
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 
 export const VIEWS = [
-  { name: '第三人稱', dist: 5.7, high: 2.05, look: 5.4, lookY: 1.0, fov: 62 },
-  { name: '第一人稱', fp: true, fov: 72 },
+  { name: '第三人稱', dist: 5.5, high: 2.1, look: 5.4, lookY: 0.9, fov: 62 },
   { name: '第三人稱（遠）', dist: 8.6, high: 3.4, look: 6.2, lookY: 0.8, fov: 58 },
 ];
 
@@ -29,70 +26,21 @@ export class ChaseCamera {
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.occl = 1;
     this.t = 0;
-    this.fp = { yaw: 0, pitch: 0, roll: 0, lean: 0 };
-  }
-
-  get first() {
-    return !!VIEWS[this.view].fp;
   }
 
   snap(ski) {
     this.yaw = Math.atan2(ski.fwd.x, ski.fwd.z);
     this.y = ski.p.y;
     this.occl = 1;
-    this.update(ski, ski.p, 1e-3, true, ski.q);
+    this.update(ski, ski.p, 1e-3, true);
   }
 
   kick(a) {
     if (!this.reduced) this.shake = Math.min(1.1, this.shake + a);
   }
 
-  /** 第一人稱：位置鎖在車上，視線保留一部分水平穩定，才有顛簸感又不暈 */
-  #first(ski, p, q, dt, hard) {
-    const cam = this.cam;
-    const F = this.fp;
-    const f = clamp(ski.speed / 34, 0, 1.35);
-    const nitro = ski.nitroOn ? 1 : ski.mini > 0 ? 0.5 : 0;
-    const head = Math.atan2(ski.fwd.x, ski.fwd.z);
-    const course = ski.speed > 6 ? Math.atan2(ski.v.x, ski.v.z) : head;
-    const look = clamp(wrapAngle(course - head), -0.5, 0.5) * 0.3 - ski.steer * 0.055 * f;
-    const d = (a, b, k) => (hard ? b : damp(a, b, k, dt));
-    F.yaw += wrapAngle(head + look - F.yaw) * (hard ? 1 : 1 - Math.exp(-20 * dt));
-    F.pitch = d(F.pitch, Math.asin(clamp(ski.fwd.y, -1, 1)) * (this.reduced ? 0.4 : 0.68), 14);
-    F.roll = d(F.roll, Math.asin(clamp(ski.left.y, -1, 1)) * (this.reduced ? 0.2 : 0.5) + (ski.steer * 0.05 + ski.drift * 0.05) * f, 9);
-    F.lean = d(F.lean, (ski.steer * 0.1 + ski.drift * 0.08) * Math.min(1, f * 1.4), 7);
-    this.yaw = head;
-    this.y = p.y;
-    v.copy(EYE);
-    v.x -= F.lean;
-    v.y += (ski.nitroOn ? -0.035 : 0);
-    v.z -= nitro * 0.03;
-    v.applyQuaternion(q);
-    cam.position.set(p.x + v.x, p.y + v.y, p.z + v.z);
-    this.shake = Math.max(0, this.shake - dt * 2.4);
-    const amp = this.reduced ? 0 : this.shake * this.shake * 0.05 + nitro * 0.0022 + f * f * 0.0009;
-    const t = this.t * 27;
-    const yaw = F.yaw + (this.back ? Math.PI : 0) + Math.sin(t * 0.9 + 2) * amp;
-    const pitch = (this.back ? -F.pitch : F.pitch) - 0.145 + Math.sin(t * 1.21 + 4) * amp;
-    this.at.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).add(cam.position);
-    cam.up.set(0, 1, 0);
-    cam.lookAt(this.at);
-    cam.rotateZ(this.back ? F.roll : -F.roll);
-    const fovT = VIEWS[this.view].fov + (this.reduced ? 1 : 5) * f + nitro * (this.reduced ? 1 : 7);
-    this.fov = hard ? fovT : damp(this.fov, fovT, 5, dt);
-    if (Math.abs(cam.fov - this.fov) > 0.01) {
-      cam.fov = this.fov;
-      cam.updateProjectionMatrix();
-    }
-  }
-
-  update(ski, p, dt, hard = false, q = null) {
+  update(ski, p, dt, hard = false) {
     const V = VIEWS[this.view];
-    if (V.fp) {
-      this.t += dt;
-      this.#first(ski, p, q, dt, hard);
-      return;
-    }
     const cam = this.cam;
     this.t += dt;
     const sp = ski.speed;
@@ -109,8 +57,9 @@ export class ChaseCamera {
     const sx = Math.sin(yaw);
     const cz = Math.cos(yaw);
     const nitro = ski.nitroOn ? 1 : ski.mini > 0 ? 0.5 : 0;
-    let dist = V.dist * (1 + 0.1 * f + nitro * 0.07);
-    const high = V.high;
+    this.grow = damp(this.grow ?? 1, ski.big > 0.25 ? 1.32 : 1, 4, dt); // 變大時鏡頭退後一點
+    let dist = V.dist * (1 + 0.1 * f + nitro * 0.07) * this.grow;
+    const high = V.high * this.grow;
     const tx = p.x + sx * V.look * (0.4 + 0.6 * f);
     const tz = p.z + cz * V.look * (0.4 + 0.6 * f);
     // 橫式手機底部有儀表，把車抬高一點

@@ -13,6 +13,15 @@ ${SEA_GLSL}
 uniform float uTime;
 ${wavesGLSL()}
 vec3 ride(vec2 p) { vec3 d, s; gerstner(p, uTime, seaMap(p).r, vec2(1.0), d, s); return d; }`;
+const FLAT = 'uniform float uTime; vec3 ride(vec2 p) { return vec3(0.0); }';
+
+/** 每張地圖的護欄長相：條紋兩色、柱子、流光兩色；r 粗細、y 高度、strip 流光帶上下緣 */
+const LOOK = {
+  sea: { a: '#eb3f22', b: '#f7f7f7', gap: 3, r: 0.52, y: 0.14, strip: [0.6, 1.8], g1: '#ff5d19', g2: '#ffcb70' },
+  forest: { a: '#8a5a36', b: '#a87448', post: '#5f3c24', gap: 3, r: 0.3, y: 0.62, strip: [0.86, 1.6], g1: '#ff9a1f', g2: '#ffe08a' },
+  city: { a: '#e2382a', b: '#f4f4f2', post: '#8c96a3', gap: 1.5, r: 0.27, y: 0.66, strip: [0.9, 1.6], g1: '#14c8ff', g2: '#ff5fc0' },
+  tale: { a: '#ff7fa8', b: '#fff8f6', post: '#ffd46a', gap: 1, r: 0.32, y: 0.6, strip: [0.88, 1.6], g1: '#ff6fb0', g2: '#fff0a0' },
+};
 
 export class Rails {
   constructor(group, sim, q) {
@@ -20,26 +29,32 @@ export class Rails {
     const tr = sim.track;
     const L = tr.length;
     const sides = q.level > 0 ? 7 : 5;
+    const land = !!sim.land;
+    const K = LOOK[sim.map.id];
+    const V = land ? FLAT : VERT;
+    const tag = land ? 'L' : '';
+    const uni = { uA: { value: new THREE.Color(K.a) }, uB: { value: new THREE.Color(K.b) }, uP: { value: new THREE.Color(K.post ?? K.a) }, uGap: { value: K.gap } };
     this.boom = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.45 }), {
-      key: 'boom',
-      vertPars: `attribute vec2 aRoot; attribute float aS; varying float vS;\n${VERT}`,
+      key: `boom${tag}`,
+      vertPars: `attribute vec2 aRoot; attribute float aS; varying float vS;\n${V}`,
       vert: 'vS = aS; transformed += ride(aRoot);',
-      fragPars: 'varying float vS;',
+      fragPars: 'varying float vS; uniform vec3 uA, uB, uP; uniform float uGap;',
+      uniforms: uni,
       color: /* glsl */ `
-        float stripe = step(0.5, fract(vS / 6.0));
-        float seam = smoothstep(0.0, 0.035, abs(fract(vS / 3.0) - 0.5) - 0.46);
-        diffuseColor.rgb = mix(mix(vec3(0.83, 0.05, 0.015), vec3(0.93), stripe), vec3(0.02), seam);`,
+        float stripe = step(0.5, fract(vS / (uGap * 2.0)));
+        float seam = smoothstep(0.0, 0.035, abs(fract(vS / uGap) - 0.5) - 0.46) * ${land ? '0.35' : '1.0'};
+        diffuseColor.rgb = vS < -0.5 ? uP : mix(mix(uA, uB, stripe), vec3(0.02), seam);`,
       emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.55 * uNight);',
     });
     this.glow = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      uniforms: { ...U, uHit: this.hit },
+      uniforms: { ...U, uHit: this.hit, uG1: { value: new THREE.Color(K.g1) }, uG2: { value: new THREE.Color(K.g2) } },
       vertexShader: /* glsl */ `
         attribute vec2 aRoot; attribute vec2 aSV;
         varying vec2 vSV; varying vec3 vW;
-        ${VERT}
+        ${V}
         void main() {
           vec3 w = position + ride(aRoot);
           vSV = aSV; vW = w;
@@ -47,7 +62,7 @@ export class Rails {
         }`,
       fragmentShader: /* glsl */ `
         varying vec2 vSV; varying vec3 vW;
-        uniform vec4 uHit;
+        uniform vec4 uHit; uniform vec3 uG1, uG2;
         ${SKY_GLSL}
         void main() {
           float v = vSV.y;
@@ -58,9 +73,10 @@ export class Rails {
           float top = smoothstep(0.86, 0.9, v);
           float hit = uHit.z * smoothstep(9.0, 0.0, length(vW.xz - uHit.xy));
           float a = 0.34 * (1.0 - v * 0.7) + chev * 0.6 * (0.5 + 0.5 * (1.0 - v)) + top * 0.95;
-          vec3 col = mix(vec3(1.0, 0.11, 0.01), vec3(1.0, 0.62, 0.16), chev * 0.75 + top * 0.3);
+          vec3 col = mix(uG1, uG2, chev * 0.75 + top * 0.3);
           col = mix(col, vec3(1.0, 0.96, 0.85), clamp(hit, 0.0, 1.0));
           a *= mix(0.5, 1.0, smoothstep(0.0, 0.4, uNight)) + 0.5 * top; // 白天淡一點，讓得出後面的風景
+          ${land ? 'a *= 0.55;' : ''}
           a = (a + hit * 0.7) * smoothstep(420.0, 200.0, d) * smoothstep(0.8, 3.0, d);
           gl_FragColor = vec4(col * (1.0 + 0.7 * uNight + hit), clamp(a, 0.0, 1.0));
         }`,
@@ -72,6 +88,7 @@ export class Rails {
       const len = Math.min(per, n - c);
       const B = { pos: [], nor: [], root: [], s: [], idx: [] };
       const G = { pos: [], root: [], sv: [], idx: [] };
+      const posts = [];
       for (const side of [-1, 1]) {
         const b0 = B.s.length;
         const g0 = G.sv.length / 2;
@@ -80,22 +97,23 @@ export class Rails {
           const sv = (c + i) * (L / n);
           tr.at(s, 0, a);
           const o = (a.w + RAIL.at) * side;
-          const x = a.x - a.tz * o;
-          const z = a.z + a.tx * o;
+          tr.at(s, o, a);
+          const { x, z, y: h } = a; // 海上 h = 0，由著色器跟著浪走
           for (let k = 0; k <= sides; k++) {
             const t = (k / sides) * Math.PI * 2;
             const cx = Math.cos(t);
             const cy = Math.sin(t);
-            B.pos.push(x - a.tz * cx * 0.52, cy * 0.52 + 0.14, z + a.tx * cx * 0.52);
+            B.pos.push(x - a.tz * cx * K.r, h + cy * K.r + K.y, z + a.tx * cx * K.r);
             B.nor.push(-a.tz * cx, cy, a.tx * cx);
             B.root.push(x, z);
             B.s.push(sv);
           }
           for (const v of [0, 1]) {
-            G.pos.push(x, 0.6 + v * 1.2, z);
+            G.pos.push(x, h + K.strip[v], z);
             G.root.push(x, z);
             G.sv.push(sv, v);
           }
+          if (land && i < len && (c + i) % 2 === 0) posts.push([x, h, z, a.tx, a.tz]);
           if (i === len) break;
           for (let k = 0; k < sides; k++) {
             const p = b0 + i * (sides + 1) + k;
@@ -104,6 +122,19 @@ export class Rails {
           }
           const p = g0 + i * 2;
           G.idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2);
+        }
+      }
+      for (const [x, h, z, tx, tz] of posts) {
+        // 立柱：四面的小方柱，跟護欄同一次繪製
+        for (const [nx, nz] of [[-tz, tx], [tz, -tx], [tx, tz], [-tx, -tz]]) {
+          const b = B.s.length;
+          for (const [u, y] of [[-1, -0.3], [1, -0.3], [1, K.y + 0.1], [-1, K.y + 0.1]]) {
+            B.pos.push(x + (nx - nz * u) * 0.12, h + y, z + (nz + nx * u) * 0.12);
+            B.nor.push(nx, 0, nz);
+            B.root.push(x, z);
+            B.s.push(-1);
+          }
+          B.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
         }
       }
       const f = (arr, k) => new THREE.Float32BufferAttribute(arr, k);
@@ -119,16 +150,17 @@ export class Rails {
       m2.renderOrder = 6;
       for (const m of [m1, m2]) {
         m.geometry.computeBoundingSphere();
-        m.geometry.boundingSphere.radius += 4; // 浪會把它推離原位
+        if (!land) m.geometry.boundingSphere.radius += 4; // 浪會把它推離原位
+        m.receiveShadow = land && m === m1;
         m.matrixAutoUpdate = false;
         group.add(m);
       }
     }
-    this.#boards(group, sim);
+    this.#boards(group, sim, V, tag, K);
   }
 
   /** 彎道外側的箭頭牌 */
-  #boards(group, sim) {
+  #boards(group, sim, V, tag, K) {
     const tr = sim.track;
     const L = tr.length;
     const list = { '-1': [], 1: [] };
@@ -138,14 +170,15 @@ export class Rails {
       if (Math.abs(a.k) < 0.0105) continue;
       if (sim.gates.some((g) => Math.abs(g.s - s) < 9)) continue;
       const turn = Math.sign(a.k); // 正 = 右彎，牌子立在左側
-      const o = -(a.w + RAIL.at + 1.7) * turn;
-      list[turn].push([a.x - a.tz * o, a.z + a.tx * o, a.yaw + Math.PI + turn * 0.5]);
+      if (sim.land && s < 8) continue;
+      tr.at(s, -(a.w + RAIL.at + (tag ? 1.0 : 1.7)) * turn, a);
+      list[turn].push([a.x, a.z, a.yaw + Math.PI + turn * 0.5, a.y]);
     }
     for (const turn of [-1, 1]) {
       const tex = canvasTexture(256, 128, (g, w, h) => {
-        g.fillStyle = '#0a0e12';
+        g.fillStyle = tag ? K.board ?? '#2a2030' : '#0a0e12';
         g.fillRect(0, 0, w, h);
-        g.fillStyle = '#ff4a22';
+        g.fillStyle = tag ? K.g1 : '#ff4a22';
         g.fillRect(0, 0, w, 9);
         g.fillRect(0, h - 9, w, 9);
         if (turn < 0) g.setTransform(-1, 0, 0, 1, w, 0);
@@ -158,15 +191,16 @@ export class Rails {
         }
       });
       const face = patchMaterial(new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.5, roughness: 0.6, side: THREE.DoubleSide }), {
-        key: 'board',
-        vertPars: VERT,
+        key: `board${tag}`,
+        vertPars: V,
         vert: 'transformed.y += ride((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz).y;',
       });
       const b = new Builder();
-      b.box(3.5, 0.14, 0.14, mat4(0, 1.15, 0.12), '#1b242b').box(0.16, 2.6, 0.16, mat4(-1.2, 0.8, 0.14), '#1b242b').box(0.16, 2.6, 0.16, mat4(1.2, 0.8, 0.14), '#1b242b').box(3.3, 0.55, 1.1, mat4(0, -0.05, 0.2), '#d6401c');
+      b.box(3.5, 0.14, 0.14, mat4(0, 1.15, 0.12), '#1b242b').box(0.16, 2.6, 0.16, mat4(-1.2, 0.8, 0.14), '#1b242b').box(0.16, 2.6, 0.16, mat4(1.2, 0.8, 0.14), '#1b242b');
+      if (!tag) b.box(3.3, 0.55, 1.1, mat4(0, -0.05, 0.2), '#d6401c');
       const frame = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), {
-        key: 'boardf',
-        vertPars: VERT,
+        key: `boardf${tag}`,
+        vertPars: V,
         vert: 'transformed.y += ride((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz).y;',
       });
       const pl = new THREE.PlaneGeometry(3.6, 1.7);
@@ -174,7 +208,7 @@ export class Rails {
       const at = list[turn];
       for (const [g, m] of [[pl, face], [b.build(), frame]]) {
         const im = new THREE.InstancedMesh(g, m, at.length);
-        at.forEach(([x, z, yaw], i) => im.setMatrixAt(i, mat4(x, 0, z, 0, yaw + Math.PI)));
+        at.forEach(([x, z, yaw, y], i) => im.setMatrixAt(i, mat4(x, y, z, 0, yaw + Math.PI, 0, tag ? 0.82 : 1)));
         im.frustumCulled = false;
         group.add(im);
       }

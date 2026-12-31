@@ -20,7 +20,7 @@ async function boot() {
   const tune = game.audio?.prepare();
   const css = getComputedStyle(document.documentElement);
   const f = css.getPropertyValue('--disp');
-  await Promise.race([Promise.allSettled(['900 40px "CR Display"', '500 40px "CR Body"', 'italic 800 40px "CR Num"', 'italic 700 40px "CR Num"', '600 40px "CR Num"'].map((s) => document.fonts.load(s, `${document.getElementById('ui').textContent}獵犬藍鵲玄武墨影黑棘橫行第一二分段方向反了0`))), new Promise((r) => setTimeout(r, 2500))]);
+  await Promise.race([Promise.allSettled(['900 40px "CR Display"', '500 40px "CR Body"', 'italic 800 40px "CR Num"', 'italic 700 40px "CR Num"', '600 40px "CR Num"'].map((s) => document.fonts.load(s, `${document.getElementById('ui').textContent}柴犬麻雀天竺鼠大象黑熊貓咪狗寶第一二分段方向反了衝刺0`))), new Promise((r) => setTimeout(r, 2500))]);
   game.setFont(f, `italic 800 100px ${css.getPropertyValue('--num')}`);
   game.toTitle(true);
   // 暖機：先把著色器編譯完、每種材質都畫過，再交給開場動畫

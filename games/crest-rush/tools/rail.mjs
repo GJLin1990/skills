@@ -5,19 +5,20 @@
 import R from '@dimforge/rapier3d-compat';
 import { RaceSim, DT } from '../src/sim/race.js';
 import { CHARS } from '../src/sim/chars.js';
+import { mapById } from '../src/sim/maps.js';
 import { assist, brakePedal } from '../src/sim/assist.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 await R.init();
-const sim = new RaceSim(R, 1);
+const sim = new RaceSim(R, 1, mapById(process.env.MAP ?? 'forest'));
 const L = sim.track.length;
-const boot = () => { sim.t = 34; sim.setup({ racers: [{ kind: 'player', char: CHARS[0], stats: CHARS[0].stats }], level: 'normal', seed: 1 }); for (let i = 0; i < 60; i++) sim.step(); sim.start(); return sim.player; };
+const boot = () => { sim.t = 34; sim.setup({ racers: [{ kind: 'player', char: CHARS[0] }], level: 'normal', seed: 1 }); for (let i = 0; i < 60; i++) sim.step(); sim.start(); return sim.player; };
 if (process.argv[2] === 'wild') {
   const seed = +(process.argv[3] ?? 1);
   let r = seed * 7919;
   const rnd = () => ((r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   sim.t = 34;
-  sim.setup({ racers: CHARS.slice(0, 6).map((c, i) => ({ kind: i ? 'ai' : 'player', char: c, stats: c.stats })), level: 'normal', seed });
+  sim.setup({ racers: CHARS.slice(0, 6).map((c, i) => ({ kind: i ? 'ai' : 'player', char: c })), level: 'normal', seed });
   for (let i = 0; i < 60; i++) sim.step();
   sim.start();
   const me = sim.player;
@@ -26,7 +27,7 @@ if (process.argv[2] === 'wild') {
   const others = {};
   for (let i = 0; i < 75 / DT; i++) {
     if (i % 24 === 0) { st = rnd() * 2.6 - 1.3; dr = rnd() < 0.3; ni = rnd() < 0.5; }
-    me.nitro = Math.max(me.nitro ?? 0, 0.5);
+    if (!me.items.length) me.items.push({ id: 'snack', wait: 0 });
     Object.assign(me.controls, { steer: clamp(st, -1, 1), throttle: 1, brake: 0, drift: dr, nitro: ni });
     sim.step();
     for (const e of sim.events) {

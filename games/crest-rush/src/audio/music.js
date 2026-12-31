@@ -146,6 +146,16 @@ const V = {
     }
     return [L, R];
   },
+  /** 音樂盒：童話國的主奏 */
+  bell: (n) => {
+    const w = TAU * f(n);
+    return mono(0.9, (t) => (Math.sin(w * t + 1.5 * Math.exp(-t * 9) * Math.sin(w * 3.01 * t)) * 0.62 + Math.sin(w * 2 * t) * 0.2 * Math.exp(-t * 7)) * Math.min(1, t * 900) * Math.exp(-t * 4.6) * fadeOut(t, 0.9, 0.08));
+  },
+  /** 木琴：森林的主奏 */
+  wood: (n) => {
+    const w = TAU * f(n);
+    return mono(0.42, (t) => (Math.sin(w * t) * 0.85 * Math.exp(-t * 9) + Math.sin(w * 3.93 * t) * 0.34 * Math.exp(-t * 34) + rnd() * 0.16 * Math.exp(-t * 260)) * Math.min(1, t * 1200) * fadeOut(t, 0.42, 0.06));
+  },
   pluck: (n) => {
     const ch = (c) => {
       const d = (f(n) * 2 ** (c / 12)) / SR;
@@ -199,6 +209,13 @@ const HOOK2 = [
 ].map((s) => p(s).slice(0, 16));
 const STAB = [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0];
 const ARP = [0, 1, 2, 3, 2, 1, 3, 2, 0, 2, 1, 3, 2, 3, 1, 2];
+// lead 主奏音色　up 移調（半音）　bpm 加減　turn 從第幾個和弦開始　swing 後半拍往後拖，聽起來會蹦蹦跳跳
+const STYLE = {
+  sea: {},
+  city: { up: 1, bpm: 4 },
+  forest: { lead: 'wood', up: -2, bpm: -6, turn: 1, swing: 0.16 },
+  tale: { lead: 'bell', up: 3, bpm: 2, turn: 2, swing: 0.2 },
+};
 const MODES = { title: { bpm: 122 }, race: { bpm: 140 }, final: { bpm: 148, up: 2 }, result: { bpm: 122 } };
 
 export class Music {
@@ -270,8 +287,11 @@ export class Music {
     // 先乾跑一遍樂譜，把會用到的取樣列出來；載入時就全部算好，比賽中才不會卡
     this.queue = [];
     this.dry = new Set();
-    for (const mode of ['title', 'race'])
-      for (this.play(mode); this.loop < 2; this.loop++) for (let i = 0; i < 512; i++) this.#play(i, 0);
+    for (const map of Object.keys(STYLE))
+      for (const mode of ['title', 'race']) {
+        this.play(null);
+        for (this.play(mode, map); this.loop < 2; this.loop++) for (let i = 0; i < 512; i++) this.#play(i, 0);
+      }
     this.dry = null;
     this.play(null);
   }
@@ -316,17 +336,20 @@ export class Music {
     s.onended = () => g.disconnect();
   }
 
-  play(mode, at = 0) {
-    if (this.mode === mode) return;
+  play(mode, map = 'sea') {
+    if (this.mode === mode && (!mode || this.map === map)) return;
+    this.map = map;
+    this.style = STYLE[map] ?? {};
     const race = mode === 'race' || mode === 'final';
     this.mode = mode;
     this.step = 0;
-    this.next = at;
+    this.next = 0;
     this.loop = 0;
     if (mode) {
       const m = MODES[mode];
-      this.dt = 60 / m.bpm / 4;
-      this.rate = 2 ** ((m.up ?? 0) / 12);
+      const { bpm = 0, up = 0 } = this.style;
+      this.dt = 60 / (m.bpm + bpm) / 4;
+      this.rate = 2 ** (((m.up ?? 0) + up) / 12);
       this.delay.delayTime.value = this.dt * 3;
       this.race = race;
     }
@@ -349,7 +372,7 @@ export class Music {
     const now = this.ctx.currentTime;
     if (!this.next || this.next < now - 0.4) this.next = now + 0.05;
     while (this.next < now + ahead) {
-      this.#play(this.step, this.next);
+      this.#play(this.step, this.next + (this.step % 2 ? (this.style.swing ?? 0) * this.dt : 0));
       this.next += this.dt;
       if (++this.step === 512) {
         this.step = 0;
@@ -369,10 +392,13 @@ export class Music {
   #play(i, t) {
     const e = i % 16;
     const bar = i >> 4; // 0～31
-    const ch = CH[bar % 4];
+    const { lead, turn = 0 } = this.style;
+    const tune = (bar % 8 & 4) | ((bar + turn) % 4); // 換和弦起點時旋律跟著換，永遠對得上
+    const ch = CH[tune % 4];
     const { rate, synth, drums, low, dt } = this;
     const saw = (n, v, len = 0.42, dec = 3.6, sends = 2) => this.#hit(this.#b('saw', n, len, dec), t, v, synth, sends, rate);
     const pluck = (n, v, sends = 3) => this.#hit(this.#b('pluck', n), t, v, synth, sends, rate);
+    const solo = (n, v, sends = 3) => this.#hit(this.#b(lead, n), t, v, synth, sends, rate);
     const drum = (k, v, sends = 0, r = 1) => this.#hit(this.#b(k), t, v, drums, sends, r);
 
     if (!this.race) {
@@ -389,6 +415,10 @@ export class Music {
       if (e === 0) for (const n of ch.v) saw(n, 0.16, 1.4, 1.5, 2);
       if (e === 6 || e === 11) for (const n of ch.v.slice(1)) saw(n, 0.09);
       if ([2, 3, 6, 10, 11, 14].includes(e)) this.#hit(this.#b('bass', ch.r + (e === 14 ? 12 : 0)), t, 0.3, low, 0, rate);
+      if (lead && bar % 16 > 7) {
+        const m = HOOK[tune][e];
+        if (m) solo(m, 0.26);
+      }
       if (e % 2 === 0 || bar % 8 > 3) pluck(ch.v[ARP[e]] + 12, 0.1 + 0.07 * swell);
       return;
     }
@@ -432,9 +462,10 @@ export class Music {
     if (sec === 'drop') {
       this.base = 15000;
       if (STAB[e]) for (const n of ch.v) saw(n, 0.25);
-      const m = (this.loop % 2 ? HOOK2 : HOOK)[bar % 8][e];
+      const m = (this.loop % 2 ? HOOK2 : HOOK)[tune][e];
       if (m) {
-        saw(m, 0.36, 0.36, 4.2, 3);
+        if (lead) solo(m, 0.62);
+        saw(m, lead ? 0.17 : 0.36, 0.36, 4.2, 3);
         if (bar >= 8) saw(m - 12, 0.2, 0.36, 4.2, 2);
       }
       if (bar >= 8) pluck(ch.v[ARP[e]] + 12, 0.13);
@@ -450,8 +481,8 @@ export class Music {
       if (last && e > 11) return;
       if (e % (bar < 28 ? 4 : 2) === 0) for (const n of ch.v) saw(n, 0.14 + 0.1 * u);
       pluck(ch.v[ARP[e]] + (bar > 27 ? 24 : 12), 0.16 + 0.1 * u);
-      const m = HOOK[bar % 8][e];
-      if (m && bar < 30) pluck(m, 0.26);
+      const m = HOOK[tune][e];
+      if (m && bar < 30) lead ? solo(m, 0.4) : pluck(m, 0.26);
     }
   }
 }

@@ -1,43 +1,49 @@
 // 介面骨架。文字集中在這裡，方便抽字做子集字型。
-import { HOW, STICK, arrow, pad } from './controls.js';
+import { LOGO } from './logo.js';
+import { HOW, STICK, QUAD, arrow } from './controls.js';
 
 export const MARKUP = `
-<div class="shade"></div><div class="visor"></div>
+<div class="shade"></div>
 <section class="screen title" data-screen="title">
   <div class="brand">
-    <h1>浪尖時速</h1>
-    <b>CREST RUSH</b>
-    <p>玄武岩峽谷、跨海大橋、雙心石滬。繞澎湖內海三圈，第一個衝回漁港的人贏。</p>
+    <h1>${LOGO}</h1>
+    <p>六隻小動物，四張地圖。甩尾、吃點心、丟香蕉皮，第一個跑完三圈的人贏。</p>
   </div>
   <nav class="menu">
-    <button class="btn main" data-act="race">對手賽</button>
+    <button class="btn main" data-act="race">競速賽</button>
+    <button class="btn main alt" data-act="item">道具賽</button>
     <button class="btn" data-act="trial">計時賽</button>
     <button class="btn" data-act="board">排行榜</button>
     <button class="btn" data-act="settings">操作與設定</button>
   </nav>
 </section>
 
+<section class="screen modal" data-screen="maps" hidden>
+  <div class="panel wide">
+    <header><h2 data-id="mapsTitle"></h2><p class="note" data-id="mapsNote"></p><button class="btn small" data-act="home">返回</button></header>
+    <div class="maps" data-id="maps"></div>
+  </div>
+</section>
+
 <section class="screen select" data-screen="select" hidden>
   <div class="panel">
-    <header><h2 data-id="selTitle">選擇車手</h2><button class="btn small" data-act="home">返回</button></header>
-    <div class="riders" data-id="riders" role="radiogroup" aria-label="車手"></div>
-    <div class="who"><b data-id="whoName"></b><span data-id="whoNote"></span></div>
-    <div class="bars" data-id="bars"></div>
+    <header><h2 data-id="selTitle"></h2><button class="btn small" data-act="maps">換地圖</button></header>
+    <div class="riders" data-id="riders" role="radiogroup" aria-label="小動物"></div>
+    <div class="who"><b data-id="whoName"></b><em data-id="whoCar"></em><p data-id="whoNote"></p></div>
+    <p class="fair">六隻的數值完全一樣，比的是技術，挑最喜歡的就好。</p>
     <div class="row" data-id="levelRow"><span class="lab">對手</span><div class="seg" data-seg="level" role="radiogroup" aria-label="對手強度">
       <button data-v="easy">輕鬆</button><button data-v="normal">標準</button><button data-v="hard">硬派</button></div></div>
-    <div class="row"><span class="lab">視角</span><div class="seg" data-seg="view" role="radiogroup" aria-label="視角">
-      <button data-v="0">第三人稱</button><button data-v="1">第一人稱</button></div></div>
     <div class="row"><span class="lab">時段</span><div class="seg" data-seg="time" role="radiogroup" aria-label="時段">
-      <button data-v="day">晴午</button><button data-v="dusk">夕照</button><button data-v="night">花火夜</button></div></div>
+      <button data-v="day">白天</button><button data-v="dusk">黃昏</button><button data-v="night">夜晚</button></div></div>
     <button class="btn main wide" data-act="go">出發</button>
   </div>
 </section>
 
 <section class="screen modal" data-screen="board" hidden>
   <div class="panel">
-    <header><h2>排行榜</h2><button class="btn small" data-act="back">返回</button></header>
+    <header><h2>排行榜</h2><div class="seg tabs" data-seg="boardMap" role="tablist" aria-label="地圖"><button data-v="forest">森林</button><button data-v="city">城市</button><button data-v="tale">童話</button><button data-v="sea">海上</button></div><button class="btn small" data-act="back">返回</button></header>
     <div class="seg" data-seg="boardTab" role="tablist" aria-label="排行榜分類">
-      <button data-v="easy">輕鬆</button><button data-v="normal">標準</button><button data-v="hard">硬派</button><button data-v="trial">計時賽</button></div>
+      <button data-v="easy">輕鬆</button><button data-v="normal">標準</button><button data-v="hard">硬派</button><button data-v="item">道具賽</button><button data-v="trial">計時賽</button></div>
     <ol class="table" data-id="boardList"></ol>
     <p class="note" data-id="boardNote"></p>
   </div>
@@ -51,7 +57,6 @@ export const MARKUP = `
         <label class="row"><span class="lab">音效</span><input type="range" min="0" max="100" data-opt="sfx"></label>
         <label class="row"><span class="lab">音樂</span><input type="range" min="0" max="100" data-opt="music"></label>
         <div class="row"><span class="lab">畫質</span><div class="seg" data-seg="quality"><button data-v="auto">自動</button><button data-v="0">流暢</button><button data-v="1">均衡</button><button data-v="2">精緻</button></div></div>
-        <div class="row"><span class="lab">視角</span><div class="seg" data-seg="view"><button data-v="0">第三人稱</button><button data-v="1">第一人稱</button></div></div>
         <div class="row"><span class="lab">跟車距離</span><div class="seg" data-seg="far"><button data-v="off">貼近</button><button data-v="on">拉遠</button></div></div>
         <div class="row"><span class="lab">轉向輔助</span><div class="seg" data-seg="assist"><button data-v="on">開</button><button data-v="off">關</button></div></div>
         <div class="row"><span class="lab">觸控轉向</span><div class="seg" data-seg="steerMode"><button data-v="stick">圓形搖桿</button><button data-v="arrows">方向鍵</button></div></div>
@@ -84,7 +89,7 @@ export const MARKUP = `
     </div>
     <div class="acts">
       <button class="btn main" data-act="restart">再賽一次</button>
-      <button class="btn" data-act="reselect">換車手</button>
+      <button class="btn" data-act="reselect">換小動物</button>
       <button class="btn" data-act="board">排行榜</button>
       <button class="btn" data-act="share">分享成績</button>
       <button class="btn" data-act="home">主選單</button>
@@ -101,13 +106,11 @@ export const MARKUP = `
 </section>
 
 <div class="hud" hidden>
-  <div class="tl"><div class="rank"><b class="no"><number-flow data-id="rank">1</number-flow></b><i data-id="rankOf"></i></div><div class="gap" data-id="gap"></div><ol class="tower" data-id="tower" aria-hidden="true"></ol></div>
-  <canvas class="map" data-id="map" width="260" height="260" aria-hidden="true"></canvas>
+  <div class="tl"><div class="top"><div class="rank"><b class="no"><number-flow data-id="rank">1</number-flow></b><i data-id="rankOf"></i></div><canvas class="map" data-id="map" width="260" height="260" aria-hidden="true"></canvas></div><ol class="tower" data-id="tower" aria-hidden="true"></ol></div>
   <div class="tr"><div class="time" data-id="time">0:00.0</div><div class="lap" data-id="lap"></div><div class="best" data-id="best"></div></div>
-  <div class="tools"><button data-act="view" aria-label="切換第一人稱與第三人稱"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button data-act="pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
-  <canvas class="gauge" data-id="gauge" width="600" height="420" aria-hidden="true"></canvas>
-  <canvas class="strip" data-id="strip" width="620" height="150" aria-hidden="true"></canvas>
-  <div class="lights" data-id="lights" hidden><i></i><i></i><i></i></div>
+  <div class="tools"><button data-act="pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <canvas class="strip" data-id="strip" width="1024" height="290" aria-hidden="true"></canvas>
+  <div class="alert" data-id="alert" hidden><img alt=""><i></i></div>
   <div class="land" data-id="land"></div>
   <div class="msg" data-id="msg" role="status"></div>
   <div class="toast" data-id="toast"></div>
@@ -115,7 +118,9 @@ export const MARKUP = `
   <div class="wrong" data-id="wrong" hidden>方向反了</div>
 </div>
 
+${QUAD}
+<div class="talk" data-id="talk" hidden><div class="bub"><b></b><p><span></span><i></i></p></div><button class="skip" data-act="skip">跳過</button></div>
 <div class="touch" hidden>
   <div class="t-steer"><div class="t-stick">${STICK}</div><div class="t-arrows">${arrow('left', '左轉')}${arrow('right', '右轉')}</div></div>
-  <div class="t-right">${pad('nitro', '氮氣')}${pad('brake', '煞車')}</div>
-</div>`;
+</div>
+<div class="load" data-id="load" hidden><b data-id="loadName"></b><span>佈置賽道</span></div>`;

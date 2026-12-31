@@ -1,51 +1,76 @@
-# 浪尖時速 CREST RUSH
+# ZOOM
 
-澎湖內海的水上摩托競速遊戲。六位車手、三圈、真實碰撞，電腦與手機都能玩。
-**直接玩**：用瀏覽器打開 [`release/浪尖時速.html`](release/浪尖時速.html)，單一檔案、不需要伺服器。
+六隻小動物開著自己的車，在森林、城市、童話國和海上比賽。ZOOM 有奔馳的意思，也藏著動物園（ZOO）。
+**直接玩**：用瀏覽器打開 [`release/ZOOM.html`](release/ZOOM.html)，單一檔案、不需要伺服器，電腦與手機都能玩。
 
 ## 玩法
 
+- **競速賽**：甩尾、騰空、吃路上的點心會累積氮氣。衝刺鈕的外框繞滿一圈就得到一個氮氣，最多存兩個。
+- **道具賽**：一樣能存氮氣，路上多了道具箱（香蕉皮、泡泡彈、泡泡盾、磁鐵、瞌睡雲、巨大飯糰）。
+- **計時賽**：和自己最快的幻影一起跑。
+
 | 動作 | 鍵盤 | 觸控 | 手把 |
 | --- | --- | --- | --- |
-| 油門／煞車 | W、S 或方向鍵 | 左手圓形搖桿前推／後拉（到底會倒車），「煞車」 | RT／LT |
+| 油門／煞車 | W、S 或方向鍵 | 左手圓形搖桿前推／後拉（到底會倒車） | RT／LT |
 | 轉向 | A、D 或方向鍵 | 搖桿左右推（可改方向鍵） | 左搖桿 |
-| 甩尾 | 按住空白鍵 | 轉彎時按住「煞車」 | A |
-| 氮氣 | Shift | 「氮氣」 | X |
-| 第一／第三人稱 | C | 相機鈕 | Y |
-| 往後看、回航道、暫停 | V、R、Esc | 暫停鈕 | |
+| 煞車、甩尾 | 空白鍵 | 「煞車」，轉彎時按住就是甩尾 | A |
+| 衝刺 | Shift | 「衝刺」 | X |
+| 道具一、道具二 | Q、E | 點格子 | Y、B |
+| 往後看、回賽道、暫停 | V、R、Esc | 暫停鈕 | |
 
-- 畫面鎖定橫版：手機直拿時會自動轉成橫的，把手機轉過來玩就好，開著直向鎖定也有效。
-- 全程兩側有紅白浮欄（隨浪起伏，夜裡發光），彎道外側有箭頭牌。撞上會順著滑回來，不會出界，也不會被送回；只有翻船或卡住才救援，救援後帶速度起步。
-- 甩尾的火花會變色三段，放開時依段數加速；甩尾、騰空和海上的玻璃浮球都能補氮氣。
-- 第三顆紅燈亮起後再催油門，起步會衝。
-- 對手賽有輕鬆、標準、硬派三種強度；計時賽會和自己最快的幻影一起跑。排行榜存在這台裝置的瀏覽器裡。
+- 六隻動物：柴犬、麻雀、天竺鼠、大象、黑熊、貓咪。數值完全一樣，只比技術。
+- 四張地圖：螢火森林（每圈約 2.3 公里）、霓虹夜市（2.4）、愛心童話國（1.8）、浪尖澎湖（2.0，海上版車子套泳圈）。
+- 開賽前三隻動物會互相嗆聲，點一下換下一句，也可以跳過。再比一場時，牠們會記得上一場的輸贏。
+- 甩尾的火花會變色三段，放開時依段數加速。第三顆紅燈亮起後再催油門，起步會衝。
+- 路上有障礙物和泥巴水窪，每次位置都一樣，一定留有能過的空間。撞到護欄會順著滑回來，不會被送回。
+- 畫面鎖定橫版：手機直拿時會自動轉成橫的。
+- 排行榜存在這台裝置的瀏覽器裡。
 
 ## 開發
 
 ```bash
 npm install
 npm run dev        # 開發伺服器
-npm run build      # 打包並產出 release/浪尖時速.html
+npm run build      # 打包並產出 release/ZOOM.html
 npm run playtest   # 用 Playwright 測打包檔（桌機、手機橫拿直拿、窄視窗）
 npm run sim        # 無畫面跑完整場 AI 比賽
-node tools/collide.mjs rock|quay|props|ski   # 碰撞壓力測試
-node tools/rookie.mjs easy 1 3               # 新手模型，檢查難度
-node tools/feel.mjs [drift]                  # 手感量測：打方向、放開、反打、甩尾時車頭與行進方向的反應
-node tools/fight.mjs swipe normal 3          # 抓「往左打卻往右跑」：swipe|keys、難度、亂數種子
-node tools/trap.mjs 0 4                        # 沿整條賽道衝牆，找會把車困住的地方（分 4 份，跑 0～3）
-node tools/rail.mjs [drift|wild 3]            # 浮欄測試：貼欄、正面衝、甩尾撞、亂開，檢查不出界也不停住
-node tools/sound.mjs                         # 聲音測試：48k／44.1k／24k 取樣率的裝置都要真的有輸出
-node tools/fonts.mjs                         # 改了中文文案後要重跑，重新產生字型子集
 ```
 
-- `src/sim/`：海浪、物理、AI、賽道，不碰 DOM，可以在 Node 裡測。
-- `src/view/`：Three.js 場景、水面、水花、後製、第一人稱座艙。
-  - 水面：`waves.js` 的大浪（物理同源）＋`spectrum.js` 每幀即時算的風浪頻譜（短波依真實頻散前進）＋`mirror.js` 的真倒影，在 `ocean.js` 合成。
-  - `life.js`：海蝕柱、棕櫚、刀旗、熱氣球、燕鷗、海豚、風帆、箱網漁場、摩天輪、渡輪、直升機、夜晚的水燈與煙火。
-- `src/audio/`：`audio.js` 音效；`music.js` 電音配樂引擎，鼓組與合成器都由程式即時算出，沒有音檔。
-- `src/ui/`：介面、輸入、儀表繪製。
+無畫面檢查（第一個參數多半是地圖 `forest|city|tale|sea`）：
+
+```bash
+node tools/sim.mjs forest normal 1 items     # 整場比賽：圈速、碰撞、卡住；加 items 是道具賽
+node tools/bump.mjs forest                   # 撞每一個障礙物，量多花幾秒、會不會被送回
+node tools/blocks.mjs                        # 每個障礙旁邊都過得去
+node tools/launch.mjs city normal 1          # 起跑後會不會塞車
+node tools/trap.mjs 0 3                      # 沿整條賽道衝牆，找會把車困住的地方（分 3 份，跑 0～2）
+node tools/rail.mjs [drift|wild 3]           # 護欄：貼欄、正面衝、甩尾撞、亂開
+MAP=sea node tools/collide.mjs rock          # 碰撞壓力測試：rock|quay|props|ski
+node tools/rookie.mjs easy 1 3               # 新手模型，檢查難度
+node tools/feel.mjs [drift]                  # 手感：打方向、放開、反打的反應時間
+node tools/fight.mjs swipe normal 3          # 抓「往左打卻往右跑」
+node tools/sound.mjs                         # 48k／44.1k／24k 取樣率的裝置都要真的有輸出
+```
+
+改了內容後要重跑：
+
+```bash
+node tools/fonts.mjs                         # 中文文案 → 字型子集
+node tools/sculpt/bake.mjs                   # 動物、車、道具的雕塑 → src/assets/*.bin
+node tools/thumbs.mjs                        # 地圖縮圖（要開著 npm run dev）
+node tools/records.mjs                       # 規則或賽道 → 排行榜預設紀錄（用法見檔頭）
+python3 -I tools/voices/build.py <FSD50K 音檔資料夾>   # 動物叫聲
+```
+
+- `src/sim/`：物理、賽道、障礙、道具、AI，不碰 DOM，可以在 Node 裡測。`land.js` 是陸地地形與路面，`waves.js` 是海浪，`maps.js` 是四張地圖的設定。
+- `src/view/`：Three.js 場景與後製。`animal.js` 是蒙皮身體加毛層，`racer.js` 是車與懸吊，`dress.js`、`landview.js` 佈置陸地景物，`ocean.js`、`life.js` 是海上。
+- `src/audio/`：`audio.js` 音效與動物叫聲；`music.js` 電音配樂引擎，由程式即時算出。
+- `src/ui/`：介面、輸入、儀表。`lines.js` 是嗆聲台詞。
+- `tools/sculpt/`：用有向距離場（SDF）把動物捏成一整塊再轉成網格，所以頭、身體、手腳之間沒有接縫。
 - 網址加 `?qa` 會開放 `window.__game` 供測試使用。
+
+前身是水上摩托版《浪尖時速》，保留在提交 `a24185a`。
 
 ## 使用的開源元件
 
-Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、00GameDevs VFX 的煙火特效（MIT）、NumberFlow（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。
+Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、NumberFlow（MIT）、fflate（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。動物叫聲取自 Freesound 的 CC0 錄音。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。

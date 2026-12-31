@@ -12,7 +12,7 @@ const KEYS = {
   ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyJ: 'nitro',
   KeyV: 'look',
 };
-const ACTIONS = { KeyC: 'view', KeyR: 'reset', Escape: 'pause', KeyP: 'pause', KeyM: 'mute' };
+const ACTIONS = { KeyQ: 'item1', KeyE: 'item2', KeyR: 'reset', Escape: 'pause', KeyP: 'pause', KeyM: 'mute' };
 
 export class Input {
   constructor(root, onAction) {
@@ -111,20 +111,24 @@ export class Input {
     this.btns = [...root.querySelectorAll('[data-hold]')];
     for (const b of this.btns) {
       const k = b.dataset.hold;
+      let touch = true;
       const set = (v) => {
         if (k === 'left' || k === 'right') {
           this.arrow ??= {};
           this.arrow[k] = v;
           this.touch.steer = (this.arrow.right ? 1 : 0) - (this.arrow.left ? 1 : 0);
+        } else if (k.startsWith('item')) {
+          if (v) this.onAction(k);
         } else this.touch[k] = v;
         b.classList.toggle('on', v);
         if (v) {
           this.pressed = performance.now();
-          this.touch.used = true;
+          this.touch.used = touch;
         }
       };
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
+        touch = e.pointerType !== 'mouse';
         try {
           b.setPointerCapture(e.pointerId);
         } catch {
@@ -147,13 +151,14 @@ export class Input {
     o.throttle = b(7);
     o.brake = b(6);
     o.drift = b(0) > 0.5 || b(5) > 0.5;
-    o.nitro = b(2) > 0.5 || b(1) > 0.5;
+    o.nitro = b(2) > 0.5;
     const edge = (i, a) => {
       const v = b(i) > 0.5;
       if (v && !this.pad[i]) this.onAction(a);
       this.pad[i] = v;
     };
-    edge(3, 'view');
+    edge(3, 'item1');
+    edge(1, 'item2');
     edge(9, 'pause');
     edge(8, 'reset');
     if ((o.throttle > 0.5 || o.nitro) && !this.padDown) this.pressed = performance.now();
@@ -177,7 +182,7 @@ export class Input {
     hit('a', b(0), 'ok');
     hit('b', b(1), 'back');
     hit('s', b(9), 'start');
-    this.pad = { 0: b(0), 3: b(3), 8: b(8), 9: b(9) };
+    this.pad = { 0: b(0), 1: b(1), 3: b(3), 8: b(8), 9: b(9) };
     return out;
   }
 

@@ -4,12 +4,13 @@
 import R from '@dimforge/rapier3d-compat';
 import { RaceSim, DT } from '../src/sim/race.js';
 import { CHARS } from '../src/sim/chars.js';
+import { mapById } from '../src/sim/maps.js';
 import * as A from '../src/sim/assist.js';
 await R.init();
 const [mode = 'swipe', level = 'normal', seed = '3'] = process.argv.slice(2);
-const sim = new RaceSim(R, 1);
+const sim = new RaceSim(R, 1, mapById(process.env.MAP ?? 'forest'));
 sim.t = 34;
-sim.setup({ racers: [1, 2, 0, 3, 4, 5].map((i) => ({ kind: i ? 'ai' : 'player', char: CHARS[i], stats: CHARS[i].stats, persona: CHARS[i].persona })), level, seed: +seed });
+sim.setup({ racers: [1, 2, 0, 3, 4, 5].map((i) => ({ kind: i ? 'ai' : 'player', char: CHARS[i] })), level, seed: +seed });
 for (let i = 0; i < 180; i++) sim.step();
 sim.start();
 const m = sim.player;
@@ -32,7 +33,7 @@ while (!m.finished && sim.raceT < 400) {
     u = Math.max(-1, Math.min(1, uq[uq.length - 3] ?? 0));
     const k = Math.abs(tr.at(m.s + m.speed * 0.5, 0).k);
     if (!process.env.ND && driftHold <= 0 && k > 0.012 && Math.abs(u) > 0.5 && m.speed > 18) driftHold = 1.0; // 進彎就按煞車（甩尾）約 1 秒
-    nit = m.nitro > 50 || (nit && m.nitro > 4);
+    nit = m.items.length > 0 && m.snack <= 0;
   }
   driftHold -= DT;
   const c = m.controls;

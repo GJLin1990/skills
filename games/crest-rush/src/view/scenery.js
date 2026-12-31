@@ -545,7 +545,7 @@ export class Scenery {
 
   /** 字型載入後再畫一次 */
   drawBanners(font = 'sans-serif') {
-    const names = ['浪尖時速', '第一分段', '第二分段'];
+    const names = ['ZOOM', '第一分段', '第二分段'];
     for (const { tex, index } of this.gateLabels) {
       const c = tex.image;
       const g = c.getContext('2d');

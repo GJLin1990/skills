@@ -31,8 +31,8 @@ export const wrapAngle = (a) => {
 
 /* ------------------------------------------------------------------ 賽道 */
 
-//  x, z, 半寬
-const CONTROL = [
+//  x, z, 半寬（陸地賽道再加高度）
+export const SEA_CONTROL = [
   [-100, 250, 17],
   [10, 252, 17],
   [122, 243, 16],
@@ -59,25 +59,21 @@ const CONTROL = [
 function catmull(p0, p1, p2, p3, t, out) {
   const t2 = t * t;
   const t3 = t2 * t;
-  for (let i = 0; i < 3; i++) {
-    out[i] =
-      0.5 *
-      (2 * p1[i] +
-        (p2[i] - p0[i]) * t +
-        (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t2 +
-        (3 * p1[i] - p0[i] - 3 * p2[i] + p3[i]) * t3);
+  for (let i = 0; i < 4; i++) {
+    const [a, b, c, d] = [p0[i] ?? 0, p1[i] ?? 0, p2[i] ?? 0, p3[i] ?? 0];
+    out[i] = 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
   }
   return out;
 }
 
 export class Track {
-  constructor() {
+  constructor(CONTROL = SEA_CONTROL, bankK = 0) {
     const dense = [];
     const n = CONTROL.length;
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < 60; j++) {
         dense.push(
-          catmull(CONTROL[(i + n - 1) % n], CONTROL[i], CONTROL[(i + 1) % n], CONTROL[(i + 2) % n], j / 60, [0, 0, 0]),
+          catmull(CONTROL[(i + n - 1) % n], CONTROL[i], CONTROL[(i + 1) % n], CONTROL[(i + 2) % n], j / 60, [0, 0, 0, 0]),
         );
       }
     }
@@ -98,6 +94,8 @@ export class Track {
     this.tx = new Float32Array(c);
     this.tz = new Float32Array(c);
     this.w = new Float32Array(c);
+    this.y = new Float32Array(c); // 路面中線高度
+    this.bank = new Float32Array(c); // 路面傾斜：高度 = y − bank·off，右彎為正
     this.k = new Float32Array(c); // 有號曲率，正值＝向右彎
     this.line = new Float32Array(c); // 賽車線的橫向偏移（正＝右側）
     let j = 0;
@@ -110,6 +108,7 @@ export class Track {
       this.x[i] = lerp(a[0], b[0], u);
       this.z[i] = lerp(a[1], b[1], u);
       this.w[i] = lerp(a[2], b[2], u);
+      this.y[i] = lerp(a[3], b[3], u);
     }
     for (let i = 0; i < c; i++) {
       const a = (i + c - 1) % c;
@@ -127,11 +126,20 @@ export class Track {
       const yb = Math.atan2(this.tx[b], this.tz[b]);
       this.k[i] = -wrapAngle(yb - ya) / (6 * this.step);
     }
-    this.#racingLine();
+    if (bankK) {
+      const raw = Float32Array.from(this.k, (k) => clamp(k * bankK, -0.13, 0.13));
+      const R = 6;
+      for (let i = 0; i < c; i++) {
+        let s = 0;
+        for (let d = -R; d <= R; d++) s += raw[(i + d + c) % c] * (R + 1 - Math.abs(d));
+        this.bank[i] = s / (R + 1) ** 2;
+      }
+    }
+    this.#racingLine(bankK ? 3.1 : 5.5);
   }
 
   // 反覆拉直折線（限制在航道內），得到較大半徑的走法
-  #racingLine() {
+  #racingLine(edge) {
     const c = this.count;
     const px = Float32Array.from(this.x);
     const pz = Float32Array.from(this.z);
@@ -143,7 +151,7 @@ export class Track {
         const mz = (pz[a] + pz[b]) / 2;
         const rx = -this.tz[i];
         const rz = this.tx[i];
-        const lim = this.w[i] - 5.5;
+        const lim = this.w[i] - edge;
         const o = clamp((mx - this.x[i]) * rx + (mz - this.z[i]) * rz, -lim, lim);
         this.line[i] = lerp(this.line[i], o, 0.5);
         px[i] = this.x[i] + rx * this.line[i];
@@ -185,6 +193,7 @@ export class Track {
     out.w = lerp(this.w[i], this.w[j], u);
     out.k = lerp(this.k[i], this.k[j], u);
     out.line = lerp(this.line[i], this.line[j], u);
+    out.y = lerp(this.y[i], this.y[j], u) - lerp(this.bank[i], this.bank[j], u) * off;
     return out;
   }
 

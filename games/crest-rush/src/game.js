@@ -1,26 +1,34 @@
-// 遊戲流程：標題 → 選角 → 進場運鏡 → 倒數 → 比賽 → 衝線 → 結算
+// 遊戲流程：標題 → 選地圖 → 選動物 → 進場運鏡 → 倒數 → 比賽 → 衝線 → 結算
 import * as THREE from 'three';
 import { RaceSim, DT, LAPS } from './sim/race.js';
 import { CHARS, charById } from './sim/chars.js';
-import { LANDMARKS, clamp, lerp, wrapAngle } from './sim/world.js';
+import { MAPS, mapById } from './sim/maps.js';
+import { ITEMS } from './sim/items.js';
+import { clamp, lerp, wrapAngle } from './sim/world.js';
 import { assist } from './sim/assist.js';
 import { fixSlider, layout, lockLandscape } from './ui/frame.js';
-import { SkiView } from './view/skis.js';
+import { RacerView } from './view/racer.js';
 import { Stage } from './view/stage.js';
 import { guessTier } from './view/quality.js';
 import { MARKUP } from './ui/markup.js';
 import { Hud } from './ui/hud.js';
+import { NITRO } from './ui/controls.js';
 import { Input } from './ui/input.js';
 import { GameAudio } from './audio/audio.js';
 import { Store, fmt, BOARDS } from './store.js';
 import { Telemetry } from './ui/telemetry.js';
 import { GhostRecorder, GhostPlayer } from './ghost.js';
-import { createFireworksBloomEffect } from './vendor/00gamedevs/fireworksBloom.js';
 
 const T0 = 40; // 比賽開始時的海浪時刻固定，幻影與紀錄才公平
 const COUNT = 3;
 const ORD = ['', '第 1 名', '第 2 名', '第 3 名', '第 4 名', '第 5 名', '第 6 名'];
-const LEVEL_NAME = { easy: '輕鬆', normal: '標準', hard: '硬派', trial: '計時賽' };
+const LEVEL_NAME = { easy: '輕鬆', normal: '標準', hard: '硬派', item: '道具賽', trial: '計時賽' };
+const KIND = { banana: '香蕉皮', bubble: '泡泡彈', cloud: '瞌睡雲', giant: '巨大飯糰' };
+const ICONS = [['banana', '#b7a1f4'], ['icoBubble', '#cdeeff'], ['magnet', '#ffd6d0'], ['icoShield', '#c9f5e6'], ['icoCloud', '#d5dcf2'], ['onigiri', '#ffe3c2']];
+const ICON_OF = { snack: 'nitro', banana: 'banana', bubble: 'icoBubble', magnet: 'magnet', shield: 'icoShield', cloud: 'icoCloud', onigiri: 'onigiri' };
+import { banter } from './ui/lines.js';
+import { THUMBS } from './ui/thumbs.js';
+const SWOOP = 1.7; // 嗆完聲，鏡頭繞到車後幾秒
 const v3 = new THREE.Vector3();
 const q4 = new THREE.Quaternion();
 
@@ -34,8 +42,8 @@ export class Game {
     this.hudEl = root.querySelector('.hud');
     this.touchEl = root.querySelector('.touch');
     this.store = new Store();
-    this.sim = new RaceSim(R, 1);
-    this.sim.t = T0;
+    this.sims = {};
+    this.sim = this.#simOf(this.store.data.map);
     this.hud = new Hud(root, this.el);
     this.tele = new Telemetry();
     this.input = new Input(root, (a) => this.action(a));
@@ -43,12 +51,23 @@ export class Game {
     this.paused = false;
     this.acc = 0;
     this.stack = [];
-    this.trial = false;
+    this.mode = 'race'; // race 競速賽　item 道具賽　trial 計時賽
     this.cine = { t: 0, k: 0 };
     this.debug = false;
     this.makeStage(canvas);
     this.#wire();
     this.applyOpts();
+  }
+
+  get trial() {
+    return this.mode === 'trial';
+  }
+
+  /** 每張地圖的模擬世界只建一次 */
+  #simOf(id) {
+    const s = (this.sims[id] ??= new RaceSim(this.R, 1, mapById(id)));
+    s.t = T0;
+    return s;
   }
 
   get opts() {
@@ -63,7 +82,7 @@ export class Game {
       tier = probe ? guessTier(probe) : 0;
       probe?.getExtension('WEBGL_lose_context')?.loseContext();
     }
-    this.stage = new Stage(canvas, this.sim, { tier, time: this.store.data.time });
+    this.stage = new Stage(canvas, this.sim, { tier, time: this.store.data.times[this.sim.map.id] });
     this.autoQ = o === 'auto';
     canvas.addEventListener('webglcontextlost', (e) => {
       if (this.stage.canvas !== canvas) return;
@@ -73,24 +92,10 @@ export class Game {
       this.show('lost');
       setTimeout(() => this.#recover(), 600);
     });
-    this.faces = this.stage.portraits(CHARS);
-    if (tier > 0) this.#fireworks();
+    this.faces ??= this.stage.portraits(CHARS);
+    this.hud.faces = this.faces;
+    this.icons ??= { nitro: NITRO, ...this.stage.icons(ICONS) };
     if (this.font) this.stage.setFont(this.font, this.fontNum);
-  }
-
-  #fireworks() {
-    try {
-      const fx = createFireworksBloomEffect(
-        { id: 'fireworks-bloom', lifecycle: { start: 0.55, end: 0.65 } },
-        { color: '#ffd36b', colorB: '#ff5a3a', colorC: '#7df3ff', colorD: '#ff8ec0', fireworkCount: this.stage.tier > 1 ? 22 : 12, size: 9, glowIntensity: 1, density: this.stage.tier > 1 ? 0.8 : 0.5, speed: 0.7 },
-      );
-      fx.group.visible = false;
-      this.stage.scene.add(fx.group);
-      this.fw = fx;
-    } catch (e) {
-      console.warn('煙火特效沒有啟用', e);
-      this.fw = null;
-    }
   }
 
   /** 字型就緒後補畫 3D 裡的文字 */
@@ -123,7 +128,6 @@ export class Game {
     const c = document.createElement('canvas');
     c.id = 'gl';
     old.canvas.replaceWith(c);
-    this.fw = null;
     try {
       old.dispose();
     } catch {
@@ -132,7 +136,8 @@ export class Game {
     this.lost = false;
     this.makeStage(c, force);
     this.stage.setRiders(this.sim.list.map((s) => s.char), this.font ?? 'sans-serif', this.sim.list.indexOf(this.sim.player));
-    if (this.ghost) this.stage.setGhost(charById(this.store.data.ghost.c));
+    if (this.ghost) this.stage.setGhost(charById(this.store.data.ghosts[this.sim.map.id].c));
+    if (this.sim.items) this.stage.setItems(true);
     if (this.sim.player) this.stage.chase.snap(this.sim.player);
     this.#buildRiders();
   }
@@ -152,6 +157,7 @@ export class Game {
     addEventListener('keyup', (e) => this.#testKeys(e, false) && e.preventDefault());
     this.root.addEventListener('click', (e) => {
       const b = e.target.closest('button');
+      if (!b && this.talk && !this.paused && e.target.closest('.talk')) return void this.#nextLine();
       if (!b) return;
       const seg = b.closest('[data-seg]');
       if (seg) {
@@ -159,6 +165,7 @@ export class Game {
         this.#segPick(seg.dataset.seg, b.dataset.v);
       } else if (b.dataset.act) this.action(b.dataset.act);
       else if (b.dataset.char) this.pickChar(b.dataset.char);
+      else if (b.dataset.map) this.pickMap(b.dataset.map);
     });
     for (const r of this.root.querySelectorAll('[data-opt]')) fixSlider(r);
     for (const r of this.root.querySelectorAll('[data-opt]'))
@@ -199,6 +206,10 @@ export class Game {
     if (this.#testKeys(e, true)) {
       e.preventDefault();
       return;
+    }
+    if (this.talk && !this.paused && !e.repeat && ['Space', 'Enter'].includes(e.code) && !e.target.closest?.('button')) {
+      e.preventDefault();
+      return void this.#nextLine();
     }
     const s = Object.values(this.screens).find((x) => !x.hidden);
     if (!s || (e.target instanceof HTMLInputElement && e.target.type !== 'range')) return;
@@ -255,16 +266,16 @@ export class Game {
     const d = this.store.data;
     const c = charById(d.char);
     for (const b of this.el.riders.children) b.setAttribute('aria-checked', b.dataset.char === c.id);
+    this.root.style.setProperty('--face', `url(${this.faces[c.id]})`);
     this.el.whoName.textContent = c.name;
+    this.el.whoCar.textContent = c.car;
     this.el.whoNote.textContent = c.note;
-    const pc = (v, a, b) => `${Math.round(clamp((v - a) / (b - a), 0.18, 1) * 100)}%`;
-    this.el.bars.innerHTML = [['極速', pc(c.stats.speed, 0.984, 1.013)], ['過彎', pc(c.stats.turn, 0.95, 1.06)], ['氮氣', pc(c.stats.nitro, 0.975, 1.045)]].map(([n, v]) => `<div>${n}<i style="--v:${v}"></i></div>`).join('');
     const o = d.opts;
-    const val = { level: d.level, time: d.time, quality: o.quality, assist: o.assist ? 'on' : 'off', autoGas: o.autoGas || o.steerMode === 'arrows' ? 'on' : 'off', far: o.far ? 'on' : 'off', view: String(o.view), steerMode: o.steerMode, boardTab: this.boardTab ?? d.level, deckTab: this.deckTab ?? 'how', device: this.device ?? 'touch' };
+    const val = { level: d.level, time: d.times[this.sim.map.id], quality: o.quality, assist: o.assist ? 'on' : 'off', autoGas: o.autoGas || o.steerMode === 'arrows' ? 'on' : 'off', far: o.far ? 'on' : 'off', steerMode: o.steerMode, boardTab: this.boardTab ?? d.level, boardMap: this.boardMap ?? this.sim.map.id, deckTab: this.deckTab ?? 'how', device: this.device ?? 'touch' };
     for (const e of this.root.querySelectorAll('[data-tab]')) e.hidden = e.dataset.tab !== val.deckTab;
     for (const e of this.root.querySelectorAll('[data-dev]')) e.hidden = e.dataset.dev !== val.device;
     for (const s of this.root.querySelectorAll('[data-seg]')) for (const b of s.children) {
-      b.setAttribute('role', /Tab$/.test(s.dataset.seg) ? 'tab' : 'radio');
+      b.setAttribute('role', /Tab$|Map$/.test(s.dataset.seg) ? 'tab' : 'radio');
       b.setAttribute('aria-checked', b.dataset.v === val[s.dataset.seg]);
     }
     for (const r of this.root.querySelectorAll('[data-opt]')) {
@@ -278,10 +289,10 @@ export class Game {
     const o = d.opts;
     if (seg === 'level') d.level = v;
     else if (seg === 'time') {
-      d.time = v;
+      d.times[this.sim.map.id] = v;
       this.stage.setTime(v);
-    } else if (seg === 'boardTab') {
-      this.boardTab = v;
+    } else if (seg === 'boardTab' || seg === 'boardMap') {
+      this[seg] = v;
       this.#renderBoard();
     } else if (seg === 'deckTab' || seg === 'device') {
       this[seg] = v;
@@ -294,8 +305,7 @@ export class Game {
     } else if (seg === 'assist' || seg === 'autoGas' || seg === 'far') {
       o[seg] = v === 'on';
       if (seg === 'far') this.#syncView();
-    } else if (seg === 'view') this.setView(+v);
-    else if (seg === 'steerMode') o.steerMode = v;
+    } else if (seg === 'steerMode') o.steerMode = v;
     this.store.save();
     this.applyOpts();
     this.#syncSelect();
@@ -311,7 +321,7 @@ export class Game {
     this.touchMode = on;
     this.root.toggleAttribute('data-touch', on);
     if (this.stage) this.stage.chase.lift = on;
-    this.touchEl.hidden = !(on && ['race', 'count', 'intro'].includes(this.state) && !this.paused);
+    this.touchEl.hidden = !(on && ['race', 'count', 'intro'].includes(this.state) && !this.paused && !this.talk);
   }
 
   show(name) {
@@ -321,26 +331,20 @@ export class Game {
     this.root.toggleAttribute('data-dim', dim);
     const live = ['intro', 'count', 'race', 'finish'].includes(this.state);
     this.hudEl.hidden = !(live && this.state !== 'intro') || dim;
-    this.touchEl.hidden = !(this.touchMode && live && this.state !== 'finish' && !name);
+    this.touchEl.hidden = !(this.touchMode && live && this.state !== 'finish' && !name && !this.talk);
+    this.el.talk.hidden = !this.talk || !!name;
     this.input.enabled = live && !name;
     if (!this.input.enabled) this.input.release();
     if (name && !this.touchMode) this.screens[name].querySelector('.btn.main,.btn')?.focus({ preventScroll: true });
   }
 
-  setView(v) {
-    this.opts.view = v;
-    this.store.save();
-    this.#syncView();
-  }
-
   #syncView() {
     const c = this.stage.chase;
-    const want = this.opts.view ? 1 : this.opts.far ? 2 : 0;
+    const want = this.opts.far ? 1 : 0;
     if (c.view !== want) {
       c.view = want;
       if (this.sim.player && ['count', 'race'].includes(this.state)) c.snap(this.sim.player);
     }
-    this.root.toggleAttribute('data-fp', want === 1);
     c.lift = !!this.touchMode;
   }
 
@@ -349,14 +353,18 @@ export class Game {
   }
 
   action(a) {
-    const back = { home: 'back', back: 'back' }[a];
-    if (!['view', 'reset', 'mute'].includes(a)) this.sfx(back ?? 'ok', 0.7);
+    const back = { home: 'back', back: 'back', maps: 'back' }[a];
+    if (!['reset', 'mute', 'item1', 'item2'].includes(a)) this.sfx(back ?? 'ok', 0.7);
     switch (a) {
       case 'race':
+      case 'item':
       case 'trial':
-        this.trial = a === 'trial';
+        this.mode = a;
         lockLandscape();
-        this.toSelect();
+        this.toMaps();
+        break;
+      case 'maps':
+        this.toMaps();
         break;
       case 'reselect':
         this.toSelect();
@@ -369,7 +377,8 @@ export class Game {
         this.toTitle();
         break;
       case 'board':
-        this.boardTab = this.trial ? 'trial' : this.store.data.level;
+        this.boardTab = this.mode === 'race' ? this.store.data.level : this.mode;
+        this.boardMap = this.sim.map.id;
         this.stack.push(this.current);
         this.#renderBoard();
         this.#syncSelect();
@@ -394,11 +403,12 @@ export class Game {
       case 'resume':
         this.pause(false);
         break;
-      case 'view':
-        if (!this.sim.player || !['intro', 'count', 'race'].includes(this.state) || this.paused) break;
-        this.setView(this.opts.view ? 0 : 1);
-        this.sfx('tick', 0.6);
-        this.hud.toast(this.opts.view ? '第一人稱' : '第三人稱');
+      case 'item1':
+      case 'item2':
+        if (this.state === 'race' && !this.paused) this.sim.store.use(this.sim.player, a === 'item1' ? 0 : 1);
+        break;
+      case 'skip':
+        this.#endTalk();
         break;
       case 'reset':
         if (this.state === 'race' && !this.paused && this.sim.player.ghost <= 0) this.sim.player.respawn();
@@ -419,26 +429,39 @@ export class Game {
   pause(on) {
     if (this.paused === on) return;
     this.paused = on;
+    if (on) this.audio?.hush();
     this.stack.length = 0;
     this.show(on ? 'pause' : null);
     this.acc = 0;
   }
 
   /* ------------------------------------------------------------ 場景切換 */
-  #field(list, player, level, laps = LAPS) {
-    this.sim.t = T0 - COUNT - 2.4;
-    this.sim.setup({ racers: list, level, laps, seed: (Math.random() * 1e6) | 0 });
+  #field(list, player, level, laps = LAPS, items = false) {
+    this.sim.t = T0 - COUNT - SWOOP;
+    this.sim.setup({ racers: list, level, laps, seed: (Math.random() * 1e6) | 0, items });
+    this.stage.setItems(items);
     this.stage.setRiders(list.map((r) => r.char), this.font ?? 'sans-serif', player);
     this.stage.spray.clear();
+    this.stage.skids?.clear();
     this.acc = 0;
   }
 
-  #racer = (c, kind = 'ai') => ({ kind, char: c, stats: c.stats, persona: c.persona });
+  #racer = (c, kind = 'ai') => ({ kind, char: c });
+
+  /** 嗆到一半離開 */
+  #dropTalk() {
+    if (this.talk) this.stage.setExposure(1);
+    this.talk = null;
+    this.audio?.hush();
+  }
 
   toTitle(first = false) {
     this.paused = false;
     this.stack.length = 0;
     this.state = 'title';
+    this.#dropTalk();
+    this.root.dataset.map = this.sim.map.id;
+    this.root.removeAttribute('data-items');
     this.stage.setGhost(null);
     this.ghost = null;
     const l = [...CHARS].sort(() => Math.random() - 0.5);
@@ -449,23 +472,64 @@ export class Game {
     this.sim.events.length = 0;
     this.cine = { t: 0, k: 0 };
     this.show('title');
-    this.audio?.music('title');
+    this.audio?.music('title', this.sim.map.id);
     if (!first) this.screens.title.classList.remove('enter');
+  }
+
+  /** 換到另一張地圖：佈景要重建，先讓載入畫面顯示出來 */
+  async #enter(id) {
+    if (this.sim.map.id === id) return;
+    this.busy = true;
+    this.el.loadName.textContent = mapById(id).name;
+    this.el.load.hidden = false;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r))));
+    this.sim = this.#simOf(id);
+    this.stage.setWorld(this.sim, this.store.data.times[id]);
+    this.busy = false;
+  }
+
+  #loaded() {
+    // 先畫過兩張再掀開，換場才不會看到半成品
+    for (let i = 0; i < 2; i++) this.frame(1 / 60);
+    this.el.load.hidden = true;
+  }
+
+  toMaps() {
+    this.paused = false;
+    this.stack.length = 0;
+    this.el.mapsTitle.textContent = { race: '競速賽', item: '道具賽', trial: '計時賽' }[this.mode];
+    this.el.mapsNote.textContent = { race: '甩尾集氮氣，直線一口氣衝出去。', item: '撿道具箱，用香蕉皮、泡泡彈跟大家鬧著玩。', trial: '一個人跑三圈，挑戰自己的幻影。' }[this.mode];
+    this.#buildMaps();
+    this.show('maps');
+    this.audio?.music('title', this.sim.map.id);
+  }
+
+  async pickMap(id) {
+    if (this.busy) return;
+    this.sfx('ok', 0.7);
+    this.store.data.map = id;
+    this.store.save();
+    const fresh = this.sim.map.id !== id;
+    await this.#enter(id);
+    this.toSelect();
+    if (fresh) this.#loaded();
   }
 
   toSelect() {
     this.paused = false;
     this.stack.length = 0;
     this.state = 'select';
+    this.#dropTalk();
     this.stage.setGhost(null);
     this.ghost = null;
     this.el.levelRow.hidden = this.trial;
-    this.el.selTitle.textContent = this.trial ? '計時賽' : '選擇車手';
-    this.stage.setTime(this.store.data.time);
+    this.el.selTitle.textContent = this.sim.map.name;
+    this.root.dataset.map = this.sim.map.id;
+    this.stage.setTime(this.store.data.times[this.sim.map.id]);
     this.#parade();
     this.#syncSelect();
     this.show('select');
-    this.audio?.music('title');
+    this.audio?.music('title', this.sim.map.id);
   }
 
   #parade() {
@@ -481,7 +545,8 @@ export class Game {
   pickChar(id) {
     this.store.data.char = id;
     this.store.save();
-    this.sfx('tick');
+    this.sfx('tick', 0.6);
+    this.sfx(`v_${id}`, 0.75);
     this.#parade();
     this.#syncSelect();
   }
@@ -499,38 +564,160 @@ export class Game {
       list = others.map((c) => this.#racer(c));
       list.splice(slot, 0, this.#racer(me, 'player'));
     }
-    this.#field(list, list.findIndex((r) => r.kind === 'player'), d.level);
-    this.boardKey = this.trial ? 'trial' : d.level;
+    const { map } = this.sim;
+    this.#field(list, list.findIndex((r) => r.kind === 'player'), d.level, LAPS, this.mode === 'item');
+    this.board = this.mode === 'race' ? d.level : this.mode;
+    this.boardKey = `${map.id}.${this.board}`;
+    this.root.toggleAttribute('data-items', this.mode === 'item');
     this.pb = this.store.bestLap(this.boardKey);
     this.ghost = null;
-    if (this.trial && d.ghost) {
-      this.ghost = new GhostPlayer(d.ghost.data);
-      this.stage.setGhost(charById(d.ghost.c));
+    const past = d.ghosts[map.id];
+    if (this.trial && past) {
+      this.ghost = new GhostPlayer(past.data);
+      this.stage.setGhost(charById(past.c));
     } else this.stage.setGhost(null);
     this.rec = this.trial ? new GhostRecorder() : null;
     this.state = 'intro';
+    this.root.removeAttribute('data-count');
     this.introT = 0;
     this.lastCount = COUNT + 1;
     this.landIn = -1;
     this.hud.reset(this.sim, this.trial);
+    this.stage.light.set(-1);
     this.tele.reset(this.boardKey, this.sim, this.pb);
     this.lastPick = this.passT = -99;
     this.wasRank = this.chain = 0;
     this.#syncView();
+    this.#startTalk();
     this.show(null);
-    this.audio?.music(null);
-    if (this.fw) this.fw.group.visible = false;
+    this.slotKey = this.warned = '';
     this.input.pressed = 0;
+  }
+
+  /* ------------------------------------------------------------ 開賽前嗆聲 */
+  #startTalk() {
+    const { list, player } = this.sim;
+    const foes = list.filter((s) => s !== player).map((s) => s.char.id);
+    this.talk = { lines: banter(player.char.id, foes, foes.length ? this.past : null), i: -1, t: 0, end: 0 };
+    this.past = null;
+    this.audio?.music('title', this.sim.map.id);
+    this.#nextLine();
+  }
+
+  #padTalk() {
+    const a = this.input.menuPad();
+    if (a === 'ok') this.#nextLine();
+    else if (a === 'start') this.pause(true);
+  }
+
+  /** 換下一句；講完就讓鏡頭繞回車後 */
+  #nextLine() {
+    const T = this.talk;
+    if (!T) return;
+    if (T.view) T.view.gaze = 0;
+    const line = T.lines[++T.i];
+    if (!line) return this.#endTalk();
+    const { list, player } = this.sim;
+    const i = list.findIndex((s) => s.char.id === line.id);
+    // 長句在最靠近中間的標點後面換行
+    const mid = line.text.length / 2;
+    const cut = line.text.length > 11 ? [...line.text].map((c, k) => k + 1).filter((k) => k < line.text.length && '，。？！'.includes(line.text[k - 1])).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0] : 0;
+    T.text = cut ? `${line.text.slice(0, cut)}\n${line.text.slice(cut)}` : line.text;
+    const n = T.text.length;
+    const c = list[i].char;
+    Object.assign(T, { t: 0, shown: -1, n, end: 1.15 + n * 0.1, ski: list[i], view: this.stage.views[i], fresh: true, side: list[i] === player && list.length > 1 ? -1 : 1 });
+    this.stage.setExposure(this.stage.time.night > 0.5 ? 1.45 : 1); // 晚上特寫時補一點光，臉才看得清楚
+    T.beats = this.audio?.speak(line.id, n * 0.085, -T.side * 0.25) ?? null;
+    const el = this.el.talk;
+    el.dataset.side = T.side < 0 ? 'r' : 'l';
+    el.style.setProperty('--c', c.color);
+    const b = el.querySelector('.bub');
+    b.style.animation = 'none';
+    void b.offsetWidth;
+    b.style.animation = '';
+    b.firstElementChild.textContent = c.name;
+  }
+
+  #endTalk() {
+    if (!this.talk) return;
+    if (this.talk.view) this.talk.view.gaze = 0;
+    this.talk = null;
+    this.audio?.hush();
+    this.audio?.music(null);
+    this.stage.setExposure(1);
+    this.sim.t = T0 - COUNT - SWOOP;
+    this.introT = 0;
+    this.show(this.current);
+  }
+
+  #talking() {
+    const T = this.talk;
+    T.t += DT;
+    const k = Math.min(T.n, Math.floor(T.t / 0.052));
+    if (k !== T.shown) {
+      T.shown = k;
+      const p = this.el.talk.querySelector('p');
+      const { text } = T;
+      p.firstElementChild.textContent = text.slice(0, k);
+      p.lastElementChild.textContent = text.slice(k);
+    }
+    // 嘴巴跟著叫聲開合，每叫一聲身體彈一下
+    const on = T.beats ? T.beats.findIndex(([a, b]) => T.t >= a && T.t < b) : T.t < T.n * 0.085 ? Math.floor(T.t / 0.3) : -1;
+    const A = T.view.animal;
+    if (on >= 0) {
+      if (on !== T.beat) A.sq.v += 1.5;
+      A.emote(Math.floor(T.t * 9) % 2 ? 'open' : 'wow', 0.05);
+    } else if (T.t > T.n * 0.085) A.emote('happy', 0.1);
+    T.beat = on;
+    if (T.t >= T.end) this.#nextLine();
+  }
+
+  /** 特寫：車子站在畫面一側，對話框在另一側 */
+  #closeUp() {
+    const { stage, sim, talk: T } = this;
+    const p = T.view.root.position;
+    const push = stage.chase.reduced ? 0 : Math.min(1, T.t / T.end);
+    const wide = stage.camera.aspect > 1.95;
+    const shift = T.side * (wide ? 1.25 : 0.95);
+    const yaw = Math.atan2(T.ski.fwd.x, T.ski.fwd.z);
+    if (T.fresh) {
+      // 從左右幾個角度挑一個沒有被別台車擋住的
+      const inner = (sim.track.nearest(T.ski.p.x, T.ski.p.z, T.ski.s, 30, {}).off ?? 0) > 0.5 ? 1 : -1;
+      let best = -1;
+      for (const u of [0.5, -0.5, 0.28, -0.28, 0.8, -0.8]) {
+        const a = yaw + u * inner;
+        const cx = Math.sin(a) * 4.7 + Math.cos(a) * shift;
+        const cz = Math.cos(a) * 4.7 - Math.sin(a) * shift;
+        let room = 9;
+        for (const o of sim.list) {
+          if (o === T.ski) continue;
+          for (let k = 0.3; k <= 1.01; k += 0.1) room = Math.min(room, Math.hypot(p.x + cx * k - o.p.x, p.z + cz * k - o.p.z));
+        }
+        if (room > best + 0.05) [best, T.turn] = [room, u * inner];
+        if (room > 2.6) break;
+      }
+    }
+    T.view.gaze = T.turn * 0.85;
+    stage.chase.orbit(p, yaw + T.turn, lerp(4.7, 4.3, push), 1.15, 0.72, 34, shift, 0);
+    if (!T.fresh) return;
+    // 對話框的尾巴對準牠的臉旁邊
+    T.fresh = false;
+    stage.camera.updateMatrixWorld();
+    T.view.animal.face3(v3);
+    const s = stage.toScreen(v3.x, v3.y, v3.z);
+    const x = s ? clamp(T.side > 0 ? s.x : 1 - s.x, 0.12, 0.42) : 0.3;
+    this.el.talk.style.setProperty('--x', `${((x + (wide ? 0.13 : 0.17)) * 100).toFixed(1)}%`);
   }
 
   /* ------------------------------------------------------------ 主迴圈 */
   frame(dt) {
-    if (this.lost) return;
+    if (this.lost || this.busy) return;
     const raw = dt;
     dt = Math.min(dt, 0.1);
     const run = !this.paused;
-    SkiView.tags = ['count', 'race', 'finish'].includes(this.state);
+    RacerView.tags = ['count', 'race', 'finish'].includes(this.state);
     if (this.current) this.#padMenu();
+    else if (this.talk) this.#padTalk();
     if (this.current === 'settings' && this.device === 'pad') this.hud.controls.lightPad();
     let steps = 0;
     if (run && this.state !== 'boot') {
@@ -552,7 +739,7 @@ export class Game {
       const p = this.sim.player;
       const on = run && p && ['count', 'race', 'finish'].includes(this.state);
       const s = on
-          ? { speed: p.speed, throttle: this.state === 'count' ? (this.input.wantGo ? 0.9 : 0.15) : p.controls.throttle, air: p.airborne, nitro: p.nitroOn ? 1 : p.mini > 0 ? 0.55 : 0, slip: Math.min(1, Math.abs(p.slip) * 1.6), drift: !!p.drift }
+          ? { land: this.sim.land, speed: p.speed, throttle: this.state === 'count' ? (this.input.wantGo ? 0.9 : 0.15) : p.controls.throttle, air: p.airborne, nitro: p.nitroOn ? 1 : p.mini > 0 ? 0.55 : 0, slip: Math.min(1, Math.abs(p.slip) * 1.6), drift: !!p.drift }
           : null;
       this.audio.drive(s, dt);
       this.audio.tickMusic(s);
@@ -568,7 +755,7 @@ export class Game {
         return;
       }
       this.input.read(p.controls, DT, this.touchMode && (this.opts.autoGas || this.opts.steerMode === 'arrows'), p);
-      if (this.opts.assist) assist(p, this.sim.track, this.boardKey);
+      if (this.opts.assist) assist(p, this.sim.track, this.mode === 'item' ? 'normal' : this.board);
       else p.cushion = 0;
       this.stage.chase.back = this.input.lookBack;
     } else if (this.state === 'count') this.input.read((this.dummy ??= {}), DT, false);
@@ -578,25 +765,27 @@ export class Game {
   #afterStep() {
     const { sim } = this;
     if (this.state === 'intro') {
+      if (this.talk) return void this.#talking();
       this.introT += DT;
-      if (this.introT >= 2.4) this.#toCount();
+      if (this.introT >= SWOOP) this.#toCount();
     } else if (this.state === 'count') {
       this.countT -= DT;
       const n = Math.ceil(this.countT - 1e-6);
       if (n < this.lastCount && n > 0) {
         this.lastCount = n;
-        this.hud.lights(COUNT + 1 - n);
+        this.stage.light.set(COUNT + 1 - n);
         this.sfx('beep');
-        if (n === COUNT) this.hud.toast(this.touchMode ? (this.opts.steerMode === 'arrows' || this.opts.autoGas ? '第三顆紅燈亮起再按氮氣，起步會衝' : '第三顆紅燈亮起再往前推，起步會衝') : '第三顆紅燈亮起再催油門，起步會衝');
+        if (n === COUNT) this.hud.toast(this.touchMode ? (this.opts.steerMode === 'arrows' || this.opts.autoGas ? '第三顆紅燈亮起再按衝刺，起步會衝' : '第三顆紅燈亮起再往前推，起步會衝') : '第三顆紅燈亮起再催油門，起步會衝');
       }
       if (this.countT <= 0) {
         this.state = 'race';
+        this.root.removeAttribute('data-count');
         sim.start();
-        this.hud.lights(3, true);
+        this.stage.light.set(3, true);
         this.goT = 1.1;
         this.hud.message('GO', true, 0.8);
         this.sfx('go');
-        this.audio?.music('race');
+        this.audio?.music('race', this.sim.map.id);
         const lead = (performance.now() - this.input.pressed) / 1000;
         if (this.input.wantGo && lead < 0.75 && lead > 0) {
           sim.player.mini = 1.15;
@@ -609,7 +798,7 @@ export class Game {
       this.rec?.sample(sim.raceT, me);
       this.#overtake();
     }
-    if (this.goT > 0 && (this.goT -= DT) <= 0) this.hud.lights(-1);
+    if (this.goT > 0 && (this.goT -= DT) <= 0) this.stage.light.set(-1);
     if (this.state === 'finish') {
       this.finT += DT;
       if (this.finT > 3.4) this.#toResult();
@@ -619,6 +808,7 @@ export class Game {
 
   #toCount() {
     this.state = 'count';
+    this.root.toggleAttribute('data-count', true);
     this.countT = COUNT;
     this.sim.t = T0 - COUNT;
     this.stage.chase.snap(this.sim.player);
@@ -644,16 +834,17 @@ export class Game {
       switch (e.type) {
         case 'land':
           fx?.land(e.ski, e.power, e.ski.surf[0].h, mine ? spray : near);
-          say(e.power > 0.55 ? 'splashBig' : 'splash', 0.35 + e.power * 0.6, 0.9 + Math.random() * 0.25);
+          if (sim.land) say('thud', 0.25 + e.power * 0.6, 0.9 + Math.random() * 0.2);
+          else say(e.power > 0.55 ? 'splashBig' : 'splash', 0.35 + e.power * 0.6, 0.9 + Math.random() * 0.25);
           if (mine && !quiet) {
             stage.chase.kick(0.18 + e.power * 0.4);
-            if (e.power > 0.6) stage.wet = Math.min(1, stage.wet + e.power * 0.6);
+            if (e.power > 0.6 && !sim.land) stage.wet = Math.min(1, stage.wet + e.power * 0.6);
             if (e.air > 0.9) this.hud.toast(`騰空 ${e.air.toFixed(1)} 秒`);
           }
           break;
         case 'hit': {
           const p = e.ski.p;
-          fx?.hit(p.x + e.dir.x * 0.5, p.y + 0.2, p.z + e.dir.z * 0.5, clamp(e.power, 0.15, 1.2), mine ? spray : near, e.other === 'rock' || e.other === 'quay');
+          fx?.hit(p.x + e.dir.x * 0.5, p.y + 0.2, p.z + e.dir.z * 0.5, clamp(e.power, 0.15, 1.2), mine ? spray : near, e.other === 'rock' || e.other === 'quay' || e.other === 'block');
           const n = e.other === 'buoy' || e.other === 'gate' ? 'buoy' : e.other === 'ski' ? 'clack' : 'rock';
           say(n, clamp(0.4 + e.power, 0, 1.3), 0.9 + Math.random() * 0.2);
           const involved = mine || e.otherSki === me;
@@ -693,12 +884,87 @@ export class Game {
           if (mine && !quiet) this.#collect(e.p);
           else say('pickup', 0.6, 1 + (e.p.id % 3) * 0.122);
           break;
+        case 'pad':
+          say('pad', 0.75);
+          if (mine && !quiet) {
+            stage.chase.kick(0.16);
+            this.#buzz(20);
+          }
+          break;
+        case 'mud':
+          if (d < 90) fx?.mud(e.ski, mine ? 1 : clamp(1 - d / 90, 0, 1));
+          stage.scenery.blocks?.splash(e.p);
+          say('splash', 0.6, 0.8 + Math.random() * 0.15);
+          if (mine && !quiet) this.#buzz(25);
+          break;
+        case 'bounce':
+          say('bounce', 0.8, 0.95 + Math.random() * 0.1);
+          break;
+        case 'toy':
+          stage.scenery.knock?.(e.q, e.v);
+          say('toy', 0.5, 0.9 + Math.random() * 0.3);
+          break;
+        case 'box':
+          if (d < 90) fx?.pickup(e.p.x, e.p.y, e.p.z, e.ski.v);
+          if (mine) this.sfx('roll', 0.6);
+          break;
+        case 'got':
+          if (mine) this.sfx('got', 0.7);
+          break;
+        case 'can':
+          if (mine && !quiet) {
+            this.sfx('got', 0.7);
+            this.#buzz(25);
+            if (!this.canTip) this.hud.toast(this.touchMode ? '得到一個氮氣，按衝刺就加速' : '得到一個氮氣，按 Shift 就加速');
+            this.canTip = true;
+          }
+          break;
+        case 'use':
+          say({ snack: 'munch', bubble: 'shoot', banana: 'drop', magnet: 'magnet', shield: 'shield', cloud: 'rain', onigiri: 'grow' }[e.id], 0.8);
+          if (mine && e.id === 'snack') stage.chase.kick(0.22);
+          break;
+        case 'struck': {
+          const p = e.ski.p;
+          if (d < 90 && e.kind !== 'cloud') fx?.pickup(p.x, p.y + 0.4, p.z, e.ski.v);
+          say(e.kind === 'bubble' ? 'trap' : e.kind === 'cloud' ? 'rain' : 'slip', 0.9);
+          if (mine && !quiet) {
+            this.sfx(`v_${me.char.id}`, 0.8, 1.15);
+            stage.chase.kick(0.45);
+            this.#buzz(70);
+            this.hud.toast(e.by && e.by !== me ? `中了${e.by.char.name}的${KIND[e.kind]}` : `踩到${KIND[e.kind]}了`);
+          } else if (e.by === me && !quiet) {
+            this.sfx('lv2', 0.8);
+            this.hud.toast(`${KIND[e.kind]}命中${e.ski.char.name}！`, true);
+          }
+          break;
+        }
+        case 'block':
+          stage.items?.pop(e.ski.p.x, e.ski.p.y + 0.3, e.ski.p.z, 1.8, 34);
+          say('pop', 1, 0.8);
+          if (mine && !quiet) this.hud.toast('泡泡盾擋下來了！', true);
+          else if (e.by === me && !quiet) this.hud.toast(`被${e.ski.char.name}的泡泡盾擋住了`);
+          break;
+        case 'wake':
+          if (e.ski.outKind === 'bubble') {
+            stage.items?.pop(e.ski.p.x, e.ski.p.y + 0.4, e.ski.p.z, 1.9, 34);
+            say('pop', 0.9);
+          }
+          break;
+        case 'pop': {
+          stage.items?.pop(e.x, e.y, e.z);
+          const l = clamp(1 - v3.set(e.x, e.y, e.z).distanceTo(cam) / 70, 0, 1) ** 2;
+          if (!quiet) this.sfx('pop', 0.8 * l);
+          break;
+        }
+        case 'squash':
+          say('toy', 0.8, 0.7);
+          break;
         case 'respawn':
           say('respawn', 0.8);
           if (mine && !quiet) {
             stage.chase.snap(me);
-            const why = { off: '離開太遠', flip: '翻船了', stuck: '卡住了', beach: '擱淺了' }[e.why];
-            if (why) this.hud.toast(`${why}，送回航道`);
+            const why = { off: '離開太遠', flip: '翻車了', stuck: '卡住了', beach: sim.land ? '掉下去了' : '擱淺了' }[e.why];
+            if (why) this.hud.toast(`${why}，送回賽道`);
           }
           break;
         case 'lap':
@@ -708,7 +974,7 @@ export class Game {
             this.hud.message(last ? '最後一圈' : `${fmt(e.time)}`, !last, 1.4);
             if (last) {
               this.hud.toast(`單圈 ${fmt(e.time)}`, best);
-              this.audio?.music('final');
+              this.audio?.music('final', this.sim.map.id);
             }
             this.sfx(last ? 'final' : 'lap');
           }
@@ -733,6 +999,10 @@ export class Game {
   /** 吃到補給：光點飛進氮氣格，連著吃到音就越高 */
   #collect(p) {
     const { stage, sim, tele } = this;
+    if (sim.items) {
+      this.sfx('munch', 0.7);
+      return;
+    }
     this.chain = sim.raceT - this.lastPick < 10 ? this.chain + 1 : 0;
     this.lastPick = sim.raceT;
     const up = 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, this.chain)] / 12);
@@ -740,7 +1010,7 @@ export class Game {
     this.sfx('pickup', 0.6, up);
     const at = stage.toScreen(p.x, p.y, p.z) ?? { x: 0.5, y: 0.6 };
     tele.hold += n;
-    this.hud.orb(clamp(at.x, 0.08, 0.92), clamp(at.y, 0.15, 0.85), stage.chase.first ? stage.dashNitro() : null, n, () => {
+    this.hud.orb(clamp(at.x, 0.08, 0.92), clamp(at.y, 0.15, 0.85), n, () => {
       tele.hold = Math.max(0, tele.hold - n);
       this.sfx('tick', 0.55, up * 1.5);
     });
@@ -763,48 +1033,43 @@ export class Game {
     this.state = 'finish';
     this.finT = 0;
     this.place = this.sim.finishOrder.indexOf(p) + 1;
+    this.past = this.place === 1 ? 'won' : 'lost'; // 再賽一次時，對手會拿這場來講
     this.scored = false;
     this.hud.message(this.trial ? '完賽' : ORD[this.place], false, 2.6);
     this.sfx('win');
+    setTimeout(() => this.sfx(`v_${p.char.id}`, 0.9), 700);
     this.stage.scenery.cheer.value = 2.4;
     this.show(null);
     this.finAng = this.stage.chase.yaw + Math.PI;
     this.newRec = this.store.placing(this.boardKey, p.finishTime);
-    if (this.rec && (!this.store.data.ghost || p.finishTime < this.store.data.ghost.t)) {
-      this.store.data.ghost = { t: p.finishTime, c: p.char.id, data: this.rec.encode() };
+    const { ghosts } = this.store.data;
+    const id = this.sim.map.id;
+    if (this.rec && (!ghosts[id] || p.finishTime < ghosts[id].t)) {
+      ghosts[id] = { t: p.finishTime, c: p.char.id, data: this.rec.encode() };
       this.store.save();
       this.ghostSaved = true;
     } else this.ghostSaved = false;
-    if (this.fw && (this.place <= 3 || this.newRec)) {
-      const g = this.sim.gates[0];
-      const [rx, rz] = [-g.tz, g.tx];
-      // 煙火固定在選手的右前方遠處，鏡頭從對側看過去，領獎畫面一定帶到
-      const l = Math.hypot(rx * 0.6 + g.tx, rz * 0.6 + g.tz);
-      this.fwDir = [(rx * 0.6 + g.tx) / l, (rz * 0.6 + g.tz) / l];
-      this.fw.group.visible = true;
-      this.fw.reset?.();
-    }
   }
 
   #toResult() {
     const p = this.sim.player;
     this.state = 'result';
-    this.audio?.music('result');
+    this.audio?.music('result', this.sim.map.id);
     this.el.resPlace.textContent = this.trial ? '計時賽' : ORD[this.place];
     this.el.resTime.textContent = fmt(p.finishTime);
     const best = Math.min(...p.lapTimes);
     this.el.resNote.textContent = this.trial
       ? this.ghostSaved
         ? '這趟已存成幻影，下次計時賽會陪你一起跑。'
-        : `幻影紀錄 ${fmt(this.store.data.ghost.t)}，還差 ${(p.finishTime - this.store.data.ghost.t).toFixed(2)} 秒。`
-      : `對手強度：${LEVEL_NAME[this.boardKey]}`;
+        : `幻影紀錄 ${fmt(this.store.data.ghosts[this.sim.map.id].t)}，還差 ${(p.finishTime - this.store.data.ghosts[this.sim.map.id].t).toFixed(2)} 秒。`
+      : `${this.sim.map.name}，對手強度：${LEVEL_NAME[this.store.data.level]}`;
     this.el.entry.hidden = !this.newRec;
     if (this.newRec) {
-      this.el.entryLab.textContent = `${LEVEL_NAME[this.boardKey]}排行榜第 ${this.newRec} 名，留個名字吧`;
+      this.el.entryLab.textContent = `${this.sim.map.name}${LEVEL_NAME[this.board]}排行榜第 ${this.newRec} 名，留個名字吧`;
       this.el.entry.querySelector('input').value = this.store.data.name || p.char.name;
     }
     const st = p.lapTimes.map((t, i) => [`第 ${i + 1} 圈`, fmt(t) + (t === best ? ' ★' : '')]);
-    st.push(['最高時速', `${Math.round(p.topSpeed * 3.6)} km/h`], ['甩尾', `${p.driftTotal.toFixed(1)} 秒`], ['最長騰空', `${p.airBest.toFixed(1)} 秒`], ['碰撞', `${p.hits} 次`]);
+    st.push(['最高時速', `${Math.round(p.topSpeed * 3.6)} km/h`], ['甩尾', `${p.driftTotal.toFixed(1)} 秒`], ['最長騰空', `${p.airBest.toFixed(1)} 秒`], this.mode === 'item' ? ['中招', `${p.struck} 次`] : ['碰撞', `${p.hits} 次`]);
     this.el.resStats.innerHTML = st.map(([a, b], i) => `<dt style="--i:${i}">${a}</dt><dd style="--i:${i}">${b}</dd>`).join('');
     // 一項一項亮出來，音越來越高
     this.el.resStats.classList.add('roll');
@@ -842,7 +1107,7 @@ export class Game {
   #resultTable() {
     const { sim } = this;
     if (this.trial) {
-      const l = this.store.board('trial').slice(0, 6);
+      const l = this.store.board(this.boardKey).slice(0, 6);
       const k = JSON.stringify(l);
       if (k === this.resKey) return;
       this.resKey = k;
@@ -868,14 +1133,14 @@ export class Game {
     this.store.add(this.boardKey, { n, t: +p.finishTime.toFixed(3), lap: +Math.min(...p.lapTimes).toFixed(3), c: p.char.id, d: Date.now() });
     this.scored = true;
     this.el.entry.hidden = true;
-    this.el.resNote.textContent = this.store.volatile ? '已登錄，但這個瀏覽器不讓網頁存檔，關掉分頁後紀錄會消失。' : `已登錄 ${LEVEL_NAME[this.boardKey]}排行榜第 ${this.newRec} 名。`;
+    this.el.resNote.textContent = this.store.volatile ? '已登錄，但這個瀏覽器不讓網頁存檔，關掉分頁後紀錄會消失。' : `已登錄${this.sim.map.name}${LEVEL_NAME[this.board]}排行榜第 ${this.newRec} 名。`;
     this.sfx('lap');
     if (this.trial) this.#resultTable();
   }
 
   #renderBoard() {
     const k = BOARDS.includes(this.boardTab) ? this.boardTab : 'normal';
-    const l = this.store.board(k);
+    const l = this.store.board(`${this.boardMap ?? this.sim.map.id}.${k}`);
     this.el.boardList.replaceChildren(...l.map((r, i) => this.#li(i + 1, r.c, r.n, fmt(r.t), fmt(r.lap), r.me, r.me ? '' : '對手')));
     const mine = l.filter((r) => r.me).length;
     this.el.boardNote.textContent = `三圈總時間，右側是最佳單圈。${mine ? '黃底是你的紀錄，存在這台裝置上。' : '目前都是對手的紀錄，跑贏任一個就能上榜。'}`;
@@ -883,8 +1148,8 @@ export class Game {
 
   async #share() {
     const p = this.sim.player;
-    const s = this.trial ? '計時賽' : `${LEVEL_NAME[this.boardKey]}對手賽`;
-    const text = `我騎著${p.char.name}，在《浪尖時速》${s}跑出 ${fmt(p.finishTime)}${this.trial ? '' : `，拿下${ORD[this.place]}`}！`;
+    const s = `${this.sim.map.name}${{ race: '競速賽', item: '道具賽', trial: '計時賽' }[this.mode]}`;
+    const text = `${p.char.name}開著${p.char.car}，在《ZOOM》${s}跑出 ${fmt(p.finishTime)}${this.trial ? '' : `，拿下${ORD[this.place]}`}！`;
     try {
       if (this.touchMode && navigator.share) await navigator.share({ text });
       else {
@@ -904,35 +1169,29 @@ export class Game {
     if (['count', 'race'].includes(this.state)) focus = me;
     stage.center = me;
     if (dt > 0 && me && ['count', 'race', 'finish'].includes(this.state)) this.tele.update(sim, me, dt, this.state !== 'count', this.input.wantGo);
-    stage.update(dt, alpha, focus, steps, this.tele);
+    stage.update(dt, alpha, focus, steps);
     const cam = stage.chase;
     if (this.state === 'title') this.#cinema(dt);
     else if (this.state === 'select') {
       this.selT += dt;
       const p = stage.views[0].root.position;
-      cam.orbit(v3.set(p.x, p.y * 0.4, p.z), 0.62 + Math.atan2(me.fwd.x, me.fwd.z) + Math.sin(this.selT * 0.32) * 0.62, 5.4, 1.35, 0.72, 38, stage.camera.aspect > 1.95 ? 1.75 : 1.15, 0);
-    } else if (this.state === 'intro') {
-      const u = clamp(this.introT / 2.4, 0, 1);
+      cam.orbit(v3.set(p.x, sim.land ? p.y - 0.1 : p.y * 0.4, p.z), 0.62 + Math.atan2(me.fwd.x, me.fwd.z) + Math.sin(this.selT * 0.32) * 0.62, 5.4, 1.35, 0.72, 38, stage.camera.aspect > 1.95 ? 1.75 : 1.15, 0);
+    } else if (this.talk) this.#closeUp();
+    else if (this.state === 'intro') {
+      const u = clamp(this.introT / SWOOP, 0, 1);
       const e = u * u * (3 - 2 * u);
       const p = stage.views[sim.list.indexOf(me)].root.position;
       const a = Math.atan2(me.fwd.x, me.fwd.z);
       cam.orbit(p, a + lerp(0.5, Math.PI - 0.12, e), lerp(11, 6.6, e), lerp(1.3, 2.5, e), lerp(0.6, 1.1, e), lerp(44, 56, e));
     } else if (this.state === 'finish' || this.state === 'result') {
       const p = stage.views[sim.list.indexOf(me)].root.position;
-      if (this.fw?.group.visible) {
-        // 結算面板在右半邊時，煙火往畫面左側挪
-        const side = (this.resShift ?? 0) * 40;
-        this.fw.group.position.set(p.x + this.fwDir[0] * 105 + this.fwDir[1] * side, 6, p.z + this.fwDir[1] * 105 - this.fwDir[0] * side);
-        this.finSway = (this.finSway ?? 0) + dt;
-        const want = Math.atan2(-this.fwDir[0], -this.fwDir[1]) + Math.sin(this.finSway * 0.3) * 0.32;
-        this.finAng += wrapAngle(want - this.finAng) * (1 - Math.exp(-dt * 1.4));
-      } else this.finAng += dt * 0.32;
+      this.finAng += dt * 0.32;
       const res = this.state === 'result';
       this.resShift = lerp(this.resShift ?? 0, res ? 1 : 0, 1 - Math.exp(-dt * 2));
-      cam.orbit(p, this.finAng, 7, 1.9, 1.0, 46, this.resShift * 2.3, 0);
+      const wide = stage.camera.aspect > 1.95; // 手機橫拿：面板比較寬，車子退遠、往左靠
+      cam.orbit(p, this.finAng, lerp(7, wide ? 10 : 7.4, this.resShift), 1.9, 1.0, 46, this.resShift * (wide ? 6.9 : 2.9), 0);
       if (res) this.#resultTable();
     }
-    if (this.fw?.group.visible) this.fw.update(dt);
     if (['count', 'race', 'finish'].includes(this.state)) {
       let gp = null;
       if (this.ghost && this.state !== 'count') {
@@ -946,14 +1205,54 @@ export class Game {
         }
       }
       if (dt > 0) this.hud.update(sim, me, dt, gp, this.tele);
+      this.#items(me);
       if (this.state === 'race') this.#landmark(me);
     }
   }
 
   #landmark(me) {
-    const i = LANDMARKS.findIndex((l) => (l.x - me.p.x) ** 2 + (l.z - me.p.z) ** 2 < l.r * l.r);
-    if (i >= 0 && i !== this.landIn && this.sim.raceT > 1.5) this.hud.land(LANDMARKS[i].name);
+    const { map, track } = this.sim;
+    const i = map.landmarks
+      ? map.landmarks.findIndex((l) => (l.x - me.p.x) ** 2 + (l.z - me.p.z) ** 2 < l.r * l.r)
+      : map.marks.findIndex((l) => ((me.s - l.at * track.length + track.length) % track.length) < 26);
+    if (i >= 0 && i !== this.landIn && this.sim.raceT > 1.5) this.hud.land((map.landmarks ?? map.marks)[i].name);
     if (i >= 0) this.landIn = i;
+  }
+
+  /** 道具欄與「後面有泡泡彈」的警告 */
+  #items(me) {
+    const it = this.sim.items;
+    const view = me.items.map((x) => ({ icon: this.icons[ICON_OF[x.id]], name: ITEMS[x.id].name, wait: x.wait > 0 }));
+    this.hud.items(view, Object.values(this.icons), this.sim.t);
+    if (!it) return;
+    const t = it.threat(me);
+    this.hud.alert(t < 2.2 ? this.icons.icoBubble : '', t);
+    if (t < 2.2 && this.sim.t - (this.beepT ?? 0) > clamp(t * 0.22, 0.09, 0.4)) {
+      this.beepT = this.sim.t;
+      this.sfx('warn', 0.5);
+    }
+  }
+
+  /** 地圖卡片：照片、賽道輪廓、長度、自己的最佳成績 */
+  #buildMaps() {
+    this.el.maps.replaceChildren(
+      ...MAPS.map((m) => {
+        const tr = this.#simOf(m.id).track;
+        const n = 120;
+        const p = Array.from({ length: n }, (_, i) => tr.at((i / n) * tr.length, 0, {}));
+        const [x0, x1] = [Math.min(...p.map((a) => a.x)), Math.max(...p.map((a) => a.x))];
+        const [z0, z1] = [Math.min(...p.map((a) => a.z)), Math.max(...p.map((a) => a.z))];
+        const k = 88 / Math.max(x1 - x0, z1 - z0);
+        const d = `M${p.map((a) => `${(50 + (a.x - (x0 + x1) / 2) * k).toFixed(1)} ${(50 + (a.z - (z0 + z1) / 2) * k).toFixed(1)}`).join('L')}Z`;
+        const best = this.store.bestOf(m.id);
+        const b = document.createElement('button');
+        b.className = 'mapcard';
+        b.dataset.map = m.id;
+        b.toggleAttribute('data-last', m.id === this.store.data.map);
+        b.innerHTML = `<img src="${THUMBS[m.id]}" alt=""><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${d}"/><path d="${d}"/></svg><b>${m.name}</b><span>${m.note}</span><em>一圈 ${(tr.length / 1000).toFixed(1)} 公里${Number.isFinite(best) ? `　最佳 ${fmt(best)}` : ''}</em>`;
+        return b;
+      }),
+    );
   }
 
   /** 標題背景：在幾種航拍角度間切換 */

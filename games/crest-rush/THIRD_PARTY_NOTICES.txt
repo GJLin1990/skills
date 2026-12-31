@@ -1,4 +1,4 @@
-浪尖時速 CREST RUSH 使用的開源元件
+ZOOM 使用的開源元件與素材
 
 ======================================================================
 three.js 0.187.0（MIT）
@@ -279,31 +279,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ======================================================================
-00GameDevs VFX Library，fireworks-bloom 特效（MIT）
-======================================================================
-MIT License
-
-Copyright (c) 2026 00GameDevs (@00vchannel)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-======================================================================
 Noto Sans TC 字型子集（SIL OFL 1.1）
 ======================================================================
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
@@ -532,3 +507,51 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+======================================================================
+fflate（MIT，隨 three.js 附帶，用來解壓縮模型資料）
+======================================================================
+MIT License
+
+Copyright (c) 2023 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+======================================================================
+動物叫聲（CC0 1.0 公眾領域貢獻，取自 Freesound，經 FSD50K 資料集取得）
+======================================================================
+每一段都剪短，部分調整過音高。編號是 Freesound 的聲音編號。
+
+柴犬　　270586 Small Dog Barking（michorvath）、155309 Dog Double Bark（Jace）
+麻雀　　47598、47600、47602、47604、47605、47606、47608 canary chirps（ReadeOnly）
+天竺鼠　同一組金絲雀錄音放慢
+大象　　350415、350419、350421 Rhinoceros Trumpet（benjaminharveydesign）
+黑熊　　13789 growl.wav（wingz）、351876 Small dog.wav（apolloaiello）、
+　　　　169143 Dachshund Play Growling（5deMayo），降低音高
+貓咪　　262312、262313 Cat Meow（steffcaffrey）、220019 Fiji-meow-01（Chocktaw）、
+　　　　138044 Cat_meow_once（daboy291）
+
+FSD50K：E. Fonseca, X. Favory, J. Pons, F. Font, X. Serra，資料集整理採 CC BY 4.0，
+https://zenodo.org/record/4060432
+
+======================================================================
+做法參考（沒有使用其程式碼）
+======================================================================
+動物絨毛的「多層殼＋由短到長」畫法，參考 zokko-cat-3d（MIT）公開說明的技術，
+本作的模型、著色器與動畫皆為自行撰寫。

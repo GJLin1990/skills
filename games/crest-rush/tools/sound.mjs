@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/')('playwright');
-const url = pathToFileURL(path.resolve(import.meta.dirname, '../release/浪尖時速.html')).href + '?qa';
+const url = pathToFileURL(path.resolve(import.meta.dirname, '../release/ZOOM.html')).href + '?qa';
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required'] });
 
 async function run(rate) {
@@ -62,7 +62,12 @@ async function run(rate) {
     out.標題 = await read();
     await p.tap('[data-act=race]');
     await p.waitForTimeout(500);
+    await p.tap('.mapcard');
+    await p.waitForFunction(() => __game.state === 'select' && !__game.busy, null, { timeout: 60000 });
     await p.tap('[data-act=go]');
+    await p.waitForTimeout(1200);
+    out.嗆聲 = await read();
+    await p.tap('[data-act=skip]');
     await p.waitForFunction(() => __game.state === 'race', null, { timeout: 30000 });
     await p.waitForTimeout(2500);
     out.比賽 = await read();
