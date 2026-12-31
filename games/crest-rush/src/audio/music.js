@@ -250,14 +250,16 @@ export class Music {
     this.echo.connect(this.delay).connect(tone).connect(this.duck);
     tone.connect(fb).connect(this.delay);
     const rev = ctx.createConvolver();
-    const n = Math.round(SR * 1.5);
-    const ir = ctx.createBuffer(2, n, SR);
+    // 殘響的取樣率一定要和裝置相同（手機多半是 48kHz），否則瀏覽器會直接報錯
+    const sr = ctx.sampleRate;
+    const n = Math.round(sr * 1.5);
+    const ir = ctx.createBuffer(2, n, sr);
     for (let c = 0; c < 2; c++) {
       const d = ir.getChannelData(c);
       let l = 0;
       for (let i = 0; i < n; i++) {
         l += (rnd() - l) * (0.6 - 0.4 * (i / n));
-        d[i] = l * Math.exp((-i / SR) * 4.6);
+        d[i] = l * Math.exp((-i / sr) * 4.6);
       }
     }
     rev.buffer = ir;
@@ -333,7 +335,7 @@ export class Music {
   /** 遊戲狀態：開氮氣整個打開，騰空時悶住，落水那一下再放開 */
   react({ nitro = 0, air = 0 } = {}) {
     if (!this.mode) return;
-    const want = !this.race ? this.base ?? 3000 : air ? 650 : nitro ? 19000 : this.base ?? 12000;
+    const want = Math.min(this.ctx.sampleRate * 0.45, !this.race ? this.base ?? 3000 : air ? 650 : nitro ? 19000 : this.base ?? 12000);
     if (Math.abs(want - (this.want ?? 0)) < want * 0.03) return;
     this.want = want;
     this.filter.frequency.setTargetAtTime(want, this.ctx.currentTime, air ? 0.09 : 0.05);

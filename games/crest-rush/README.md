@@ -34,6 +34,7 @@ node tools/feel.mjs [drift]                  # 手感量測：打方向、放開
 node tools/fight.mjs swipe normal 3          # 抓「往左打卻往右跑」：swipe|keys、難度、亂數種子
 node tools/trap.mjs 0 4                        # 沿整條賽道衝牆，找會把車困住的地方（分 4 份，跑 0～3）
 node tools/rail.mjs [drift|wild 3]            # 浮欄測試：貼欄、正面衝、甩尾撞、亂開，檢查不出界也不停住
+node tools/sound.mjs                         # 聲音測試：48k／44.1k／24k 取樣率的裝置都要真的有輸出
 node tools/fonts.mjs                         # 改了中文文案後要重跑，重新產生字型子集
 ```
 

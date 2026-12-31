@@ -60,7 +60,11 @@ export class GameAudio {
     this.voices = 0;
     this.loops = null;
     this.duck = 1;
-    this.score = new Music(c, this.musicBus);
+    try {
+      this.score = new Music(c, this.musicBus);
+    } catch (e) {
+      console.warn('配樂沒有啟用，音效照常', e);
+    }
     this.apply();
   }
 
@@ -73,7 +77,7 @@ export class GameAudio {
 
   unlock() {
     if (this.ctx.state !== 'running') this.ctx.resume?.().catch(() => {});
-    if (!this.loops) this.#buildLoops();
+    if (!this.loops) this.#startLoops();
   }
 
   suspend(on) {
@@ -107,13 +111,21 @@ export class GameAudio {
     return { src, gain: src.gainNode.gain, rate: src.playbackRate, freq: f.frequency };
   }
 
-  #buildLoops() {
+  /** 引擎、水聲、風聲的波形（比較花時間，載入時先算） */
+  #loopSamples() {
+    if (this.raw) return this.raw;
     // 引擎：整數週期，天然無縫
     const per = 800;
     const eng = Z(0.55, 0, SR / per, 0, (per * 24) / SR, 0, 2, 1.35).slice(per * 2, per * 20);
     const buzz = Z(0.4, 0, SR / (per / 4), 0, (per * 24) / SR, 0, 3, 0.8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2600).slice(per * 6, per * 20);
     const water = loopify(Z(0.9, 0, 900, 0, 2.6, 0, 4, 1.5, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 0, 2600));
     const wind = loopify(Z(0.9, 0, 300, 0, 3.1, 0, 4, 1.1, 0, 0, 0, 0, 0, 9, 0, 0, 0, 1, 0, 0, 700));
+    return (this.raw = { eng, buzz, water, wind });
+  }
+
+  /** 要等玩家點過畫面才能啟動，否則瀏覽器會擋 */
+  #startLoops() {
+    const { eng, buzz, water, wind } = this.#loopSamples();
     this.loops = {
       eng: this.#loop(eng, 900),
       buzz: this.#loop(buzz, 1500),
@@ -153,13 +165,14 @@ export class GameAudio {
 
   /* ------------------------------------------------------------ 音樂 */
   music(mode) {
-    this.score.play(mode);
+    this.score?.play(mode);
   }
 
-  /** 配樂的取樣先算好（載入畫面時呼叫），每算一點就讓出主執行緒 */
+  /** 循環音與配樂的取樣先算好（載入畫面時呼叫），每算一點就讓出主執行緒 */
   async prepare() {
+    this.#loopSamples();
     let t = performance.now();
-    while (this.score.prepare()) {
+    while (this.score?.prepare()) {
       if (performance.now() - t < 14) continue;
       await new Promise((r) => setTimeout(r));
       t = performance.now();
@@ -168,7 +181,7 @@ export class GameAudio {
 
   /** 每幀呼叫 */
   tickMusic(s) {
-    if (this.ctx.state !== 'running') return;
+    if (!this.score || this.ctx.state !== 'running') return;
     this.score.react(s ? { nitro: s.nitro, air: s.air } : undefined);
     this.score.tick();
   }

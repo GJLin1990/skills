@@ -139,12 +139,12 @@ export class Game {
 
   /* ------------------------------------------------------------ 介面 */
   #wire() {
+    // iOS 只承認「放開／點擊」當下開聲音，桌機則是按下就行；掛在 window 上，開場畫面那一點也算數
+    for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => this.audio?.unlock(), true);
     this.root.addEventListener('pointerdown', (e) => {
-      this.audio?.unlock();
       this.setTouch(e.pointerType !== 'mouse');
     }, true);
     addEventListener('keydown', (e) => {
-      this.audio?.unlock();
       if (!(e.target instanceof HTMLInputElement)) this.setTouch(false);
       this.#menuKeys(e);
     });
