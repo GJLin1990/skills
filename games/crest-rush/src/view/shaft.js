@@ -7,11 +7,12 @@ import { canvasTexture } from './kit.js';
 import { lightAt } from './ground.js';
 import { paint } from './solid.js';
 import { Skin } from './skin.js';
+import { CAUSTIC, clear, Sheet } from './wet.js';
 
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 const TAU = Math.PI * 2;
 const RING = 5.4; // 每幾公尺一圈燈
-const HOT = ['#ffb347', '#ff8f3a', '#7dff9a', '#3fe0b0', '#38c8ff'];
+const HOT = ['#ffb347', '#ff8f3a', '#9ff0ff', '#4fd6f5', '#3aa8ff'];
 /** 井口中心離斷崖多遠、半徑、水管口離斷崖多遠 */
 export const WELL = { x: 15.5, r: 17, mouth: 29, half: 9.7, high: 9.5 };
 
@@ -28,12 +29,12 @@ const rings = (W) => { const l = []; for (let y = W.y0 - 2.4; y > W.y1 + WELL.hi
 export function shaftLamps(d) {
   const W = well(d.sim);
   rings(W).forEach((y, i) => { for (let k = 0; k < 6; k++) { const [x, z] = on(W, ((k + (i % 2) / 2) / 6) * TAU, WELL.r - 2); d.lamp(x, y, z, 13, HOT[i % 5]); } });
-  for (const g of [-2.4, -1.5, 1.5, 2.4]) { const [x, z] = on(W, g, WELL.r - 4); d.lamp(x, W.y1 + 3, z, 15, '#25d69a'); }
+  for (const g of [-2.4, -1.5, 1.5, 2.4]) { const [x, z] = on(W, g, WELL.r - 4); d.lamp(x, W.y1 + 3, z, 15, '#39c4ee'); }
   for (let k = 0; k < 6; k++) { const [x, z] = on(W, (k / 6) * TAU, WELL.r + 2); d.lamp(x, W.y0 + 2, z, 12, '#ffab4a'); }
 }
 
-/** wet：下水道的水（跟 sewer.js 共用同一個材質） */
-export function shaft(d, wet) {
+/** spill：沖下來的水（跟 sewer.js 共用同一個材質） */
+export function shaft(d, spill) {
   const { sim, q, lamps } = d;
   const { track: t } = sim;
   const W = well(sim);
@@ -69,7 +70,7 @@ export function shaft(d, wet) {
     key: 'shaft',
     vertPars: 'attribute vec2 aU; attribute vec3 aL; varying vec2 vU; varying vec3 vL;',
     vert: 'vU = aU; vL = aL;',
-    fragPars: 'varying vec2 vU; varying vec3 vL; vec3 gG; float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+    fragPars: 'varying vec2 vU; varying vec3 vL; vec3 gG; float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }' + CAUSTIC,
     color: /* glsl */ `{
       float h = vU.x, a = vU.y;
       float px = max(fwidth(h), fwidth(a));
@@ -79,11 +80,11 @@ export function shaft(d, wet) {
       vec2 b = vec2(a / 1.7 + 0.5 * mod(row, 2.0), h / 0.72), f = fract(b);
       float id = mix(h1(floor(b)), 0.5, smoothstep(0.3, 0.9, px));
       float seam = mix(smoothstep(0.0, 0.05 + px, min(min(f.x, 1.0 - f.x) * 1.7, min(f.y, 1.0 - f.y) * 0.72)), 0.86, smoothstep(0.12, 0.4, px));
-      // 上面是新灌的水泥，越往下越老、越綠
+      // 上面是新灌的水泥，越往下越藍
       float old = smoothstep(4.0, ${deep.toFixed(1)}, h);
-      vec3 c = mix(mix(vec3(0.30, 0.30, 0.31), vec3(0.44, 0.43, 0.42), id * 0.5 + n1 * 0.5), mix(vec3(0.075, 0.170, 0.150), vec3(0.20, 0.345, 0.290), id * 0.6 + n1 * 0.5), old);
+      vec3 c = mix(mix(vec3(0.30, 0.30, 0.31), vec3(0.44, 0.43, 0.42), id * 0.5 + n1 * 0.5), mix(vec3(0.120, 0.195, 0.240), vec3(0.270, 0.370, 0.420), id * 0.6 + n1 * 0.5), old);
       c *= 0.45 + 0.55 * seam;
-      c *= 1.0 - 0.45 * smoothstep(0.50, 0.72, texture2D(uNoise, vec2(a * 0.16, h * 0.012)).r);
+      c *= 1.0 - 0.16 * smoothstep(0.50, 0.72, texture2D(uNoise, vec2(a * 0.16, h * 0.012)).r);
       // 井口一圈黃黑警示色
       float hz = step(h, 1.7);
       c = mix(c, mix(vec3(0.02), vec3(0.95, 0.60, 0.04), step(0.5, fract((a + h) / 2.2))), hz);
@@ -92,8 +93,9 @@ export function shaft(d, wet) {
       float ax = (fract(a / col) - 0.5) * col;
       float cell = fract((h - uTime * 13.0 + abs(ax) * 0.9) / 4.2);
       float ar = smoothstep(0.0, 0.05, cell) * smoothstep(0.40, 0.34, cell) * smoothstep(1.45, 1.3, abs(ax)) * (1.0 - hz) * step(h, ${(deep - 1.5).toFixed(1)});
-      vec3 hue = mix(vec3(1.0, 0.56, 0.10), vec3(0.18, 1.0, 0.62), smoothstep(4.0, 20.0, h));
-      gG = hue * ar * (0.45 + 0.4 * n2) + vec3(0.02, 0.17, 0.10) * smoothstep(${(deep - 4).toFixed(1)}, ${deep.toFixed(1)}, h) * 0.6 + c * hz * 0.35;
+      vec3 hue = mix(vec3(1.0, 0.56, 0.10), vec3(0.25, 0.86, 1.0), smoothstep(4.0, 20.0, h));
+      gG = hue * ar * (0.45 + 0.4 * n2) + vec3(0.03, 0.14, 0.19) * smoothstep(${(deep - 4).toFixed(1)}, ${deep.toFixed(1)}, h) * 0.7 + c * hz * 0.35;
+      if (h > ${(deep - 8).toFixed(1)}) gG += vec3(0.20, 0.60, 0.72) * caustic(vec2(a * 0.7, h), uTime) * smoothstep(${(deep - 8).toFixed(1)}, ${(deep - 0.5).toFixed(1)}, h) * 0.22;
       diffuseColor.rgb = c; }`,
     emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vL * 1.7 + vec3(0.05, 0.06, 0.065)) + gG;',
   }));
@@ -129,35 +131,35 @@ export function shaft(d, wet) {
 
   /* 井底的水池，和從牆上水管沖下來的水 */
   const low = Math.min(...[0, 8, 16, 24, 32].map((s) => t.at(S + 0.1 + s, 0, a).y)) - 0.34; // 路面一路微微往下，水面要一直比路低
-  const pool = new Skin().grid(6, 48, (i, k) => {
-    const r = (R + 0.1) * (0.02 + 0.98 * (i / 6));
-    const [x, z] = on(W, (k / 48) * TAU, r);
-    return { p: [x, low, z], u: [(k / 48) * 60, i / 6] };
-  });
-  const fall = new Skin();
-  for (const [g0, h, r] of [[-1.05, 17, 1.5], [1.2, 20.5, 1.25], [2.25, 13.5, 1.7], [-2.3, 22, 1.2]]) {
+  const bake = (x, h, z, out) => lightAt(lamps, x, h, z, out);
+  const FALLS = [[-1.05, 17, 1.5], [1.2, 20.5, 1.25], [2.25, 13.5, 1.7], [-2.3, 22, 1.2]];
+  const foot = (g0) => on(W, g0, R - 4.6);
+  const pool = new Sheet().grid(8, 56, (i, k) => {
+    const r = (R + 0.1) * (0.02 + 0.98 * (i / 8));
+    const [x, z] = on(W, (k / 56) * TAU, r);
+    return { p: [x, low, z], a: [x * W.t[0] + z * W.t[1], x * W.n[0] + z * W.n[1], i / 8, 0], t: W.t };
+  }, bake);
+  const water = clear({ pool: { x: W.x, z: W.z, r: R, rings: rings(W).map((h, i) => [h - low, C(HOT[i % 5])]), falls: FALLS.map(([g0]) => foot(g0)) } });
+  const fall = new Sheet();
+  const spouts = [];
+  for (const [g0, h, r] of FALLS) {
     const top = W.y1 + h;
     const put = (geo, out, y2 = 0) => { const [x, z] = on(W, g0, R + out); return face(geo, x, top + y2, z, Math.atan2(W.t[0] * Math.cos(g0) + W.n[0] * Math.sin(g0), W.t[1] * Math.cos(g0) + W.n[1] * Math.sin(g0))); };
     hoops.push(paint(put(new THREE.CylinderGeometry(r, r, 2.6, 20, 1, true).rotateX(Math.PI / 2), -0.9), '#6f7a76', { rough: 0.6, metal: 0.3 }), paint(put(new THREE.TorusGeometry(r, 0.24, 8, 22), -2.2), '#a3a89f', { rough: 0.7 }), paint(put(new THREE.CircleGeometry(r, 20).rotateY(Math.PI), -1.2), '#081210', { rough: 1 }));
-    fall.grid(12, 4, (i, k) => {
-      const f = i / 12;
-      const w = (k / 4 - 0.5) * 2 * r * (0.86 + 0.5 * f);
-      const out = R - 2.2 - 2.6 * f ** 0.55;
-      const [x, z] = on(W, g0, out);
-      const e = [Math.cos(g0) * W.n[0] - Math.sin(g0) * W.t[0], Math.cos(g0) * W.n[1] - Math.sin(g0) * W.t[1]];
-      return { p: [x + e[0] * w, lerp(top - r * 0.55, W.y1 - 0.4, f ** 1.5), z + e[1] * w], u: [-(f ** 0.7) * 26, (k / 2 - 1) * 0.86] };
-    });
+    const e = [Math.cos(g0) * W.n[0] - Math.sin(g0) * W.t[0], Math.cos(g0) * W.n[1] - Math.sin(g0) * W.t[1]];
+    // 前後兩片，中間看得到厚度
+    for (const back of [0, 0.5])
+      fall.grid(20, 12, (i, k) => {
+        const f = i / 20;
+        const q = k / 6 - 1;
+        const wide = q * r * (0.80 + 0.45 * f) * (1 - back * 0.25);
+        const [x, z] = on(W, g0, R - 2.2 - 2.4 * Math.sqrt(f) + back * (0.5 + f) + 0.35 * r * q * q);
+        return { p: [x + e[0] * wide, lerp(top - r * (0.5 - 0.35 * q * q), low, f), z + e[1] * wide], a: [f, q, h, g0 + back] };
+      }, bake);
+    const [x, z] = foot(g0);
+    spouts.push([x, low + 0.1, z, 1.5]);
   }
-  // 沖下來的水：一絲一絲往下拉長的白沫
-  const pour = patchMaterial(new THREE.MeshStandardMaterial({ color: '#0a2f2a', roughness: 0.3, side: THREE.DoubleSide, transparent: true }), {
-    key: 'pour', vertPars: 'attribute vec2 aU; varying vec2 vU;', vert: 'vU = aU;', fragPars: 'varying vec2 vU;',
-    emissive: `{
-      float s = texture2D(uNoise, vec2(vU.y * 0.55, vU.x * 0.016 + uTime * 0.62)).b * 0.6 + texture2D(uNoise, vec2(vU.y * 1.3, vU.x * 0.034 + uTime * 1.05)).r * 0.55;
-      float w = smoothstep(0.44, 0.74, s);
-      totalEmissiveRadiance += mix(vec3(0.02, 0.20, 0.17), vec3(0.62, 0.95, 0.86), w) * 0.85;
-      diffuseColor.a = mix(0.62, 0.97, w) * smoothstep(1.0, 0.72, abs(vU.y)); }`,
-  });
-  inner.add(new THREE.Mesh(pool.build(), wet), new THREE.Mesh(fall.build(), pour));
+  inner.add(new THREE.Mesh(pool.build(), water), new THREE.Mesh(fall.build(), spill));
 
   /* 井口：一圈水泥圍欄加警示燈 */
   const N = 60;
@@ -262,5 +264,5 @@ export function shaft(d, wet) {
     glow.push(paint(new THREE.SphereGeometry(0.3, 8, 6).translate(...at(33, 0.8).toArray()), '#ff4a3a', { rough: 0.3, glow: 6 }), paint(new THREE.SphereGeometry(0.3, 8, 6).translate(...at(0, 5.3).toArray()), '#ff4a3a', { rough: 0.3, glow: 6 }));
   }
 
-  return { group, inner, up, glow, hoops, tag, warn };
+  return { group, inner, up, glow, hoops, tag, warn, spouts };
 }

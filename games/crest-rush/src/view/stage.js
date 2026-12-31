@@ -435,6 +435,7 @@ export class Stage {
     });
     if (ocean) for (let i = list.length; i < 6; i++) ocean.uniforms.uBlob.value[i].set(1e5, 0, 0, 0);
     if (ocean && steps > 0) this.#crests(Math.min(dt, 0.05), cam);
+    if (!ocean && steps > 0) this.#spouts(Math.min(dt, 0.05), cam);
     this.spray.update(steps > 0 ? dt : 0);
 
     // 尾流：固定 60 Hz 推進
@@ -479,6 +480,22 @@ export class Stage {
     this.wet = Math.max(0, this.wet - dt * 0.55);
     this.hitFlash = Math.max(0, this.hitFlash - dt * 3);
     this.post?.set(this.rush, this.wet, this.hitFlash, this.t);
+  }
+
+  /** 下水道的水管：水沖到底的地方一直冒水霧、濺水珠 */
+  #spouts(dt, cam) {
+    for (const [x, y, z, r] of this.scenery?.piece?.userData.spouts ?? []) {
+      const d = Math.hypot(x - cam.x, (y - cam.y) * 0.6, z - cam.z);
+      if (d > 62) continue;
+      this.spoutAcc = (this.spoutAcc ?? 0) + dt * 34 * r * this.q.sprayGain * clamp(1.25 - d / 62, 0.2, 1);
+      for (; this.spoutAcc > 1; this.spoutAcc--) {
+        const a = Math.random() * 6.283;
+        const k = Math.sqrt(Math.random());
+        const mist = Math.random() < 0.55;
+        const o = (mist ? 0.7 : 1.7) * (0.4 + Math.random());
+        this.spray.emit(x + Math.sin(a) * k * r * 1.2, y + 0.1, z + Math.cos(a) * k * r * 1.2, Math.sin(a) * o, (mist ? 0.9 : 2.2) + Math.random() * 2, Math.cos(a) * o, 0.7 + Math.random() * 0.8, mist ? 0.5 + Math.random() * 0.8 : 0.025 + Math.random() * 0.03, mist ? KIND.MIST : KIND.DROP, 5);
+      }
+    }
   }
 
   /** 巨浪的浪尖一直有水花被風吹起來，遠遠就看得到 */

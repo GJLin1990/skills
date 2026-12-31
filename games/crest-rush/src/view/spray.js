@@ -92,10 +92,10 @@ export class Spray {
             float edge = 1.0 - r2;
             a = smoothstep(0.25 + vAge * 0.35, 0.95 + vAge * 0.25, edge * 0.8 + n * 0.55) * edge * vC.a * 0.6 * smoothstep(-0.25, 0.35, vH);
             lit = mix(lit, vec3(1.0, 0.72, 0.5) * 0.5, uNight * 0.6);
-            col = (vC.r < -1.5 ? vec3(0.55, 0.98, 0.88) * 1.3 : uDust) * lit * (0.82 + 0.25 * vQ.y);
+            col = (vC.r < -1.5 ? vec3(0.78, 0.96, 1.0) * 1.3 : uDust) * lit * (0.82 + 0.25 * vQ.y);
           } else if (uLand > 0.5) {
             a = smoothstep(1.0, 0.8, r2) * vC.a;
-            col = (vC.r < -1.5 ? vec3(0.50, 1.0, 0.86) : vC.r < 0.0 ? uMud * (0.85 + 0.5 * smoothstep(0.6, 0.0, length(vQ - vec2(-0.25, 0.35)))) : mix(uBitA, uBitB, step(0.5, fract(vSeed * 7.0)))) * mix(lit, vec3(0.7, 0.6, 0.6), uNight * 0.5) * 1.2;
+            col = (vC.r < -1.5 ? vec3(0.70, 0.94, 1.0) : vC.r < 0.0 ? uMud * (0.85 + 0.5 * smoothstep(0.6, 0.0, length(vQ - vec2(-0.25, 0.35)))) : mix(uBitA, uBitB, step(0.5, fract(vSeed * 7.0)))) * mix(lit, vec3(0.7, 0.6, 0.6), uNight * 0.5) * 1.2;
           } else if (vK > 0.5) {
             // 水膜：剛濺起時是一整片，接著被撕成水絲，最後剩薄霧
             vec2 q = vQ * 0.11 + vSeed * vec2(7.13, 3.71);

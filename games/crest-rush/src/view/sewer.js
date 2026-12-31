@@ -8,6 +8,7 @@ import { lightAt } from './ground.js';
 import { paint, solidMaterial } from './solid.js';
 import { Skin } from './skin.js';
 import { shaft, shaftLamps, well, WELL } from './shaft.js';
+import { CAUSTIC, clear, pour, Sheet } from './wet.js';
 
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 const RIB = 12; // 每幾公尺一道水泥環
@@ -74,7 +75,7 @@ export function sewerLamps(d) {
   for (let s = S.p1 + 2; s < S.q1; s += RIB / 2, i++) {
     const P = S.at(s);
     put(P, (i % 2 ? 1 : -1) * (P.w + 1.5), 4.4, 16, '#ffb65c');
-    if (i % 2 && P.open > 0.6) for (const e of [-1, 1]) put(P, e * (P.w + 4), -0.2, 10, '#25d69a');
+    if (i % 2 && P.open > 0.6) for (const e of [-1, 1]) put(P, e * (P.w + 4), -0.2, 10, '#39c4ee');
   }
 }
 
@@ -110,7 +111,7 @@ export function sewer(d) {
       key: 'sewer',
       vertPars: 'attribute vec2 aU; attribute vec3 aL; varying vec2 vU; varying vec3 vL;',
       vert: 'vU = aU; vL = aL;',
-      fragPars: 'varying vec2 vU; varying vec3 vL; float gRo; vec3 gG; float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+      fragPars: 'varying vec2 vU; varying vec3 vL; float gRo; vec3 gG; float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }' + CAUSTIC,
       color: /* glsl */ `{
         float s = vU.x, a = vU.y, foot = min(a, ${arc.toFixed(1)} - a);
         float px = max(fwidth(s), fwidth(a));
@@ -122,14 +123,19 @@ export function sewer(d) {
         float seam = smoothstep(0.0, 0.05 + px, min(min(f.x, 1.0 - f.x) * 1.5, min(f.y, 1.0 - f.y) * 0.62));
         seam = mix(seam, 0.86, smoothstep(0.12, 0.4, px));
         id = mix(id, 0.5, smoothstep(0.3, 0.9, px));
-        vec3 c = mix(vec3(0.105, 0.205, 0.195), vec3(0.245, 0.375, 0.335), id * 0.6 + n1 * 0.5);
+        vec3 c = mix(vec3(0.135, 0.205, 0.245), vec3(0.290, 0.385, 0.430), id * 0.6 + n1 * 0.5);
         c = mix(c, vec3(0.42, 0.30, 0.19), step(0.86, id) * 0.6);
         c *= 0.42 + 0.58 * seam;
-        // 滴水的痕跡、牆腳的青苔
-        c *= 1.0 - 0.42 * smoothstep(0.52, 0.72, texture2D(uNoise, vec2(s * 0.16, a * 0.012)).r);
-        float moss = smoothstep(4.2, 1.0, foot + n2 * 2.4);
-        c = mix(c, mix(vec3(0.05, 0.13, 0.04), vec3(0.16, 0.34, 0.09), n2), moss * 0.85);
-        gRo = mix(0.42, 0.85, moss);
+        c *= 1.0 - 0.14 * smoothstep(0.52, 0.72, texture2D(uNoise, vec2(s * 0.16, a * 0.012)).r);
+        // 牆腳貼一圈小磁磚：白的、淺藍的，最上面一條深藍
+        float til = smoothstep(2.30 + px, 2.30, foot);
+        vec2 tc = vec2(s, foot) / 0.42, tf = fract(tc);
+        float tid = mix(h1(floor(tc) + 7.0), 0.5, smoothstep(0.08, 0.35, px));
+        float tg = mix(smoothstep(0.0, 0.08 + px * 2.0, min(min(tf.x, 1.0 - tf.x), min(tf.y, 1.0 - tf.y))), 0.85, smoothstep(0.08, 0.35, px));
+        vec3 tcol = mix(vec3(0.30, 0.52, 0.58), vec3(0.52, 0.66, 0.68), step(0.45, tid) * 0.7 + tid * 0.3);
+        tcol = mix(tcol, vec3(0.05, 0.20, 0.40), smoothstep(1.88 - px, 1.88 + px, foot));
+        c = mix(c, tcol * (0.7 + 0.3 * tg), til);
+        gRo = mix(0.42, 0.22, til);
         // 水泥環
         float r = abs(fract(s / ${RIB.toFixed(1)}) - 0.5) * ${RIB.toFixed(1)};
         float rib = smoothstep(${(RIB / 2 - 0.62).toFixed(2)}, ${(RIB / 2 - 0.5).toFixed(2)}, r);
@@ -140,8 +146,9 @@ export function sewer(d) {
         float x = s - uTime * 9.0;
         float cell = fract((x + abs(y) * 0.9) / 3.0);
         float ar = smoothstep(0.0, 0.05, cell) * smoothstep(0.42, 0.37, cell) * smoothstep(1.25, 1.1, abs(y)) * zone;
-        vec3 hue = mod(floor(s / 24.0), 2.0) < 0.5 ? vec3(1.0, 0.72, 0.12) : vec3(0.35, 1.0, 0.42);
-        gG = hue * ar * (0.55 + 0.45 * n2) * 0.75 + vec3(0.02, 0.17, 0.10) * smoothstep(2.6, 0.4, foot) * 0.5;
+        vec3 hue = mod(floor(s / 24.0), 2.0) < 0.5 ? vec3(1.0, 0.72, 0.12) : vec3(0.30, 0.88, 1.0);
+        gG = hue * ar * (0.55 + 0.45 * n2) * 0.75 + vec3(0.03, 0.14, 0.19) * smoothstep(3.0, 0.4, foot) * 0.6;
+        if (foot < 4.8) gG += vec3(0.20, 0.60, 0.72) * caustic(vec2(s * 0.8, foot * 1.1), uTime) * smoothstep(4.8, 1.0, foot) * (1.0 - rib) * 0.22; // 水光映在牆上
         diffuseColor.rgb = c; }`,
       rough: 'roughnessFactor = gRo;',
       emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vL * 1.75 + vec3(0.05, 0.065, 0.07)) + gG;',
@@ -151,16 +158,8 @@ export function sewer(d) {
   inner.add(brick);
 
   /* ---------------- 兩邊的水道 */
-  const FLOW = /* glsl */ `{
-    float a = texture2D(uNoise, vec2(vU.x * 0.035 + uTime * 0.16, vU.y * 0.13)).r;
-    float b = texture2D(uNoise, vec2(vU.x * 0.085 + uTime * 0.27, vU.y * 0.27 + 0.4)).b;
-    float w = smoothstep(0.09, 0.0, abs(a - b));
-    float edge = smoothstep(0.80, 1.0, abs(vU.y));
-    totalEmissiveRadiance += (mix(vec3(0.010, 0.115, 0.085), vec3(0.20, 0.80, 0.52), w * 0.5) * (0.5 + 0.5 * a) + vec3(0.35, 0.75, 0.62) * edge * (0.25 + 0.5 * b)) * mix(0.75, 1.0, uNight); }`;
-  const wetMat = patchMaterial(new THREE.MeshStandardMaterial({ color: '#06352c', roughness: 0.1, side: THREE.DoubleSide }), {
-    key: 'sewerwater', vertPars: 'attribute vec2 aU; varying vec2 vU;', vert: 'vU = aU;', fragPars: 'varying vec2 vU;', emissive: FLOW,
-  });
-  const W = new Skin();
+  const bake = (x, y, z, out) => lightAt(lamps, x, y, z, out);
+  const W = new Sheet();
   const F = new Skin();
   const conc = C('#7c827e');
   const [w0, w1] = [p1 + 3, q1 - 5];
@@ -168,16 +167,18 @@ export function sewer(d) {
   for (const e of [-1, 1]) {
     W.grid(m, 2, (i, k) => {
       const P = S.at(lerp(w0, w1, i / m));
-      return { p: pt(P, e * lerp(P.w + 2.3, P.R + 0.2, k / 2), WATER * P.open - 0.06), u: [P.s, k - 1] };
-    });
+      const o = e * lerp(P.w + 2.3, P.R + 0.2, k / 2);
+      return { p: pt(P, o, WATER * P.open - 0.06), a: [P.s, o, k - 1, 0], t: [P.tx, P.tz] };
+    }, bake);
     // 路緣到水面之間的水泥岸，再往下是水道的底
     F.grid(n, 3, (i, k) => {
       const P = S.at(lerp(p1, q1, i / n));
       return { p: pt(P, e * [P.w + 2, P.w + 2.75, P.w + 2.8, P.R + 0.3][k], [-0.05, 0.3 * P.open - 0.05, -0.6 * P.open - 0.1, -0.6 * P.open - 0.1][k]), c: conc };
     });
   }
-  inner.add(new THREE.Mesh(W.build(), wetMat));
-  const pit = shaft(d, wetMat);
+  inner.add(new THREE.Mesh(W.build(), clear({ lamps: [p1, RIB, 9.3, 6.3] })));
+  const spill = pour();
+  const pit = shaft(d, spill);
   group.add(pit.group);
   inner.add(pit.inner);
 
@@ -207,7 +208,8 @@ export function sewer(d) {
     }
   }
   /* 牆上的大水管，水嘩啦啦流下來 */
-  const fall = new Skin();
+  const fall = new Sheet();
+  const spouts = pit.spouts; // 水沖到底的地方，會一直冒水霧
   let side = 1;
   for (let s = p1 + 30; s < q1 - 30; s += 23) {
     side = -side;
@@ -217,14 +219,17 @@ export function sewer(d) {
     const y = 3.1;
     const rot = (g) => place(g.rotateY(side > 0 ? -Math.PI / 2 : Math.PI / 2), P, o, y);
     out.push(paint(rot(new THREE.TorusGeometry(1.25, 0.26, 8, 22)), '#8d938c', { rough: 0.8 }), paint(rot(new THREE.CircleGeometry(1.25, 22).translate(0, 0, 0.05)), '#0a1312', { rough: 1 }));
-    fall.grid(9, 4, (i, k) => {
-      const f = i / 9;
-      const z = (k / 4 - 0.5) * lerp(1.9, 2.5, f);
+    const seed = rnd();
+    fall.grid(12, 8, (i, k) => {
+      const f = i / 12;
+      const z = (k / 8 - 0.5) * lerp(1.9, 2.7, f);
       const Q = S.at(s + z);
-      return { p: pt(Q, o - side * (0.1 + 1.5 * f ** 0.6), y - 0.75 - f * f * 3.1), u: [-f * 9, (k / 2 - 1) * 0.86] };
-    });
+      return { p: pt(Q, o - side * (0.1 + 1.5 * Math.sqrt(f)), y - 0.75 - f * 3.0), a: [f, k / 4 - 1, 3, seed] };
+    }, bake);
+    const [x, h, z] = pt(P, o - side * 1.7, 0);
+    spouts.push([x, h, z, 0.7]);
   }
-  if (fall.pos.length) inner.add(new THREE.Mesh(fall.build(), wetMat));
+  if (fall.idx.length) inner.add(new THREE.Mesh(fall.build(), spill));
 
   /* 人孔：街上的光從頭頂照下來 */
   const beam = { pos: [], nor: [], uv: [], idx: [] };
@@ -375,6 +380,7 @@ export function sewer(d) {
   add(group, up, solidMaterial(true), true);
   add(group, glow, solidMaterial(true), false);
   group.userData.inner = inner;
+  group.userData.spouts = spouts;
   group.userData.draw = (font) => {
     draw(tag, font, (g, w, h) => {
       g.fillStyle = '#10241f';

@@ -592,6 +592,7 @@ export function underCity(d) {
   const parts = [neonTunnel(d), sewer(d)];
   group.add(...parts);
   group.userData.inner = parts[1].userData.inner;
+  group.userData.spouts = parts[1].userData.spouts;
   group.userData.draw = (font) => parts.forEach((p) => p.userData.draw(font));
   return group;
 }
