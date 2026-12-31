@@ -499,6 +499,7 @@ export class RaceSim {
     for (const q of this.toys) q.t = 0;
     this.list = this.skis.filter((s) => s.enabled); // 這場的名單，順序不變（連線時用第幾台來指車）
     this.cars = [...this.list]; // 還在賽場上的
+    this.order = [...this.list]; // 名次先照起跑格；上一場的車比較多的時候，不能留著舊名單
     this.#park(true);
     this.store.reset();
   }
