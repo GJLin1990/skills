@@ -43,7 +43,7 @@ const D = [
 ];
 const last = new Map(); const pick = (k, l) => { if (!l || !l.length) return null; const o = l.length > 1 ? l.filter(s => s !== last.get(k)) : l, s = o[Math.random() * o.length | 0]; last.set(k, s); return s; };
 export const babyName = (i) => B.who[i % B.who.length].n;
-export const babyLine = (i, k) => { const own = B.who[i % B.who.length][k], c = B.common[k]; return pick('b' + i + k, own && (!c || Math.random() < 0.65) ? own : c || own); };
+export const babyLine = (i, k) => { const own = B.who[i % B.who.length][k], c = B.common[k]; return own && (!c || Math.random() < 0.65) ? pick('b' + i + k, own) : pick('b' + k, c || own); }; // 大家共用的話，不會連著說一樣的
 export const soloLine = (id, ph) => pick(id + ph, N[id] && N[id][ph]);
 export const tapLines = (id) => N[id] ? N[id].tap : ['嗨！'];
 export const DUOS = D; export const duoLines = (d, ph) => pick(d.ids[0] + ph, d[ph]);
