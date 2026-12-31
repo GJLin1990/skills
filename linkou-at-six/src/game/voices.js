@@ -1,9 +1,10 @@
-// 每個角色的聲線：用 Kokoro 的中文聲音調出來。mix 是混合比例，k 是整體變高變尖（小孩、傘寶寶）或變低（長輩），sp 是快慢；st 是調高以後再放慢多少（先用自然的速度唸，咬字才清楚）
+// 每個角色的聲音：VoxCPM2 照著 tools/voice/ref/ 裡的試鏡錄音唸。how 是語氣，soft 是說夢話的語氣，lo–hi 是合理的音高範圍（錄完檢查用）
+const T = '台湾腔国语，自然口语', v = (ref, how, lo, hi) => ({ ref, how: `${how}，${T}`, soft: '睡梦中小声呢喃，很困，慢慢的，软软的', lo, hi });
 export const VOICES = {
-  hero: { mix: { zm_yunxi: 1 }, sp: 0.98 }, a1: { mix: { zf_xiaoxiao: 0.5, zf_xiaoyi: 0.5 }, sp: 1.04 }, a2: { mix: { zm_yunxi: 0.72, zm_yunxia: 0.28 }, sp: 1.05 }, a3: { mix: { zm_yunyang: 0.7, zm_yunxi: 0.3 } }, a4: { mix: { zf_xiaobei: 1 }, sp: 1.02 }, a5: { mix: { zf_xiaoxiao: 1 }, sp: 0.95 }, a6: { mix: { zm_yunjian: 1 }, sp: 1.03 }, a7: { mix: { zf_xiaobei: 0.6, zf_xiaoxiao: 0.4 }, k: 0.90, sp: 0.84 }, a8: { mix: { zm_yunjian: 0.5, zm_yunyang: 0.5 }, k: 0.94, sp: 0.82 }, a9: { mix: { zf_xiaoyi: 1 }, sp: 1.05 }, b1: { mix: { zm_yunxi: 0.5, zm_yunyang: 0.5 }, k: 1.03 }, k1: { mix: { zf_xiaoyi: 1 }, k: 1.17, sp: 0.95 }, k2: { mix: { zm_yunxia: 1 }, k: 1.10, sp: 0.97 },
-  s1: { mix: { zf_xiaobei: 0.5, zf_xiaoyi: 0.5 } }, s2: { mix: { zm_yunyang: 1 }, k: 0.95, sp: 0.86 }, s3: { mix: { zf_xiaobei: 0.75, zf_xiaoxiao: 0.25 }, k: 0.96, sp: 1.0 }, s4: { mix: { zf_xiaoxiao: 0.6, zf_xiaobei: 0.4 }, k: 1.04, sp: 1.02 },
-  ba: { mix: { zf_xiaoyi: 1 }, k: 1.31, sp: 0.98, st: 0.82 }, bb: { mix: { zm_yunxia: 1 }, k: 1.29, sp: 0.98, st: 0.82 }, bc: { mix: { zf_xiaoxiao: 0.5, zf_xiaoyi: 0.5 }, k: 1.38, sp: 0.96, st: 0.80 },
+  hero: v('hero', '温柔放松，带一点笑意', 100, 200), a1: v('a1', '活泼，像跟闺蜜聊天', 200, 300), a2: v('a2', '开朗，有点搞笑', 120, 220), a3: v('a3', '低沉，无奈又好笑', 90, 165), a4: v('a4', '爽朗亲切', 180, 260), a5: v('a5', '温柔，带着笑意', 185, 270), a6: v('a6', '随性爽朗', 95, 180), a7: v('a7', '慈祥，慢慢的', 150, 260), a8: v('a8', '慈祥，慢慢的，爱开玩笑', 95, 190), a9: v('a9', '俏皮轻快', 215, 320), b1: v('b1', '认真又有点自恋', 100, 190), k1: v('k1', '兴奋可爱', 250, 420), k2: v('k2', '调皮兴奋', 240, 400),
+  s1: v('s1', '热情甜美', 195, 295), s2: v('s2', '慢条斯理，幽默', 80, 155), s3: v('s3', '亲切豪爽', 175, 285), s4: v('s4', '轻柔时髦，很会夸人', 195, 295),
+  ba: v('ba', '可爱，软软的', 290, 480), bb: v('bb', '呆萌，软软的', 270, 460), bc: v('bc', '撒娇，甜甜的', 310, 520),
 };
-// 九隻傘寶寶：用哪一種聲線、再高一點或低一點
-export const BABY = [['ba', 1.0], ['bb', 1.02], ['ba', 1.07], ['bb', 0.92], ['bc', 0.95], ['bb', 1.08], ['bc', 1.05], ['bc', 1.0], ['ba', 0.93]];
+// 九隻傘寶寶：用哪一種聲音、再高一點或低一點
+export const BABY = [['ba', 1.0], ['bb', 1.02], ['ba', 1.06], ['bb', 0.94], ['bc', 0.96], ['bb', 1.07], ['bc', 1.05], ['bc', 1.0], ['ba', 0.95]];
 BABY.forEach(([b], i) => { VOICES['b' + (i + 1) + 'x'] = VOICES[b]; });
