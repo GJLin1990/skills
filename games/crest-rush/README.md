@@ -79,7 +79,7 @@ python3 -I tools/voices/build.py <FSD50K 音檔資料夾>   # 動物叫聲
 - `src/sim/`：物理、賽道、障礙、道具、AI，不碰 DOM，可以在 Node 裡測。`land.js` 是陸地地形與路面，`waves.js` 是海浪，`maps.js` 是四張地圖的設定。
 - `src/view/`：Three.js 場景與後製。`animal.js` 是蒙皮身體加毛層，`racer.js` 是車與懸吊，`dress.js`、`landview.js` 佈置陸地景物，`ocean.js`、`life.js` 是海上。
 - `src/net/`：多人連線。`net.js` 是房間、同步開賽、位置與中招（不碰 DOM）；`link.js` 是兩種連法：在 Claude 的頁面裡用平台的房間，單獨打開檔案時用 Trystero 點對點。
-- `src/audio/`：`audio.js` 音效與動物叫聲；`music.js` 電音配樂引擎，四張地圖四首歌，由程式即時算出。
+- `src/audio/`：`audio.js` 音效與動物叫聲；`music.js` 配樂引擎，標題與四張地圖共五首歌（放克、部落三連音、Phonk、搖擺、前衛浩室），由程式即時算出。改歌後跑 `node tools/songs.mjs` 量兩兩像不像、音量齊不齊。
 - `src/ui/`：介面、輸入、儀表。`lines.js` 是嗆聲台詞。
 - `tools/sculpt/`：用有向距離場（SDF）把動物捏成一整塊再轉成網格，所以頭、身體、手腳之間沒有接縫。
 - 網址加 `?qa` 會開放 `window.__game` 供測試使用。

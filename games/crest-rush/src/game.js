@@ -583,7 +583,7 @@ export class Game {
     this.#parade();
     this.#syncSelect();
     this.show('select');
-    this.audio?.music('title', this.sim.map.id);
+    this.audio?.music('select', this.sim.map.id);
   }
 
   #parade() {
@@ -906,7 +906,7 @@ export class Game {
     const foes = list.filter((s) => s !== player).map((s) => s.char.id);
     this.talk = { lines: banter(player.char.id, foes, foes.length ? this.past : null), i: -1, t: 0, end: 0 };
     this.past = null;
-    this.audio?.music('title', this.sim.map.id);
+    this.audio?.music('select', this.sim.map.id);
     this.#nextLine();
   }
 
