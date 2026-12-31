@@ -1,7 +1,6 @@
 // 儀表資料：把模擬數值整理成「儀表板想看的東西」，含引擎轉速、與最佳圈的即時差距
 import { clamp, lerp } from '../sim/world.js';
 import { TUNE, DRIFT_LEVELS } from '../sim/ski.js';
-import { CAN } from '../sim/items.js';
 
 const BINS = 100;
 
@@ -28,7 +27,7 @@ export class Telemetry {
     // 吃到的補給還在飛向儀表時先不加上去，光點到了數字才跳
     this.nitro = clamp((me.nitro - this.hold) / TUNE.nitroMax, 0, 1);
     this.next = me.items[0]?.wait <= 0 ? me.items[0].id : '';
-    this.tank = clamp(me.snack / CAN, 0, 1);
+    this.tank = clamp(me.snack / me.snackT, 0, 1);
     this.nitroOn = me.nitroOn;
     this.mini = me.mini;
     this.level = me.driftLevel;

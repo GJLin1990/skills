@@ -230,7 +230,7 @@ export class RacerView {
     r.position.set(lerp(ski.pp.x, ski.p.x, alpha), lerp(ski.pp.y, ski.p.y, alpha), lerp(ski.pp.z, ski.p.z, alpha));
     r.quaternion.copy(ski.pq).slerp(q0.copy(ski.q), alpha);
     // 道具賽：變大、打轉、包在泡泡裡搖晃
-    const big = ski.big > 0.25 ? 1.62 : 1;
+    const big = ski.big > 0.25 ? 2.05 : 1;
     this.grow = (this.grow ?? 1) + (big - (this.grow ?? 1)) * (1 - Math.exp(-dt * 9));
     const wob = Math.abs(big - this.grow) > 0.02 ? 1 + Math.sin(t * 38) * 0.05 : 1;
     r.scale.setScalar(this.grow * wob);

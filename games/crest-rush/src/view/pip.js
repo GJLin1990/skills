@@ -5,11 +5,14 @@ import { frame } from '../ui/frame.js';
 import { clamp, lerp } from '../sim/world.js';
 
 const v = new THREE.Vector3();
+const at = {};
 
 export class Pip {
-  constructor(renderer, tier) {
+  constructor(renderer, q) {
     this.r = renderer;
-    this.rt = new THREE.WebGLRenderTarget(16, 9, { type: THREE.HalfFloatType, samples: tier ? 4 : 0 });
+    // 格式跟主畫面用一樣的：主畫面在這支手機上畫得出來，小視窗就畫得出來
+    this.rt = new THREE.WebGLRenderTarget(16, 9, q.post ? { type: THREE.HalfFloatType, samples: q.msaa } : { colorSpace: THREE.SRGBColorSpace });
+    this.fine = q.msaa ? 1 : 1.5; // 沒有多重取樣時，畫大一點再縮回來，邊緣才不會有鋸齒
     this.cam = new THREE.PerspectiveCamera(36, 16 / 9, 0.2, 900);
     this.scene = new THREE.Scene();
     this.lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -17,15 +20,20 @@ export class Pip {
       transparent: true,
       depthTest: false,
       depthWrite: false,
-      uniforms: { tMap: { value: this.rt.texture }, uSize: { value: new THREE.Vector2(16, 9) }, uR: { value: 1 }, uFlash: { value: 0 } },
+      toneMapped: false, // 色調在下面自己算。交給 three 會重複宣告，著色器編不過，只剩畫框
+      uniforms: { uExp: { value: 1 }, tMap: { value: this.rt.texture }, uSize: { value: new THREE.Vector2(16, 9) }, uR: { value: 1 }, uFlash: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: /* glsl */ `
-        #include <tonemapping_pars_fragment>
-        varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uSize; uniform float uR, uFlash;
+        varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uSize; uniform float uR, uFlash, uExp;
+        vec3 aces(vec3 c) {
+          c = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * (c * uExp / 0.6);
+          c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
+          return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * c, 0.0, 1.0);
+        }
         void main() {
           vec2 q = abs(vUv - 0.5) * uSize - uSize * 0.5 + uR;
           float a = clamp(0.5 - (length(max(q, 0.0)) - uR), 0.0, 1.0);
-          vec3 c = ACESFilmicToneMapping(texture2D(tMap, vUv).rgb);
+          vec3 c = aces(texture2D(tMap, vUv).rgb);
           gl_FragColor = vec4(mix(c, vec3(1.0), uFlash), a);
           #include <colorspace_fragment>
         }`,
@@ -40,7 +48,7 @@ export class Pip {
   start(view, ski, sec) {
     const fresh = !this.on;
     if (this.on) this.on.view.spot = false;
-    this.on = { view, ski, t: 0, T: sec, yaw: Math.atan2(ski.v.x || ski.fwd.x, ski.v.z || ski.fwd.z), side: Math.random() < 0.5 ? 1 : -1 };
+    this.on = { view, ski, t: 0, T: sec, side: (ski.near.off ?? 0) > 0 ? -1 : 1 };
     view.spot = true;
     this.flip = 0;
     return fresh;
@@ -60,13 +68,14 @@ export class Pip {
       this.stop();
       return false;
     }
-    // 站在牠斜前方，慢慢繞一點點
+    // 站在牠斜前方，慢慢靠過去一點點
     const p = o.view.root.position;
-    const a = o.yaw + o.side * lerp(0.75, 0.35, clamp(o.t / o.T, 0, 1));
-    const d = 6.4;
-    const x = p.x + Math.sin(a) * d;
-    const z = p.z + Math.cos(a) * d;
-    this.cam.position.set(x, Math.max(p.y + 1.9, ground(x, z) + 0.7), z);
+    // 一定站在路面上：隧道、樹洞裡也不會跑到牆外或山坡上面
+    const { track, land } = o.ski.sim;
+    const a = track.at(o.ski.s + 5.4, 0, at);
+    const off = clamp((o.ski.near.off ?? 0) + o.side * lerp(4.4, 2.2, clamp(o.t / o.T, 0, 1)), 1 - a.w, a.w - 1);
+    track.at(o.ski.s + 5.4, off, at);
+    this.cam.position.set(at.x, Math.max(p.y + 1.9, land ? at.y + 1.2 : ground(at.x, at.z) + 0.7), at.z);
     this.cam.lookAt(v.set(p.x, p.y + 0.75, p.z));
     this.cam.updateMatrixWorld();
     this.mat.uniforms.uFlash.value = Math.max(0, 1 - o.t * 7) * 0.8;
@@ -74,14 +83,15 @@ export class Pip {
   }
 
   /** box：[左, 上, 寬, 高]，框內座標 */
-  render(scene, box, warm = false) {
+  render(scene, box, warm = false, views = [], boxes = null) {
     const { r, rt } = this;
     const dpr = r.getPixelRatio();
     const [x, y, w, h] = box;
     const W = Math.max(2, Math.round(w * dpr));
     const H = Math.max(2, Math.round(h * dpr));
-    if (rt.width !== W || rt.height !== H) {
-      rt.setSize(W, H);
+    const S = this.fine;
+    if (rt.width !== Math.round(W * S) || rt.height !== Math.round(H * S)) {
+      rt.setSize(Math.round(W * S), Math.round(H * S));
       this.flip = 0;
       this.mat.uniforms.uSize.value.set(W, H);
       this.mat.uniforms.uR.value = 13 * dpr;
@@ -91,14 +101,21 @@ export class Pip {
       const old = r.toneMapping;
       r.toneMapping = THREE.NoToneMapping;
       r.setRenderTarget(rt);
+      // 剛好擋在鏡頭前面的別台車先藏起來
+      const block = this.on ? views.filter((o) => o !== this.on.view && o.root.visible && o.root.position.distanceTo(this.cam.position) < 4.6) : [];
+      if (this.on && boxes) boxes.visible = false; // 道具箱也不要入鏡
+      for (const o of block) o.root.visible = false;
       r.render(scene, this.cam);
+      for (const o of block) o.root.visible = true;
+      if (boxes) boxes.visible = true;
       r.setRenderTarget(null);
       r.toneMapping = old;
     }
-    if (warm) return;
+    this.mat.uniforms.uExp.value = r.toneMappingExposure;
     const auto = r.autoClear;
     r.autoClear = false;
     r.setViewport(x, frame.h - y - h, w, h);
+    if (warm) r.setViewport(0, 0, 0, 0); // 只編譯，不留痕跡
     r.render(this.scene, this.lens);
     r.setViewport(0, 0, frame.w, frame.h);
     r.autoClear = auto;

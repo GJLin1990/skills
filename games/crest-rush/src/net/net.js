@@ -6,10 +6,10 @@ import { ITEMS } from '../sim/items.js';
 import { clamp } from '../sim/world.js';
 
 export const SEATS = 6;
-const VER = 1;
+const VER = 2; // 玩法或格式一改就加一，新舊版不會連到同一間
 const RATE = 1 / 15; // 每秒傳幾次位置
 const LOAD = 45; // 等大家載入最多幾秒
-const HITS = ['banana', 'bubble', 'cloud', 'giant'];
+const HITS = ['banana', 'bubble', 'cloud', 'giant', 'flip', 'magnet'];
 const IDS = Object.keys(ITEMS);
 const MODES = ['race', 'item'];
 const LEVELS = ['easy', 'normal', 'hard', 'none'];
@@ -80,11 +80,18 @@ export class Net {
     for (const { id, s } of this.link.peers()) {
       const me = id === this.id;
       const d = me ? { ...this.me, h: this.host } : s;
+      if (d && !me && Number.isInteger(d.v) && d.v !== VER) this.#stale(d.v);
       if (!d || d.v !== VER || !known(d.c)) continue;
       l.push({ id, me, name: nick(d.n, CHARS.find((c) => c.id === d.c).name), char: d.c, j: int(d.j, 0, 1e10), r: has(['lobby', 'load', 'ready', 'run'], d.r, 'lobby'), g: int(d.g, 0, 1e6), h: this.#cfg(d.h), s: d });
     }
     if (!l.some((p) => p.me)) l.push({ id: this.id, me: true, name: nick(this.me.n, CHARS.find((c) => c.id === this.me.c).name), char: this.me.c, j: this.me.j, r: this.me.r, g: this.me.g, h: this.host, s: this.me });
     return l.sort((a, b) => !!b.h - !!a.h || a.j - b.j || (a.id < b.id ? -1 : 1));
+  }
+
+  /** 有人開的是別的版本：只提醒一次 */
+  #stale(v) {
+    if (!this.other) this.out.push({ type: 'old' });
+    this.other = v;
   }
 
   #cfg(h) {
@@ -344,7 +351,8 @@ export class Net {
       c.ev = e[0];
       const s = at(e[2]);
       if (!s?.remote || s.finished) continue;
-      if (e[1] === 'u' && IDS.includes(e[3])) sim.store.fire(s, e[3], { s: clamp(+e[4] || 0, 0, sim.track.length), off: clamp(+e[5] || 0, -20, 20), to: at(e[6]) });
+      if (e[1] === 'u' && IDS.includes(e[3])) sim.store.fire(s, e[3], { s: clamp(+e[4] || 0, 0, sim.track.length), off: clamp(+e[5] || 0, -20, 20), to: (Array.isArray(e[6]) ? e[6] : []).slice(0, SEATS).map(at).filter(Boolean) });
+      else if (e[1] === 'm' && at(e[3])) sim.store.lock(s, at(e[3]));
       else if ((e[1] === 'h' || e[1] === 'b') && HITS.includes(e[3])) {
         if (e[3] === 'banana') sim.store.peel(s);
         sim.store[e[1] === 'h' ? 'hurt' : 'block'](s, e[3], at(e[4]));
@@ -365,7 +373,8 @@ export class Net {
     for (const e of events) {
       if (!e.ski || e.ski.remote) continue;
       const i = list.indexOf(e.ski);
-      if (e.type === 'use') say('u', i, e.id, Math.round(e.s * 10) / 10, Math.round(e.off * 100) / 100, e.to ? list.indexOf(e.to) : -1);
+      if (e.type === 'use') say('u', i, e.id, Math.round(e.s * 10) / 10, Math.round(e.off * 100) / 100, e.to.map((o) => list.indexOf(o)));
+      else if (e.type === 'lock') say('m', i, list.indexOf(e.to));
       else if (e.type === 'struck') say('h', i, e.kind, e.by ? list.indexOf(e.by) : -1);
       else if (e.type === 'block') say('b', i, e.kind, e.by ? list.indexOf(e.by) : -1);
       else if (e.type === 'finish') R.fin.push([i, Math.round(e.ski.finishTime * 1000)]);

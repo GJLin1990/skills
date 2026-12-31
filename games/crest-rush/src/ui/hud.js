@@ -40,7 +40,8 @@ export class Hud {
     this.controls.next('');
     this.el.feed.replaceChildren();
     this.el.pip.hidden = this.el.hurt.hidden = this.el.ouch.hidden = true;
-    this.hurtT = 0;
+    this.hurtT = this.ouchT = 0;
+    this.effects([]);
     this.#mapBase(sim);
     this.#towerBase(sim);
   }
@@ -142,15 +143,39 @@ export class Hud {
     d.classList.add('got');
   }
 
-  /** 後面有泡泡彈追來：剩幾秒撞上 */
-  alert(icon, t = 0) {
+  /** 正被瞄準：什麼道具、誰放的、外圈是剩下的時間、下面提醒怎麼辦。left 是 1 → 0 */
+  alert(icon, face = '', text = '', left = 1, save = false) {
     const a = this.el.alert;
-    if (a.hidden === !icon) {
-      if (icon) a.style.setProperty('--n', Math.max(0, Math.min(1, t / 2.2)).toFixed(2));
-      return;
-    }
     a.hidden = !icon;
-    if (icon) a.firstElementChild.src = icon;
+    if (!icon) return void (this.alertKey = '');
+    a.style.setProperty('--n', Math.max(0, Math.min(1, left)).toFixed(2));
+    const key = `${face.length}${icon.length}${text}`;
+    if (key === this.alertKey) return;
+    this.alertKey = key;
+    const [i, f] = a.querySelectorAll('img');
+    i.src = icon;
+    f.hidden = !face;
+    if (face) f.src = face;
+    a.lastElementChild.textContent = text;
+    a.toggleAttribute('data-save', save);
+  }
+
+  /** 身上還有哪些效果，各剩多久：[{ icon, k: 1 → 0, bad }] */
+  effects(list) {
+    const row = this.el.fxs;
+    while (row.childElementCount < list.length) row.append(Object.assign(document.createElement('div'), { innerHTML: '<img alt="">' }));
+    [...row.children].forEach((d, i) => {
+      const x = list[i];
+      d.hidden = !x;
+      if (!x) return;
+      const img = d.firstChild;
+      if (d.dataset.id !== x.id) {
+        d.dataset.id = x.id;
+        img.src = x.icon;
+        d.toggleAttribute('data-bad', x.bad);
+      }
+      d.style.setProperty('--n', Math.max(0, Math.min(1, x.k)).toFixed(2));
+    });
   }
 
   /** 自己中招：整個畫面有反應，上面說清楚是誰、用什麼打的 */
@@ -166,6 +191,7 @@ export class Hud {
     b.src = icon;
     ouch.lastElementChild.textContent = text;
     this.hurtT = sec;
+    this.ouchT = Math.min(sec, 2.6); // 字看完就收，畫面效果留到結束
   }
 
   /** 用了什麼 */
@@ -358,7 +384,8 @@ export class Hud {
       }
     }
     this.el.wrong.hidden = !(me.wrong > 1 && !me.finished);
-    if (this.hurtT > 0 && (this.hurtT -= dt) <= 0) this.el.hurt.hidden = this.el.ouch.hidden = true;
+    if (this.hurtT > 0 && (this.hurtT -= dt) <= 0) this.el.hurt.hidden = true;
+    if (this.ouchT > 0 && (this.ouchT -= dt) <= 0) this.el.ouch.hidden = true;
     this.mapT -= dt;
     if (this.mapT <= 0) {
       this.mapT = 0.06;

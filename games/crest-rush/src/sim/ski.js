@@ -427,7 +427,7 @@ export class Ski {
     // --- 推力與阻力 ---
     let acc = c.throttle * TUNE.thrust;
     if (this.mini > 0) acc = Math.max(acc, TUNE.miniThrust);
-    if (this.nitroOn) acc = TUNE.nitroThrust;
+    if (this.nitroOn) acc = TUNE.nitroThrust * (this.sim.items ? (0.3 + 0.7 * clamp(c.throttle, 0, 1)) * (1 + 0.3 * this.behind) : 1); // 道具賽一次衝八秒，放掉油門就能收
     acc += this.draft * 1.4 * c.throttle; // 跟在別人車尾的氣流裡
     if (this.sim.items) acc = this.#effects(dt, acc, c);
     // 上坡不會軟腳、下坡越衝越快
@@ -468,6 +468,7 @@ export class Ski {
     // 泥巴、水窪：慢下來、車尾有點滑，方向盤照樣聽話
     this.mud = Math.max(0, this.mud - dt);
     if (this.mud > 0) drag += 0.62 * water;
+    if (this.slick > 0 && !out) drag += 0.1 * water; // 剛中過招，輪胎還在滑
     fx -= v.x * drag * m;
     fz -= v.z * drag * m;
     if (out) drag += this.outKind === 'bubble' ? 2.4 : 1.7;
@@ -568,7 +569,7 @@ export class Ski {
       fz += v.x * k;
     }
     // 抓水：把側滑拉回該有的角度，被浪推或被撞歪時才會站得住
-    const grip = (this.drift ? TUNE.gripDrift : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * (this.mud > 0 ? 0.6 : 1) * water * (slide ? 0.06 : 1); // 正被浮欄帶著轉時先別抓水，才不會煞停
+    const grip = (this.drift ? TUNE.gripDrift : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * (this.mud > 0 ? 0.6 : this.slick > 0 ? 0.68 : 1) * water * (slide ? 0.06 : 1); // 正被浮欄帶著轉時先別抓水，才不會煞停
     let dls = ls + Math.sin(slipT) * sp;
     // 抓水絕不把行進方向往玩家的反方向拉（車頭還沒擺過去的那一瞬間）
     if (dls * rateT > 0) dls *= 0.1;
@@ -702,7 +703,7 @@ export class Ski {
 
   /** 道具賽：各種效果的倒數與推力 */
   #effects(dt, acc, c) {
-    for (const k of ['shield', 'big', 'magnet', 'rain', 'safe', 'tug']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['shield', 'big', 'magnet', 'rain', 'dizzy', 'slick', 'safe', 'tug', 'aimed']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
     this.pushX = this.pushZ = 0;
     if (this.out > 0) {
       this.out -= dt;
@@ -713,25 +714,21 @@ export class Ski {
       }
       return 0;
     }
-    if (this.big > 0) acc = Math.max(acc, TUNE.thrust * 1.32 * c.throttle);
-    if (this.rain > 0) acc *= 0.55;
-    if (this.tug > 0) acc *= 0.7;
+    // 衝刺類的力道：落後越多越強，放掉油門就收
+    const rush = (0.3 + 0.7 * clamp(c.throttle, 0, 1)) * (1 + 0.3 * this.behind);
+    if (this.big > 0) acc = Math.max(acc, TUNE.thrust * 1.32 * rush);
+    if (this.rain > 0) acc *= 0.6;
+    if (this.tug > 0) acc *= 0.62;
     const o = this.pull;
-    if (this.magnet > 0 && o) {
+    if (this.magnet > 0 && o && !this.push) {
       const dx = o.p.x - this.p.x;
       const dz = o.p.z - this.p.z;
       const d = Math.hypot(dx, dz) || 1;
-      if (o.finished || (this.dist > o.dist - 3.5 && d < 12) || d > 150) {
-        this.magnet = 0;
-        if (d < 12) this.mini = Math.max(this.mini, 1.2); // 追到了，順勢甩出去超車
-      }
-      else {
-        acc = Math.max(acc, TUNE.nitroThrust * 0.98);
-        // 只借一點點側向的力，方向盤還是玩家的
-        const k = d < 5 ? 0 : 3.2 * this.m;
-        this.pushX = (dx / d) * k;
-        this.pushZ = (dz / d) * k;
-      }
+      acc = Math.max(acc, TUNE.nitroThrust * 0.98 * rush);
+      // 靠近了才借一點點側向的力，方向盤還是玩家的
+      const k = d < 5 || d > 60 ? 0 : 3.2 * this.m;
+      this.pushX = (dx / d) * k;
+      this.pushZ = (dz / d) * k;
     }
     return acc;
   }

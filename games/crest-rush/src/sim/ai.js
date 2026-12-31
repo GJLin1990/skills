@@ -138,7 +138,7 @@ export class Pilot {
         if (ds < -tr.length / 2) ds += tr.length;
         if (ds < 0 || ds > 34 || (d.id * 37 + ski.index * 11) % 100 > this.L.eyes * 100) continue;
         const lat = d.off - (off + this.dodge);
-        if (Math.abs(lat) < 3) dodge += (lat > 0 ? -1 : 1) * (3 - Math.abs(lat)) * 1.6;
+        if (Math.abs(lat) < 3.4) dodge += (lat > 0 ? -1 : 1) * (3.4 - Math.abs(lat)) * 1.6;
       }
     this.dodge = lerp(this.dodge, clamp(dodge, -9, 9), 1 - Math.exp(-dt * 4));
     off = clamp(off + this.dodge, -room, room);
@@ -182,6 +182,7 @@ export class Pilot {
     c.steer = steer;
     const over = sp - vt;
     c.throttle = over > 1.5 && !c.drift ? clamp(1 - over * 0.25, 0, 1) : clamp(pace, 0, 1.05);
+    if (ski.snack > 0 || ski.magnet > 0 || ski.big > 0) c.throttle = Math.max(c.throttle, Math.abs(kmax) < 0.014 ? 1 : 0.6); // 衝刺中就大膽一點
     if (press > 0.3) c.throttle *= 1 - 0.3 * press;
     c.brake = over > 8 ? clamp((over - 8) * 0.12, 0, 0.7) : 0;
 
@@ -189,6 +190,7 @@ export class Pilot {
     const straight = Math.abs(kmax) < 0.0085 && Math.abs(err) < 0.22;
     c.nitro = straight && ski.items[0]?.id === 'snack' && ski.snack <= 0 && this.rnd() < dt * this.L.nitro * (0.5 + this.persona.nitro);
     c.pitch = 0;
+    if (ski.dizzy > 0) c.steer = c.steer * 0.4 + Math.sin(sim.t * 3.3 + ski.index) * 0.55; // 左右顛倒：電腦也會開得東倒西歪
     if (sim.items) sim.items.think(this, dt);
   }
 }

@@ -1,29 +1,35 @@
-// 道具賽：道具箱、六種道具加氮氣、飛行物與中招的效果。跟畫面無關，可以在 Node 裡快轉測試。
+// 道具賽：道具箱、七種道具加氮氣、前搖、飛行物與中招的效果。跟畫面無關，可以在 Node 裡快轉測試。
 // 格子是排隊的：先拿到的先用，按衝刺就用掉最前面那一個，不能跳著挑。
+// 會影響別人的道具都有「前搖」：先鎖定、大家都看得到，過一下才生效，被鎖定的人來得及開盾。
 import { clamp, lerp } from './world.js';
 
 export const ITEMS = {
-  snack: { name: '氮氣', tip: '整條加滿，往前猛衝三秒' },
-  banana: { name: '香蕉皮', tip: '往車後撒三片，踩到的原地打轉' },
-  bubble: { name: '泡泡彈', tip: '追上前面那台，包起來浮在半空' },
-  magnet: { name: '磁鐵', tip: '吸住前車，把你拉過去、把它拖慢' },
-  shield: { name: '泡泡盾', tip: '擋掉一次攻擊，破掉時再推你一把' },
-  cloud: { name: '瞌睡雲', tip: '前面每一台頭上都下雨，全部變慢' },
-  onigiri: { name: '巨大飯糰', tip: '變成巨無霸，碰到誰誰就飛出去' },
+  snack: { name: '氮氣', tip: '整條加滿，猛衝八秒' },
+  banana: { name: '香蕉皮', tip: '往車後丟一整排，踩到就打轉，站穩後還會再滑五秒' },
+  bubble: { name: '泡泡彈', tip: '追著前面那台飛，多遠都追得到，包起來浮在半空' },
+  magnet: { name: '磁鐵', tip: '吸住離你最近的前車，超過牠再吸下一台，持續八秒' },
+  flip: { name: '方向相反', tip: '前面兩台的左右全部顛倒，持續八秒' },
+  shield: { name: '泡泡盾', tip: '十五秒內擋掉一次攻擊，破掉時再推你一把' },
+  cloud: { name: '瞌睡雲', tip: '前面每一台頭上都下雨，慢將近九秒' },
+  onigiri: { name: '巨大飯糰', tip: '變成巨無霸十一秒，碰到誰誰就飛出去' },
 };
 export const ITEM_IDS = Object.keys(ITEMS);
 
-// 名次越後面，越容易拿到翻盤的道具　[領先, 中段, 後段]
+// 名次越後面，越容易拿到翻盤的道具　[領先, 中段, 最後]
 const ODDS = {
-  snack: [2.2, 2.4, 2], banana: [4.4, 2.2, 0.6], bubble: [0.5, 3, 3], magnet: [0, 1.6, 2.6], shield: [3.6, 1.8, 0.8], cloud: [0, 1, 2], onigiri: [0, 0.8, 2.2],
+  snack: [2, 2.2, 2.2], banana: [4.2, 2, 0], bubble: [0.6, 2.6, 1.8], magnet: [0.5, 2, 3.2], flip: [0.5, 2, 2.4], shield: [3.6, 1.8, 0.5], cloud: [0, 1.2, 2.6], onigiri: [0, 1, 2.8],
 };
-const SHOT = { over: 17, min: 44, life: 4.2, hit: 2.1 };
-/** 效果持續幾秒 */
-export const LAST = { shield: 10, big: 6, magnet: 3, rain: 3.6, spin: 1.5, bubble: 2.3 };
+/** 前搖幾秒：鎖定之後過多久才真的生效 */
+export const WIND = { bubble: 1, magnet: 1.5, flip: 1.8, cloud: 1.8, onigiri: 0.8 };
+const SHOT = { over: 17, min: 44, max: 105, fly: 2.6, life: 9, hit: 3 };
+/** 效果持續幾秒。slick：轉完、泡泡破掉之後，輪胎還會滑多久 */
+export const LAST = { snack: 8, shield: 15, big: 11, magnet: 8, rain: 8.6, dizzy: 8, spin: 1.5, bubble: 2.3, slick: 5 };
 export const SLOTS = 2;
-export const CAN = 3; // 一個氮氣衝幾秒
+export const CAN = 3; // 競速賽的一個氮氣衝幾秒
 const ROLL = 0.75; // 道具欄轉動多久才停
-
+export const BOX_R = 2.4;
+export const PEEL_R = 1.9;
+export const GIANT_R = 4.3;
 export class Items {
   constructor(sim) {
     this.sim = sim;
@@ -35,8 +41,9 @@ export class Items {
     for (const r of this.rows) {
       const s = Math.min(...sim.pickups.filter((p) => p.row === r).map((p) => p.s));
       const a = track.at(s, 0, {});
-      for (let k = 0; k < 4; k++) {
-        const off = (k - 1.5) * (a.w * 0.46);
+      const n = a.w > 10 ? 6 : 4; // 海上的水道寬，多放兩個
+      for (let k = 0; k < n; k++) {
+        const off = (k - (n - 1) / 2) * ((a.w * 1.38) / (n - 1));
         const q = track.at(s, off, {});
         this.boxes.push({ x: q.x, y: q.y + 0.85, z: q.z, s, off, taken: 0, id: this.boxes.length });
       }
@@ -47,6 +54,7 @@ export class Items {
   reset() {
     this.drops = [];
     this.shots = [];
+    this.casts = [];
     this.n = 0;
     for (const b of this.boxes) b.taken = 0;
     for (const s of this.sim.skis) clear(s);
@@ -68,7 +76,12 @@ export class Items {
 
   step(dt) {
     const { sim } = this;
-    for (const s of sim.list) if (s.magnet > 0 && s.pull) s.pull.tug = 0.25; // 被磁鐵吸住的那台會被拖慢
+    const lead = Math.max(...sim.list.map((s) => s.dist));
+    for (const s of sim.list) {
+      s.behind = clamp((lead - s.dist - 30) / 220, 0, 1); // 落後越多，衝刺類的道具越有力
+      if (s.tug > 0 && !(s.tugBy?.magnet > 0 && s.tugBy.pull === s)) s.tug = Math.min(s.tug, 0.3); // 磁鐵放開了
+      this.#pull(s);
+    }
     for (const b of this.boxes) {
       if (b.taken > 0) b.taken -= dt;
       if (!sim.land) b.y = sim.waves.height(b.x, b.z, sim.t) + 0.75;
@@ -78,13 +91,14 @@ export class Items {
       for (const it of s.items) if (it.wait > 0 && (it.wait -= dt) <= 0) sim.emit({ type: 'got', ski: s, id: it.id });
       this.#giant(s, dt);
     }
+    this.#casts(dt);
     this.#drops(dt);
     this.#shots(dt);
   }
 
   #boxes(s) {
     if (!this.sim.racing || s.ghost > 1.5 || s.remote?.full || s.items.length >= SLOTS || s.out > 0 || s.finished) return;
-    const r = 1.75;
+    const r = BOX_R;
     for (const b of this.boxes) {
       if (b.taken > 0 || (b.x - s.p.x) ** 2 + (b.z - s.p.z) ** 2 > r * r || Math.abs(b.y - s.p.y) > 2.6) continue;
       b.taken = 5;
@@ -116,7 +130,7 @@ export class Items {
   }
 
   /** 前面 far 公尺內最近的對手 */
-  ahead(s, far) {
+  ahead(s, far = Infinity) {
     let best = null;
     let bd = far;
     for (const o of this.sim.list) {
@@ -147,35 +161,99 @@ export class Items {
     return true;
   }
 
-  /** 道具生效。連線時別台裝置用的道具也從這裡進來 */
+  /** 離自己最近的 n 台：先看前面的，前面沒人才看後面 */
+  prey(s, n = 1) {
+    const l = this.sim.list.filter((o) => o !== s && !o.finished).map((o) => [o.dist - s.dist, o]);
+    const front = l.filter(([d]) => d > 0).sort((a, b) => a[0] - b[0]);
+    return (front.length ? front : l.sort((a, b) => b[0] - a[0]).slice(0, 1)).slice(0, n).map((x) => x[1]);
+  }
+
+  #aim(s, id) {
+    if (id === 'flip') return this.prey(s, 2);
+    if (id === 'magnet' || id === 'bubble') return this.prey(s).filter((o) => id === 'magnet' || o.dist > s.dist);
+    if (id === 'cloud') return this.sim.list.filter((o) => o !== s && !o.finished && o.rank < s.rank);
+    return [];
+  }
+
+  /** 用掉道具：沒有前搖的馬上生效，有前搖的先鎖定。連線時別台裝置用的道具也從這裡進來 */
   fire(s, id, at = null) {
     const { sim } = this;
-    let to = null;
-    if (id === 'snack') s.snack = Math.max(s.snack, 0) + CAN;
-    else if (id === 'shield') s.shield = LAST.shield;
-    else if (id === 'onigiri') s.big = LAST.big;
-    else if (id === 'magnet') {
-      s.magnet = LAST.magnet;
-      to = s.pull = at ? at.to : this.ahead(s, 130);
-      if (!s.pull) s.mini = Math.max(s.mini, 1.6); // 前面沒人就當作加速
-    } else if (id === 'banana') {
-      // 一次三片，左中右攤開
-      const L = sim.track.length;
-      const s0 = at?.s ?? s.s;
-      const o0 = at?.off ?? s.near.off ?? 0;
-      for (const k of [0, -1, 1]) {
-        const q = sim.track.at((s0 - 2.9 - Math.abs(k) * 0.7 + L) % L, 0, {});
-        const off = clamp(o0 + k * 2.6, -q.w + 0.7, q.w - 0.7);
-        this.drops.push({ id: ++this.n, x: q.x - q.tz * off, z: q.z + q.tx * off, y: s.p.y + 0.4, vy: 3.2, s: (s0 - 2.9 - Math.abs(k) * 0.7 + L) % L, off, by: s, t: 0, yaw: (this.n * 2.4) % 6.28, from: { x: s.p.x, z: s.p.z } });
-      }
-      while (this.drops.length > 27) this.drops.shift();
-    } else if (id === 'bubble') {
-      to = at ? at.to : this.ahead(s, 170);
-      this.shots.push({ id: ++this.n, s: (at?.s ?? s.s) + 2.6, off: clamp(at?.off ?? s.near.off ?? 0, -9, 9), v: Math.max(s.speed + SHOT.over, SHOT.min), by: s, target: to, t: 0, x: s.p.x, y: s.p.y, z: s.p.z });
-    } else if (id === 'cloud') {
-      for (const o of sim.list) if (o !== s && !o.finished && o.rank < s.rank) this.strike(o, 'cloud', s);
+    const to = at ? at.to : this.#aim(s, id);
+    if (id === 'snack') {
+      s.snack = Math.max(s.snack, 0) + (sim.items ? LAST.snack : CAN);
+      s.snackT = s.snack;
+    } else if (id === 'shield') s.shield = LAST.shield;
+    else if (id === 'banana') this.#peels(s, at);
+    else {
+      this.casts.push({ id: ++this.n, kind: id, by: s, to, t: 0, T: WIND[id] });
+      if (!s.human) for (const o of to) o.aimed = 9;
     }
     sim.emit({ type: 'use', ski: s, id, to, s: s.s, off: s.near.off ?? 0 });
+  }
+
+  /** 香蕉皮：依路寬丟一整排，路邊一定留得下縫 */
+  #peels(s, at) {
+    const { sim } = this;
+    const L = sim.track.length;
+    const s0 = at?.s ?? s.s;
+    const o0 = at?.off ?? s.near.off ?? 0;
+    const { w } = sim.track.at(s0, 0, {});
+    const row = w < 5.5 ? [-1, 1].map((k) => k * (w - 0.6)) : (w < 10 ? [0, -1, 1] : [0, -1, 1, -2, 2]).map((k) => clamp(o0 + k * (w < 10 ? 3.3 : 4), -w + 0.7, w - 0.7));
+    row.forEach((off, i) => {
+      const ss = (s0 - 3.4 - Math.ceil(i / 2) * 0.7 + L) % L;
+      const q = sim.track.at(ss, 0, {});
+      this.drops.push({ id: ++this.n, x: q.x - q.tz * off, z: q.z + q.tx * off, y: s.p.y + 0.4, vy: 3.2, s: ss, off, by: s, t: 0, yaw: (this.n * 2.4) % 6.28, from: { x: s.p.x, z: s.p.z } });
+    });
+    while (this.drops.length > 40) this.drops.shift();
+  }
+
+  /** 前搖倒數，時間到就生效 */
+  #casts(dt) {
+    this.casts = this.casts.filter((c) => {
+      c.t += dt;
+      if (c.by.finished) return false;
+      if (c.t < c.T) return true;
+      this.#land(c);
+      return false;
+    });
+  }
+
+  #land({ kind, by: s, to }) {
+    const { sim } = this;
+    if (kind === 'onigiri') s.big = LAST.big;
+    else if (kind === 'bubble') {
+      const o = to[0];
+      const d = o ? Math.max(0, o.dist - s.dist) : 0;
+      const v = clamp(Math.max(s.speed + SHOT.over, (o?.speed ?? 0) + d / SHOT.fly), SHOT.min, SHOT.max); // 越遠飛越快，兩三秒就到
+      this.shots.push({ id: ++this.n, s: s.s + 2.6, off: clamp(s.near.off ?? 0, -9, 9), v, by: s, target: o, t: 0, x: s.p.x, y: s.p.y, z: s.p.z });
+    } else if (kind === 'magnet') this.lock(s, to[0], LAST.magnet);
+    else for (const o of to) this.strike(o, kind, s);
+    sim.emit({ type: 'cast', ski: s, kind, to });
+  }
+
+  /** 磁鐵吸住一台。前面沒有人的話，改成把後面那台推開 */
+  lock(s, o, sec = s.magnet) {
+    s.pull = o ?? null;
+    s.push = !!o && o.dist < s.dist;
+    s.magnet = !o ? 0 : s.push ? 1.6 : sec;
+    if (!o || s.push) s.mini = Math.max(s.mini, 1.6);
+    if (o) this.strike(o, 'magnet', s);
+  }
+
+  /** 吸住的那台被超過了，換吸下一台。由自己那台裝置決定，再告訴大家 */
+  #pull(s) {
+    const o = s.pull;
+    if (!o || s.magnet <= 0 || s.push || s.remote) return;
+    if (!o.finished && s.dist < o.dist + 1.5) return;
+    s.mini = Math.max(s.mini, 1.2); // 追過去了，順勢甩出去
+    const next = this.prey(s)[0];
+    if (next && next.dist > s.dist && s.magnet > 0.8) {
+      this.lock(s, next);
+      this.sim.emit({ type: 'lock', ski: s, to: next });
+    } else {
+      s.magnet = 0;
+      s.pull = null;
+    }
   }
 
   /** 中招。回傳是否真的打到 */
@@ -194,23 +272,33 @@ export class Items {
     o.shield = 0;
     o.safe = 1.2;
     o.mini = Math.max(o.mini, 1.1);
+    if (kind === 'magnet' && by) {
+      by.magnet = 0; // 磁鐵被彈開
+      by.pull = null;
+    }
     this.sim.emit({ type: 'block', ski: o, by, kind });
   }
 
   hurt(o, kind, by) {
     if (kind === 'cloud') o.rain = LAST.rain;
-    else {
+    else if (kind === 'flip') o.dizzy = LAST.dizzy;
+    else if (kind === 'magnet') {
+      o.tug = Math.max(0.6, by?.magnet ?? 0);
+      o.tugBy = by;
+    } else {
       o.outKind = kind === 'bubble' ? 'bubble' : 'spin';
       o.out = o.outT = kind === 'bubble' ? LAST.bubble : LAST.spin;
-      o.safe = o.out + 2; // 醒來後一小段時間不會再中招
+      o.slick = o.out + LAST.slick;
+      o.safe = o.out + 3.5; // 醒來後一小段時間不會再中招
       o.snack = o.magnet = o.mini = 0;
+      o.pull = null;
       o.drift = 0;
       o.driftLevel = 0;
       if (o.outKind === 'bubble' && !o.remote) o.setGhost(o.out + 0.1, true);
       o.struck = (o.struck ?? 0) + 1;
     }
     if (by && by !== o) by.landed = (by.landed ?? 0) + 1;
-    this.sim.emit({ type: 'struck', ski: o, by, kind, last: kind === 'cloud' ? o.rain : o.out });
+    this.sim.emit({ type: 'struck', ski: o, by, kind, last: { cloud: o.rain, flip: o.dizzy, magnet: Math.min(o.tug, 2.5) }[kind] ?? o.out });
   }
 
   /** 別台裝置回報踩到香蕉皮：把那一片收掉 */
@@ -232,7 +320,7 @@ export class Items {
       const dx = o.p.x - s.p.x;
       const dz = o.p.z - s.p.z;
       const d = Math.hypot(dx, dz) || 1;
-      if (d > 3.3 || Math.abs(o.p.y - s.p.y) > 2) continue;
+      if (d > GIANT_R || Math.abs(o.p.y - s.p.y) > 2.6) continue;
       if (this.strike(o, 'giant', s)) o.body.applyImpulse({ x: (dx / d) * o.m * 7, y: o.m * 4.5, z: (dz / d) * o.m * 7 }, true);
     }
   }
@@ -248,7 +336,7 @@ export class Items {
       if (d.t > 45) return false;
       for (const s of sim.list) {
         if ((s === d.by && d.t < 1.6) || s.ghost > 0 || s.finished || (s.remote && s.big <= 0)) continue; // 別台裝置的車踩到了沒，等牠回報
-        if ((s.p.x - d.x) ** 2 + (s.p.z - d.z) ** 2 > 2.1 || s.p.y - d.y > 1.5) continue;
+        if ((s.p.x - d.x) ** 2 + (s.p.z - d.z) ** 2 > PEEL_R ** 2 || s.p.y - d.y > 1.5) continue;
         if (s.big > 0) sim.emit({ type: 'squash', ski: s, x: d.x, y: d.y, z: d.z });
         else this.strike(s, 'banana', d.by);
         return false;
@@ -269,17 +357,18 @@ export class Items {
         d = o.s - b.s;
         if (d < -L / 2) d += L;
         if (d > L / 2) d -= L;
-        if (d > -3 && d < 70) b.off += clamp((o.near.off ?? b.off) - b.off, -13 * dt, 13 * dt);
+        if (d > -3 && d < b.v * 1.6) b.off += clamp((o.near.off ?? b.off) - b.off, -16 * dt, 16 * dt);
         b.near = d;
+        b.v = Math.max(b.v, o.speed + 14); // 對方衝刺也追得上
       }
       const a = sim.track.at(b.s, b.off, (b.at ??= {}));
       b.x = a.x;
       b.z = a.z;
-      const y = sim.waves.height(a.x, a.z, sim.t) + 1;
+      const y = o && Math.abs(d) < 14 ? Math.max(o.p.y, sim.waves.height(a.x, a.z, sim.t)) + 0.5 : sim.waves.height(a.x, a.z, sim.t) + 1; // 對方飛在半空也跟上去
       b.y = b.t < 0.05 ? y : lerp(b.y, y, 1 - Math.exp(-dt * 14));
       for (const s of sim.list) {
-        if (s === b.by || s.ghost > 0 || s.finished) continue;
-        if ((s.p.x - b.x) ** 2 + (s.p.z - b.z) ** 2 > SHOT.hit ** 2 || Math.abs(s.p.y - b.y) > 2.8) continue;
+        if (s === b.by || s.ghost > 0 || s.finished || (s !== b.target && (s.safe > 0 || s.out > 0))) continue;
+        if ((s.p.x - b.x) ** 2 + (s.p.z - b.z) ** 2 > SHOT.hit ** 2 || Math.abs(s.p.y - b.y) > 3.4) continue;
         this.strike(s, 'bubble', b.by);
         sim.emit({ type: 'pop', x: b.x, y: b.y, z: b.z });
         return false;
@@ -292,11 +381,15 @@ export class Items {
     });
   }
 
-  /** 快被打到了嗎：給畫面與音效的警告（秒），沒有則 Infinity */
+  /** 正被什麼瞄準：{ kind, by, t：幾秒後打到, T：總共 }，沒有則 null */
   threat(s) {
-    let t = Infinity;
-    for (const b of this.shots) if (b.target === s && b.near > 0) t = Math.min(t, b.near / Math.max(6, b.v - s.speed));
-    return t;
+    let best = null;
+    const see = (kind, by, t, T) => {
+      if (!best || t < best.t) best = { kind, by, t, T };
+    };
+    for (const c of this.casts) if (c.to.includes(s)) see(c.kind, c.by, c.T - c.t + (c.kind === 'bubble' ? 1 : 0), c.T + (c.kind === 'bubble' ? 1 : 0));
+    for (const b of this.shots) if (b.target === s && b.near > 0) see('bubble', b.by, b.near / Math.max(6, b.v - s.speed), 2.2);
+    return best;
   }
 
   /* ------------------------------------------------ 電腦怎麼用道具 */
@@ -310,14 +403,24 @@ export class Items {
     pilot.itemT -= dt;
     pilot.holdT = pilot.held === it ? pilot.holdT + dt : 0;
     pilot.held = it;
-    const danger = this.threat(s) < 0.9;
-    if (it.id === 'shield' && danger && this.sim.rnd() < L.sharp) return void this.use(s);
+    // 被瞄準時要不要開盾：每一次只想一次，反應快慢看難度
+    const T = this.threat(s);
+    if (it.id === 'shield' && T) {
+      const key = `${T.kind}${T.by.index}`;
+      if (pilot.duty !== key) {
+        pilot.duty = key;
+        pilot.dutyT = this.sim.rnd() < L.sharp ? 0.35 + this.sim.rnd() * 0.5 : Infinity;
+      }
+      if ((pilot.dutyT -= dt) <= 0) return void this.use(s);
+    } else pilot.duty = '';
     if (pilot.itemT > 0) return;
-    const front = this.ahead(s, 110);
+    // 剛被瞄過的真人，電腦先放過一陣子，不會大家輪流打同一個人
+    const front = this.prey(s).find((o) => o.dist > s.dist && !(o.human && o.aimed > 0));
     let go = pilot.holdT > 9; // 拿太久就用掉
     if (it.id === 'banana') go ||= this.sim.list.some((o) => o !== s && this.gap(s, o) < -3 && this.gap(s, o) > -26);
     else if (it.id === 'bubble') go ||= !!front;
-    else if (it.id === 'magnet') go ||= !!front && this.gap(s, front) > 8;
+    else if (it.id === 'magnet') go ||= !!front && front.dist - s.dist > 8;
+    else if (it.id === 'flip') go ||= !!front;
     else if (it.id === 'shield') go ||= pilot.holdT > 4;
     else if (it.id === 'cloud') go ||= s.rank > 1;
     else if (it.id === 'onigiri') go ||= !!this.ahead(s, 24) || pilot.holdT > 4;
@@ -328,6 +431,6 @@ export class Items {
 function clear(s) {
   s.items = [];
   s.nitroHeld = false;
-  Object.assign(s, { snack: 0, shield: 0, big: 0, magnet: 0, pull: null, rain: 0, out: 0, outT: 1, outKind: '', safe: 0, tug: 0, struck: 0, landed: 0 });
+  Object.assign(s, { snack: 0, snackT: CAN, shield: 0, big: 0, magnet: 0, pull: null, push: false, rain: 0, dizzy: 0, slick: 0, out: 0, outT: 1, outKind: '', safe: 0, tug: 0, tugBy: null, aimed: 0, behind: 0, struck: 0, landed: 0 });
 }
 export const clearItems = clear;

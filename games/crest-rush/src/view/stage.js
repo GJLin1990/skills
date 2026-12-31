@@ -224,7 +224,7 @@ export class Stage {
     this.items?.dispose();
     this.items = on ? new ItemView(this.sim, this.q, this.badges) : null;
     this.pip?.dispose();
-    this.pip = on ? new Pip(this.renderer, this.tier) : null;
+    this.pip = on ? new Pip(this.renderer, this.q) : null;
     if (this.items) this.scene.add(this.items.group);
   }
 
@@ -290,6 +290,7 @@ export class Stage {
   dropPost() {
     this.post.dispose();
     this.post = null;
+    this.renderer.autoClear = true; // 後製元件會把它關掉；不打開的話，每一格都疊在上一格上面
     this.q.sprayGain *= 0.6;
     this.#toneMode();
     this.resize();
@@ -506,7 +507,7 @@ export class Stage {
     const { pip } = this;
     if (!pip) return;
     if (pip.on && !this.pipBox) pip.stop();
-    if (pip.update(dt, this.ground)) pip.render(this.scene, this.pipBox);
+    if (pip.update(dt, this.ground)) pip.render(this.scene, this.pipBox, false, this.views, this.items?.box);
     else {
       if (this.scenery.scatter) this.scenery.scatter.spot = null;
       if (!pip.warm && this.views[1]) {

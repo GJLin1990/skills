@@ -54,11 +54,13 @@ const PAD = `<svg class="gamepad" viewBox="0 0 480 220" aria-hidden="true">
 
 export const HOW = `<div class="how">
   <div class="dev"><div class="seg" data-seg="device" role="radiogroup" aria-label="操作方式"><button data-v="touch">手機</button><button data-v="keys">鍵盤</button><button data-v="pad">手把</button></div>
-    <div data-dev="touch">${TOUCH}</div><div data-dev="keys" hidden>${KEYS}</div><div data-dev="pad" hidden>${PAD}</div></div>
+    <div data-dev="touch">${TOUCH}</div><div data-dev="keys" hidden>${KEYS}</div><div data-dev="pad" hidden>${PAD}</div>
+    <ul class="ilist" data-id="ilist"></ul></div>
   <ol class="moves">
     <li><h3>甩尾衝刺</h3><p><span data-dev="touch">轉彎時按住煞車，</span><span data-dev="keys" hidden>轉彎時按住空白鍵，</span><span data-dev="pad" hidden>轉彎時按住 A，</span>火花變色後放開就會衝，顏色越後面衝越久。</p><div class="spark"><i>藍</i><i>橘</i><i>粉</i></div></li>
     <li><h3>氮氣</h3><p>甩尾、騰空、吃路上的點心都會累積氮氣。衝刺鈕的外框繞滿一圈，就得到一個氮氣，最多存兩個。</p></li>
     <li><h3>道具賽</h3><p>撞道具箱抽一個，抽到氮氣就是整條加滿。按衝刺就用掉最前面那一格，先拿到的先用，不能挑。名次越後面，越容易抽到翻盤的好東西。</p></li>
+    <li><h3>被瞄準了</h3><p>畫面上方跳出圖示、腳下出現紅圈，就是有人鎖定你。圈圈縮到底之前放出泡泡盾，就能擋掉。</p></li>
     <li><h3>路上的障礙</h3><p>撞到會彈開變慢，壓到泥巴水窪會拖速。地上一排點點，是牠們來回走的路線。</p></li>
     <li><h3>火箭起步</h3><p>第三顆紅燈亮起，再催油門。</p></li>
   </ol>

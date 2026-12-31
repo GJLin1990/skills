@@ -111,6 +111,11 @@ export default {
     { g: T(ball(0.034, 10, 7), 0, 0.075, 0.265, 0, 0, 0, 1, 0.8, 0.4), ...P('#2a2f42', 0.4) },
     { g: join([[-0.32, -0.3], [0, -0.38], [0.32, -0.3]].map(([x, y]) => T(lathe(sleek([[0, -0.1], [0.07, -0.05], [0.062, 0.02], [0, 0.15]], 3), 12, 3), x, y, 0, 0, 0, -0.18))), ...P('#58c0ff', 0.08, { glow: 0.5 }) },
   ] },
+  // 方向相反：兩支互相追著轉的箭頭。頭上轉的和道具欄圖示共用
+  flip: { lod: true, err: 0.02, parts: [
+    { g: T(ext(spin(0), 0.2, 0.05, [], 3), 0, 0, -0.1), ...P('#8b5cf6', 0.16, { glow: 0.35 }) },
+    { g: T(ext(spin(PI), 0.2, 0.05, [], 3), 0, 0, -0.1), ...P('#ffb41f', 0.16, { glow: 0.35 }) },
+  ] },
   // 變大飯糰
   onigiri: { lod: true, err: 0.02, parts: [
     { g: T(ext(roundPoly(RT, 6), 0.26, 0.12, [], 5), 0, 0, -0.13), rough: 0.7, c: (x, y, z) => mix(H('#f3f0e8'), H('#ffffff'), 0.5 + 0.5 * sin(x * 46 + y * 13) * sin(y * 42 + z * 30)) },
@@ -119,6 +124,13 @@ export default {
   ] },
 };
 
+/** 圓弧箭頭，從角度 a 開始逆時針 */
+function spin(a) {
+  const at = (r, t) => [cos(a + t) * r, sin(a + t) * r];
+  const N = 12;
+  const end = 1.95;
+  return [...Array.from({ length: N + 1 }, (_, i) => at(0.58, 0.12 + (i / N) * (end - 0.12))), at(0.76, end - 0.04), at(0.45, end + 0.72), at(0.12, end - 0.04), ...Array.from({ length: N + 1 }, (_, i) => at(0.31, end - (i / N) * (end - 0.12)))];
+}
 function shieldShape(r) {
   const half = [[0, -1.05], [0.42, -0.72], [0.78, -0.2], [0.86, 0.35], [0.84, 0.72], [0.42, 0.8]];
   return roundPoly([...half, [0, 0.98], ...half.slice(1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [x * r, y * r]), 4);

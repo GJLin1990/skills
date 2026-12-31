@@ -59,7 +59,7 @@ export class ChaseCamera {
     const sx = Math.sin(yaw);
     const cz = Math.cos(yaw);
     const nitro = ski.nitroOn ? 1 : ski.mini > 0 ? 0.5 : 0;
-    this.grow = damp(this.grow ?? 1, ski.big > 0.25 ? 1.32 : 1, 4, dt); // 變大時鏡頭退後一點
+    this.grow = damp(this.grow ?? 1, ski.big > 0.25 ? 1.5 : 1, 4, dt); // 變大時鏡頭退後一點
     let dist = V.dist * (1 + 0.1 * f + nitro * 0.07) * this.grow;
     const high = V.high * this.grow;
     const tx = p.x + sx * V.look * (0.4 + 0.6 * f);

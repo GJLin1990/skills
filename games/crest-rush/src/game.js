@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RaceSim, DT, LAPS } from './sim/race.js';
 import { CHARS, charById } from './sim/chars.js';
 import { MAPS, mapById } from './sim/maps.js';
-import { ITEMS } from './sim/items.js';
+import { ITEMS, LAST } from './sim/items.js';
 import { makeBadges } from './view/badge.js';
 import { clamp, lerp, wrapAngle } from './sim/world.js';
 import { assist } from './sim/assist.js';
@@ -22,15 +22,19 @@ import { GhostRecorder, GhostPlayer } from './ghost.js';
 import { Net, SEATS, nick } from './net/net.js';
 import { connect, board, inClaude } from './net/link.js';
 
+const SOFT = ['cloud', 'flip', 'magnet']; // 不會失控，只是變難開的
 const T0 = 40; // 比賽開始時的海浪時刻固定，幻影與紀錄才公平
 const COUNT = 3;
 const ORD = ['', '第 1 名', '第 2 名', '第 3 名', '第 4 名', '第 5 名', '第 6 名'];
 const LEVEL_NAME = { easy: '輕鬆', normal: '標準', hard: '硬派', item: '道具賽', trial: '計時賽' };
-const KIND = { banana: '香蕉皮', bubble: '泡泡彈', cloud: '瞌睡雲', giant: '巨大飯糰' };
-const BY = { banana: 'banana', bubble: 'bubble', cloud: 'cloud', giant: 'onigiri' };
-const OUCH = { banana: ['踩到', '的香蕉皮，打滑了！'], bubble: ['被', '的泡泡彈包住了！'], cloud: ['被', '的瞌睡雲淋濕，變慢了！'], giant: ['被', '的巨大飯糰撞飛了！'] };
-const ICONS = [['banana', '#b7a1f4'], ['icoBubble', '#cdeeff'], ['magnet', '#ffd6d0'], ['icoShield', '#c9f5e6'], ['icoCloud', '#d5dcf2'], ['onigiri', '#ffe3c2']];
-const ICON_OF = { snack: 'nitro', banana: 'banana', bubble: 'icoBubble', magnet: 'magnet', shield: 'icoShield', cloud: 'icoCloud', onigiri: 'onigiri' };
+const KIND = { banana: '香蕉皮', bubble: '泡泡彈', cloud: '瞌睡雲', giant: '巨大飯糰', flip: '方向相反', magnet: '磁鐵' };
+const BY = { banana: 'banana', bubble: 'bubble', cloud: 'cloud', giant: 'onigiri', flip: 'flip', magnet: 'magnet' };
+const OUCH = { banana: ['踩到', '的香蕉皮，打滑了！'], bubble: ['被', '的泡泡彈包住了！'], cloud: ['被', '的瞌睡雲淋濕，變慢了！'], giant: ['被', '的巨大飯糰撞飛了！'], flip: ['被', '弄暈，左右顛倒了！'], magnet: ['被', '的磁鐵吸住了！'] };
+const AIMED = { bubble: '泡泡彈來了', cloud: '要下雨了', flip: '左右要顛倒了', magnet: '要被吸住了' };
+/** 身上的效果：[道具, 計時器, 滿格幾秒, 是不是壞事] */
+const ACTIVE = [['shield', 'shield', LAST.shield], ['onigiri', 'big', LAST.big], ['magnet', 'magnet', LAST.magnet], ['cloud', 'rain', LAST.rain, true], ['flip', 'dizzy', LAST.dizzy, true], ['banana', 'slick', LAST.slick, true]];
+const ICONS = [['banana', '#b7a1f4'], ['icoBubble', '#cdeeff'], ['magnet', '#ffd6d0'], ['icoShield', '#c9f5e6'], ['icoCloud', '#d5dcf2'], ['onigiri', '#ffe3c2'], ['flip', '#e6dcff']];
+const ICON_OF = { snack: 'nitro', banana: 'banana', bubble: 'icoBubble', magnet: 'magnet', shield: 'icoShield', cloud: 'icoCloud', onigiri: 'onigiri', flip: 'flip' };
 import { banter } from './ui/lines.js';
 import { THUMBS } from './ui/thumbs.js';
 const LOST = {
@@ -38,6 +42,7 @@ const LOST = {
   fail: '沒有連上，等一下再試一次。',
   gone: '找不到這個房間，再確認一下房號。',
   full: '這個房間已經有六個人了。',
+  old: '你們開的版本不一樣。兩邊都把網頁重新整理，再進一次房間。',
 };
 /** 這個畫面看得到的主要按鈕 */
 const mainBtn = (s) => [...s.querySelectorAll('.btn.main'), ...s.querySelectorAll('.btn')].find((b) => b.offsetParent && !b.disabled);
@@ -110,6 +115,7 @@ export class Game {
     this.icons ??= { nitro: NITRO, ...this.stage.icons(ICONS) };
     this.stage.badges = this.badges ??= makeBadges(Object.fromEntries(Object.entries(ICON_OF).map(([id, k]) => [id, this.icons[k]])));
     if (this.font) this.stage.setFont(this.font, this.fontNum);
+    this.el.ilist.innerHTML = Object.entries(ITEMS).map(([id, x]) => `<li><img src="${this.icons[ICON_OF[id]]}" alt=""><div><b>${x.name}</b><p>${x.tip}</p></div></li>`).join('');
   }
 
   /** 字型就緒後補畫 3D 裡的文字 */
@@ -839,13 +845,16 @@ export class Game {
       if (e.type === 'start') this.#netStart(e.cfg);
       else if (e.type === 'go') this.#netGo();
       else if (e.type === 'gone' || e.type === 'full') {
+        const old = e.type === 'gone' && net.other;
         this.#leave();
-        this.#toDoor(e.type);
+        this.#toDoor(old ? 'old' : e.type);
       } else if (e.type === 'char') {
         if (this.current === 'lobby') this.el.lobbyNote.textContent = `你選的小動物有人先選了，先換成${charById(e.id).name}。`;
       } else if (e.type === 'host') {
         if (this.current === 'lobby') this.el.lobbyNote.textContent = '房主離開了，換你當房主。';
         this.lobbyKey = '';
+      } else if (e.type === 'old') {
+        if (this.current === 'lobby') this.el.lobbyNote.textContent = '有朋友開的版本不一樣，看不到彼此。請大家都重新整理網頁。';
       } else if (e.type === 'left' && this.state !== 'title') this.hud.toast(`${e.name}離開了，電腦接手`);
     }
     if (!this.net) return;
@@ -1058,6 +1067,7 @@ export class Game {
         return;
       }
       this.input.read(p.controls, DT, this.touchMode && (this.opts.autoGas || this.opts.steerMode === 'arrows'), p);
+      if (p.dizzy > 0) p.controls.steer *= -1; // 方向相反
       if (this.opts.assist) assist(p, this.sim.track, this.mode === 'item' ? 'normal' : this.board);
       else p.cushion = 0;
       this.stage.chase.back = this.input.lookBack;
@@ -1225,26 +1235,36 @@ export class Game {
           }
           break;
         case 'use':
-          say({ snack: 'munch', bubble: 'shoot', banana: 'drop', magnet: 'magnet', shield: 'shield', cloud: 'rain', onigiri: 'grow' }[e.id], 0.8);
+          say({ snack: 'munch', banana: 'drop', shield: 'shield' }[e.id] ?? 'charge', 0.8);
+          if (sim.items && e.id === 'shield') stage.items?.shock(e.ski.p.x, e.ski.p.y, e.ski.p.z, 'shield', 5);
           if (sim.items && !mine) stage.items?.badge(i, e.id);
           if (mine && !quiet) {
             if (e.id !== 'snack') stage.chase.kick(e.id === 'onigiri' ? 0.4 : 0.16);
             this.#buzz(20);
-            if (sim.items) this.hud.used(this.icons[ICON_OF[e.id]], ITEMS[e.id].name, e.id === 'magnet' && e.to ? `吸住${e.to.char.name}` : e.id === 'bubble' && e.to ? `瞄準${e.to.char.name}` : '');
+            if (sim.items) this.hud.used(this.icons[ICON_OF[e.id]], ITEMS[e.id].name, e.to.length ? `${ITEMS[e.id].name}瞄準${e.to.length > 1 ? `${e.to.length}台` : e.to[0].char.name}` : '');
           }
+          break;
+        case 'cast': // 前搖結束，正式生效
+          say({ bubble: 'shoot', magnet: 'magnet', flip: 'flip', cloud: 'rain', onigiri: 'grow' }[e.kind], 0.9);
+          stage.items?.shock(e.ski.p.x, e.ski.p.y, e.ski.p.z, e.kind, 5);
+          if (mine && !quiet) stage.chase.kick(e.kind === 'onigiri' ? 0.4 : 0.2);
+          break;
+        case 'lock':
+          say('magnet', 0.7);
           break;
         case 'struck': {
           const p = e.ski.p;
-          if (d < 90 && e.kind !== 'cloud') {
+          stage.items?.shock(p.x, p.y, p.z, e.kind, 5.5);
+          if (d < 90 && !SOFT.includes(e.kind)) {
             fx?.pickup(p.x, p.y + 0.4, p.z, e.ski.v);
             fx?.hit(p.x, p.y + 0.4, p.z, 0.9, mine ? spray : near, true);
           }
           if (!mine) stage.items?.badge(i, BY[e.kind], true);
           if (!quiet) this.#feed(e);
-          say(e.kind === 'bubble' ? 'trap' : e.kind === 'cloud' ? 'rain' : 'slip', 0.9);
+          say({ bubble: 'trap', cloud: 'rain', flip: 'flip', magnet: 'magnet' }[e.kind] ?? 'slip', 0.9);
           if (mine && !quiet) {
             this.sfx(`v_${me.char.id}`, 0.8, 1.15);
-            stage.chase.kick(0.45);
+            stage.chase.kick(SOFT.includes(e.kind) ? 0.22 : 0.45);
             this.#buzz(70);
             const by = e.by && e.by !== me ? e.by.char : null;
             const [a, b] = OUCH[e.kind];
@@ -1254,6 +1274,7 @@ export class Game {
         }
         case 'block':
           stage.items?.pop(e.ski.p.x, e.ski.p.y + 0.3, e.ski.p.z, 1.8, 34);
+          stage.items?.shock(e.ski.p.x, e.ski.p.y, e.ski.p.z, 'shield', 6);
           say('pop', 1, 0.8);
           if (mine && !quiet) this.hud.toast(`泡泡盾擋下${KIND[e.kind]}！`, true);
           else if (e.by === me && !quiet) this.hud.toast(`被${e.ski.char.name}的泡泡盾擋住了`);
@@ -1311,7 +1332,7 @@ export class Game {
       this.lastHit = { kind: e.kind, t: now, n: 1, name: e.ski.char.name };
       this.sfx('lv3', 0.8);
       this.#buzz(40);
-      this.stage.spot(i, Math.max(1.9, e.last + 0.4));
+      this.stage.spot(i, clamp(e.last + 0.4, 1.9, 3));
     }
     const { n, name } = this.lastHit;
     this.hud.landed(icon, n > 1 ? `命中${n}台！` : `命中${name}！`);
@@ -1544,7 +1565,9 @@ export class Game {
         }
       }
       if (dt > 0) this.hud.update(sim, me, dt, gp, this.tele);
-      stage.pipBox = this.state === 'race' ? this.hud.pip(!!stage.pip?.on) : null;
+      const pip = this.state === 'race' && !!stage.pip?.on;
+      const box = this.hud.pip(pip); // 不演的時候連畫框一起收
+      stage.pipBox = pip ? box : null;
       this.#items(me);
       if (this.state === 'race') this.#landmark(me);
     }
@@ -1567,9 +1590,14 @@ export class Game {
     const view = me.items.map((x) => ({ icon: this.icons[ICON_OF[x.id]], name: ITEMS[x.id].name, wait: x.wait > 0 }));
     this.hud.items(view, Object.values(this.icons), this.sim.t);
     if (!it) return;
-    const t = it.threat(me);
-    this.hud.alert(t < 2.2 ? this.icons.icoBubble : '', t);
-    if (t < 2.2 && this.sim.t - (this.beepT ?? 0) > clamp(t * 0.22, 0.09, 0.4)) {
+    this.hud.effects(ACTIVE.filter(([, k]) => me[k] > 0.05 && !(k === 'slick' && me.out > 0)).map(([id, k, T, bad]) => ({ id, icon: this.icons[ICON_OF[id]], k: me[k] / T, bad: !!bad })));
+    const T = it.threat(me);
+    if (!T || T.t > 3) return void this.hud.alert('');
+    const { t } = T;
+    const at = me.shield > 0 ? 0 : me.items.findIndex((x) => x.id === 'shield'); // 盾在第幾格
+    const tell = me.shield > 0 ? '泡泡盾會擋掉' : at === 0 ? '快放盾！' : at > 0 ? '按兩下放盾！' : AIMED[T.kind];
+    this.hud.alert(this.icons[ICON_OF[BY[T.kind]]], this.faces[T.by.char.id], tell, t / T.T, at >= 0);
+    if (this.sim.t - (this.beepT ?? 0) > clamp(t * 0.22, 0.09, 0.4)) {
       this.beepT = this.sim.t;
       this.sfx('warn', 0.5);
     }
