@@ -602,11 +602,19 @@ FSD50K：E. Fonseca, X. Favory, J. Pons, F. Font, X. Serra，資料集整理採 
 https://zenodo.org/record/4060432
 
 ======================================================================
-配樂（五首，AI 生成）
+配樂
 ======================================================================
-以 ACE-Step v1.5 XL Turbo（MIT，https://huggingface.co/ACE-Music/acestep-v15-xl-turbo-diffusers）
-依自訂的曲風描述生成，標題曲的英文歌詞為原創。沒有使用任何歌手的聲音或既有歌曲當參考。
-剪接與循環點由 tools/music/build.py 產生。遊戲裡沒有放入模型本身。
+標題曲：以 ACE-Step v1.5 XL Turbo（MIT，https://huggingface.co/ACE-Music/acestep-v15-xl-turbo-diffusers）
+依自訂的曲風描述生成，英文歌詞為原創。沒有使用任何歌手的聲音或既有歌曲當參考。遊戲裡沒有放入模型本身。
+
+四張地圖的配樂：原創譜（tools/music/compose.py），以 FluidSynth 與 MuseScore_General_HQ SoundFont 演奏錄成。
+音色庫採 MIT 授權，部分取樣為 CC0 或公有領域。遊戲裡只有錄好的音樂，沒有放入音色庫本身：
+  Adaptation for MuseScore_General Copyright (c) 2018-2021 S. Christian Collins
+  Fluid (R3) Mono GM SoundFont Copyright (c) 2014-2017 Michael Cowgill
+  Temple Blocks instrument Copyright (c) 2002 Ethan Winer
+  Drumline Cymbals Copyright (c) 2016 Michael Schorsch
+  Fluid (R3) GM SoundFont Copyright (c) 2000-2002, 2008 Frank Wen
+  VSCO 2 CE、VCSL、MuseScore Drumline（CC0）；Splendid Grand Piano（公有領域）
 
 ======================================================================
 做法參考（沒有使用其程式碼）

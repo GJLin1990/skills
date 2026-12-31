@@ -1,5 +1,5 @@
 // 配樂：五首錄好的歌，一個畫面一首。標題有人聲，四張地圖是純音樂。
-// 歌是用 ACE-Step 1.5（MIT 授權）照指定曲風做的，剪接與循環點由 tools/music/build.py 產生。
+// 標題曲用 ACE-Step 1.5（MIT 授權）做的（tools/music/build.py）；四張地圖的旋律是自己寫的譜，用取樣樂器演奏（tools/music/compose.py）。
 // 每個檔案都是「前面多一點＋循環本體＋接回開頭的一小段」，所以從 end 跳回 start 聽不出接縫，
 // 也不怕各家瀏覽器解 MP3 時前面多出幾毫秒。
 import title from '../assets/music/title.mp3?inline';
@@ -10,8 +10,8 @@ import sea from '../assets/music/sea.mp3?inline';
 import CUES from '../assets/music/cues.json';
 
 const FILES = { title, forest, city, tale, sea };
-/** 解碼後的取樣率：手機喇叭聽不出差別，記憶體少三分之一 */
-const RATE = 32000;
+/** 解碼後的取樣率：手機喇叭聽不出差別，記憶體省一半。地圖的歌長但音色柔，可以再低一點 */
+const RATE = { title: 32000, map: 24000 };
 
 export class Music {
   constructor(ctx, out) {
@@ -40,9 +40,9 @@ export class Music {
       let dec = this.ctx;
       try {
         const C = window.OfflineAudioContext ?? window.webkitOfflineAudioContext;
-        dec = new C(2, 1, RATE);
+        dec = new C(2, 1, RATE[key] ?? RATE.map);
       } catch {
-        // 太舊的瀏覽器不支援 32k，就用裝置自己的取樣率解
+        // 太舊的瀏覽器不支援這麼低，就用裝置自己的取樣率解
       }
       setTimeout(no, 9000, new Error('解碼逾時')); // 不讓一首歌卡住整個載入
       dec.decodeAudioData(u8.buffer, ok, no);
@@ -95,7 +95,7 @@ export class Music {
       const t = this.ctx.currentTime;
       g.gain.setValueAtTime(this.race ? 1 : 0, t);
       if (!this.race) g.gain.linearRampToValueAtTime(1, t + 0.4);
-      s.start(t, this.race ? c.go : c.start); // 比賽從最高潮切進去，繞一圈再回到開頭
+      s.start(t, this.race ? c.go : c.start);
       this.src = s;
       this.env = g;
       this.#level(true);
@@ -105,9 +105,9 @@ export class Music {
     else this.load(key).then(go);
   }
 
-  /** 選角時小動物要講話，音樂退到後面；比賽時推上來 */
+  /** 選角時小動物要講話，音樂退到後面 */
   #level(now = false) {
-    const v = (CUES[this.key].gain ?? 1) * ({ select: 0.6, result: 0.8, race: 1.4, final: 1.4 }[this.mode] ?? 1);
+    const v = (CUES[this.key].gain ?? 1) * ({ select: 0.6, result: 0.8 }[this.mode] ?? 1);
     if (now) this.out.gain.value = v;
     else this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.2);
   }

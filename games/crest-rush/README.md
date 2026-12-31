@@ -70,7 +70,8 @@ node tools/online.mjs room                   # 連線：開兩頁走完整個介
 
 ```bash
 node tools/fonts.mjs                         # 中文文案 → 字型子集
-python tools/music/build.py 來源資料夾       # 做好的歌 → 無縫循環的 MP3 與循環點
+python tools/music/compose.py                # 四張地圖的配樂：譜 → 演奏 → 無縫循環的 MP3（--check 只檢查譜）
+python tools/music/build.py 來源資料夾       # 標題曲 → 循環的 MP3 與循環點
 node tools/songs.mjs                         # 配樂：音量齊不齊、接縫、兩兩像不像
 node tools/songflow.mjs                      # 配樂：每個畫面放對歌、最後一圈變快
 node tools/sculpt/bake.mjs                   # 動物、車、道具的雕塑 → src/assets/*.bin
@@ -82,7 +83,7 @@ python3 -I tools/voices/build.py <FSD50K 音檔資料夾>   # 動物叫聲
 - `src/sim/`：物理、賽道、障礙、道具、AI，不碰 DOM，可以在 Node 裡測。`land.js` 是陸地地形與路面，`waves.js` 是海浪，`maps.js` 是四張地圖的設定。
 - `src/view/`：Three.js 場景與後製。`animal.js` 是蒙皮身體加毛層，`racer.js` 是車與懸吊，`dress.js`、`landview.js` 佈置陸地景物，`ocean.js`、`life.js` 是海上。
 - `src/net/`：多人連線。`net.js` 是房間、同步開賽、位置與中招（不碰 DOM）；`link.js` 是兩種連法：在 Claude 的頁面裡用平台的房間，單獨打開檔案時用 Trystero 點對點。
-- `src/audio/`：`audio.js` 音效與動物叫聲；`music.js` 配樂：標題是一首英文流行歌，城市 City Pop、海上熱帶浩室、森林 Afro、童話可愛活潑。騰空時悶住、開氮氣時打開、最後一圈加速。
+- `src/audio/`：`audio.js` 音效與動物叫聲；`music.js` 配樂：標題是一首英文流行歌；四張地圖是四首可愛的原創小曲，森林是搖擺的木琴與直笛、城市是口哨與電鋼琴、童話是音樂盒圓舞曲、海上是鋼鼓卡利普索。騰空時悶住、開氮氣時打開、最後一圈加速。
 - `src/ui/`：介面、輸入、儀表。`lines.js` 是嗆聲台詞。
 - `tools/sculpt/`：用有向距離場（SDF）把動物捏成一整塊再轉成網格，所以頭、身體、手腳之間沒有接縫。
 - 網址加 `?qa` 會開放 `window.__game` 供測試使用。
@@ -91,4 +92,4 @@ python3 -I tools/voices/build.py <FSD50K 音檔資料夾>   # 動物叫聲
 
 ## 使用的開源元件
 
-Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、NumberFlow（MIT）、Trystero（MIT）、noble-secp256k1（MIT）、fflate（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。動物叫聲取自 Freesound 的 CC0 錄音。配樂以 ACE-Step 1.5（MIT）生成，標題曲歌詞為原創。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。
+Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、NumberFlow（MIT）、Trystero（MIT）、noble-secp256k1（MIT）、fflate（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。動物叫聲取自 Freesound 的 CC0 錄音。標題曲以 ACE-Step 1.5（MIT）生成、歌詞原創；四張地圖的配樂是原創譜，以 MuseScore General 音色庫（MIT／CC0）演奏。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。

@@ -44,7 +44,7 @@ const r = await p.evaluate(async () => {
       const rate = M.src?.playbackRate.value ?? 0;
       const want = mode === 'final' ? 1.06 : 1;
       const goes = on || ['final', 'result'].includes(mode) ? M.src === src : M.src !== src; // 最後一圈與結算接著放，其他從頭
-      out.push({ map, mode, ok: M.key === key && had && lv > (M.race ? 0.05 : 0.02) && Math.abs(rate - want) < 0.01 && goes, key: M.key, had, lv: +lv.toFixed(3), rate: +rate.toFixed(3), goes, mb: +mb().toFixed(1) });
+      out.push({ map, mode, ok: M.key === key && had && lv > 0.012 && lv < 0.09 && Math.abs(rate - want) < 0.01 && goes, key: M.key, had, lv: +lv.toFixed(3), rate: +rate.toFixed(3), goes, mb: +mb().toFixed(1) });
     }
   }
   return out;

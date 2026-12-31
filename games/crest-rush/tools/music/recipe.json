@@ -18,42 +18,6 @@
     "end": 32,
     "seed": 2
    }
-  },
-  "city": {
-   "prompt": "High-energy Japanese city pop meets future funk. Furious slap bass, rapid funky electric guitar cutting, pumping four-on-the-floor kick with crisp claps, stabbing brass hits, sparkling analog synth arpeggios, screaming synth lead solo. Neon Tokyo highway street race at midnight. Adrenaline-pumping arcade racing game soundtrack, fast and intense from the very first second, relentless forward drive, hard-hitting punchy drums, big energetic drops, heart-racing, exciting, loud polished mix. Purely instrumental, no vocals.",
-   "lyrics": "[Drop]\n\n[Instrumental]\n\n[Build Up]\n\n[Drop]",
-   "language": "unknown",
-   "seconds": 68,
-   "bpm": 142,
-   "key": "E minor",
-   "seed": 2
-  },
-  "sea": {
-   "prompt": "High-energy tropical festival dance music. Fast steel drum and marimba riffs, huge bright synth lead drop, pumping sidechained bass, pounding kick, snare rolls, carnival whistles and shakers. Jet boats blasting over giant ocean waves. Adrenaline-pumping arcade racing game soundtrack, fast and intense from the very first second, relentless forward drive, hard-hitting punchy drums, big energetic drops, heart-racing, exciting, loud polished mix. Purely instrumental, no vocals.",
-   "lyrics": "[Drop]\n\n[Instrumental]\n\n[Build Up]\n\n[Drop]",
-   "language": "unknown",
-   "seconds": 68,
-   "bpm": 136,
-   "key": "D minor",
-   "seed": 2
-  },
-  "forest": {
-   "prompt": "Explosive West African drum ensemble in a high-energy Afro house and Afrobeat race track. Djembe, sabar and talking drum solos front and center, rapid shekere and congas, balafon and kora riffs, booming log drum bass, pounding four-on-the-floor kick, bold brass stabs. Wild jungle chase. Adrenaline-pumping arcade racing game soundtrack, fast and intense from the very first second, relentless forward drive, hard-hitting punchy drums, big energetic drops, heart-racing, exciting, loud polished mix. Purely instrumental, no vocals.",
-   "lyrics": "[Drop]\n\n[Instrumental]\n\n[Build Up]\n\n[Drop]",
-   "language": "unknown",
-   "seconds": 68,
-   "bpm": 136,
-   "key": "A minor",
-   "seed": 2
-  },
-  "tale": {
-   "prompt": "Hyperactive cute kawaii drum and bass with chiptune and happy hardcore energy. Rapid-fire breakbeats, slamming kick and cracking snare, distorted bouncy bassline, lightning fast glockenspiel and toy piano riffs, 8-bit arpeggios, huge supersaw anthem drop, crowd claps. Crazy candy land kart race at full speed, adorable but furious. Adrenaline-pumping arcade racing game soundtrack, fast and intense from the very first second, relentless forward drive, hard-hitting punchy drums, big energetic drops, heart-racing, exciting, loud polished mix. Purely instrumental, no vocals.",
-   "lyrics": "[Drop]\n\n[Instrumental]\n\n[Build Up]\n\n[Drop]",
-   "language": "unknown",
-   "seconds": 64,
-   "bpm": 172,
-   "key": "C major",
-   "seed": 3
   }
  },
  "picks": {
@@ -63,48 +27,6 @@
    "whole": true,
    "from": 0,
    "to": 30.0
-  },
-  "city": {
-   "file": "cityR_2.wav",
-   "bpm": 142,
-   "bars": [
-    28,
-    32,
-    36,
-    40
-   ],
-   "from": 0.4
-  },
-  "sea": {
-   "file": "seaR_2.wav",
-   "bpm": 136,
-   "bars": [
-    28,
-    32,
-    36
-   ],
-   "from": 0.4
-  },
-  "forest": {
-   "file": "forestS_2.wav",
-   "bpm": 136,
-   "bars": [
-    28,
-    32,
-    36
-   ],
-   "from": 0.4
-  },
-  "tale": {
-   "file": "taleS_3.wav",
-   "bpm": 172,
-   "bars": [
-    32,
-    36,
-    40,
-    44
-   ],
-   "from": 0.4
   }
  }
 }

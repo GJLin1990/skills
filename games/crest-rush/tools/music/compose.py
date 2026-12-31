@@ -1,0 +1,381 @@
+"""四張地圖的配樂：譜寫在這裡，用取樣樂器演奏，輸出無縫循環的 MP3。
+
+用法：python tools/music/compose.py [歌名…]　　加 --check 只檢查譜，不演奏
+需要 numpy、scipy、soundfile、pyloudnorm、mido、ffmpeg、fluidsynth，
+以及 MuseScore General 音色庫（Ubuntu 套件 musescore-general-soundfont，MIT／CC0）。
+
+譜的寫法：一小節用 | 隔開，音名:長度，長度以八分音符為單位，省略就是 1，R 是休止。
+"""
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import mido
+import numpy as np
+import pyloudnorm
+import soundfile as sf
+from scipy.signal import butter, sosfiltfilt
+
+SF = "/usr/share/sounds/sf3/MuseScore_General_Full.sf3"
+OUT = Path(__file__).resolve().parents[2] / "src/assets/music"
+SR = 48000
+PRE = 0.12
+POST = 0.2
+TARGET = -17.0  # 比標題曲（-14）輕，留得出起伏
+PLAY = -12.4
+
+# 樂器：GM 編號
+CELESTA, GLOCK, BOX, VIBES, MARIMBA, EPIANO, NYLON, UPRIGHT, FINGER = 8, 9, 10, 11, 12, 4, 24, 32, 33
+PIZZ, HARP, STRINGS, CLARINET, FLUTE, RECORDER, WHISTLE, OCARINA, STEEL, KALIMBA = 45, 46, 48, 71, 73, 74, 78, 79, 114, 108
+
+SONGS = {
+    # 小蘑菇散步：搖擺八分音符，一蹦一蹦的
+    "forest": dict(
+        bpm=118, bar=8, swing=0.63, up=0,
+        A=("F|Bb C|F|C|Gm|C7|F Dm|C7 F",
+           "C5 F5 F5 A5 G5 F5 C5:2|D5 F5 F5 A5 G5:2 R:2|C5 F5 F5 A5 C6:2 A5:2|G5:2 A5 G5 C5:2 R:2|"
+           "D5 G5 G5 Bb5 A5 G5 D5:2|E5 G5 G5 C6 Bb5 G5 E5:2|F5 A5 C6 A5 D6:2 A5:2|G5 A5 G5 E5 F5:2 R:2"),
+        A2=("F|Bb C|F|C|Gm|C7|F Bb|C7 F",
+            "C5 F5 F5 A5 G5 F5 C5:2|D5 F5 F5 A5 G5:2 R:2|C5 F5 F5 A5 C6:2 A5:2|G5:2 A5 G5 C5:2 R:2|"
+            "D5 G5 G5 Bb5 A5 G5 D5:2|E5 G5 G5 C6 Bb5 G5 E5:2|F5 A5 C6 A5 F6:2 D6:2|C6 Bb5 G5 E5 F5:2 R:2"),
+        B=("Bb|F|Gm|C|Bb|F|Gm C7|C7",
+           "D6:3 C6 Bb5:2 F5:2|C6:3 Bb5 A5:2 F5:2|Bb5:3 A5 G5:2 D5:2|G5:2 E5:2 C5:2 R:2|"
+           "D6:3 C6 Bb5:2 D6:2|C6:3 A5 F5:2 A5:2|G5 A5 Bb5 D6 C6:2 Bb5:2|G5:2 A5 Bb5 G5:2 R:2"),
+        C=("Dm|A7|Dm|F|Bb|F|Gm|C7",  # 躡手躡腳
+           "D5:.7 R:1.3 A5:.7 R:1.3 F5:.7 R:1.3 A5:.7 R:1.3|C#5:.7 R:1.3 A5:.7 R:1.3 E5:.7 R:1.3 A5:.7 R:1.3|"
+           "D5:.7 R:1.3 A5:.7 R:1.3 F5:.7 R:1.3 D6:.7 R:1.3|C6:2 A5 G5 F5:2 R:2|"
+           "Bb4:.7 R:1.3 F5:.7 R:1.3 D5:.7 R:1.3 F5:.7 R:1.3|C5:.7 R:1.3 A5:.7 R:1.3 F5:.7 R:1.3 A5:.7 R:1.3|"
+           "G5 F5 G5 A5 Bb5 A5 Bb5 C6|D6 C6 Bb5 G5 E5 G5 C5:2"),
+        form=[("A", [MARIMBA], 0), ("A2", [MARIMBA, RECORDER], 1), ("B", [RECORDER], 1), ("A2", [KALIMBA, RECORDER], 2), ("C", [CLARINET], 0), ("B", [OCARINA, MARIMBA], 2)],
+        harmony=CLARINET, comp=PIZZ, bass=UPRIGHT, spark=GLOCK,
+    ),
+    # 巷口的貓：切分音、口哨、大七和弦
+    "city": dict(
+        bpm=112, bar=8, swing=0.5, up=0,
+        A=("Gmaj7|A7|F#m7|Bm7|Em7|A7|Dmaj7|D7",
+           "R D5 F#5 A5:1.5 B5:1.5 A5 R|R C#5 E5 A5:1.5 G5:1.5 E5 R|R C#5 E5 F#5:1.5 A5:1.5 F#5 R|D5 F#5 B5 A5:3 R:2|"
+           "R B4 D5 G5:1.5 B5:1.5 A5 G5|G5 E5 C#5 E5:3 R:2|F#5:1.5 E5:1.5 D5 A5:3 R|R:2 D5 E5 F#5 A5 C6:2"),
+        A2=("Gmaj7|A7|F#m7|Bm7|Em7|A7|Dmaj7|Dmaj7",
+            "R D5 F#5 A5:1.5 B5:1.5 A5 R|R C#5 E5 A5:1.5 G5:1.5 E5 R|R C#5 E5 F#5:1.5 A5:1.5 F#5 R|D5 F#5 B5 A5:3 R:2|"
+            "R B4 D5 G5:1.5 B5:1.5 A5 G5|G5 A5 C#6 E6:3 R:2|D6:1.5 C#6:1.5 A5 F#5:3 R|E5 D5:3 R:4"),
+        B=("Bm7|F#m7|Gmaj7|D|Em7|A7|F#m7 Bm7|Em7 A7",
+           "D6:2 C#6 B5 R F#5 B5:2|C#6:2 B5 A5 R E5 A5:2|B5:2 A5 G5 R D5 G5:2|A5:1.5 F#5:1.5 D5 F#5:3 R|"
+           "G5 F#5 G5 B5 R B5 D6:2|C#6 B5 A5 G5 R E5 G5:2|F#5:1.5 A5:1.5 C#6 D6:3 R|B5 D6 R:2 C#6 A5:3"),
+        C=("Gmaj7|F#m7|Em7|A7|Gmaj7|F#m7|Em7|A7",  # 一問一答
+           "D6:.5 R:.5 D6:.5 R:.5 B5 D6 F#5:2 R:2|C#6:.5 R:.5 C#6:.5 R:.5 A5 C#6 E5:2 R:2|B5:.5 R:.5 B5:.5 R:.5 G5 B5 D5:2 R:2|A5:1.5 G5:1.5 E5 C#5:2 E5:2|"
+           "D6:.5 R:.5 D6:.5 R:.5 E6 D6 B5:2 R:2|C#6:.5 R:.5 C#6:.5 R:.5 D6 C#6 A5:2 R:2|B5 G5 E5 G5 B5 C#6 D6:2|C#6:3 R A5 G5 E5 C#5"),
+        form=[("A", [EPIANO, GLOCK], 0), ("A2", [WHISTLE], 1), ("B", [VIBES], 1), ("A2", [WHISTLE, VIBES], 2), ("C", [KALIMBA], 0), ("B", [WHISTLE, EPIANO], 2)],
+        harmony=VIBES, comp=EPIANO, bass=FINGER, spark=GLOCK,
+    ),
+    # 糖果時鐘：三拍子，滴答滴答的音樂盒
+    "tale": dict(
+        bpm=158, bar=6, swing=0.5, up=-2,
+        A=("C|C|G/B|G/B|Am|Em|F|G|C|C/E|F|D7|C/G|G7|C|C",
+           "C6 C6 E6:2 G5:2|C6 C6 E6:2 R:2|B5 B5 D6:2 G5:2|B5 B5 D6:2 R:2|A5 A5 C6:2 E5:2|G5 G5 B5:2 E5:2|A5 B5 C6:2 A5:2|D6:4 R:2|"
+           "C6 C6 E6:2 G5:2|C6 D6 E6:2 C6:2|F6:2 E6:2 D6:2|C6:4 A5:2|G5 C6 E6:2 C6:2|D6 C6 B5:2 G5:2|C6:2 G5:2 E5:2|C5:2 R:4"),
+        B=("F|F|Em|Em|Dm|G|C|C|F|G|Em|Am|Dm|D7|G|G7",
+           "A5:4 C6:2|F6:4 E6:2|D6:2 E6:2 B5:2|G5:6|F5:4 A5:2|D6:4 C6:2|B5:2 C6:2 G5:2|E5:6|"
+           "A5:4 C6:2|F6:2 D6:4|E6:2 D6:2 B5:2|C6:4 A5:2|D6:2 C6:2 A5:2|F#5:2 A5:2 C6:2|B5:2 A5:2 B5:2|D6:4 R:2"),
+        C=("Am|Am|Em|Em|F|C/E|Dm|G|Am|Am|Em|Em|F|Fm|C/G|G7",  # 旋轉木馬
+           "E6 C6 A5 E6 C6 A5|E6:2 A5:4|D6 B5 G5 D6 B5 G5|D6:2 G5:4|C6 A5 F5 C6 A5 F5|C6:2 G5:4|D6 C6 A5 F5 A5 D6|B5:2 G5:4|"
+           "E6 C6 A5 E6 C6 A5|E6:2 A5:4|D6 B5 G5 D6 B5 G5|D6:2 G5:4|A5 C6 F6 E6 D6 C6|Ab5 C6 F6:2 D6:2|E6:2 C6:2 G5:2|D6 E6 D6 B5 G5:2"),
+        form=[("A", [BOX], 0), ("A", [CELESTA, FLUTE], 1), ("B", [FLUTE], 1), ("C", [BOX, HARP], 2), ("B", [CLARINET, CELESTA], 2)],
+        harmony=CLARINET, comp=HARP, bass=UPRIGHT, spark=GLOCK,
+    ),
+    # 椰子衝浪：卡利普索，鋼鼓敲同一個音再往下溜
+    "sea": dict(
+        bpm=114, bar=8, swing=0.5, up=0,
+        A=("G|C|D7|G|G|C|D7|G",
+           "B5 B5:.5 B5:1.5 A5 G5:1.5 D5:1.5 R|C6 C6:.5 C6:1.5 B5 G5:1.5 E5:1.5 R|A5 A5:.5 A5:1.5 B5 C6:1.5 D6:1.5 R|B5:3 G5 R:4|"
+           "B5 B5:.5 B5:1.5 A5 G5:1.5 D5:1.5 R|C6 C6:.5 C6:1.5 D6 E6:1.5 C6:1.5 R|D6 C6:.5 A5:1.5 F#5 A5:1.5 F#5:1.5 R|G5:3 R:5"),
+        B=("C|G|D7|G|C|G|A7|D7",
+           "E6:3 D6 C6 B5 C6:2|D6:3 B5 G5:4|A5:1.5 B5:1.5 C6 A5:1.5 F#5:1.5 D5|B5:3 A5 G5:2 R:2|"
+           "E6:3 D6 C6 D6 E6:2|D6:3 B5 D6:4|C#6:1.5 E6:1.5 C#6 A5:1.5 B5:1.5 C#6|D6:3 C6 A5:2 R:2"),
+        C=("Em|Bm|C|G|Am|Em|C|D7",  # 躺在浮板上
+           "R G5 E5 G5 B5:2 A5 G5|R F#5 D5 F#5 A5:2 F#5:2|R E5 G5 C6 B5:2 A5 G5|A5:1.5 B5:1.5 G5 D5:4|"
+           "R C6 A5 C6 E6:2 D6 C6|R B5 G5 B5 E6:2 B5:2|C6 B5 A5 G5 E5 G5 C6:2|D6:1.5 C6:1.5 A5 F#5 A5 D5:2"),
+        form=[("A", [STEEL], 0), ("A", [STEEL, OCARINA], 1), ("B", [OCARINA], 1), ("A", [MARIMBA, STEEL], 2), ("C", [MARIMBA], 0), ("B", [FLUTE, STEEL], 2)],
+        harmony=MARIMBA, comp=NYLON, bass=UPRIGHT, spark=KALIMBA,
+    ),
+}
+
+PC = {n: i for i, n in enumerate("C . D . E F . G . A . B".split()) if n != "."}
+KIND = {"": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "m7": (0, 3, 7, 10), "maj7": (0, 4, 7, 11)}
+
+
+def pc(s):
+    return (PC[s[0]] + s.count("#") - s[1:].count("b")) % 12
+
+
+def chord(s):
+    a, _, b = s.partition("/")
+    root, kind = re.match(r"([A-G][#b]?)(.*)", a).groups()
+    return dict(root=pc(root), tones=[(pc(root) + k) % 12 for k in KIND[kind]], bass=pc(b or root), third=(pc(root) + KIND[kind][1]) % 12, fifth=(pc(root) + 7) % 12)
+
+
+def section(song, name):
+    """回傳 [(起點, 長度, 音高)…] 與每半小節（三拍子是每小節）的和弦"""
+    ch, tune = song[name]
+    ch, tune = ch.split("|"), tune.split("|")
+    n = song["bar"]
+    assert len(ch) == len(tune), (name, len(ch), len(tune))
+    notes, chords = [], []
+    for i, (c, bar) in enumerate(zip(ch, tune)):
+        c = c.split()
+        chords.append([chord(c[0]), chord(c[-1])])
+        t = 0.0
+        for tok in bar.split():
+            k, _, d = tok.partition(":")
+            d = float(d or 1)
+            if k != "R":
+                m = re.match(r"([A-G][#b]?)(\d)", k)
+                notes.append((i * n + t, d, pc(m[1]) + 12 * (int(m[2]) + 1)))
+            t += d
+        assert abs(t - n) < 1e-6, f"{name} 第 {i + 1} 小節長度是 {t}"
+    return notes, chords
+
+
+def near(p, tones, lo=1, hi=9):
+    """旋律下方最近的和弦音（至少差三度），當二部合唱"""
+    for d in range(3, hi + 1):
+        if (p - d) % 12 in tones:
+            return p - d
+    return p - 12
+
+
+def voicing(tones, prev):
+    """和弦擺在中音區，每次換和弦手指移動最少"""
+    best = None
+    for base in range(53, 66):
+        v = [base + (t - base) % 12 for t in tones]
+        v = sorted(v)
+        if v[-1] > 72:
+            continue
+        cost = sum(abs(a - b) for a, b in zip(v, prev)) if prev else abs(sum(v) / len(v) - 62) * 3
+        if best is None or cost < best[0]:
+            best = (cost, v)
+    return best[1]
+
+
+def arrange(name):
+    """把譜配器：回傳 {聲部: [(起點, 長度, 音高, 力度)…]} 與總長（八分音符）"""
+    s = SONGS[name]
+    n = s["bar"]
+    P = {}
+    add = lambda part, t, d, p, v: P.setdefault(part, []).append((t, d, p, v))
+    prev = None
+    at = 0.0
+    for k, (sec, leads, rich) in enumerate(s["form"]):
+        notes, chords = section(s, sec)
+        up = s["up"]
+        for j, (t, d, p) in enumerate(notes):
+            # 樂句的呼吸：每小節第一拍重一點，句尾輕一點
+            beat = t % n
+            v = 84 + (8 if beat == 0 else 3 if beat == n / 2 else 0) + min(8, (p - 72) * 0.6) - (6 if (t // n) % 8 == 7 else 0)
+            for q, prog in enumerate(leads):
+                add(("lead", prog, q), at + t, d * 0.94, p + up, v - 6 * q)
+            c = chords[int(t // n)][int(beat >= n / 2)]
+            if rich == 2 and d >= 1:
+                add(("harmony", s["harmony"], 0), at + t, d * 0.9, near(p, c["tones"]) + up, v - 20)
+        # 休止的地方用小鈴鐺回一句，像有人在應聲
+        if rich:
+            busy = np.zeros(len(chords) * n * 2 + 2, bool)
+            for t, d, _ in notes:
+                busy[int(t * 2) : int(np.ceil((t + d) * 2))] = True
+            for i, c in enumerate(chords):
+                a = int((i * n + n - 2) * 2)
+                if not busy[a : a + 4].any() and i % 2 == 1:
+                    ts = sorted(72 + (x - 72) % 12 for x in c[1]["tones"][:3])
+                    for q in range(3):
+                        add(("spark", s["spark"], 0), at + i * n + n - 2 + q * 0.5, 1.5, ts[q] + 12 * (name != "tale") + up, 62 + q * 5)
+        for i, (c0, c1) in enumerate(chords):
+            b = at + i * n
+            nxt = chords[(i + 1) % len(chords)][0]
+            low = lambda x: 36 + (x + up - 36) % 12 + (12 if (x + up - 36) % 12 < 4 else 0)
+            v0 = voicing(c0["tones"], prev)
+            v1 = voicing(c1["tones"], v0) if c1 is not c0 else v0
+            prev = v1
+            co, ba, pr = ("comp", s["comp"], 0), ("bass", s["bass"], 0), ("perc", -1, 0)
+            last = i % 8 == 7
+            if name == "forest":
+                add(ba, b, 1.6, low(c0["bass"]), 82)
+                add(ba, b + 4, 1.6, low(c1["bass"] if c1["root"] != c0["root"] else c0["fifth"]), 74)
+                if last:
+                    add(ba, b + 6, 1.2, low(nxt["bass"]) + (2 if low(nxt["bass"]) < 46 else -2), 66)
+                for t, v in ((2, v0), (6, v1)):
+                    for x in v[:3]:
+                        add(co, b + t, 0.8, x + up, 66)
+                add(pr, b + 2, 0.5, 76, 58)
+                add(pr, b + 6, 0.5, 77, 58)
+                if rich:
+                    for t in range(8):
+                        add(pr, b + t, 0.4, 70, 46 if t % 2 else 34)
+                    if i % 4 == 3:
+                        add(pr, b + 7, 0.4, 76, 48)
+            elif name == "city":
+                add(ba, b, 2.4, low(c0["bass"]), 80)
+                add(ba, b + 3, 0.9, low(c0["bass"]), 66)
+                add(ba, b + 4, 2.2, low(c1["bass"] if c1["root"] != c0["root"] else c0["fifth"]), 74)
+                add(ba, b + 7, 0.8, low(nxt["bass"]) + (-1 if low(nxt["bass"]) > 40 else 1), 60)
+                for t, d, v, e in ((0, 2.2, v0, 62), (3, 3.2, v0 if c1["root"] == c0["root"] else v1, 56), (6.5, 1.2, v1, 46)):
+                    for x in v:
+                        add(co, b + t, d, x + up, e)
+                add(pr, b, 0.5, 36, 58)
+                add(pr, b + 5, 0.5, 36, 44)
+                for t in (2, 6):
+                    add(pr, b + t, 0.5, 37, 54)
+                for t in range(8) if rich else (1, 3, 5, 7):
+                    add(pr, b + t, 0.4, 42, 42 if t % 2 else 30)
+            elif name == "tale":
+                add(ba, b, 3.5, low(c0["bass"]), 76)
+                if sec == "A":  # 滴答
+                    for t in (2, 4):
+                        for x in v0[:3]:
+                            add(co, b + t, 1.6, x + up, 58)
+                else:
+                    a = [v0[0], v0[1], v0[2], v0[0] + 12, v0[2], v0[1]]
+                    for t, x in enumerate(a):
+                        add(co, b + t, 2.5, x + up, 60 if t == 0 else 52)
+                if rich:
+                    add(pr, b + 2, 0.5, 80, 40)
+                    add(pr, b + 4, 0.5, 80, 34)
+                if rich == 2 and i % 2 == 0:
+                    add(pr, b, 0.5, 83, 40)
+                if rich:
+                    for x in v0[:3]:
+                        add(("pad", STRINGS, 0), b, n * 0.98, x + up, 50)
+            else:
+                add(ba, b, 2.6, low(c0["bass"]), 82)
+                add(ba, b + 3, 2.6, low(c0["fifth"]), 72)
+                add(ba, b + 6, 1.6, low(c1["third"] if not last else nxt["fifth"]), 70)
+                for t, e in ((1, 50), (3, 64), (5, 50), (7, 60)):
+                    for q, x in enumerate(v0 if t < 4 else v1):
+                        add(co, b + t + q * 0.06, 0.8, x + up, e - q * 2)
+                for t in range(8):
+                    add(pr, b + t, 0.4, 70, 46 if t % 2 else 34)
+                add(pr, b + 3, 0.5, 63, 50)
+                add(pr, b + 6, 0.5, 64, 52)
+                if rich:
+                    add(pr, b + 7, 0.5, 64, 44)
+                    for t in ((0, 3, 6) if i % 2 == 0 else (2, 4)):
+                        add(pr, b + t, 0.5, 75, 34)
+        at += len(chords) * n
+    return P, at
+
+
+# 各聲部比主旋律小聲多少（響度單位）
+LEVEL = dict(lead=0, harmony=-12, comp=-9, bass=-6, perc=-13, spark=-11, pad=-14)
+PAN = dict(lead=0, harmony=-0.35, comp=0.3, bass=0, perc=-0.15, spark=0.45, pad=0)
+
+
+def play(name, d):
+    s = SONGS[name]
+    parts, total = arrange(name)
+    beats = total / 2
+    length = round(beats * 60 / s["bpm"] * SR / 480) * 480  # 循環長度取 10 毫秒的倍數
+    spq = length / SR / beats
+    rng = np.random.default_rng(7)
+    PPQ = 960
+
+    def tick(e, lap):
+        q, f = divmod(e / 2, 1)
+        w = s["swing"]
+        f = f * 2 * w if f <= 0.5 else w + (f - 0.5) * 2 * (1 - w)
+        return (q + f + lap * beats) * PPQ
+
+    def one(item):
+        (role, prog, idx), notes = item
+        f = Path(d) / f"{name}_{role}_{prog}_{idx}"
+        mf = mido.MidiFile(ticks_per_beat=PPQ)
+        tr = mido.MidiTrack()
+        mf.tracks.append(tr)
+        ch = 9 if role == "perc" else 0
+        ev = [(0, 0, mido.MetaMessage("set_tempo", tempo=round(spq * 1e6)))]
+        ev.append((0, 1, mido.Message("program_change", channel=ch, program=(40 if name == "city" else 0) if role == "perc" else prog)))
+        ev.append((0, 1, mido.Message("control_change", channel=ch, control=91, value={"bass": 8, "perc": 25, "comp": 40}.get(role, 58))))
+        if prog == STEEL:  # 音色庫裡的鋼鼓低了 10 音分，調回來
+            ev.append((0, 1, mido.Message("pitchwheel", channel=ch, pitch=410)))
+        for lap in range(3):  # 連彈三遍，取中間那遍，殘響才會自然接到開頭
+            for t, l, p, v in notes:
+                a = tick(t, lap)
+                v = int(np.clip(v, 1, 120))
+                ev.append((a, 3, mido.Message("note_on", channel=ch, note=int(p), velocity=v)))
+                ev.append((max(a + 20, tick(t + l, lap)), 2, mido.Message("note_off", channel=ch, note=int(p))))
+        now = 0
+        for t, _, m in sorted(ev, key=lambda e: (round(e[0]), e[1])):
+            m.time = round(t) - now
+            now = round(t)
+            tr.append(m)
+        mf.save(f"{f}.mid")
+        subprocess.run(["fluidsynth", "-ni", "-q", "-g", "0.5", "-r", str(SR), "-o", "synth.chorus.active=0", "-o", "synth.reverb.room-size=0.55", "-o", "synth.reverb.damp=0.35", "-o", "synth.reverb.level=0.7", "-o", "synth.dynamic-sample-loading=1", "-T", "wav", "-O", "float", "-F", f"{f}.wav", SF, f"{f}.mid"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        x, _ = sf.read(f"{f}.wav", always_2d=True)
+        x = np.vstack([x, np.zeros((max(0, 3 * length - len(x)), 2))])[: 3 * length]
+        lv = pyloudnorm.Meter(SR).integrated_loudness(x[length : 2 * length]) + (4 if role == "comp" and prog == EPIANO else 0)  # 電鋼琴太厚，會蓋住旋律
+        x = x * 10 ** ((LEVEL[role] - (5 if role == "lead" and idx else 0) - lv) / 20)
+        pan = PAN[role] + (0.25 if role == "lead" and idx else 0)
+        return x * [np.cos((pan + 1) * np.pi / 4) * 1.414, np.sin((pan + 1) * np.pi / 4) * 1.414]
+
+    with ThreadPoolExecutor(4) as ex:
+        mix = sum(ex.map(one, parts.items()))
+    mix = sosfiltfilt(butter(2, 45, "highpass", fs=SR, output="sos"), mix, axis=0)
+    air = sosfiltfilt(butter(1, 7000, "highpass", fs=SR, output="sos"), mix, axis=0)
+    return mix - 0.45 * air, length, s["bpm"], len(parts)  # 高音收一點，久聽不刺
+
+
+def main():
+    want = [a for a in sys.argv[1:] if not a.startswith("-")] or list(SONGS)
+    if "--check" in sys.argv:
+        return check()
+    f = OUT / "cues.json"
+    cues = json.loads(f.read_text())
+    for name in want:
+        with tempfile.TemporaryDirectory() as d:
+            x, L, bpm, n = play(name, d)
+            lv = pyloudnorm.Meter(SR).integrated_loudness(x[L : 2 * L])
+            sf.write(f"{d}/a.wav", x * 10 ** ((TARGET - lv) / 20), SR, subtype="FLOAT")
+            ff = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i"]
+            subprocess.run([*ff, f"{d}/a.wav", "-af", "alimiter=limit=0.9:level=0", "-c:a", "pcm_f32le", f"{d}/b.wav"], check=True)
+            z, _ = sf.read(f"{d}/b.wav", always_2d=True)
+            k = int(0.02 * SR)  # 兩遍的取樣相位差不到一格，用 20 毫秒接起來
+            w = np.linspace(0, 1, k)[:, None]
+            z[2 * L - k : 2 * L] = z[2 * L - k : 2 * L] * (1 - w) + z[L - k : L] * w
+            z[2 * L : 2 * L + int(POST * SR)] = z[L : L + int(POST * SR)]
+            z[L - int(PRE * SR) : L] = z[2 * L - int(PRE * SR) : 2 * L]
+            sf.write(f"{d}/c.wav", z[L - int(PRE * SR) : 2 * L + int(POST * SR)], SR, subtype="FLOAT")
+            subprocess.run([*ff, f"{d}/c.wav", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "96k", "-map_metadata", "-1", str(OUT / f"{name}.mp3")], check=True)
+        cues[name] = {"start": PRE, "end": round(PRE + L / SR, 5), "go": PRE, "bpm": bpm, "gain": round(10 ** ((PLAY - TARGET) / 20), 2), "final": 1.06}
+        print(f"{name}：{L / SR:.2f} 秒、{n} 個聲部　{(OUT / f'{name}.mp3').stat().st_size / 1e6:.2f} MB")
+    f.write_text(json.dumps(cues, indent=1) + "\n")
+
+
+def check():
+    """譜面檢查：長音有沒有撞和弦、音域、四首的旋律有沒有重複"""
+    grams = {}
+    for name, s in SONGS.items():
+        clash, long, lo, hi = [], 0, 127, 0
+        g = set()
+        for sec in [k for k in s if k[0] in "ABC" and isinstance(s[k], tuple)]:
+            notes, chords = section(s, sec)
+            n = s["bar"]
+            for t, d, p in notes:
+                lo, hi = min(lo, p), max(hi, p)
+                c = chords[int(t // n)][int(t % n >= n / 2)]
+                if d >= 2 or (t % 2 == 0 and d >= 1.5):
+                    long += 1
+                    if p % 12 not in c["tones"]:
+                        clash.append(f"{sec}{int(t // n) + 1}小節{t % n:g}")
+            iv = [(b[2] - a[2], round((b[0] - a[0]) * 2)) for a, b in zip(notes, notes[1:])]
+            g |= {tuple(iv[i : i + 4]) for i in range(len(iv) - 3)}
+        grams[name] = g
+        _, total = arrange(name)
+        print(f"{name}：{total / 2 * 60 / s['bpm']:.1f} 秒　音域 {lo + s['up']}～{hi + s['up']}　長音 {long} 個，不在和弦裡的 {len(clash)} 個 {' '.join(clash)}")
+    ks = list(grams)
+    print("四首之間相同的五音片段：", {f"{a}・{b}": len(grams[a] & grams[b]) for i, a in enumerate(ks) for b in ks[i + 1 :]})
+
+
+if __name__ == "__main__":
+    main()
