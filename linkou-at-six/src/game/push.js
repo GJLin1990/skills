@@ -1,0 +1,44 @@
+// 推得動的東西：椅子、立牌、傘桶、矮凳。撞到會滑開、轉一點、磨地板有聲音；重的東西擋得住人，機器撞到會晃一下
+import * as THREE from 'three';
+import { TOUCH, HERO } from './lines.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), pick = (l) => l[Math.random() * l.length | 0];
+// r 半徑、m 重量（越大越推不動）、f 地板摩擦、s 聲音
+export const KIND = { net: { r: 0.29, m: 1.0, f: 5.2, s: 'metal' }, wood: { r: 0.29, m: 1.25, f: 5.6, s: 'wood' }, board: { r: 0.27, m: 0.8, f: 6.2, s: 'board', w: 1 }, barrel: { r: 0.20, m: 1.4, f: 6.5, s: 'barrel', w: 1 }, pouf: { r: 0.27, m: 0.9, f: 4.4, s: 'soft', w: 1 } };
+const HR = 0.25; // 主角身體的半徑
+export function createPush(W, X) {
+  const { site, snd } = W, { P, babies, crowd, later } = X, L = [], M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = V(0, 1, 0), pv = V(), sc = V(1, 1, 1); let sayT = 0, bumpT = 0, metT = 0, last = { x: 0, z: 0 }, sp = { x: 0, z: 0 };
+  // o: {k, x, z, y, yaw, im/i 或 g（自己的模型）}
+  const put = (o) => { if (o.im) { M4.compose(pv.set(o.x, o.y, o.z), Q.setFromAxisAngle(UP, o.yaw), sc); o.im.setMatrixAt(o.i, M4); o.im.instanceMatrix.needsUpdate = true; } else if (o.g) { o.g.position.set(o.x, o.y, o.z); o.g.rotation.y = o.yaw; } };
+  function add(o) { Object.assign(o, KIND[o.k], { t: o.k, vx: 0, vz: 0, w: 0, home: [o.x, o.z, o.yaw], sT: 0, rk: 0, rv: 0, live: false }); L.push(o); put(o); return o; }
+  for (const c of W.outlet.chairs) add(c);
+  // 移到新的位置：牆、桌子、別的東西、站著的人擋住就停
+  function move(o, x, z) { const w = site.wall(x, z, o.y + 0.1, o.r * 0.92), hit = w.hit; let nx = w.x, nz = w.z; const s = site.support(nx, nz, o.y + 0.2); if (Math.abs(s.h - o.y) > 0.06 || s.k === 'water' || s.k === 'metal') return false; const ds = Math.hypot(nx - o.x, nz - o.z); o.x = nx; o.z = nz; if (ds > 0.0004) o.dirty = true; return !hit; }
+  const near = (o, x, z, r) => Math.abs(o.x - x) < r && Math.abs(o.z - z) < r;
+  // 把 o 從一個圓 (x, z, r) 裡面推出來，回傳還有多少推不出去
+  function out(o, x, z, r, vx, vz, k) { let dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); const m = r + o.r; if (d >= m) return 0; if (d < 1e-3) { dx = 1e-3; d = 1e-3; } dx /= d; dz /= d; const q = m - d; move(o, o.x + dx * q, o.z + dz * q); const vn = vx * dx + vz * dz; if (vn > 0) { const have = o.vx * dx + o.vz * dz, want = vn * k / Math.max(1, o.m * 0.85); if (want > have) { o.vx += dx * (want - have); o.vz += dz * (want - have); } o.w += (vx * dz - vz * dx) * 0.9 / o.m; } o.live = true; return Math.max(0, m - Math.hypot(o.x - x, o.z - z)); }
+  const machines = [...X.toys.vends.map(v => [v, 0.62, v.g]), ...X.toys.gachas.map(g => [g, 0.42, g.g]), ...(X.toys.stall ? [[X.toys.stall, 0.36, X.toys.stall.g]] : [])].filter(q => q[2]).map(([o, r, g]) => ({ o, r, g, t: 9, base: g.rotation.z }));
+  function update(dt) {
+    sayT -= dt; bumpT -= dt; metT -= dt; const px = P.pos.x, pz = P.pos.z, py = P.pos.y; { const k = 1 / Math.max(dt, 1e-3), ax = (px - last.x) * k, az = (pz - last.z) * k, l = Math.hypot(ax, az); if (l < 9) { sp.x += (ax - sp.x) * Math.min(1, dt * 22); sp.z += (az - sp.z) * Math.min(1, dt * 22); } else sp.x = sp.z = 0; } const run = Math.hypot(P.vel.x, P.vel.z), vx = P.vel.x, vz = P.vel.z;
+    if (!P.first || true) for (const o of L) {
+      if (o.busy || !near(o, px, pz, 16)) continue; if (Math.abs(o.y - py) < 0.9 && !P.sit && near(o, px, pz, 1)) { const was = o.touch; const left = out(o, px, pz, HR, vx, vz, 1.12), hit = Math.hypot(o.x - px, o.z - pz) < HR + o.r + 0.02; if (left > 0.004) { const d = Math.hypot(px - o.x, pz - o.z) || 1, w = site.wall(px + (px - o.x) / d * left, pz + (pz - o.z) / d * left, py); P.pos.x = w.x; P.pos.z = w.z; } if (hit && !was && run > 1.0) { snd.knock(o, o.s, Math.min(1, run / 5)); o.rv += run * 0.5; try { run > 3 && navigator.vibrate && navigator.vibrate(12); } catch {} } o.touch = hit; }
+      // 走動的路人也會把椅子推開；站著的人和傘寶寶會擋住它
+      for (const m of crowd.list) if (Math.abs(m.y - o.y) < 1 && near(o, m.x, m.z, 0.7)) out(o, m.x, m.z, 0.20, Math.sin(m.yaw) * m.spd, Math.cos(m.yaw) * m.spd, 1);
+      if (Math.abs(o.vx) + Math.abs(o.vz) > 0.02) for (const e of babies.list) if (!e.held && Math.abs(e.y - o.y) < 0.6 && near(o, e.x, e.z, 0.8)) { const dx = e.x - o.x, dz = e.z - o.z, d = Math.hypot(dx, dz) || 1, q = 0.33 + o.r - d; if (q > 0) { const f = Math.hypot(o.vx, o.vz); if (e.st === 'happy') { e.vx += dx / d * (1.5 + f); e.vz += dz / d * (1.5 + f); } else move(o, o.x - dx / d * q, o.z - dz / d * q); if (f > 0.8) { e.sqV -= 1.6; if (sayT < 0 && babies.awake(e)) { sayT = 6; X.touchSay(e, pick(TOUCH.baby)); } } o.vx *= 0.4; o.vz *= 0.4; } }
+      if (!o.live) continue; const v = Math.hypot(o.vx, o.vz);
+      if (v > 0.015) { if (!move(o, o.x + o.vx * dt, o.z + o.vz * dt)) { if (v > 0.9) snd.knock(o, o.s, Math.min(1, v / 4)); o.vx *= 0.25; o.vz *= 0.25; } for (const q of L) if (q !== o && Math.abs(q.y - o.y) < 0.5 && near(q, o.x, o.z, 0.7) && !q.busy) { const dx = q.x - o.x, dz = q.z - o.z, d = Math.hypot(dx, dz) || 1e-3, r = q.r + o.r - d; if (r > 0) { const n = [dx / d, dz / d], vn = (o.vx - q.vx) * n[0] + (o.vz - q.vz) * n[1]; const a = q.m / (q.m + o.m), b = 1 - a; move(q, q.x + n[0] * r * b * 1.02, q.z + n[1] * r * b * 1.02); const e2 = q.r + o.r - Math.hypot(q.x - o.x, q.z - o.z); if (e2 > 0) move(o, o.x - n[0] * e2, o.z - n[1] * e2); q.live = true; if (vn > 0) { q.vx += n[0] * vn * 1.1 * b; q.vz += n[1] * vn * 1.1 * b; o.vx -= n[0] * vn * 1.1 * a; o.vz -= n[1] * vn * 1.1 * a; q.w += vn * 0.4; if (vn > 0.5) snd.knock(q, q.s, Math.min(1, vn / 3)); } } } if ((o.sT -= dt) < 0 && v > 0.35) { o.sT = 0.11; snd.scrape(o, o.s, Math.min(1, v / 3)); } const f = Math.max(0, v - o.f * dt) / v; o.vx *= f; o.vz *= f; } else { o.vx = o.vz = 0; }
+      o.yaw = wrap(o.yaw + o.w * dt); o.w *= Math.exp(-dt * 5.5); if (Math.abs(o.w) > 0.02) o.dirty = true; o.rv += (-o.rk * 260 - o.rv * 15) * dt; o.rk += o.rv * dt * 0.02; if (o.g) o.g.rotation.x = o.rk; if (o.dirty) { o.dirty = false; put(o); } if (v < 0.015 && Math.abs(o.w) < 0.02 && Math.abs(o.rv) < 0.02) { o.live = false; o.rk = 0; o.w = 0; if (o.g) o.g.rotation.x = 0; }
+    }
+    // 撞到停著的機器：晃一下、響一聲
+    for (const m of machines) { if (m.t < 1) { m.t += dt; m.g.rotation.z = m.base + Math.sin(m.t * 34) * 0.012 * Math.exp(-m.t * 5) * (m.t < 1 ? 1 : 0); } else if (metT < 0 && run > 2.8 && Math.abs(m.o.x - px) < 1.4) { const p = m.g.position, dx = p.x - px, dz = p.z - pz, d = Math.hypot(dx, dz); if (Math.abs(p.y - py) < 1 && d < m.r + 0.42 && (vx * dx + vz * dz) / (d * run) > 0.6) { m.t = 0; metT = 1.2; snd.knock(p, 'machine', 1); } } }
+    // 傘寶寶：醒著的會被擠開，睡著的會擋住你、彈一下
+    if (!P.sit) for (const e of babies.list) { if (e.held || e.float || Math.abs(e.y - py) > 0.8) continue; const dx = e.x - px, dz = e.z - pz, d = Math.hypot(dx, dz), m = 0.50; if (d >= m || d < 1e-3) { if (d > 0.62) e.bump = false; continue; } const nx = dx / d, nz = dz / d, vn = vx * nx + vz * nz; if (e.st === 'happy') { const w = site.wall(e.x + nx * (m - d), e.z + nz * (m - d), e.y); e.x = w.x; e.z = w.z; e.vx += nx * Math.max(0, vn) * 0.6; e.vz += nz * Math.max(0, vn) * 0.6; } { const d2 = Math.hypot(e.x - px, e.z - pz) || 1, q = m - d2; if (q > 0.002) { const w = site.wall(px - nx * q, pz - nz * q, py); P.pos.x = w.x; P.pos.z = w.z; } } if (!e.bump && vn > 1.2) { e.bump = true; e.sqV -= Math.min(4, vn); snd.pat(e, true); if (babies.awake(e) && sayT < 0) { sayT = 5; X.touchSay(e, pick(TOUCH.baby)); } } }
+    last.x = P.pos.x; last.z = P.pos.z;
+  }
+  // 撞到人：對方說一聲，主角道歉
+  function person(m) { const run = Math.hypot(P.vel.x, P.vel.z); if (bumpT > 0 || (m.bumpT || 0) > performance.now() || crowd.asked(m)) return; const dx = m.x - P.pos.x, dz = m.z - P.pos.z, d = Math.hypot(dx, dz) || 1; if ((P.vel.x * dx + P.vel.z * dz) / d < 1.8) return; bumpT = 4; m.bumpT = performance.now() + 14000; snd.kick(V(m.x, m.y + 0.9, m.z), 1); const l = TOUCH[m.who] || TOUCH.any; crowd.act2(m, [{ d: 0.5, pose: 'startle', mood: [0.3, 0.3, 0.8, 0, 0.6] }, { d: 1.7, pose: m.umb ? 'hi' : 'wave', mood: [0.9, 0.2, 0.3, 0.6], say: pick(l) }]); if (run > 1.5) later(0.35, () => X.heroSay(pick(HERO.sorry), 1.6)); }
+  const moved = (o) => Math.hypot(o.x - o.home[0], o.z - o.home[1]);
+  // 擺好：滑回原來的位置
+  function tidy(o) { const x0 = o.x, z0 = o.z, a0 = o.yaw; let t = 0; o.busy = true; o.vx = o.vz = o.w = 0; snd.scrape(o, o.s, 0.7); return (dt) => { t = Math.min(1, t + dt / 0.55); const k = t * t * (3 - 2 * t); o.x = x0 + (o.home[0] - x0) * k; o.z = z0 + (o.home[1] - z0) * k; o.yaw = a0 + wrap(o.home[2] - a0) * k; put(o); if (t >= 1) { o.busy = false; o.live = false; snd.knock(o, o.s, 0.4); return true; } return false; }; }
+  const reset = () => { for (const o of L) { [o.x, o.z, o.yaw] = o.home; o.vx = o.vz = o.w = 0; o.busy = o.live = o.touch = false; put(o); } last.x = P.pos.x; last.z = P.pos.z; };
+  return { list: L, add, update, person, moved, tidy, reset, put, chairs: L.filter(o => o.t === 'net' || o.t === 'wood') };
+}

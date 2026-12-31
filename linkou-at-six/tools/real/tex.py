@@ -49,6 +49,11 @@ def head(cfg, src):
         L = lum(c); dark = np.clip(1 - s * 1.15, 0, 1) * ((Y < cfg.get('hy', 0.55)) & ~((np.abs(X - 0.5) < 0.17) & (Y > cfg.get('fy', 0.235))) | rect(cfg.get('hr', [])).astype(bool)); c = tint(c, blur(dark, 2), cfg['hair'], 1.0, cfg.get('hc', 0.9))
     if cfg.get('blond'):  # 金髮和膚色太像，用手畫的髮際線分開
         im = Image.new('L', (N, N), 0); d = ImageDraw.Draw(im); P = lambda l: [(x * N, y * N) for x, y in l]; d.polygon(P([(0, 0), (1, 0), (1, 0.45), (0.86, 0.45), (0.80, 0.40), (0.79, 0.33), (0.715, 0.318), (0.676, 0.272), (0.640, 0.222), (0.588, 0.186), (0.560, 0.150), (0.515, 0.148), (0.44, 0.185), (0.40, 0.225), (0.365, 0.29), (0.30, 0.295), (0.22, 0.32), (0.20, 0.40), (0.14, 0.45), (0, 0.45)]), fill=255); d.polygon(P([(0.55, 0.92), (0.55, 0.80), (0.78, 0.62), (1, 0.60), (1, 1), (0.86, 0.90), (0.74, 0.92)]), fill=255); hm = blur(np.asarray(im).astype(np.float32) / 255, 10); hh = hsv(c)[0]; hm = hm * np.where(Y > 0.6, (hh > 0.075) & (hsv(c)[1] > 0.2), ~(((X < 0.06) | (X > 0.94)) & (Y > 0.16) & (Y < 0.26) & (hh < 0.06))); hm = blur(hm.astype(np.float32), 2); c = tint(c, hm, cfg['blond'], 1.0, 0.95); s = s * (1 - np.clip(hm * 1.2, 0, 1))
+    if cfg.get('hp'):  # 棕髮和膚色也很像：照著髮際線描一圈，圈裡都算頭髮
+        im = Image.new('L', (N, N), 0); d = ImageDraw.Draw(im); [d.polygon([(x * N, y * N) for x, y in p], fill=255) for p in cfg['hp']]; hm = np.asarray(im).astype(np.float32) / 255
+        if cfg.get('crown'):  # 頭頂補一點頭髮：從兩側借髮絲過來
+            x0, x1, y1 = cfg['crown']; e = y1 - 0.030 * ((X - 0.5) / (x1 - 0.5)) ** 2 + 0.010 * (noise(9, 60) - 0.5); q = blur(((X > x0) & (X < x1) & (Y < e)).astype(np.float32), 9); src2 = np.where((X < 0.5)[..., None], np.roll(c, int(0.27 * N), 1), np.roll(c, -int(0.27 * N), 1)); src2 = np.roll(src2, -int(0.10 * N), 0); c = c * (1 - q[..., None]) + src2 * q[..., None]; hm = np.maximum(hm, q)
+        hm = blur(hm, cfg.get('hs', 7)); c = tint(c, hm, cfg['hc2'], 1.0, 0.95); s = s * (1 - np.clip(hm * 1.25, 0, 1))
     c = fix_skin(c, s, cfg['skin'], cfg.get('sk', 0.85)); 
     if cfg.get('brow'):
         for sx in (-1, 1): b = np.exp(-(((np.abs(X - 0.5) - 0.066) / 0.050) ** 2) ** 2 - ((Y - 0.246 - 0.10 * (np.abs(X - 0.5) - 0.066)) / 0.014) ** 2) * (np.sign(X - 0.5) == sx) * np.clip((blur(lum(c), 14) - lum(c)) * 9, 0, 1) * cfg['brow']; c = c * (1 - b[..., None] * 0.75)

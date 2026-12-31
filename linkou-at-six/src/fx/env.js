@@ -10,6 +10,7 @@ const one = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); o
 export const ZONES = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 1, 0));
 export const G = {
   uTime: { value: 0 }, uFlow: { value: 0 }, uNight: { value: 0 }, uLife: { value: 0 }, uFogK: { value: 1 }, uSun: { value: SUN }, uZones: { value: ZONES }, uFocus: { value: new THREE.Vector3() },
+  uRoom: { value: new THREE.Vector4(0, 0, 1, 0) }, uRoomE: { value: new THREE.Vector4(0, 0, 0, 0) }, // 主角在哪一間店附近：店裡的東西改吃店裡的燈
   uFar: { value: one }, uFarM: { value: new THREE.Matrix4() }, uFarS: { value: new THREE.Vector3(1, 1, 0) }, uHgt: { value: ht }, uHgtR: { value: new THREE.Vector3(HM.x, HM.z, HM.step) }, uWand: { value: new THREE.Vector4(0, -999, 0, 0) }, uWandC: { value: new THREE.Vector3(1, 0.7, 0.35) },
 };
 export const HGT = /* glsl */`
@@ -31,7 +32,8 @@ export const SKYCOL = /* glsl */`
     vec3 blue = mix(vec3(0.045, 0.068, 0.135), vec3(0.17, 0.11, 0.15), az * az);
     return mix(day, blue, uNight); }`;
 export const ENV = /* glsl */`
-  uniform float uTime, uFlow, uFogK; uniform vec3 uFocus, uFarS, uWandC; uniform sampler2D uFar; uniform mat4 uFarM; uniform vec4 uWand;
+  uniform float uTime, uFlow, uFogK; uniform vec3 uFocus, uFarS, uWandC; uniform sampler2D uFar; uniform mat4 uFarM; uniform vec4 uWand, uRoom, uRoomE;
+  float inRoom(vec3 p){ vec2 d = p.xz - uRoom.xy, q = vec2(d.x * uRoom.z - d.y * uRoom.w, d.x * uRoom.w + d.y * uRoom.z); return smoothstep(0.25, -0.6, q.y) * step(-8.6, q.y) * smoothstep(3.65, 3.45, abs(q.x)) * step(p.y, 257.4) * step(253.0, p.y); }
   ${ZONE} ${SKYCOL}
   float farTap(ivec2 i, float z){ return texelFetch(uFar, clamp(i, ivec2(0), textureSize(uFar, 0) - 1), 0).r < z ? 0.0 : 1.0; }
   float farShadow(vec3 wp){ if (uFarS.z < 0.5) return 1.0; vec3 c = (uFarM * vec4(wp, 1.0)).xyz; if (c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0) return 1.0;
@@ -59,6 +61,7 @@ export function installEnv() {
   S.lights_fragment_begin = at.replace(re, '{ float sv = ( directLight.visible && receiveShadow ) ? $1 : 1.0;\n#ifdef USE_FOG\n sv = sunShadow(sv, vFogWorld, normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz));\n#endif\n directLight.color *= sv; }')
     // 指尖的光：只有一盞，直接寫進所有材質，不必開點光源
     + '\n#ifdef USE_FOG\n if (uWand.w > 0.0) { vec3 lv = uWand.xyz - vFogWorld; float ld = length(lv); vec3 wn = normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz); reflectedLight.directDiffuse += diffuseColor.rgb * uWandC * uWand.w * max(dot(wn, lv / ld) * 0.8 + 0.2, 0.0) / (0.6 + ld * ld) * smoothstep(16.0, 6.0, ld); }\n#endif\n';
+  S.lights_fragment_end += `\n#if defined(USE_FOG) && !defined(NO_ROOM)\n if (uRoomE.w > 0.0) { float ir = uRoomE.w * inRoom(vFogWorld); if (ir > 0.0) { float ny = normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz).y; reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb * RECIPROCAL_PI * uRoomE.rgb * (0.86 + 0.34 * ny), ir); reflectedLight.indirectSpecular *= 1.0 - 0.82 * ir; } }\n#endif\n`;
   THREE.Material.prototype.onBeforeCompile = function (sh) { Object.assign(sh.uniforms, G); };
 }
 // 給自己改寫著色器的材質用

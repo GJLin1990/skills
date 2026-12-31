@@ -11,6 +11,7 @@ const HOLD = {
   ball: { two: 1, p: [0.165, -0.335, 0.225], f: [0.02, 0.05, 1], n: [-1, 0.15, 0.12], g: 'ball' },
   can: { p: [0.19, -0.25, 0.235], f: [-0.30, 0.22, 1], n: [-1, 0.10, -0.2], g: 'hold' },
   caps: { p: [0.10, -0.17, 0.27], f: [-0.42, 0.16, 1], n: [0.1, 1, 0], g: 'cup' },
+  pud: { p: [0.10, -0.17, 0.27], f: [-0.42, 0.16, 1], n: [0.1, 1, 0], g: 'cup' },
   baby: { two: 1, p: [0.20, -0.36, 0.33], f: [-0.75, 0.10, 0.75], n: [-0.75, 0.35, -0.6], g: 'pat' },
 };
 const UMB = { p: [0.115, 0.265, 0.17], f: [-0.45, 0.10, 1], n: [-1, 0, -0.35], g: 'stick', e: [1, -0.5, 0.1] }, LOON = { p: [0.20, -0.13, 0.22], f: [-0.10, 0.45, 1], n: [-1, 0, 0], g: 'fist' };
@@ -27,7 +28,7 @@ export function createHero(W, M) {
   H.world = (n, off, o) => { const c = S[n], i = B[(c.hs > 0 ? 'L' : 'R') + '_Hand'], f = typeof off === 'string' ? OFF[off] : off; o.set(f.x, f.y, f.z * c.hs).applyQuaternion(h.w[i]).add(h.p[i]); return h.toWorld(o); };
   H.take = (kind, obj, extra) => { H.hold = { k: kind, obj, ...HOLD[kind], ...extra, t: 0 }; if (obj) { scene.add(obj); place(); } return H.hold; }; H.drop = () => { const d = H.hold; H.hold = null; return d; };
   // 拿著的東西跟著手
-  const place = () => { const d = H.hold; if (!d) return; if (d.two) { H.world('R', 'palm', a1); H.world('L', 'palm', a2); a1.add(a2).multiplyScalar(0.5); if (d.k === 'baby') H.at.copy(a1); else if (d.obj) { d.obj.position.copy(a1); if (d.k !== 'ball') d.obj.rotation.set(0, g.rotation.y, 0); } } else if (d.obj) { H.world('R', d.k === 'caps' ? 'cup' : 'hold', d.obj.position); if (d.k === 'caps') { d.obj.position.y += 0.018; d.obj.rotation.set(0, g.rotation.y + (d.yaw || 0), 0); } else d.obj.quaternion.setFromEuler(eq.set(0, g.rotation.y, 0, 'XYZ')).multiply(h.w[B.R_Hand]).multiply(q2.setFromEuler(eq.set(Math.PI / 2, 0, 0, 'XYZ'))); } if (d.obj) d.obj.updateMatrixWorld(true); };
+  const place = () => { const d = H.hold; if (!d) return; if (d.two) { H.world('R', 'palm', a1); H.world('L', 'palm', a2); a1.add(a2).multiplyScalar(0.5); if (d.k === 'baby') H.at.copy(a1); else if (d.obj) { d.obj.position.copy(a1); if (d.k !== 'ball') d.obj.rotation.set(0, g.rotation.y, 0); } } else if (d.obj) { const cup = d.k === 'caps' || d.k === 'pud'; H.world('R', cup ? 'cup' : 'hold', d.obj.position); if (cup) { d.obj.position.y += 0.018; d.obj.rotation.set(0, g.rotation.y + (d.yaw || 0), 0); } else d.obj.quaternion.setFromEuler(eq.set(0, g.rotation.y, 0, 'XYZ')).multiply(h.w[B.R_Hand]).multiply(q2.setFromEuler(eq.set(Math.PI / 2, 0, 0, 'XYZ'))); } if (d.obj) d.obj.updateMatrixWorld(true); };
   // ---- 身體：蹲下、往前彎、在空中的腳 ----
   const AK = [V(), V()], AQ = [new THREE.Quaternion(), new THREE.Quaternion()], kn = V();
   h.bodyFn = (h, dt) => { const { p, w, q } = h, D = clamp(H.sq + H.dip, 0, 1), ln = 0.92 * D + H.ln, ar = H.air; if (D < 0.004 && Math.abs(ln) < 0.004 && ar < 0.004) { h.fk(); return; } const k = [B.L_Foot, B.R_Foot]; for (let i = 0; i < 2; i++) { AK[i].copy(p[k[i]]); AQ[i].copy(w[k[i]]); }
@@ -60,7 +61,7 @@ export function createHero(W, M) {
     // 蹲多低：照著要碰的東西有多低，加上每個動作自己要的高度
     const sit = !!P.sit, D = sit ? 0 : Math.max(P.ground ? Math.max((P.duck || 0) * 1.02, H.need) : 0, 0), n = dt > 0.02 ? 2 : 1, hh = dt / n; for (let i = 0; i < n; i++) { H.sqv += ((D - H.sq) * 95 - H.sqv * 17.5) * hh; H.sq += H.sqv * hh; } H.dip = P.ground && !sit ? clamp(P.dip || 0, 0, 0.45) : 0; H.ln += ((sit ? H.fwd * 0.8 : H.fwd) - H.ln) * (1 - Math.exp(-dt * 8)); if (!P.ground && !sit) fl += dt; else fl = 0; const ar = fl > 0.05 && !sit ? 1 : 0; H.air += (ar - H.air) * (1 - Math.exp(-dt * (ar ? 11 : 16)));
     if (H.snapN) { H.sq = D; H.sqv = 0; }
-    g.position.set(P.pos.x, P.pos.y + (sit ? H.sitY || 0 : 0), P.pos.z); g.rotation.y = P.face; h.air = ar === 1; h.set(sit ? 'sit' : H.pose || 'stand'); h.roll = clamp(-(P.turnV || 0) * 0.030 * Math.min(1, P.spd / 4), -0.10, 0.10); h.lean = P.ground && !sit ? clamp((P.spd - 2.2) * 0.012, 0, 0.05) : 0; h.look = H.eye || null; const sm = H.smile || 0; h.mood(0.28 + 0.62 * sm, 0.25 * sm, 0.12 * sm, sm > 0.6 ? sm * 0.7 : 0, H.wow || 0);
+    g.position.set(P.pos.x, P.pos.y + (sit ? H.sitY || 0 : 0), P.pos.z); g.rotation.y = P.face; h.air = ar === 1; h.set(sit ? 'sit' : H.pose || 'stand'); h.roll = clamp(-(P.turnV || 0) * 0.030 * Math.min(1, P.spd / 4), -0.10, 0.10); h.lean = P.ground && !sit ? clamp((P.spd - 2.2) * 0.012, 0, 0.05) : 0; h.look = H.eye || null; const sm = H.smile || 0; h.mood(0.28 + 0.62 * sm, Math.max(0.25 * sm, 0.75 * (H.talk || 0)), 0.12 * sm, sm > 0.6 ? sm * 0.7 : 0, H.wow || 0);
     const p0 = h.ph; h.update(dt, P.ground && !sit ? P.spd : 0); place(); if (H.hold && H.hold.each) H.hold.each(H.hold, dt); H.world('L', 'fist', H.wrist); if (P.ground && !sit && h.key === 'walk' && P.spd > 0.5 && (Math.floor(p0 * 2) !== Math.floor(h.ph * 2))) P.on.step(P.spd, P.kind); };
   return H;
 }

@@ -1,7 +1,7 @@
 // 幾何小工具：所有面都帶材質編號、顏色、發光量，並切得夠細好讓光照烘焙有漸層
 import * as THREE from 'three';
 export const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-export const M = { STUCCO: 0, TILE: 1, WHITE: 2, FRAME: 3, LOUVER: 4, BRICK: 5, SLATE: 6, CANOPY: 7, STEEL: 8, BROWN: 9, HERRING: 10, CEIL: 11, DECK: 12, LIGHT: 13, GREEN: 14, BLUE: 15, FLOOR2: 16, MOSAIC: 17, RUBBER: 18, HEDGE: 19 };
+export const M = { STUCCO: 0, TILE: 1, WHITE: 2, FRAME: 3, LOUVER: 4, BRICK: 5, SLATE: 6, CANOPY: 7, STEEL: 8, BROWN: 9, HERRING: 10, CEIL: 11, DECK: 12, LIGHT: 13, GREEN: 14, BLUE: 15, FLOOR2: 16, MOSAIC: 17, RUBBER: 18, HEDGE: 19, OAK: 20, PANEL: 21, CLOTH: 22, CHECK: 23, SUBWAY: 24, BRASS: 25, GLOSS: 26, LEAF: 27, RUG: 28 };
 export class Build {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.m = []; this.i = []; }
   get v() { return this.p.length / 3; }

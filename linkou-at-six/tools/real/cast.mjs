@@ -14,6 +14,11 @@ export const CAST = [
   { id: 'b1', name: '攝影社學長', voice: 0.88, s: 0.97, head: [A + 'Male_Adult_09'], body: [A + 'Male_Adult_09'], hat: { k: 'cap', dy: -1.3, uv: [0.015, 0.985], uv2: [0.015, 0.985] } },
   { id: 'k1', name: '小妹妹', voice: 1.60, s: 0.86, f: 1, head: [C + 'Female_Child_01'], body: [C + 'Female_Child_01'] },
   { id: 'k2', name: '小弟弟', voice: 1.50, s: 0.86, head: [C + 'Male_Child_01'], body: [C + 'Male_Child_01'] },
+  // 四家店的店員
+  { id: 's1', name: '傘店姐姐', voice: 1.18, s: 0.95, f: 1, head: [A + 'Female_Adult_15'], body: [A + 'Female_Adult_15'] },
+  { id: 's2', name: '鐘錶師傅', voice: 0.66, s: 0.95, old: 1, head: [A + 'Male_Adult_13'], body: [A + 'Male_Adult_13'], glasses: { r: 2.3 } },
+  { id: 's3', name: '點心師傅', voice: 1.08, s: 0.95, f: 1, head: [P + 'Chef_Female_01'], body: [P + 'Chef_Female_01'] },
+  { id: 's4', name: '服飾店店員', voice: 1.15, s: 0.955, f: 1, head: [A + 'Female_Adult_09'], body: [A + 'Female_Adult_09'] },
 ];
 const s = (k, f, o = {}) => ({ k, f: 'static/' + f, ...o }), w = (k, f, o = {}) => ({ k, f: 'xy/' + f, go: 1, fps: 30, ...o });
 export const CLIPS = [
