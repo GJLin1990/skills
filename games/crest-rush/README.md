@@ -70,6 +70,9 @@ node tools/online.mjs room                   # 連線：開兩頁走完整個介
 
 ```bash
 node tools/fonts.mjs                         # 中文文案 → 字型子集
+python tools/music/build.py 來源資料夾       # 做好的歌 → 無縫循環的 MP3 與循環點
+node tools/songs.mjs                         # 配樂：音量齊不齊、接縫、兩兩像不像
+node tools/songflow.mjs                      # 配樂：每個畫面放對歌、最後一圈變快
 node tools/sculpt/bake.mjs                   # 動物、車、道具的雕塑 → src/assets/*.bin
 node tools/thumbs.mjs                        # 地圖縮圖（要開著 npm run dev）
 node tools/records.mjs                       # 規則或賽道 → 排行榜預設紀錄（用法見檔頭）
@@ -79,7 +82,7 @@ python3 -I tools/voices/build.py <FSD50K 音檔資料夾>   # 動物叫聲
 - `src/sim/`：物理、賽道、障礙、道具、AI，不碰 DOM，可以在 Node 裡測。`land.js` 是陸地地形與路面，`waves.js` 是海浪，`maps.js` 是四張地圖的設定。
 - `src/view/`：Three.js 場景與後製。`animal.js` 是蒙皮身體加毛層，`racer.js` 是車與懸吊，`dress.js`、`landview.js` 佈置陸地景物，`ocean.js`、`life.js` 是海上。
 - `src/net/`：多人連線。`net.js` 是房間、同步開賽、位置與中招（不碰 DOM）；`link.js` 是兩種連法：在 Claude 的頁面裡用平台的房間，單獨打開檔案時用 Trystero 點對點。
-- `src/audio/`：`audio.js` 音效與動物叫聲；`music.js` 配樂引擎，標題與四張地圖共五首歌（放克、部落三連音、Phonk、搖擺、前衛浩室），由程式即時算出。改歌後跑 `node tools/songs.mjs` 量兩兩像不像、音量齊不齊。
+- `src/audio/`：`audio.js` 音效與動物叫聲；`music.js` 配樂：標題是一首英文流行歌，城市 City Pop、海上熱帶浩室、森林 Afro、童話可愛活潑。騰空時悶住、開氮氣時打開、最後一圈加速。
 - `src/ui/`：介面、輸入、儀表。`lines.js` 是嗆聲台詞。
 - `tools/sculpt/`：用有向距離場（SDF）把動物捏成一整塊再轉成網格，所以頭、身體、手腳之間沒有接縫。
 - 網址加 `?qa` 會開放 `window.__game` 供測試使用。
@@ -88,4 +91,4 @@ python3 -I tools/voices/build.py <FSD50K 音檔資料夾>   # 動物叫聲
 
 ## 使用的開源元件
 
-Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、NumberFlow（MIT）、Trystero（MIT）、noble-secp256k1（MIT）、fflate（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。動物叫聲取自 Freesound 的 CC0 錄音。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。
+Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、NumberFlow（MIT）、Trystero（MIT）、noble-secp256k1（MIT）、fflate（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。動物叫聲取自 Freesound 的 CC0 錄音。配樂以 ACE-Step 1.5（MIT）生成，標題曲歌詞為原創。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。

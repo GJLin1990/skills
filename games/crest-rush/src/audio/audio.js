@@ -1,4 +1,4 @@
-// 音效由 ZzFX 即時合成，配樂在 music.js；只有小動物的叫聲是真的錄音（voices.js）。
+// 音效由 ZzFX 即時合成；配樂（music.js）和小動物的叫聲（voices.js）是錄音檔。
 import './guard.js';
 import { ZZFX } from 'zzfx';
 import { Music } from './music.js';
@@ -272,23 +272,16 @@ export class GameAudio {
     this.score?.play(mode, map);
   }
 
-  /** 循環音與配樂的取樣先算好（載入畫面時呼叫），每算一點就讓出主執行緒 */
+  /** 循環音先算好、標題曲與這張地圖的歌先解碼好（載入畫面時呼叫） */
   async prepare(map) {
     this.#loopSamples();
-    if (map) this.score?.load(map);
-    let t = performance.now();
-    while (this.score?.prepare()) {
-      if (performance.now() - t < 14) continue;
-      await new Promise((r) => setTimeout(r));
-      t = performance.now();
-    }
+    await Promise.all([this.score?.load('title'), map && this.score?.load(map)]);
   }
 
   /** 每幀呼叫 */
   tickMusic(s) {
     if (!this.score || this.ctx.state !== 'running') return;
     this.score.react(s ? { nitro: s.nitro, air: s.air } : undefined);
-    this.score.tick();
   }
 }
 export const SFX_NAMES = Object.keys(SFX);

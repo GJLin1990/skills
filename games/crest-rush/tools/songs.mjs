@@ -1,35 +1,33 @@
-// 配樂檢查：把每首歌算成聲音檔，再量它們兩兩像不像、音量齊不齊　node tools/songs.mjs [輸出資料夾] [秒數]
+// 配樂檢查：量每首歌兩兩像不像、音量齊不齊、循環接縫有沒有破綻　node tools/songs.mjs
 // 像不像看三件事：節奏（一小節裡高中低頻各在什麼時候響）、音色（頻譜形狀）、和聲（用了哪些音）。1 是一模一樣
-import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/')('playwright');
-const [dir = '', sec = '34'] = process.argv.slice(2);
-const src = fs.readFileSync(process.env.SRC ?? path.resolve(import.meta.dirname, '../src/audio/music.js'), 'utf8');
-const srv = http.createServer((q, r) => r.writeHead(200, { 'content-type': q.url.endsWith('.js') ? 'text/javascript' : 'text/html' }).end(q.url.endsWith('.js') ? src : '<!DOCTYPE html>'));
-await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+const DIR = path.resolve(import.meta.dirname, '../src/assets/music');
+const CUES = JSON.parse(fs.readFileSync(path.join(DIR, 'cues.json'), 'utf8'));
+const NAME = { title: '標題', forest: '森林', city: '城市', tale: '童話', sea: '海上' };
 const b = await chromium.launch();
-const LIST = (process.env.LIST ?? 'title:sea,race:forest,race:city,race:tale,race:sea').split(',').map((x) => x.split(':'));
-const NAME = { 'title:sea': '標題', 'race:forest': '森林', 'race:city': '城市', 'race:tale': '童話', 'race:sea': '海上' };
-const out = await Promise.all(LIST.map(async ([mode, map]) => {
+const out = await Promise.all(Object.keys(NAME).map(async (key) => {
   const p = await b.newPage();
   p.on('pageerror', (e) => console.log('錯誤', e.message));
-  await p.goto(`http://127.0.0.1:${srv.address().port}/`);
-  const r = await p.evaluate(async ([mode, map, sec]) => {
-    const { Music } = await import('/music.js');
-    const SR = 44100;
-    const c = new OfflineAudioContext(2, SR * sec, SR);
-    const m = new Music(c, c.destination);
-    m.play(mode, map);
-    const t0 = performance.now();
-    let n = 0;
-    while (m.prepare()) n++;
-    const cost = performance.now() - t0;
-    m.tick(sec); // 一次排完
-    const buf = await c.startRendering();
-    const L = buf.getChannelData(0);
-    const R = buf.getChannelData(1);
+  const r = await p.evaluate(async ([b64, cue]) => {
+    const SR = 32000;
+    const c = new OfflineAudioContext(2, 1, SR);
+    const buf = await c.decodeAudioData(Uint8Array.from(atob(b64), (q) => q.charCodeAt(0)).buffer);
+    const [s0, s1] = [Math.round(cue.start * SR), Math.round(cue.end * SR)];
+    const [A, B] = [buf.getChannelData(0), buf.getChannelData(1)];
+    const L = A.subarray(s0, s1);
+    const R = B.subarray(s0, s1);
+    // 接縫：跳回去前後各 20 毫秒，和檔案裡真正接下去的波形比，差越小越聽不出來
+    const w = Math.round(0.02 * SR);
+    let dif = 0;
+    let ref = 1e-9;
+    for (let i = -w; i < w; i++) {
+      dif += (A[s0 + i] - A[s1 + i]) ** 2;
+      ref += A[s1 + i] ** 2 + A[s0 + i] ** 2;
+    }
+    const seam = Math.sqrt((2 * dif) / ref);
     const N = L.length;
     const x = new Float32Array(N);
     let sq = 0;
@@ -41,7 +39,7 @@ const out = await Promise.all(LIST.map(async ([mode, map]) => {
     }
     // FFT
     const F = 2048;
-    const H = 512;
+    const H = 384;
     const win = Float32Array.from({ length: F }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / F));
     const fft = (re, im) => {
       for (let i = 1, j = 0; i < F; i++) {
@@ -104,30 +102,19 @@ const out = await Promise.all(LIST.map(async ([mode, map]) => {
       frames++;
     }
     // 節奏：以小節為單位疊起來，一小節切 48 格（四分、三連音都對得上）
-    const st = m.song?.grid ?? 16;
-    const bar = m.dt * st;
+    const bar = 240 / cue.bpm;
     const rhythm = flux.map((f) => {
       const o = new Float64Array(48);
-      f.forEach((v, i) => (o[Math.floor((((((i * H + F / 2) / SR - 0.05) % bar) + bar) % bar) / bar * 48) % 48] += v));
+      f.forEach((v, i) => (o[Math.floor((((((i * H + F / 2) / SR) % bar) + bar) % bar) / bar * 48) % 48] += v));
       const mean = o.reduce((a, v) => a + v, 0) / 48;
       return [...o].map((v) => v / mean - 1);
     });
-    let bin = '';
-    const pcm = new Int16Array(N * 2);
-    for (let i = 0; i < N; i++) {
-      pcm[i * 2] = Math.max(-1, Math.min(1, L[i])) * 32767;
-      pcm[i * 2 + 1] = Math.max(-1, Math.min(1, R[i])) * 32767;
-    }
-    const u8 = new Uint8Array(pcm.buffer);
-    for (let i = 0; i < u8.length; i += 32768) bin += String.fromCharCode(...u8.subarray(i, i + 32768));
-    return { bpm: Math.round(60 / (m.dt * (st === 12 ? 3 : 4))), grid: st, bar, n, cost, rms: Math.sqrt(sq / N), peak, cen: cen / frames, timbre: [...timbre].map((v) => v / frames), chroma: [...chroma], rhythm, pcm: dir_(bin) };
-    function dir_(s) { return btoa(s); }
-  }, [mode, map, +sec]);
+    return { bpm: cue.bpm, sec: N / SR, seam, rms: Math.sqrt(sq / N) * cue.gain, peak: peak * cue.gain, cen: cen / frames, mb: (buf.length * 8) / 1048576, timbre: [...timbre].map((v) => v / frames), chroma: [...chroma], rhythm };
+  }, [fs.readFileSync(path.join(DIR, `${key}.mp3`)).toString('base64'), CUES[key]]);
   await p.close();
-  return { name: NAME[`${mode}:${map}`] ?? `${mode}:${map}`, ...r };
+  return { name: NAME[key], ...r };
 }));
 await b.close();
-srv.close();
 const cos = (a, b) => {
   const ma = a.reduce((x, v) => x + v, 0) / a.length;
   const mb = b.reduce((x, v) => x + v, 0) / b.length;
@@ -135,18 +122,13 @@ const cos = (a, b) => {
   a.forEach((v, i) => ((s += (v - ma) * (b[i] - mb)), (p += (v - ma) ** 2), (q += (b[i] - mb) ** 2)));
   return s / Math.sqrt(p * q || 1);
 };
-const mean = out[0].timbre.map((_, i) => out.reduce((a, o) => a + o.timbre[i], 0) / out.length);
 /** 和聲：允許移調，因為耳朵聽的是「走法」不是絕對音高 */
 const harm = (a, b) => Math.max(...Array.from({ length: 12 }, (_, k) => cos(a, a.map((_, i) => b[(i + k) % 12]))));
+let bad = 0;
 for (const o of out) {
-  console.log(`${o.name}　每分鐘 ${o.bpm} 拍、一小節 ${o.grid} 格　音量 ${o.rms.toFixed(3)}（最大 ${o.peak.toFixed(2)}）　亮度 ${o.cen.toFixed(0)} Hz　取樣 ${o.n} 個、算 ${o.cost.toFixed(0)} ms`);
-  if (dir) {
-    const d = Buffer.from(o.pcm, 'base64');
-    const h = Buffer.alloc(44);
-    h.write('RIFF'); h.writeUInt32LE(36 + d.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(44100, 24); h.writeUInt32LE(176400, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(d.length, 40);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, `${o.name}.wav`), Buffer.concat([h, d]));
-  }
+  const ok = o.seam < 0.35 && Math.abs(20 * Math.log10(o.rms / out[0].rms)) < 4;
+  bad += !ok;
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${o.name}　${o.sec.toFixed(1)} 秒一輪、每分鐘 ${o.bpm} 拍　音量 ${o.rms.toFixed(3)}（最大 ${o.peak.toFixed(2)}）　接縫誤差 ${o.seam.toFixed(3)}　亮度 ${o.cen.toFixed(0)} Hz　解碼後 ${o.mb.toFixed(1)} MB`);
 }
 let sum = 0;
 let k = 0;
@@ -162,5 +144,5 @@ for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
   if (all > worst[0]) worst = [all, `${a.name}・${b.name}`];
   console.log(`  ${a.name}・${b.name}　節奏 ${r.toFixed(2)}　音色 ${t.toFixed(2)}　和聲 ${h.toFixed(2)}　→ ${all.toFixed(2)}`);
 }
-void mean;
 console.log(`平均相似 ${(sum / k).toFixed(2)}，最像的是 ${worst[1]}（${worst[0].toFixed(2)}）`);
+process.exit(bad ? 1 : 0);
