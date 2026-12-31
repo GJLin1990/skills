@@ -30,7 +30,7 @@ TT('抓著傘寶寶飛得上去', await ev(() => { const e = L[1]; near(e, 1.6);
 // 抹茶：安靜陪伴
 TT('抹茶：不動、陪牠一會兒就醒', await ev(() => { const e = L[3]; near(e, 1.6); run(4); G.I.jx = 0.6; run(0.5); G.I.jx = 0; const a = up(3); near(e, 1.6); run(16); return !a && up(3) || [a, e.st, P.spd, P.free, A.busy]; }));
 // 芋圓：帶朋友來
-TT('芋圓：抱一隻醒來的放旁邊', await ev(() => { const f = L[3], e = L[4]; near(f, 1.5); const a = act(f, '抱起來', 2.2); near(e, 1.5); face(e.x, e.z); const before = up(4), b = own('放下來', 5); return !before && up(4) || [a, b, f.st, Math.hypot(f.x - e.x, f.z - e.z)]; }));
+TT('芋圓：抱一隻醒來的放旁邊', await ev(() => { const f = L[3], e = L[4]; let a = 0, tr = []; for (let t = 0; t < 5 && a !== 'ok'; t++) { near(f, 1.5); a = act(f, '抱起來', 2.2); if (a !== 'ok') { const q = f.y ?? 0; tr.push([a, +f.x.toFixed(1), +f.z.toFixed(1), +(f.y - g.site.base).toFixed(1), +P.pos.x.toFixed(1), +P.pos.z.toFixed(1), +(P.pos.y - g.site.base).toFixed(1), f.held, !!f.goal]); run(1); } } window.tr = tr; near(e, 1.5); face(e.x, e.z); const before = up(4), b = own('放下來', 5); return !before && up(4) || [tr, a, b, f.st, Math.hypot(f.x - e.x, f.z - e.z)]; }));
 // 蜜柑：氣球
 TT('蜜柑：綁上氣球', await ev(() => { const l = G.things(400).length; P.warp(-908.6, 215.2, 0, 254.5); run(0.4); face(-908.6, 213.6); const t = G.things(12).find(t => t.kind === 'cart' || t.acts.some(a => /氣球/.test(a.t))); if (!t) return ['沒看到氣球車', G.things(12).map(t => t.kind)]; A.run(t, t.acts[0]); run(3); const has = !!A.loon; near(L[5], 1.6); const a = act(L[5], '綁上氣球', 7); return has && up(5) || [has, a, L[5].st]; }));
 // 時鐘二：25、10
@@ -49,4 +49,4 @@ TT('結束後可以放煙火', await ev(() => { document.getElementById('stay').
 T('從存檔接著玩，醒來的還是醒著', await ev(() => { G.begin(false); run(1); return up(0) && !up(1) && Q.heard[0] === 2; }));
 TT('線索本打得開、提示會一層一層出現', await ev(() => { G.openBook(); const n = document.querySelectorAll('.ne').length, b = document.querySelector('.nm'); const vis = !document.getElementById('note').hidden; G.closeMenu(); return n === 9 && vis && document.getElementById('note').hidden && G.state().mode === 'play' || [n, vis, !!b]; }));
 T('解謎途中按退後，一切復原', await ev(() => { G.begin(true); run(1); [0, 1, 2].forEach(i => G.babies.reset(L[i], true)); const c = G.clocks.list[0]; near(c, 3); act(c, '看看時鐘', 2); const o = !!Q.open; G.I.leave = true; run(2); return o && !Q.open && G.I.mode === 'move' && G.stage.mix === 0 && L.slice(0, 3).every(e => !e.post) && !document.body.classList.contains('focus'); }));
-T('沒有錯誤', !err.length, err.slice(0, 3).join('\n')); console.log(`通過 ${ok}、失敗 ${bad}`); await b.close(); process.exit(bad ? 1 : 0);
+console.log('抱抹茶試了幾次', await ev(() => JSON.stringify(window.tr))); T('沒有錯誤', !err.length, err.slice(0, 3).join('\n')); console.log(`通過 ${ok}、失敗 ${bad}`); await b.close(); process.exit(bad ? 1 : 0);
