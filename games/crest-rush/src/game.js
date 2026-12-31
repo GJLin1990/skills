@@ -1035,8 +1035,9 @@ export class Game {
     const alpha = clamp(this.acc / DT, 0, 1);
     this.#events();
     this.#view(run ? dt : 0, alpha, steps);
-    this.stage.render(dt);
+    // 調解析度會把畫布清空，所以一定要在畫之前，不然會閃一格黑
     if (this.autoQ && ['race', 'title'].includes(this.state) && run) this.stage.adapt(raw);
+    this.stage.render(dt);
     if (this.audio) {
       const p = this.sim.player;
       const on = run && p && ['count', 'race', 'finish'].includes(this.state);
