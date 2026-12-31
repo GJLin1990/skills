@@ -24,7 +24,8 @@ def gen(D, OUT, MD, SRC, rd, only=None):
     def done(k, w, cut):
         sf.write(f'{OUT}/{k}_{rd}.tmp.wav', w, sr); os.replace(f'{OUT}/{k}_{rd}.tmp.wav', f'{OUT}/{k}_{rd}.wav'); st[0] += 1; st[1] += len(w) / sr
         if st[0] % 20 == 0: print(st[0], '/', len(J), round(time.time() - t0), '秒，聲音', round(st[1]), '秒', flush=True)
-    def job(k, i, s, h): v = D['voices'][i]; return k, refs[v['ref']], f"({v['soft'] if h == 'soft' else v['how']})" + say(s), int(len(han(s)) * 3.2 + 14)
+    # 單數輪不加語氣說明，只照著聲音唸：短句加了說明反而容易亂加字
+    def job(k, i, s, h): v = D['voices'][i]; return k, refs[v['ref']], (f"({v['soft']})" if h == 'soft' else '' if rd % 2 else f"({v['how']})") + say(s), int(len(han(s)) * 3.2 + 14)
     fast.Batch(M, 8).go([job(k, *v) for k, v in J.items()], done); print('唸完', round(time.time() - t0), '秒', flush=True)
 def check(D, OUT, WH, I, N):
     import parselmouth as pm; from faster_whisper import WhisperModel; from pypinyin import lazy_pinyin; from scipy.signal import resample_poly, butter, sosfilt, sosfiltfilt
