@@ -222,6 +222,7 @@ input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--hot);touch-a
 
 .result{justify-content:flex-end;align-items:center}
 .result .panel{width:min(680px,57cqw)}
+.result .table li{grid-template-columns:26px 42px minmax(3.1em,1fr) auto auto;gap:7px;padding-right:10px}.result .table img{width:42px;object-fit:cover}.result .table li>span:last-of-type:empty{display:none}
 .place{display:flex;align-items:baseline;gap:20px;flex-wrap:wrap}
 .place b{font:900 54px/1 var(--disp);color:var(--ink);transform:skewX(-9deg);transform-origin:0 100%}
 .place span{font:italic 800 46px/1 var(--num);color:var(--hot);font-variant-numeric:tabular-nums}
@@ -419,6 +420,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
   .place b{font-size:36px}.place span{font-size:32px}
   .time{font-size:32px}.lap{font-size:16px}.land{font-size:11px;padding:1px 9px}
   .table li{min-height:34px}.table img{height:34px}
+  .result .table li{grid-template-columns:20px 34px minmax(2.1em,1fr) auto auto;gap:6px;padding-right:9px}.result .table li>b{font-size:20px}.result .table img{width:34px}
   .deck{gap:8px}.how{gap:16px;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}.dev{gap:8px}.dev .seg button{min-height:40px}
   .phone{aspect-ratio:844/318}
   .tip{margin-top:5px;font-size:13px}.moves{gap:8px}.moves h3{font-size:16px}.moves p{font-size:13px;line-height:1.4}.spark{margin-top:4px}.spark i{line-height:19px;font-size:12px}

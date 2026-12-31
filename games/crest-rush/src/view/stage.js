@@ -170,6 +170,7 @@ export class Stage {
     r.shadowMap.type = THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false;
     sun.castShadow = on;
+    this.shadowDue = false; // 上一張地圖還沒補畫的陰影不要留給海上，那裡沒有樹
     if (!on) return;
     const size = [1536, 3072, 4096][this.tier];
     if (sun.shadow.mapSize.x !== size) sun.shadow.mapSize.set(size, size);

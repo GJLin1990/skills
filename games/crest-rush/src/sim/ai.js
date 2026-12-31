@@ -3,9 +3,10 @@ import { clamp, lerp, smooth, wrapAngle } from './world.js';
 import { TUNE } from './ski.js';
 import { sway } from './blocks.js';
 
+// 用 tools/rookie.mjs 對過：輕鬆＝不用氮氣也搶得到前面；標準＝會用氮氣的新手第一、二名，不用的落在後段但追得到；硬派＝要會甩尾
 export const LEVELS = {
-  easy: { pace: 0.7, nitro: 0.3, latAcc: 11, jitter: 2.6, band: 0.14, rocket: 0, wait: 1.6, think: 4.2, sharp: 0.02, eyes: 0.35 },
-  normal: { pace: 0.81, nitro: 0.7, latAcc: 14.6, jitter: 1.7, band: 0.09, rocket: 0.2, wait: 2, think: 2.2, sharp: 0.05, eyes: 0.6 },
+  easy: { pace: 0.85, nitro: 0.8, latAcc: 15.4, jitter: 2.6, band: 0.14, rocket: 0, wait: 1.6, think: 4.2, sharp: 0.02, eyes: 0.35 },
+  normal: { pace: 0.94, nitro: 1.5, latAcc: 18, jitter: 1.7, band: 0.09, rocket: 0.2, wait: 2, think: 2.2, sharp: 0.05, eyes: 0.6 },
   hard: { pace: 1.02, nitro: 3, latAcc: 20, jitter: 0.8, band: 0.045, rocket: 0.8, wait: 1, think: 1, sharp: 0.2, eyes: 0.9 },
 };
 

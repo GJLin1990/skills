@@ -4,7 +4,9 @@ import { RaceSim, DT } from '../src/sim/race.js';
 import { CHARS } from '../src/sim/chars.js';
 import { mapById } from '../src/sim/maps.js';
 import { assist, keySteer } from '../src/sim/assist.js';
+import { LEVELS } from '../src/sim/ai.js';
 await R.init();
+if (process.env.TUNE) for (const l of Object.values(LEVELS)) Object.assign(l, JSON.parse(process.env.TUNE)); // 試難度：TUNE='{"pace":0.9}'
 const [level = 'easy', nitro = '1', seed = '3', verbose = ''] = process.argv.slice(2);
 const sim = new RaceSim(R, 1, mapById(process.env.MAP ?? 'forest'));
 sim.t = 34;
@@ -54,5 +56,8 @@ while (!m.finished && sim.raceT < 400) {
     }
   sim.events.length = 0;
 }
+while (sim.finishOrder.length < 6 && sim.raceT < 400) sim.step();
+const foes = sim.list.filter((x) => x !== m).map((x) => x.finishTime).sort((a, b) => a - b);
+console.log('電腦', foes.map((x) => x.toFixed(0)).join(' '), `我 ${m.finishTime.toFixed(0)} 第 ${foes.filter((x) => x < m.finishTime).length + 1} 名`);
 console.log(level, nitro === '1' ? '會用氮氣' : '不用氮氣', `第 ${m.rank} 名 ${m.finishTime.toFixed(1)} 秒`, m.lapTimes.map((x) => x.toFixed(1)).join(' '), `撞 ${m.hits} 重置 ${m.respawns} 慢速 ${(slow / 60).toFixed(0)} 秒`, '冠軍', sim.finishOrder[0]?.finishTime.toFixed(1));
 if (verbose) console.log(Object.entries(bins).sort((a, b) => parseFloat(a[0]) - parseFloat(b[0])).map(([k, v]) => `${k}×${v}`).join('  '));

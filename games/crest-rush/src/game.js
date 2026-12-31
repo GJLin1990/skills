@@ -40,6 +40,7 @@ import { THUMBS } from './ui/thumbs.js';
 const LOST = {
   none: '這個頁面連不上房間。要先登入 Claude，而且作者有把遊戲分享給你，才能一起玩。',
   fail: '沒有連上，等一下再試一次。',
+  off: '現在沒有網路。連上網路，再試一次。',
   gone: '找不到這個房間，再確認一下房號。',
   full: '這個房間已經有六個人了。',
   old: '你們開的版本不一樣。兩邊都把網頁重新整理，再進一次房間。',
@@ -128,6 +129,7 @@ export class Game {
   /** 繪圖資源被系統收回（手機切換 App 常見）：回到前景就自動重建，比賽停在暫停選單 */
   #recover(manual) {
     if (!this.lost || document.hidden) return;
+    this.healthy = 0;
     if (!manual && (this.recovers = (this.recovers ?? 0) + 1) > 3) return;
     try {
       this.rebuild(manual ? 0 : Math.max(0, this.stage.tier - 1));
@@ -702,6 +704,10 @@ export class Game {
 
   async #enterRoom(code, host) {
     if (this.dialing) return;
+    if (!navigator.onLine) {
+      this.el.netNote.textContent = LOST.off;
+      return;
+    }
     this.dialing = true;
     const name = this.#myName();
     this.el.netNote.textContent = '正在連線';
@@ -1015,6 +1021,7 @@ export class Game {
     if (this.net || this.current === 'online') this.#netTick(Math.min(dt, 0.5));
     if (this.lost || this.busy) return;
     const raw = dt;
+    if (this.recovers && (this.healthy = (this.healthy ?? 0) + Math.min(raw, 0.1)) > 30) this.recovers = 0; // 好好跑了半分鐘，下次又可以自動重建
     dt = Math.min(dt, 0.1);
     const run = !this.paused || !!this.net?.race; // 連線時比賽不會停下來等選單
     RacerView.tags = ['count', 'race', 'finish'].includes(this.state);

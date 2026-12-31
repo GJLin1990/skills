@@ -43,6 +43,8 @@ const HULL_POINTS = new Float32Array([
 
 export const GROUP = { STATIC: 0x0001, SKI: 0x0002, BUOY: 0x0004, FAR: 0x0008 }; // FAR：別台裝置的車
 const groups = (member, filter) => ((member << 16) | filter) >>> 0;
+/** 別台裝置的車被撞開之後，多快恢復原本的速度（每秒） */
+const GIVE = 1.6;
 export const G_STATIC = groups(GROUP.STATIC, GROUP.SKI | GROUP.BUOY);
 export const G_SKI = groups(GROUP.SKI, GROUP.STATIC | GROUP.SKI | GROUP.BUOY | GROUP.FAR);
 export const G_FAR = groups(GROUP.FAR, GROUP.SKI | GROUP.BUOY);
@@ -216,8 +218,26 @@ export class Ski {
     r.age += dt;
     const a = Math.min(r.age, 0.45);
     const stale = r.age > 1.2;
-    const tx = r.x + r.vx * a;
-    const tz = r.z + r.vz * a;
+    // 剛才被這台裝置的車撞到了：跟普通的車一樣讓開，再慢慢回到收到的位置。
+    // 不讓的話等於撞牆，只有負責算那台車的人（電腦車就是房主）撞得動牠，別人都比較吃虧
+    if (r.cx !== undefined) {
+      const [dx, dz] = [v.x - r.cx, v.z - r.cz];
+      if (dx * dx + dz * dz > 0.04) {
+        r.gx = clamp((r.gx ?? 0) + dx, -12, 12);
+        r.gz = clamp((r.gz ?? 0) + dz, -12, 12);
+      }
+    }
+    if (r.gx || r.gz) {
+      r.sx = clamp((r.sx ?? 0) + r.gx * dt, -5, 5);
+      r.sz = clamp((r.sz ?? 0) + r.gz * dt, -5, 5);
+      r.gx *= 1 - dt * GIVE;
+      r.gz *= 1 - dt * GIVE;
+      if (r.gx * r.gx + r.gz * r.gz < 0.01) r.gx = r.gz = 0;
+    }
+    r.sx = (r.sx ?? 0) * (1 - dt * 1.2);
+    r.sz = (r.sz ?? 0) * (1 - dt * 1.2);
+    const tx = r.x + r.vx * a + r.sx;
+    const tz = r.z + r.vz * a + r.sz;
     const ty = r.y + r.vy * a - (r.air ? 0.5 * G.gravity * a * a : 0);
     let ex = tx - p.x;
     let ey = ty - p.y;
@@ -228,10 +248,13 @@ export class Ski {
       Object.assign(p, { x: tx, y: ty, z: tz });
       Object.assign(this.pp, p);
       ex = ey = ez = 0;
+      r.gx = r.gz = r.sx = r.sz = 0;
     }
     const k = 9;
     const live = stale || r.age > 0.45 ? 0 : 1;
-    this.body.setLinvel({ x: r.vx * live + clamp(ex * k, -14, 14), y: (r.vy - (r.air ? G.gravity * a : 0)) * live + clamp(ey * k * 1.4, -14, 14), z: r.vz * live + clamp(ez * k, -14, 14) }, true);
+    r.cx = (r.vx + (r.gx ?? 0)) * live + clamp(ex * k, -14, 14);
+    r.cz = (r.vz + (r.gz ?? 0)) * live + clamp(ez * k, -14, 14);
+    this.body.setLinvel({ x: r.cx, y: (r.vy - (r.air ? G.gravity * a : 0)) * live + clamp(ey * k * 1.4, -14, 14), z: r.cz }, true);
     // 車頭：同樣往前推算，再轉過去
     const h = r.wy * a * 0.5;
     const sh = Math.sin(h);

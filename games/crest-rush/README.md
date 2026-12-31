@@ -61,6 +61,8 @@ node tools/greenlight.mjs tale               # 綠燈前有沒有車偷跑（連
 node tools/zoom.mjs                          # 比賽中網頁被兩指放大，按鈕還在不在、搖桿準不準
 node tools/fair.mjs wait tale 4              # 朋友落後時，電腦有沒有對領先的人放水（same：房主和客人誰比較快）
 SLOW=150 QUICK=1 node tools/online.mjs p2p   # 手機跑不順的人，車子有沒有跟著變慢
+node tools/ram.mjs city                      # 撞「自己算的車」和「別台裝置傳來的車」，受到的力道一不一樣（房主有沒有佔便宜）
+node tools/health.mjs monkey                 # 健康檢查：monkey 亂按／soak 記憶體／broken 異常環境／screens 各種螢幕／load 對外連線與繪圖負擔
 node tools/online.mjs room                   # 連線：開兩頁走完整個介面（p2p 需要 ws 套件：WS=路徑）
 ```
 

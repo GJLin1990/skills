@@ -146,7 +146,9 @@ console.log('  中招/擋下/使用 各裝置看到的次數', dev.map((d) => ['
 const bad = [];
 if (!same) bad.push('名次不一致');
 if (!live.every((d) => d.sim.finishOrder.length === 6)) bad.push('有人沒跑完');
-if (+q(0.9) > 1 + +lag * 0.02) bad.push('位置差太多');
+// 同樣的延遲，車子越快就差越遠：容許的是「約 0.09 秒內開過的距離」，延遲越大再放寬
+const pace = live[0].sim.track.length * live[0].sim.laps / Math.max(1, Math.min(...live[0].sim.list.map((s) => s.finishTime || 999)));
+if (+q(0.9) > pace * (0.03 + +lag * 0.00065)) bad.push(`位置差太多，容許 ${(pace * (0.03 + +lag * 0.00065)).toFixed(2)}`);
 if (biggest > 4000) bad.push('超過 4 KB');
 if (!plot && new Set(dev.map((d) => n(d, 'struck'))).size > 1) bad.push('中招次數不一致');
 console.log(bad.length ? `FAIL ${bad.join('、')}` : 'PASS');

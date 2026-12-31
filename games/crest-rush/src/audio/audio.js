@@ -1,4 +1,5 @@
 // 音效由 ZzFX 即時合成，配樂在 music.js；只有小動物的叫聲是真的錄音（voices.js）。
+import './guard.js';
 import { ZZFX } from 'zzfx';
 import { Music } from './music.js';
 import { CLIPS, loadVoices } from './voices.js';
