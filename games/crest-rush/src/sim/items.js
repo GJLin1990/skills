@@ -341,7 +341,7 @@ export class Items {
     const { sim } = this;
     this.drops = this.drops.filter((d) => {
       d.t += dt;
-      const h = sim.waves.height(d.x, d.z, sim.t) + (sim.land ? 0 : 0.05);
+      const h = sim.waves.height(d.x, d.z, sim.t, d.s) + (sim.land ? 0 : 0.05);
       d.vy -= 16 * dt;
       d.y = Math.max(h, d.y + d.vy * dt);
       if (d.y <= h) d.vy = 0;
@@ -378,7 +378,7 @@ export class Items {
       const a = sim.track.at(b.s, b.off, (b.at ??= {}));
       b.x = a.x;
       b.z = a.z;
-      const y = o && Math.abs(d) < 14 ? Math.max(o.p.y, sim.waves.height(a.x, a.z, sim.t)) + 0.5 : sim.waves.height(a.x, a.z, sim.t) + 1; // 對方飛在半空也跟上去
+      const y = o && Math.abs(d) < 14 ? Math.max(o.p.y, sim.waves.height(a.x, a.z, sim.t, b.s)) + 0.5 : sim.waves.height(a.x, a.z, sim.t, b.s) + 1; // 對方飛在半空也跟上去
       b.y = b.t < 0.05 ? y : lerp(b.y, y, 1 - Math.exp(-dt * 14));
       for (const s of sim.cars) {
         if (s === b.by || s.ghost > 0 || s.finished || (s !== b.target && (s.safe > 0 || s.out > 0))) continue;

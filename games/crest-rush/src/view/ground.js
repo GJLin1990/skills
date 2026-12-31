@@ -737,7 +737,7 @@ const DECK = {
   tale: { edge: '#ecd9e0', under: '#d58fae', post: '#ecd0dc', step: 26, r: 1.2 },
 };
 export function decks(sim) {
-  const fly = sim.map.banked; // 雲霄飛車有自己的骨架（setpiece.js）
+  const fly = sim.map.id === 'tale'; // 雲霄飛車有自己的骨架（setpiece.js）
   const { track: t, map, waves: land } = sim;
   const D = DECK[map.id];
   const L = t.length;
@@ -773,6 +773,7 @@ export function decks(sim) {
     out.push(paint(g2, null, { rough: map.id === 'tale' ? 0.35 : 0.8 }));
     // 橋墩
     for (let s = s0 + D.step * 0.6; !fly && s < u1 * L - 4; s += D.step) {
+      if (map.helix && s > map.helix.from * L - 26 && s < map.helix.to * L + 8) continue; // 螺旋坡由巨木的樹枝托著
       for (const k of map.id === 'forest' ? [-0.95, 0.95] : [-0.55, 0.55]) {
         t.at(s, 0, a);
         const w = a.w;

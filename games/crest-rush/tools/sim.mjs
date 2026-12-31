@@ -35,11 +35,11 @@ for (const level of levels) {
         if (e.type === 'land') maxAir = Math.max(maxAir, e.air);
       }
       for (const s of sim.list) {
-        const pen = (map.type === 'land' ? sim.waves.height(s.p.x, s.p.z) : sim.sea.heightAt(s.p.x, s.p.z)) - s.p.y;
+        const pen = (map.type === 'land' ? sim.waves.height(s.p.x, s.p.z, sim.t, s.s) : sim.sea.heightAt(s.p.x, s.p.z)) - s.p.y;
         if (pen > 0.8) deep++;
         if (s.airborne) airSum += DT;
         if (s.drift) driftSum += DT;
-        maxY = Math.max(maxY, s.p.y - (map.type === 'land' ? sim.waves.height(s.p.x, s.p.z) : 0));
+        maxY = Math.max(maxY, s.p.y - (map.type === 'land' ? sim.waves.height(s.p.x, s.p.z, sim.t, s.s) : 0));
         slip = Math.max(slip, Math.abs(s.slip));
       }
     }

@@ -19,7 +19,7 @@ while (sim.finishOrder.length < 6 && sim.raceT < 330) {
   for (const e of sim.events) if (e.type === 'hit' && e.other === 'block') { const b = [...sim.solids].sort((a, c) => Math.hypot(a.x - e.ski.p.x, a.z - e.ski.p.z) - Math.hypot(c.x - e.ski.p.x, c.z - e.ski.p.z))[0]; hits[b.id] = (hits[b.id] ?? 0) + 1; }
   for (const s of sim.list) {
     const h = log.get(s) ?? [];
-    const y = s.p.y - sim.waves.height(s.p.x, s.p.z);
+    const y = s.p.y - sim.waves.height(s.p.x, s.p.z, sim.t, s.s);
     h.push(`t${sim.raceT.toFixed(2)} u${(s.s / L).toFixed(3)} off${s.near.off.toFixed(1)} y${y.toFixed(2)} v(${s.v.x.toFixed(0)},${s.v.y.toFixed(1)},${s.v.z.toFixed(0)}) stuck${s.stuck.toFixed(1)} ${sim.events.filter((e) => e.ski === s).map((e) => e.type + (e.other ?? '')).join(',')}`);
     if (h.length > 14) h.shift();
     log.set(s, h);

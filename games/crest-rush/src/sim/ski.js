@@ -101,8 +101,8 @@ export class Ski {
     this.reset(0, 0, 0);
   }
 
-  reset(x, z, yaw, speed = 0) {
-    const y = this.sim.waves.height(x, z, this.sim.t) + 0.25;
+  reset(x, z, yaw, speed = 0, s = -1) {
+    const y = this.sim.waves.height(x, z, this.sim.t, s) + 0.25;
     const q = { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
     const v = { x: Math.sin(yaw) * speed, y: 0, z: Math.cos(yaw) * speed };
     this.body.setTranslation({ x, y, z }, true);
@@ -276,7 +276,7 @@ export class Ski {
     let imm = 0;
     for (let i = 0; i < 4; i++) {
       const [hx, hy, hz] = G.hull[i];
-      const w = waves.surface(p.x + left.x * hx + up.x * hy + fwd.x * hz, p.z + left.z * hx + up.z * hy + fwd.z * hz, t, this.surf[i]);
+      const w = waves.surface(p.x + left.x * hx + up.x * hy + fwd.x * hz, p.z + left.z * hx + up.z * hy + fwd.z * hz, t, this.surf[i], this.s);
       imm += clamp((w.h - (p.y + left.y * hx + up.y * hy + fwd.y * hz) + G.im0) / G.im1, 0, 1) / 4;
     }
     this.imm = r.air ? 0 : imm;
@@ -339,7 +339,7 @@ export class Ski {
       const rx = left.x * hx + up.x * hy + fwd.x * hz;
       const ry = left.y * hx + up.y * hy + fwd.y * hz;
       const rz = left.z * hx + up.z * hy + fwd.z * hz;
-      const s = this.sim.waves.surface(p.x + rx, p.z + rz, t, this.surf[i]);
+      const s = this.sim.waves.surface(p.x + rx, p.z + rz, t, this.surf[i], this.s);
       nx += s.nx;
       ny += s.ny;
       nz += s.nz;
@@ -835,7 +835,7 @@ export class Ski {
       an.z = p.z;
       this.stuck = 0;
     } else this.stuck += dt;
-    const why = this.off > 1 ? 'off' : this.flip > 1.4 ? 'flip' : this.stuck > 2.8 ? 'stuck' : this.beach > 1.6 || p.y < this.sim.floor(p.x, p.z) ? 'beach' : '';
+    const why = this.off > 1 ? 'off' : this.flip > 1.4 ? 'flip' : this.stuck > 2.8 ? 'stuck' : this.beach > 1.6 || p.y < this.sim.floor(p.x, p.z, this.s) ? 'beach' : '';
     if (why) this.respawn(why);
   }
 
@@ -849,6 +849,7 @@ export class Ski {
     this.lost = 0;
     const g = tr.nearest(this.p.x, this.p.z, -1, 0, (this.wide ??= {}));
     if (g.dist > g.w + 4 || g.dist > n.dist - 4) return;
+    if (this.sim.map.helix && Math.abs(tr.at(g.s, g.off, {}).y - this.p.y) > 6) return; // 螺旋坡：平面上最近的可能是別層
     let ds = g.s - this.s;
     if (ds > tr.length / 2) ds -= tr.length;
     if (ds < -tr.length / 2) ds += tr.length;
@@ -860,7 +861,7 @@ export class Ski {
   respawn(why = 'ask') {
     const tr = this.sim.track;
     const a = tr.at(this.s + 4, 0, {});
-    this.reset(a.x, a.z, a.yaw, 20);
+    this.reset(a.x, a.z, a.yaw, 20, (this.s + 4) % tr.length);
     this.mini = 1.2; // 送回時帶著速度再推一把，不讓你白白落後
     this.setGhost(2);
     this.respawns++;

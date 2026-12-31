@@ -82,9 +82,10 @@ export class Pilot {
     let kmax = 0;
     let vt = 60;
     for (let d = 3; d < 24 + sp * 1.5; d += 6) {
-      const k = tr.lk[tr.idx(Math.round((ski.s + d) / tr.step))];
+      const i = tr.idx(Math.round((ski.s + d) / tr.step));
+      const k = tr.lk[i];
       if (Math.abs(k) > Math.abs(kmax) && d < 16 + sp) kmax = k;
-      const vc2 = this.L.latAcc / Math.max(2e-3, Math.abs(k));
+      const vc2 = (this.L.latAcc * (1 + tr.lean[i])) / Math.max(2e-3, Math.abs(k));
       vt = Math.min(vt, Math.sqrt(vc2 + 2 * 5 * Math.max(0, d - 8)));
     }
     this.kmax = kmax;

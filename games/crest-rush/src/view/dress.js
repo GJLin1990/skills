@@ -8,6 +8,7 @@ import { canvasTexture, mat4 } from './kit.js';
 import { model, paint, solidMaterial } from './solid.js';
 import { shore } from './ground.js';
 import { span } from './sewer.js';
+import { GATE } from './helix.js';
 
 const HALF = LAND_SIZE / 2;
 const C = (h) => new THREE.Color(h);
@@ -377,9 +378,10 @@ export function forest(d) {
     d.lamp(m.x - m.tz * 9, m.y + 3, m.z + m.tx * 9, 20, '#ffb85a');
     d.lamp(m.x + m.tz * 9, m.y + 3, m.z - m.tx * 9, 20, '#ffb85a');
   }
-  // 大下坡的牌樓與彩旗：柱子的位置不長樹
-  for (const [u, back] of [[d.map.slope[0], 15], ...d.map.drops.slice(0, 3).map((x) => [x, 2])]) {
-    const m = track.at(u * L - back, 0, {});
+  // 螺旋坡：巨木和整圈路的底下不長別的樹，牌樓與火把的位置也留空
+  d.zones.push([d.map.helix.x, d.map.helix.z, 47]);
+  for (const s0 of [GATE(d), d.map.drops[0] * L - 2]) {
+    const m = track.at(s0, 0, {});
     for (const e of [-1, 1]) d.zones.push([m.x - m.tz * e * (m.w + 3.6), m.z + m.tx * e * (m.w + 3.6), 2.6]);
   }
   // 大樹爺爺：中央 S 彎內側的空地
@@ -389,10 +391,10 @@ export function forest(d) {
   d.lamp(big[0], d.y(...big) + 9, big[1], 34, '#ffb85a');
   // 起點：橡果營地
   for (const [u, dd, sd, id, k, dy] of [
-    [0.004, 11, 1, 'acornhouse', 1.25, 0], [0.024, 10.5, 1, 'acornhouse', 1, 0.3], [0.985, 11, -1, 'acornhouse', 1.1, -0.2], [0.965, 12, 1, 'acornhouse', 0.95, 0.4],
-    [0.013, 9, -1, 'tent', 1.3, 0.5], [0.03, 10, -1, 'tent', 1.2, -0.4], [0.996, 9, 1, 'tent', 1.25, 0.2], [0.976, 9.5, -1, 'tent', 1.15, 0.2],
-    [0.021, 8.2, -1, 'campfire', 1.4, 0], [0.99, 8, 1, 'campfire', 1.4, 0], [0.036, 8, 1, 'logpile', 1.1, 0.3], [0.958, 8, -1, 'logpile', 1.1, -0.3],
-    [0.205, 13, 1, 'acornhouse', 1.2, 0.2], [0.33, 13, -1, 'tent', 1.3, 0], [0.336, 9, -1, 'campfire', 1.3, 0], [0.62, 12, 1, 'acornhouse', 1.1, 0], [0.818, 12, 1, 'acornhouse', 1.15, 0],
+    [0.0034, 11, 1, 'acornhouse', 1.25, 0], [0.0206, 10.5, 1, 'acornhouse', 1, 0.3], [0.9872, 11, -1, 'acornhouse', 1.1, -0.2], [0.97, 12, 1, 'acornhouse', 0.95, 0.4],
+    [0.0112, 9, -1, 'tent', 1.3, 0.5], [0.0258, 10, -1, 'tent', 1.2, -0.4], [0.9966, 9, 1, 'tent', 1.25, 0.2], [0.9794, 9.5, -1, 'tent', 1.15, 0.2],
+    [0.018, 8.2, -1, 'campfire', 1.4, 0], [0.9914, 8, 1, 'campfire', 1.4, 0], [0.0309, 8, 1, 'logpile', 1.1, 0.3], [0.964, 8, -1, 'logpile', 1.1, -0.3],
+    [0.1761, 13, 1, 'acornhouse', 1.2, 0.2], [0.2835, 13, -1, 'tent', 1.3, 0], [0.2887, 9, -1, 'campfire', 1.3, 0], [0.6736, 12, 1, 'acornhouse', 1.1, 0], [0.8437, 12, 1, 'acornhouse', 1.15, 0],
   ]) {
     const p = d.side(u, dd, sd);
     if (!d.free(p.x, p.z, 0, 5)) continue;
@@ -400,7 +402,7 @@ export function forest(d) {
     if (id !== 'logpile') d.lamp(p.x, p.y + 1, p.z, id === 'campfire' ? 17 : 13, id === 'campfire' ? '#ff8a35' : '#ffc46a');
     d.zones.push([p.x, p.z, id === 'acornhouse' ? 4.5 : 2.6]);
   }
-  for (const [u, sd] of [[0.052, -1], [0.128, 1], [0.215, -1], [0.3, 1], [0.46, -1], [0.545, 1], [0.67, -1], [0.81, 1], [0.9, -1]]) {
+  for (const [u, sd] of [[0.0447, -1], [0.11, 1], [0.1847, -1], [0.2577, 1], [0.6091, 1], [0.7165, -1], [0.8368, 1], [0.9141, -1]]) {
     const p = d.side(u, 5.4, sd);
     s.add('signpost', p.x, p.y, p.z, p.yaw + 0.3, 1.2);
   }
@@ -413,7 +415,7 @@ export function forest(d) {
     d.lamp(p.x, p.y + 2.6, p.z, 17, '#ffb650');
   }
   // 蘑菇小徑、螢火蟲谷：發光蘑菇
-  for (const [u0, u1, n] of [[0.2, 0.255, 46], [0.804, 0.875, 54], [0.655, 0.676, 22], [0.52, 0.6, 26]])
+  for (const [u0, u1, n] of [[0.1718, 0.2191, 46], [0.8316, 0.8926, 54], [0.7036, 0.7217, 22], [0.5877, 0.6564, 26]])
     for (let i = 0; i < n * (q.level ? 1 : 0.6); i++) {
       const p = d.side(u0 + rnd() * (u1 - u0), 4.4 + rnd() ** 2 * 16, rnd() < 0.5 ? -1 : 1);
       if (!d.free(p.x, p.z, 0, 4.2)) continue;
@@ -425,14 +427,14 @@ export function forest(d) {
   // 樹牆：整條賽道兩側都是一排排高大的樹，樹冠伸到路面上方；楓葉坡轉紅
   const plant = (x, z, u, k, front) => {
     const y = d.y(x, z) - 0.25;
-    const maple = u > 0.315 && u < 0.475;
+    const maple = u > 0.262 && u < 0.6;
     const pineish = !maple && noise2(x * 0.03, z * 0.03 + 40) > 0.57;
     const yaw = rnd() * 6.3;
     if (pineish) return s.add(rnd() < 0.7 ? 'pine1' : 'pine2', x, y, z, yaw, k * 1.12, pick(rnd, PINES), { sy: 1.15 });
     const t = noise2(x * 0.05, z * 0.05) + rnd() * 0.3;
     s.add(t > 0.62 ? 'oak1' : t > 0.4 || front ? 'oak2' : 'oak3', x, y, z, yaw, k, pick(rnd, maple ? FALLC : GREENS), { sy: 1.1 });
   };
-  const fansAt = (u, sd) => u > 0.953 || u < 0.052 || (u > 0.328 && u < 0.352 && sd < 0) || (u > 0.558 && u < 0.577);
+  const fansAt = (u, sd) => u > 0.9597 || u < 0.0447 || (u > 0.2818 && u < 0.3024 && sd < 0) || (u > 0.6203 && u < 0.6366);
   const trunks = [];
   const apart = (x, z, r) => trunks.every(([a, b]) => (a - x) ** 2 + (b - z) ** 2 > r * r);
   const gapS = [8.4, 6.6, 6][q.level];
@@ -487,10 +489,10 @@ export function forest(d) {
     }
     d.lamp(f.x + f.dx * 6, w.y + 4, f.z + f.dz * 6, 30, '#5fb8e8');
   }
-  d.crowd(0.955, 0.998, 5, 1.7, 2);
-  d.crowd(0.003, 0.05, 5, 1.7, 2);
-  d.crowd(0.33, 0.35, 5, 1.6, 2, -1);
-  d.crowd(0.56, 0.575, 5, 1.6, 2);
+  d.crowd(0.9614, 0.9983, 5, 1.7, 2);
+  d.crowd(0.0026, 0.043, 5, 1.7, 2);
+  d.crowd(0.2835, 0.3007, 5, 1.6, 2, -1);
+  d.crowd(0.622, 0.6349, 5, 1.6, 2);
 }
 
 /* ------------------------------------------------------------ 霓虹夜市 */

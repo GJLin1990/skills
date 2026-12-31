@@ -78,7 +78,7 @@ const hill = (keys, u) => {
 
 export class Track {
   /** hills：在原本的高度上再疊的起伏 [賽道比例, 加高幾公尺]；banked：這一段彎道傾得更斜 */
-  constructor(CONTROL = SEA_CONTROL, bankK = 0, { hills = [], banked = null, narrow = [] } = {}) {
+  constructor(CONTROL = SEA_CONTROL, bankK = 0, { hills = [], banked = null, narrow = [], helix = null } = {}) {
     const dense = [];
     const n = CONTROL.length;
     for (let i = 0; i < n; i++) {
@@ -151,6 +151,8 @@ export class Track {
         this.bank[i] = s / (R + 1) ** 2;
       }
     }
+    // 螺旋坡傾得很斜，電腦也敢開快一點
+    this.lean = Float32Array.from(this.k, (_, i) => (helix ? 0.62 * smooth(helix.from - 0.012, helix.from, i / c) * smooth(helix.to + 0.004, helix.to - 0.01, i / c) : 0));
     this.#racingLine(bankK ? 3.1 : 5.5);
   }
 

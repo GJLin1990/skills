@@ -24,7 +24,7 @@ while (me.lap < 2 && sim.raceT < 200) {
     if (e.type === 'can') cans++;
   }
   if (me.lap === 0 && me.s >= next && me.s < +b * L) {
-    const g = sim.waves.height(me.p.x, me.p.z, sim.t);
+    const g = sim.waves.height(me.p.x, me.p.z, sim.t, me.s);
     console.log(`${(me.s / L).toFixed(4)} y${me.p.y.toFixed(1)} 離地${(me.p.y - g - 0.4).toFixed(1)} ${(me.speed * 3.6).toFixed(0)}km/h vy${me.v.y.toFixed(1)} 偏${me.near.off?.toFixed(1)}/${me.near.w?.toFixed(1)}`);
     next = me.s + +gap;
   }

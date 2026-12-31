@@ -87,7 +87,7 @@ export class ChaseCamera {
     }
     this.pos.set(p.x - sx * dist, this.y + high * (0.55 + 0.45 * this.occl) - this.tilt * dist * 0.45, p.z - cz * dist);
     if (this.sim) {
-      const w = this.sim.waves.height(this.pos.x, this.pos.z, this.sim.t);
+      const w = this.sim.waves.height(this.pos.x, this.pos.z, this.sim.t, ski.s);
       const g = this.sim.sea.heightAt(this.pos.x, this.pos.z);
       this.pos.y = Math.max(this.pos.y, w + 0.95, g + 1.1);
     }

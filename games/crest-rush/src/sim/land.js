@@ -34,6 +34,8 @@ export class Land {
       return { ...r, s: r.at * L, x: a.x, z: a.z, y: a.y, yaw: a.yaw };
     });
     // 最近路段查表：每 4 公尺一格，之後只要在附近微調
+    // 螺旋坡上下重疊，光看平面位置分不出是哪一層；這一段要靠呼叫的人告訴我大概在賽道的哪裡
+    this.twist = map.helix ? [map.helix.from * L - 60, map.helix.to * L + 60] : null;
     this.grid = new Int16Array(N * N);
     const nb = {};
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) this.grid[j * N + i] = track.nearest(i * CELL - HALF, j * CELL - HALF, -1, 0, nb).i;
@@ -64,7 +66,9 @@ export class Land {
         }
         const far = smooth(18, 90, Math.sqrt(near));
         const out = smooth(240, 340, Math.hypot(x, z));
-        this.base[j * M + i] = s / w + hill * (noise2(x * 0.012 + 3, z * 0.012) * 7 * far + out * 26 + noise2(x * 0.035, z * 0.035 + 7) * 1.6 * smooth(12, 40, Math.sqrt(near)));
+        const v = map.valley;
+        const flat = v ? smooth(v.r1, v.r0, Math.hypot(x - v.x, z - v.z)) : 0;
+        this.base[j * M + i] = lerp(s / w, v?.y ?? 0, flat) + (1 - flat * 0.8) * hill * (noise2(x * 0.012 + 3, z * 0.012) * 7 * far + out * 26 + noise2(x * 0.035, z * 0.035 + 7) * 1.6 * smooth(12, 40, Math.sqrt(near)));
       }
   }
 
@@ -82,16 +86,17 @@ export class Land {
     return (b[a] * (1 - u) + b[a + 1] * u) * (1 - v) + (b[a + M] * (1 - u) + b[a + M + 1] * u) * v;
   }
 
-  /** 最近的賽道位置：i 索引、f 小數、off 橫向、w 半寬、y 路面高（不含跳台）、dy 沿線坡度 */
-  road(x, z, o = this.r) {
+  /** 最近的賽道位置：i 索引、f 小數、off 橫向、w 半寬、y 路面高（不含跳台）、dy 沿線坡度。at：大概在賽道的哪裡（公尺），螺旋坡才分得出上下層 */
+  road(x, z, o = this.r, at = -1) {
     const { track: t } = this;
     const c = t.count;
     const gi = clamp(Math.round((x + HALF) / CELL), 0, N - 1);
     const gj = clamp(Math.round((z + HALF) / CELL), 0, N - 1);
-    let i = this.grid[gj * N + gi];
+    const near = this.twist && at > this.twist[0] && at < this.twist[1];
+    let i = near ? t.idx(Math.round(at / t.step)) : this.grid[gj * N + gi];
     let q = (t.x[i] - x) ** 2 + (t.z[i] - z) ** 2;
     for (const st of [1, -1])
-      for (let k = 0; k < 5; k++) {
+      for (let k = 0; k < (near ? 16 : 5); k++) {
         const n = (i + st + c) % c;
         const d = (t.x[n] - x) ** 2 + (t.z[n] - z) ** 2;
         if (d >= q) break;
@@ -165,14 +170,14 @@ export class Land {
     return lerp(base, o.y, keep) + up * (1 - keep);
   }
 
-  height(x, z) {
-    const o = this.road(x, z);
+  height(x, z, t, at) {
+    const o = this.road(x, z, this.r, at);
     if (o.dist < o.w + EDGE + 1) return o.y + this.#ramp(o);
     return this.terrain(x, z);
   }
 
-  surface(x, z, t, out) {
-    const o = this.road(x, z);
+  surface(x, z, t, out, at) {
+    const o = this.road(x, z, this.r, at);
     out.vy = 0;
     if (o.dist < o.w + EDGE + 1) {
       out.h = o.y + this.#ramp(o);

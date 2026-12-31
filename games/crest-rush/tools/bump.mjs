@@ -40,7 +40,7 @@ const run = (b, off, v0, nitro, useBlock = true) => {
     sim.step();
     t += DT;
     resp += sim.events.filter((e) => e.type === 'respawn').length;
-    top = Math.max(top, m.p.y - sim.waves.height(m.p.x, m.p.z));
+    top = Math.max(top, m.p.y - sim.waves.height(m.p.x, m.p.z, sim.t, m.s));
     low = Math.min(low, m.speed);
   }
   return { t, top, low };

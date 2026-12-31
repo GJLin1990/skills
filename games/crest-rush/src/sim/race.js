@@ -39,7 +39,7 @@ export class RaceSim {
       // 陸地用同一套介面：waves 給路面高度，sea 只剩「深不見底」
       this.waves = new Land(this.track, map);
       this.sea = { heightAt: () => -1e3 };
-      this.floor = (x, z) => this.waves.height(x, z) - 5;
+      this.floor = (x, z, s) => this.waves.height(x, z, 0, s) - 5;
     } else {
       this.sea = new SeaMap(this.track);
       this.waves = new WaveField(this.sea.ampAt, SWELLS.map((w, i) => {
@@ -233,7 +233,7 @@ export class RaceSim {
         const dx = o.p.x - s.p.x;
         const dz = o.p.z - s.p.z;
         const f = dx * s.fwd.x + dz * s.fwd.z;
-        if (f < 2.2 || f > 16) continue;
+        if (f < 2.2 || f > 16 || Math.abs(o.p.y - s.p.y) > 5) continue;
         const side = Math.abs(-dx * s.fwd.z + dz * s.fwd.x);
         want = Math.max(want, clamp((2.6 - side) / 1.2, 0, 1) * clamp((16 - f) / 6, 0, 1));
       }
@@ -590,7 +590,7 @@ export class RaceSim {
       s.readBody();
       if (this.land) {
         // 從很高的地方落地：車身最多壓到輪子縮到底，不會沉進路面
-        const g = this.waves.surface(s.p.x, s.p.z, this.t, SOLE);
+        const g = this.waves.surface(s.p.x, s.p.z, this.t, SOLE, s.s);
         const y = g.h + 0.1;
         if (s.p.y < y) {
           const vy = -(g.nx * s.v.x + g.nz * s.v.z) / g.ny;
