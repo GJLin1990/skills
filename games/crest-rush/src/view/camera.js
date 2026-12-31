@@ -57,12 +57,14 @@ export class ChaseCamera {
     const dive = (this.dive = hard ? 0 : damp(this.dive ?? 0, ski.fall > 0.2 ? (this.reduced ? 0.45 : 1) : 0, ski.fall > 0 ? 5 : 3.6, dt));
     this.y = hard ? p.y : damp(this.y, p.y, ski.fall > 0 ? lerp(5, 17, clamp((-ski.v.y - 5) / 12, 0, 1)) : ski.airborne ? lerp(3.2, 11, clamp((-ski.v.y - 5) / 9, 0, 1)) : 5.2, dt);
 
+    // 被花苞彈上天：鏡頭拉高往下看，才看得到落點
+    const soar = (this.soar = hard ? 0 : damp(this.soar ?? 0, ski.hop && ski.hop.t > 0.12 ? 1 : 0, ski.hop ? 3.2 : 4.5, dt));
     const yaw = this.yaw + (this.back ? Math.PI : 0);
     const sx = Math.sin(yaw);
     const cz = Math.cos(yaw);
     const nitro = ski.nitroOn ? 1 : ski.mini > 0 ? 0.5 : 0;
     this.grow = damp(this.grow ?? 1, ski.big > 0.25 ? 1.5 : 1, 4, dt); // 變大時鏡頭退後一點
-    let dist = V.dist * (1 + 0.1 * f + nitro * 0.07) * this.grow * (1 - 0.42 * dive);
+    let dist = V.dist * (1 + 0.1 * f + nitro * 0.07) * this.grow * (1 - 0.42 * dive) * (1 + 0.3 * soar);
     const high = V.high * this.grow;
     const ahead = V.look * lerp(0.4 + 0.6 * f, 0.42, dive);
     const tx = p.x + sx * ahead;
@@ -71,7 +73,7 @@ export class ChaseCamera {
     // 上坡抬頭、下坡低頭，才有雲霄飛車的感覺
     const tilt = ski.airborne ? clamp(ski.v.y / Math.max(8, sp), -0.32, 0.2) : clamp(ski.v.y / Math.max(8, sp), -0.45, 0.42);
     this.tilt = hard ? 0 : damp(this.tilt ?? 0, Math.abs(tilt) < 0.05 ? 0 : tilt, ski.airborne ? 1.6 : 3.4, dt);
-    const ty = this.y + V.lookY - (this.lift ? 0.55 : 0) + this.tilt * V.look * 0.95 * (1 - dive) - dive * 5.5;
+    const ty = this.y + V.lookY - (this.lift ? 0.55 : 0) + this.tilt * V.look * 0.95 * (1 - dive) - dive * 5.5 - soar * clamp(p.y - (ski.hop?.H.by ?? p.y - 3), 0, 14) * 0.24;
 
     // 被岩壁擋住就把鏡頭往前拉
     if (this.sim) {
@@ -88,7 +90,7 @@ export class ChaseCamera {
       this.occl = free < this.occl ? damp(this.occl, free, 18, dt) : damp(this.occl, free, 2.2, dt);
       dist *= this.occl;
     }
-    this.pos.set(p.x - sx * dist, this.y + high * (0.55 + 0.45 * this.occl) - this.tilt * dist * 0.45 * (1 - dive) + dive * 4.6, p.z - cz * dist);
+    this.pos.set(p.x - sx * dist, this.y + high * (0.55 + 0.45 * this.occl) - this.tilt * dist * 0.45 * (1 - dive) + dive * 4.6 + soar * 1.9, p.z - cz * dist);
     if (this.sim) {
       const w = this.sim.waves.height(this.pos.x, this.pos.z, this.sim.t, ski.s);
       const g = this.sim.sea.heightAt(this.pos.x, this.pos.z);

@@ -1257,6 +1257,37 @@ export class Game {
             this.#buzz(60);
           }
           break;
+        case 'bud':
+          say('bud', 0.95, 0.96 + Math.random() * 0.08);
+          if (d < 90) fx?.petals(e.b.x, e.b.y + 0.6, e.b.z, Math.round(46 * spray * (mine ? 1 : 0.5)), 9, 5);
+          if (d < 60) this.#cry(e.ski, d, pan, 0.12);
+          if (mine && !quiet) {
+            stage.chase.kick(0.3);
+            this.#buzz(45);
+            if (this.budTip !== sim) this.hud.toast(this.touchMode ? '搖桿左右修正，降落在花圈裡' : '左右修正，降落在花圈裡');
+            this.budTip = sim;
+          }
+          break;
+        case 'bloom':
+          if (d < 90) fx?.petals(e.ski.p.x, e.ski.p.y, e.ski.p.z, Math.round((e.how === 'perfect' ? 44 : 16) * spray), 6, 6, e.ski.v);
+          if (e.how === 'perfect') say('bloom', 0.8);
+          if (mine && !quiet && e.how === 'perfect') {
+            this.hud.toast('完美降落，加速！', true);
+            this.#buzz(30);
+          }
+          break;
+        case 'tumble':
+          say('tumble', 1);
+          fx?.hit(e.ski.p.x, e.ski.p.y + 0.3, e.ski.p.z, 1, mine ? spray : near, true);
+          if (mine && !quiet) {
+            this.cried?.delete(me);
+            stage.chase.kick(0.7);
+            stage.hitFlash = 0.6;
+            this.hud.toast('沒飛好，摔車了！');
+            this.#buzz(90);
+          }
+          if (d < 60) this.#cry(e.ski, d, pan, 0.1);
+          break;
         case 'bounce':
           say('bounce', 0.8, 0.95 + Math.random() * 0.1);
           break;

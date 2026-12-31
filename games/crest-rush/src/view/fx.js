@@ -150,6 +150,15 @@ export class SkiFx {
     }
   }
 
+  /** 花瓣雨：n 片花瓣往上往外飛 */
+  petals(x, y, z, n, up, out, v = { x: 0, z: 0 }) {
+    for (let i = n; i > 0; i--) {
+      const a = R() * 6.283;
+      const o = out * (0.3 + R());
+      this.spray.emit(x + Math.sin(a) * 0.8, y + R() * 0.6, z + Math.cos(a) * 0.8, v.x * 0.35 + Math.sin(a) * o, up * (0.4 + R()), v.z * 0.35 + Math.cos(a) * o, 0.8 + R() * 0.9, 0.05 + R() * 0.075, KIND.DROP, 3);
+    }
+  }
+
   /** 掉進水裡：一大圈水往外噴起來 */
   douse(ski, gain) {
     const { p, v } = ski;

@@ -7,6 +7,7 @@ import { Dresser, DRESS } from './dress.js';
 import { hollowTree, underCity, coaster, tunnelLamps } from './setpiece.js';
 import { U, patchMaterial } from './env.js';
 import { BlockView } from './blockview.js';
+import { Buds } from './buds.js';
 import { canvasTexture, mat4 } from './kit.js';
 import { CHEER, STREET, fanMaterial, model, paint, solidMaterial } from './solid.js';
 import { clamp, lerp, mulberry, smooth } from '../sim/world.js';
@@ -62,6 +63,7 @@ export class LandView {
     this.#pickups();
     this.#toys();
     this.#bounce();
+    if (sim.buds) this.buds = new Buds(this.group, sim);
     this.blocks = new BlockView(this.group, sim, q);
     this.#moving(d);
     this.#motes();
@@ -433,6 +435,7 @@ export class LandView {
       const w = a < 1.4 ? Math.exp(-a * 4.2) * Math.cos(a * 17) : 0;
       m.scale.set(1 + w * 0.24, 1 - w * 0.55, 1 + w * 0.24);
     });
+    this.buds?.update(t, dt, cam);
     this.blocks.update(t, cam);
     if (this.wheel) {
       const a = t * 0.075;

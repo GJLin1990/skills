@@ -1,4 +1,5 @@
 // 三張陸地地圖的佈景：什麼東西放在哪裡。擺放前都先問過賽道，離路面和水太近就不放。
+import { along, arc } from '../sim/bloom.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAND_SIZE } from '../sim/land.js';
@@ -684,6 +685,12 @@ export function tale(d) {
   s.add('gateCastle', g.x, g.y - 0.2, g.z, g.yaw, 1);
   d.lamp(g.x, g.y + 5, g.z, 26, '#ffc0d8');
   d.keepOut = [d.map.castle];
+  // 花苞彈簧飛過去的那條弧線底下，不長大樹
+  for (const f of [0.12, 0.24, 0.36, 0.48, 0.6, 0.72, 0.84, 0.95]) {
+    const { buds: B } = d.sim;
+    const p = along(arc(track, B, B.list[1].x, B.list[1].y, B.list[1].z, 0), f);
+    d.zones.push([p.x, p.z, 6.5]);
+  }
   // 薑餅村
   for (const [u, dd, sd, k, dy] of [
     [0.006, 11, 1, 1.25, 0], [0.006, 10.5, -1, 1.2, 0.2], [0.03, 12, 1, 1.1, -0.2], [0.028, 11, -1, 1.35, 0], [0.052, 11, 1, 1.2, 0.2], [0.05, 12, -1, 1.1, 0], [0.98, 11, 1, 1.2, 0.2], [0.975, 12, -1, 1.15, -0.2], [0.955, 14, 1, 1.3, 0], [0.94, 11, -1, 1.1, 0], [0.92, 11, 1, 1.2, 0],

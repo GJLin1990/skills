@@ -112,10 +112,14 @@ const SPOT = {
   '霓虹隧道': ['進隧道要一起喊～啊～～～！'],
   '薑餅村': ['房子是餅乾耶！咬一口就好！'],
   '彩虹雲霄飛車': ['彩虹是什麼味道？我舔一下！', '不要往下看，不要往下看…'],
+  '花苞彈簧': ['前面那朵花在動耶？', '花花要開了！抓緊～～！'],
   '故事書跳台': ['從前從前，有人飛出去了～！'],
 };
 // 高架開到一半沒路了，整台車往下掉
 const PLUNGE = ['路呢？！路怎麼不見了啊啊啊～～', '啊啊啊啊啊～～～～！', '誰把馬路挖掉的啦啊啊啊～！', '等等等等我還沒準備好～～！', '我的肚子飛起來了啊啊啊～！'];
+// 被花苞彈上天、沒飛好摔車
+const BUD = ['我會飛了耶～～～！', '好高好高！我看到城堡了！', '花花把我丟出去啦～～！', '降落傘呢？！沒有降落傘嗎？！'];
+const TUMBLE = ['哎喲喂呀～！我的屁屁！', '天旋地轉…剛剛那圈可以重來嗎？', '沒事沒事，我故意的！', '誰把地板移走了啦！'];
 const one = (a) => a[Math.floor(Math.random() * a.length)];
 
 export class Chatter {
@@ -170,6 +174,10 @@ export class Chatter {
       if (e.air > 0.85 && this.#near(s, 30) && Math.random() < 0.3) this.want(s, 'jump', 1.5);
     } else if (e.type === 'plunge') {
       if (this.#near(s, 34) && (s === me || Math.random() < 0.4)) this.want(s, 'plunge', s === me ? 4.5 : 4.2, PLUNGE);
+    } else if (e.type === 'bud') {
+      if (this.#near(s, 34) && Math.random() < (s === me ? 0.7 : 0.35)) this.want(s, 'bud', 3.5, BUD);
+    } else if (e.type === 'tumble') {
+      if (this.#near(s, 40)) this.want(s, 'tumble', 4.4, TUMBLE);
     } else if (e.type === 'respawn') {
       if (this.#near(s, 40)) this.want(s, 'fall', 2);
     } else if (e.type === 'lap') {
@@ -271,4 +279,4 @@ export class Chatter {
 }
 
 /** 給測試用：所有台詞 */
-export const LINES = [...Object.values(ALL), ...Object.values(OWN).flatMap((o) => Object.values(o)), ...Object.values(BY), ...Object.values(SPOT), PLUNGE].flat();
+export const LINES = [...Object.values(ALL), ...Object.values(OWN).flatMap((o) => Object.values(o)), ...Object.values(BY), ...Object.values(SPOT), PLUNGE, BUD, TUMBLE].flat();

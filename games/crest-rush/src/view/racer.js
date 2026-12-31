@@ -238,6 +238,7 @@ export class RacerView {
     r.position.y += -this.base * (this.grow - 1);
     const out = ski.out > 0 ? ski.out / ski.outT : 0;
     this.whirl = out && ski.outKind === 'spin' ? Math.PI * 4 * (1 - (1 - out) ** 0.6) : 0;
+    this.tumble = out && ski.outKind === 'tumble' ? 1 - (1 - Math.min(1, (1 - out) * 1.35)) ** 1.8 : 0;
     this.sway = out && ski.outKind === 'bubble' ? Math.sin(t * 5) * 0.22 * Math.min(1, out * 4) : 0;
     this.animate(
       { steer: ski.steer, drift: ski.drift, speed: ski.speed, fspeed: ski.fspeed, nitro: ski.nitroOn ? 1 : ski.mini > 0 ? 0.6 : 0, air: ski.airborne, vy: ski.v.y, stun: Math.max(ski.stun, out ? 1 : 0), finished: ski.finished, squash: ski.squash ?? 0, gaze: this.gaze },
@@ -275,6 +276,13 @@ export class RacerView {
     this.pitch = lerp(this.pitch, (s.nitro > 0.5 ? -0.055 : 0) * w, k(6));
     this.body.position.y = this.base + S.x * w + buzz;
     this.body.rotation.set(this.pitch - S.v * 0.012 * w + (this.sway ?? 0) * 0.6, this.whirl ?? 0, this.roll + (this.sway ?? 0));
+    // 摔車：繞著車身中間翻兩圈，再彈一下站好
+    const T = this.tumble ?? 0;
+    this.body.position.x = T ? Math.sin(T * Math.PI * 4) * 0.62 : 0;
+    if (T) {
+      this.body.rotation.z += T * Math.PI * 4;
+      this.body.position.y += 0.62 * (1 - Math.cos(T * Math.PI * 4)) + 0.25 * Math.sin(Math.min(1, T * 1.02) * Math.PI);
+    }
     this.spin += ((s.fspeed ?? s.speed) * dt) % 100;
     for (const q of this.wheels) {
       q.m.rotation.x = this.spin / q.r;
