@@ -19,7 +19,7 @@ import { GameAudio } from './audio/audio.js';
 import { Store, fmt, BOARDS } from './store.js';
 import { Telemetry } from './ui/telemetry.js';
 import { GhostRecorder, GhostPlayer } from './ghost.js';
-import { Net, SEATS, nick } from './net/net.js';
+import { Net, SEATS, LEAD, nick } from './net/net.js';
 import { connect, board, inClaude } from './net/link.js';
 
 const SOFT = ['cloud', 'flip', 'magnet']; // 不會失控，只是變難開的
@@ -46,7 +46,7 @@ const LOST = {
 };
 /** 這個畫面看得到的主要按鈕 */
 const mainBtn = (s) => [...s.querySelectorAll('.btn.main'), ...s.querySelectorAll('.btn')].find((b) => b.offsetParent && !b.disabled);
-const SWOOP = 1.7; // 嗆完聲，鏡頭繞到車後幾秒
+const SWOOP = LEAD - COUNT; // 嗆完聲，鏡頭繞到車後幾秒
 const v3 = new THREE.Vector3();
 const q4 = new THREE.Quaternion();
 
@@ -214,7 +214,6 @@ export class Game {
     addEventListener('resize', fit);
     this.root.addEventListener('focusout', () => setTimeout(fit, 60));
     document.addEventListener('visibilitychange', () => {
-      this.#nap(document.hidden);
       if (document.hidden) {
         if (['race', 'count', 'intro'].includes(this.state)) this.pause(true);
         this.audio?.suspend(true);
@@ -891,18 +890,6 @@ export class Game {
     this.sim.t = T0 - COUNT - SWOOP;
   }
 
-  /** 切到別的 App 時比賽不會等人：回來把時間補上 */
-  #nap(off) {
-    if (off) {
-      this.napAt = performance.now();
-      return;
-    }
-    const s = (performance.now() - (this.napAt ?? performance.now())) / 1000;
-    if (!this.net?.race || this.state !== 'race' || s < 0.3) return;
-    this.sim.raceT += s;
-    this.sim.t += s;
-  }
-
   /* ------------------------------------------------------------ 開賽前嗆聲 */
   #startTalk() {
     const { list, player } = this.sim;
@@ -1077,13 +1064,16 @@ export class Game {
 
   #afterStep() {
     const { sim } = this;
+    // 連線時看真正的時間，不數格子：手機卡一下，燈號和計時也跟大家一致
+    const due = this.net?.race && !this.hold ? this.net.until() : null;
+    if (due !== null && sim.racing) this.#catchUp(-due - sim.raceT);
     if (this.state === 'intro') {
       if (this.talk) return void this.#talking();
       if (this.hold) return;
-      this.introT += DT;
-      if (this.introT >= SWOOP) this.#toCount();
+      this.introT = Math.max(this.introT + (due === null ? DT : 0), LEAD - (due ?? LEAD));
+      if (this.introT >= SWOOP) this.#toCount(due ?? COUNT);
     } else if (this.state === 'count') {
-      this.countT -= DT;
+      this.countT = due ?? this.countT - DT;
       const n = Math.ceil(this.countT - 1e-6);
       if (n < this.lastCount && n > 0) {
         this.lastCount = n;
@@ -1095,6 +1085,7 @@ export class Game {
         this.state = 'race';
         this.root.removeAttribute('data-count');
         sim.start();
+        if (due < -2) this.hud.toast('大家先出發了，快追！', true);
         this.stage.light.set(3, true);
         this.goT = 1.1;
         this.hud.message('GO', true, 0.8);
@@ -1120,11 +1111,19 @@ export class Game {
     if (this.state === 'title' && this.current === 'title' && sim.order && sim.t > T0 + 1500) this.toTitle();
   }
 
-  #toCount() {
+  /** 計時落後了多少就補回來。少的慢慢追，路上會動的障礙才不會瞬間移動撞到人 */
+  #catchUp(lag) {
+    if (lag < 0.05) return;
+    const k = lag > 2 ? lag : Math.min(lag, DT / 2);
+    this.sim.raceT += k;
+    this.sim.t += k;
+  }
+
+  #toCount(left) {
     this.state = 'count';
     this.root.toggleAttribute('data-count', true);
-    this.countT = COUNT;
-    this.sim.t = T0 - COUNT;
+    this.countT = left;
+    this.sim.t = T0 - left;
     this.stage.chase.snap(this.sim.player);
     this.tele.boot = 0;
     this.hudEl.hidden = false;

@@ -186,7 +186,7 @@ export class RaceSim {
     s.boost = Math.max(0, s.boost - dt);
     const off = s.near.off;
     if (off === undefined || s.ghost > 1.5) return;
-    if (!far && !s.airborne && s.boost <= 0)
+    if (!far && this.racing && !s.airborne && s.boost <= 0)
       for (const p of this.pads)
         if (Math.abs(gap(p.s)) < p.l / 2 && Math.abs(off - p.off) < p.w + 0.6) {
           s.boost = 1.2;
@@ -450,6 +450,7 @@ export class RaceSim {
     for (const p of this.pickups) p.taken = items && this.store.owns(p) ? Infinity : 0;
     for (const q of this.toys) q.t = 0;
     this.list = this.skis.filter((s) => s.enabled);
+    this.#park(true);
     this.store.reset();
   }
 
@@ -489,7 +490,16 @@ export class RaceSim {
     return l.length ? l.reduce((a, s) => a + s.dist, 0) / l.length : null;
   }
 
+  /** 起跑格上煞車拉死：只能上下晃，誰都不能往前。綠燈才放開 */
+  #park(on) {
+    for (const { body } of this.skis) {
+      body.setEnabledTranslations(!on, true, !on, true);
+      body.setEnabledRotations(true, !on, true, true);
+    }
+  }
+
   start() {
+    this.#park(false);
     this.phase = 'race';
     this.raceT = 0;
     for (const p of this.pilots) {

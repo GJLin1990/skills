@@ -6,9 +6,11 @@ import { ITEMS } from '../sim/items.js';
 import { clamp } from '../sim/world.js';
 
 export const SEATS = 6;
-const VER = 2; // 玩法或格式一改就加一，新舊版不會連到同一間
+const VER = 3; // 玩法或格式一改就加一，新舊版不會連到同一間
 const RATE = 1 / 15; // 每秒傳幾次位置
 const LOAD = 45; // 等大家載入最多幾秒
+/** 房主喊開始到綠燈亮，總共幾秒（鏡頭繞到車後＋倒數） */
+export const LEAD = 4.7;
 const HITS = ['banana', 'bubble', 'cloud', 'giant', 'flip', 'magnet'];
 const IDS = Object.keys(ITEMS);
 const MODES = ['race', 'item'];
@@ -97,7 +99,7 @@ export class Net {
   #cfg(h) {
     if (!h || typeof h !== 'object') return null;
     const grid = (Array.isArray(h.grid) ? h.grid : []).slice(0, SEATS).filter((x) => Array.isArray(x) && known(x[0])).map(([c, o, n]) => [c, typeof o === 'string' ? o.slice(0, 64) : '', nick(n)]);
-    return { map: has(MAPS.map((m) => m.id), h.map, 'forest'), mode: has(MODES, h.mode, 'race'), level: has(LEVELS, h.level, 'normal'), time: has(TIMES, h.time, 'day'), g: int(h.g, 0, 1e6), go: int(h.go, 0, 1e6), seed: int(h.seed, 0, 1e6), grid };
+    return { map: has(MAPS.map((m) => m.id), h.map, 'forest'), mode: has(MODES, h.mode, 'race'), level: has(LEVELS, h.level, 'normal'), time: has(TIMES, h.time, 'day'), g: int(h.g, 0, 1e6), go: int(h.go, 0, 1e6), at: int(h.at, 0, 1e13, 0), seed: int(h.seed, 0, 1e6), grid };
   }
 
   /** 每幀呼叫一次 */
@@ -122,6 +124,7 @@ export class Net {
       this.gone = true;
       this.out.push({ type: 'gone' });
     }
+    for (const p of l) if (!p.me) this.#clock(p); // 還沒開賽就先對時
     if (this.me.r === 'lobby') this.#seat(l);
     if (this.host) this.#lead(l, dt);
     const c = this.cfg;
@@ -132,6 +135,7 @@ export class Net {
         this.out.push({ type: 'start', cfg: structuredClone(c) });
       } else if (this.me.r === 'ready' && c.go === this.me.g) {
         this.#say({ r: 'run' });
+        this.#green(head, c.at);
         this.out.push({ type: 'go' });
       }
     }
@@ -140,6 +144,19 @@ export class Net {
       this.sendT = Math.max(-RATE, this.sendT) + RATE;
       this.#send(l);
     }
+  }
+
+  /** 綠燈的時刻由房主決定，換算成這台裝置的時鐘。卡頓、延遲都不會讓誰的燈慢亮 */
+  #green(head, at) {
+    const now = this.now();
+    const c = this.seen.get(head.id);
+    const t = head.me ? at : c && Number.isFinite(c.off) ? at + c.off - c.rtt * 500 : now + LEAD * 1000;
+    this.greenAt = clamp(t, now - 6e4, now + LEAD * 1000);
+  }
+
+  /** 離綠燈還有幾秒；負的是已經開跑幾秒 */
+  until() {
+    return (this.greenAt - this.now()) / 1000;
   }
 
   #say(p) {
@@ -217,7 +234,7 @@ export class Net {
       const p = o && l.find((x) => x.id === o);
       return !p || (p.g === h.g && p.r !== 'load');
     });
-    if (this.me.r === 'ready' && (all || this.loadT > LOAD)) this.set({ go: h.g });
+    if (this.me.r === 'ready' && (all || this.loadT > LOAD)) this.set({ go: h.g, at: Math.round(this.now() + LEAD * 1000) });
   }
 
   /** 這台裝置載入好、嗆完聲了 */

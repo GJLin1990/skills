@@ -57,6 +57,7 @@ node tools/feel.mjs [drift]                  # 手感：打方向、放開、反
 node tools/fight.mjs swipe normal 3          # 抓「往左打卻往右跑」
 node tools/sound.mjs                         # 48k／44.1k／24k 取樣率的裝置都要真的有輸出
 node tools/net.mjs forest item 3 80 [leave|host|sleep]   # 連線：2～3 台裝置、會延遲的假網路，跑完整場比名次與中招
+node tools/greenlight.mjs tale               # 綠燈前有沒有車偷跑（連線版：HITCH=450 node tools/online.mjs p2p，讓其中一台一直卡頓）
 node tools/online.mjs room                   # 連線：開兩頁走完整個介面（p2p 需要 ws 套件：WS=路徑）
 ```
 

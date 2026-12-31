@@ -9,6 +9,7 @@ const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/')('playw
 const [kind = 'room', at, shots = ''] = process.argv.slice(2);
 const LAPS = +(process.env.LAPS ?? 1);
 const QUICK = !!process.env.QUICK; // 只測到比賽中，不等跑完
+const HITCH = +(process.env.HITCH ?? 0); // 讓 B 在倒數時每 0.7 秒卡住幾毫秒，模擬比較慢的手機
 const stop = [];
 let url = at;
 if (!url) {
@@ -157,6 +158,21 @@ try {
     for (const p of [A, B]) console.log(await p.evaluate(() => JSON.stringify([__game.state, __game.current, __game.busy, __game.net?.me, __game.net?.cfg, __game.net?.list.map((x) => [x.id, x.r, x.g, !!x.h])])));
     throw e;
   });
+  for (const [p, ms] of [[A, 0], [B, HITCH]])
+    await p.evaluate((ms) => {
+      const g = __game;
+      const { sim } = g;
+      const go = sim.start.bind(sim);
+      sim.start = () => {
+        window.__green = [Date.now(), Math.max(...sim.list.map((s) => Math.hypot(s.p.x - s.grid0[0], s.p.z - s.grid0[1])))];
+        go();
+      };
+      sim.list.forEach((s) => (s.grid0 = [s.p.x, s.p.z]));
+      if (ms) setInterval(() => {
+        if (g.hold || !['intro', 'count'].includes(g.state)) return;
+        for (const t = performance.now(); performance.now() - t < ms; );
+      }, 700);
+    }, ms);
   await A.waitForTimeout(700);
   await A.tap('[data-act=skip]');
   await A.waitForTimeout(900);
@@ -165,7 +181,10 @@ try {
   await B.tap('[data-act=skip]');
   const at = await Promise.all([A, B].map((p) => p.waitForFunction(() => __game.state === 'race' && Date.now(), null, { timeout: 30000, polling: 16 }).then((h) => h.jsonValue())));
   console.log('起跑時間差', Math.abs(at[0] - at[1]), 'ms');
-  check(Math.abs(at[0] - at[1]) < 400, '起跑差太多');
+  const green = await Promise.all([A, B].map((p) => p.evaluate(() => window.__green)));
+  console.log('綠燈時間差', Math.abs(green[0][0] - green[1][0]), 'ms　綠燈那一刻，畫面上已經有車離開起跑格（公尺）：A', green[0][1].toFixed(2), 'B', green[1][1].toFixed(2));
+  check(Math.abs(green[0][0] - green[1][0]) < 120 + HITCH, '綠燈差太多'); // 畫面凍住的那段時間沒辦法亮燈
+  check(green.every((g) => g[1] < 1), '綠燈前有車先跑了');
   for (const p of [A, B]) await p.evaluate((n) => ((__game.autopilot = true), (__game.sim.laps = n)), LAPS);
   await A.waitForTimeout(9000);
   await snap(A, 'raceA');

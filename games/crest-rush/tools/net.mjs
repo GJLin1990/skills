@@ -8,7 +8,7 @@ import { mulberry } from '../src/sim/world.js';
 import { Net } from '../src/net/net.js';
 await R.init();
 const [map = 'forest', mode = 'item', N = '2', lag = '80', plot = ''] = process.argv.slice(2);
-const rnd = mulberry(7);
+const rnd = mulberry(+(process.env.SEED ?? 7)); // 換亂數：SEED=1
 let clock = 1000;
 let bytes = 0;
 let sent = 0;
@@ -90,10 +90,11 @@ for (let f = 0; f < 60 * 420; f++) {
         d.net.attach(d.sim, e.cfg);
         d.load = 60 + d.i * 50;
       }
-      if (e.type === 'go') d.count = 180;
+      if (e.type === 'go') d.count = true;
     }
     if (d.load > 0 && --d.load === 0) d.net.ready();
-    if (d.count > 0 && --d.count === 0) {
+    if (d.count && d.net.until() <= 0) {
+      d.count = false;
       d.sim.start();
       d.sim.pilots.push(d.sim.player.pilot); // 測試裡由電腦代打「玩家」
       d.go = clock;
