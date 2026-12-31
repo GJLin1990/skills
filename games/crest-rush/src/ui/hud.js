@@ -2,6 +2,7 @@
 import { fmt } from '../store.js';
 import { paintGauge, paintStrip } from './cluster.js';
 import { Controls } from './controls.js';
+import { COURSE } from '../sim/ski.js';
 
 export class Hud {
   constructor(root, el) {
@@ -28,6 +29,7 @@ export class Hud {
     this.el.toast.replaceChildren();
     this.el.msg.className = 'msg';
     this.el.wrong.hidden = true;
+    this.warnTxt = '';
     this.set('gap', '');
     this.set('best', '');
     this.set('rankOf', trial ? '' : `/${sim.list.length}`);
@@ -184,7 +186,27 @@ export class Hud {
     this.el.tower.hidden = this.trial;
   }
 
-  update(sim, me, dt, ghostPos, tele) {
+/** 提醒：快被送回航道的倒數 > 方向反了 > 離開航道時往哪邊回去 */
+  #warn(sim, me) {
+    let txt = '';
+    if (!me.finished) {
+      const left = Math.ceil(COURSE.wait - me.off);
+      if (me.off > 0.8) txt = `${left} 秒後送回航道`;
+      else if (me.wrong > 1) txt = '方向反了';
+      else if (me.rough > 0.3) {
+        const a = sim.track.at(me.s + 25, 0, (this.wp ??= {}));
+        const side = (a.x - me.p.x) * me.fwd.z - (a.z - me.p.z) * me.fwd.x; // 正 = 在左邊
+        txt = side > 0 ? '◀ 航道在左邊' : '航道在右邊 ▶';
+      }
+    }
+    if (txt === this.warnTxt) return;
+    this.warnTxt = txt;
+    this.el.wrong.hidden = !txt;
+    this.el.wrong.textContent = txt;
+    this.el.wrong.classList.toggle('soft', me.off <= 0.8 && me.wrong <= 1);
+  }
+
+    update(sim, me, dt, ghostPos, tele) {
     const fp = this.root.hasAttribute('data-fp');
     if (this.root.hasAttribute('data-touch')) this.controls.update(tele, dt);
     this.gT = (this.gT ?? 0) + dt;
@@ -221,7 +243,7 @@ export class Hud {
         }
       }
     }
-    this.el.wrong.hidden = !(me.wrong > 1 && !me.finished);
+    this.#warn(sim, me);
     this.mapT -= dt;
     if (this.mapT <= 0) {
       this.mapT = 0.06;

@@ -260,7 +260,7 @@ export class Game {
     const pc = (v, a, b) => `${Math.round(clamp((v - a) / (b - a), 0.18, 1) * 100)}%`;
     this.el.bars.innerHTML = [['極速', pc(c.stats.speed, 0.984, 1.013)], ['過彎', pc(c.stats.turn, 0.95, 1.06)], ['氮氣', pc(c.stats.nitro, 0.975, 1.045)]].map(([n, v]) => `<div>${n}<i style="--v:${v}"></i></div>`).join('');
     const o = d.opts;
-    const val = { level: d.level, time: d.time, quality: o.quality, assist: o.assist ? 'on' : 'off', auto: o.auto ? 'on' : 'off', far: o.far ? 'on' : 'off', view: String(o.view), steerMode: o.steerMode, boardTab: this.boardTab ?? d.level, deckTab: this.deckTab ?? 'how', device: this.device ?? 'touch' };
+    const val = { level: d.level, time: d.time, quality: o.quality, assist: o.assist ? 'on' : 'off', autoGas: o.autoGas || o.steerMode === 'arrows' ? 'on' : 'off', far: o.far ? 'on' : 'off', view: String(o.view), steerMode: o.steerMode, boardTab: this.boardTab ?? d.level, deckTab: this.deckTab ?? 'how', device: this.device ?? 'touch' };
     for (const e of this.root.querySelectorAll('[data-tab]')) e.hidden = e.dataset.tab !== val.deckTab;
     for (const e of this.root.querySelectorAll('[data-dev]')) e.hidden = e.dataset.dev !== val.device;
     for (const s of this.root.querySelectorAll('[data-seg]')) for (const b of s.children) {
@@ -291,7 +291,7 @@ export class Game {
         o.quality = v;
         this.rebuild();
       }
-    } else if (seg === 'assist' || seg === 'auto' || seg === 'far') {
+    } else if (seg === 'assist' || seg === 'autoGas' || seg === 'far') {
       o[seg] = v === 'on';
       if (seg === 'far') this.#syncView();
     } else if (seg === 'view') this.setView(+v);
@@ -567,7 +567,7 @@ export class Game {
         p.pilot.update(DT);
         return;
       }
-      this.input.read(p.controls, DT, this.touchMode && this.opts.auto);
+      this.input.read(p.controls, DT, this.touchMode && (this.opts.autoGas || this.opts.steerMode === 'arrows'), p);
       if (this.opts.assist) assist(p, this.sim.track, this.boardKey);
       else p.cushion = 0;
       this.stage.chase.back = this.input.lookBack;
@@ -587,7 +587,7 @@ export class Game {
         this.lastCount = n;
         this.hud.lights(COUNT + 1 - n);
         this.sfx('beep');
-        if (n === COUNT) this.hud.toast(this.touchMode ? '第三顆紅燈亮起再按氮氣，起步會衝' : '第三顆紅燈亮起再催油門，起步會衝');
+        if (n === COUNT) this.hud.toast(this.touchMode ? (this.opts.steerMode === 'arrows' || this.opts.autoGas ? '第三顆紅燈亮起再按氮氣，起步會衝' : '第三顆紅燈亮起再往前推，起步會衝') : '第三顆紅燈亮起再催油門，起步會衝');
       }
       if (this.countT <= 0) {
         this.state = 'race';
@@ -680,7 +680,11 @@ export class Game {
           break;
         case 'respawn':
           say('respawn', 0.8);
-          if (mine && !quiet) stage.chase.snap(me);
+          if (mine && !quiet) {
+            stage.chase.snap(me);
+            const why = { off: '離開太遠', flip: '翻船了', stuck: '卡住了', beach: '擱淺了' }[e.why];
+            if (why) this.hud.toast(`${why}，送回航道`);
+          }
           break;
         case 'lap':
           if (mine && this.state === 'race') {

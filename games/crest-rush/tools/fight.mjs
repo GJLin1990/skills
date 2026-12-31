@@ -1,4 +1,4 @@
-// 「我往左，車子還往右」偵測器：模擬會滑手指／按鍵、會甩尾的玩家，
+// 「我往左，車子還往右」偵測器：模擬會推搖桿／按鍵、會甩尾的玩家，
 // 找出玩家已經持續往某一邊打 0.2 秒以上，車子的行進方向卻還往另一邊轉的每一刻，並分類原因。
 // 用法: node tools/fight.mjs [swipe|keys] [level] [seed]
 import R from '@dimforge/rapier3d-compat';
@@ -15,16 +15,8 @@ sim.start();
 const m = sim.player;
 const tr = sim.track;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const OLD = process.env.OLD || !A.TouchSteer;
-const ts = OLD ? null : new A.TouchSteer();
-let x0 = 0;
-const oldTouch = (x) => {
-  let d = x - x0;
-  if (Math.abs(d) > 62) { x0 += d - Math.sign(d) * 62; d = Math.sign(d) * 62; }
-  const v = d / 62;
-  return Math.sign(v) * Math.min(1, Math.max(0, (Math.abs(v) - 0.06) / 0.94)) ** 1.15;
-};
-ts?.down(0, 0);
+const ts = new A.TouchStick();
+ts.down(0, -30, 0, 0); // 拇指一路往前推著
 const st = { v: 0 };
 let finger = 0, n = 0, u = 0, uq = [], held = 0, dir = 0, prevC = 0, lastHit = -9, driftHold = 0, nit = false, slow = 0;
 const why = {}, ep = {}, ht = {};
@@ -39,7 +31,7 @@ while (!m.finished && sim.raceT < 400) {
     uq.push(wrap(want - (head * 0 + course + 0.4 * wrap(head - course))) * -2.6);
     u = Math.max(-1, Math.min(1, uq[uq.length - 3] ?? 0));
     const k = Math.abs(tr.at(m.s + m.speed * 0.5, 0).k);
-    if (driftHold <= 0 && k > 0.012 && Math.abs(u) > 0.5 && m.speed > 18) driftHold = 1.0; // 進彎就按甩尾約 1 秒
+    if (!process.env.ND && driftHold <= 0 && k > 0.012 && Math.abs(u) > 0.5 && m.speed > 18) driftHold = 1.0; // 進彎就按煞車（甩尾）約 1 秒
     nit = m.nitro > 50 || (nit && m.nitro > 4);
   }
   driftHold -= DT;
@@ -57,7 +49,11 @@ while (!m.finished && sim.raceT < 400) {
     const tx = u * 80;
     const dx = Math.max(-420 * DT, Math.min(420 * DT, tx - finger));
     finger += dx;
-    c.steer = ts ? ts.move(finger) : oldTouch(finger);
+    ts.move(finger, -30);
+    c.steer = ts.steer;
+    c.throttle = ts.gas;
+    c.drift = false;
+    if (driftHold > 0.15) A.brakePedal(c, m);
     // 正在往左滑、或已經停在左邊，都算「我往左」
     intent = Math.abs(dx) > 2 ? Math.sign(dx) : Math.abs(finger) > 14 ? Math.sign(finger) : 0;
     if (Math.sign(intent) !== Math.sign(u) || Math.abs(u) < 0.25) intent = 0;
@@ -76,7 +72,7 @@ while (!m.finished && sim.raceT < 400) {
   const fight = held > 0.2 && m.speed > 6 && rate * intent < -0.05;
   if (fight) {
     total += DT;
-    const r = m.airborne || m.air > 0.12 ? '騰空' : sim.raceT - lastHit < 0.5 ? '剛撞到' : m.drift && m.drift !== intent ? '甩尾方向鎖死' : raw * intent <= 0.05 ? '滑桿還沒過中線' : (m.controls.steer - raw) * intent < -0.03 ? '輔助搶舵' : '慣性（車頭回正中）';
+    const r = m.airborne || m.air > 0.12 ? '騰空' : sim.raceT - lastHit < 0.5 ? '剛撞到' : m.drift && m.drift !== intent ? '甩尾方向鎖死' : raw * intent <= 0.05 ? '搖桿還沒過中線' : (m.controls.steer - raw) * intent < -0.03 ? '輔助搶舵' : '慣性（車頭回正中）';
     why[r] = (why[r] ?? 0) + DT;
     if (!cur) {
       cur = { t: 0, r };
@@ -91,4 +87,4 @@ while (!m.finished && sim.raceT < 400) {
   } else if (cur) { ep.max = Math.max(ep.max ?? 0, cur.t); cur = null; }
   n++;
 }
-console.log(`[${mode} ${level} ${seed}${OLD ? ' 舊滑桿' : ''}]`, `第 ${m.rank} 名 ${m.finishTime.toFixed(0)} 秒 撞 ${hits}（${Object.entries(ht).map((x) => x.join('')).join(' ')}） 重置 ${m.respawns} 慢速 ${(slow / 60).toFixed(0)}s｜搶方向 ${total.toFixed(1)} 秒、${ep.n ?? 0} 次、最長 ${(ep.max ?? 0).toFixed(2)} 秒、造成碰撞 ${bad}｜`, Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}s`).join('、'));
+console.log(`[${mode} ${level} ${seed}${process.env.ND ? ' 不甩尾' : ''}]`, `第 ${m.rank} 名 ${m.finishTime.toFixed(0)} 秒 撞 ${hits}（${Object.entries(ht).map((x) => x.join('')).join(' ')}） 甩尾 ${m.driftTotal.toFixed(0)}s 重置 ${m.respawns} 慢速 ${(slow / 60).toFixed(0)}s｜搶方向 ${total.toFixed(1)} 秒、${ep.n ?? 0} 次、最長 ${(ep.max ?? 0).toFixed(2)} 秒、造成碰撞 ${bad}｜`, Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}s`).join('、'));

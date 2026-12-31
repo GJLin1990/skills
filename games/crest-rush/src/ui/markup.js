@@ -1,5 +1,5 @@
 // 介面骨架。文字集中在這裡，方便抽字做子集字型。
-import { HOW, RAIL, arrow, pad } from './controls.js';
+import { HOW, STICK, arrow, pad } from './controls.js';
 
 export const MARKUP = `
 <div class="shade"></div><div class="visor"></div>
@@ -54,8 +54,8 @@ export const MARKUP = `
         <div class="row"><span class="lab">視角</span><div class="seg" data-seg="view"><button data-v="0">第三人稱</button><button data-v="1">第一人稱</button></div></div>
         <div class="row"><span class="lab">跟車距離</span><div class="seg" data-seg="far"><button data-v="off">貼近</button><button data-v="on">拉遠</button></div></div>
         <div class="row"><span class="lab">轉向輔助</span><div class="seg" data-seg="assist"><button data-v="on">開</button><button data-v="off">關</button></div></div>
-        <div class="row"><span class="lab">觸控轉向</span><div class="seg" data-seg="steerMode"><button data-v="drag">左右滑</button><button data-v="arrows">方向鍵</button></div></div>
-        <div class="row"><span class="lab">自動油門</span><div class="seg" data-seg="auto"><button data-v="on">觸控時開</button><button data-v="off">關</button></div></div>
+        <div class="row"><span class="lab">觸控轉向</span><div class="seg" data-seg="steerMode"><button data-v="stick">圓形搖桿</button><button data-v="arrows">方向鍵</button></div></div>
+        <div class="row r-auto"><span class="lab">自動油門</span><div class="seg" data-seg="autoGas"><button data-v="on">開</button><button data-v="off">關</button></div></div>
     </div>
   </div>
 </section>
@@ -115,6 +115,6 @@ export const MARKUP = `
 </div>
 
 <div class="touch" hidden>
-  <div class="t-steer"><div class="t-stick">${RAIL}</div><div class="t-arrows">${arrow('left', '左轉')}${arrow('right', '右轉')}</div></div>
-  <div class="t-right">${pad('brake', '煞車')}${pad('nitro', '氮氣')}${pad('drift', '甩尾')}</div>
+  <div class="t-steer"><div class="t-stick">${STICK}</div><div class="t-arrows">${arrow('left', '左轉')}${arrow('right', '右轉')}</div></div>
+  <div class="t-right">${pad('nitro', '氮氣')}${pad('brake', '煞車')}</div>
 </div>`;

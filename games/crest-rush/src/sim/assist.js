@@ -10,31 +10,60 @@ export function keySteer(st, k, dt) {
 }
 
 /**
- * 手機滑桿：手指落點就是中心。行程短（38 px 到底），滑過頭時中心會跟著手指，
- * 所以不管滑多遠，往回滑一小段就立刻換邊。
+ * 手機圓形搖桿：前推＝油門，左右＝轉向，後拉＝煞車再倒車。
+ * 左右行程短（38 px 到底），滑過頭時中心跟著手指，往回滑一小段就立刻換邊。
+ * 前後的中心比較不會跑，鬆一點力不會誤踩煞車。
  */
-export class TouchSteer {
+export class TouchStick {
   constructor(r = 38) {
     this.r = r;
-    this.x0 = 0;
-    this.d = 0;
+    this.up();
   }
 
-  down(x, home = x) {
-    // 直接按在滑桿的左右兩側 → 立刻往那邊轉
-    this.x0 = Math.abs(x - home) < 74 ? home : x;
-    return this.move(x);
+  up() {
+    Object.assign(this, { x0: 0, y0: 0, dx: 0, dy: 0, steer: 0, gas: 0, back: 0 });
   }
 
-  move(x) {
-    let d = x - this.x0;
-    if (Math.abs(d) > this.r) {
-      this.x0 += d - Math.sign(d) * this.r;
-      d = Math.sign(d) * this.r;
-    }
-    this.d = d;
-    const a = Math.abs(d);
-    return a < 3 ? 0 : Math.sign(d) * Math.min(1, (a - 3) / (this.r - 3)) ** 0.8;
+  /** hx、hy：搖桿原本的中心。按在搖桿上就依位置立刻反應，按在遠處則搖桿移到手指下 */
+  down(x, y, hx = x, hy = y) {
+    const on = Math.hypot(x - hx, y - hy) < 80;
+    this.x0 = on ? hx : x;
+    this.y0 = on ? hy : y;
+    this.move(x, y);
+  }
+
+  move(x, y) {
+    const { r } = this;
+    let dx = x - this.x0;
+    let dy = y - this.y0;
+    if (Math.abs(dx) > r) this.x0 += dx - Math.sign(dx) * r;
+    if (Math.abs(dy) > r * 1.6) this.y0 += dy - Math.sign(dy) * r * 1.6;
+    dx = clamp(dx, -r, r);
+    dy = clamp(dy, -r, r);
+    this.dx = dx;
+    this.dy = dy;
+    const a = Math.abs(dx);
+    this.steer = a < 3 ? 0 : Math.sign(dx) * Math.min(1, (a - 3) / (r - 3)) ** 0.8;
+    const f = -dy / r; // 前推為正
+    const back = f < -0.42 && -f > 0.5 * Math.abs(this.steer);
+    this.back = back ? clamp(0.3 + (-f - 0.42) / 0.4, 0, 1) : 0;
+    // 只往旁邊推也會前進，水上摩托沒有推力就轉不動
+    this.gas = back || Math.hypot(dx, dy) < r * 0.18 ? 0 : f >= 0.2 ? 1 : Math.abs(this.steer) > 0.15 ? lerp(0.8, 1, clamp(f / 0.2, 0, 1)) : 0;
+  }
+}
+
+/**
+ * 手機煞車鍵：直線按是煞車；轉彎時按就甩尾入彎，會慢一點、但彎得更緊。
+ * reverse = false 時停住就好（倒車交給搖桿後拉）。
+ */
+export function brakePedal(c, p, reverse = false) {
+  if (p && (p.drift || (Math.abs(c.steer) > 0.3 && p.fspeed > 12.5))) {
+    c.drift = true;
+    c.throttle = 1;
+    c.brake = 0.07;
+  } else {
+    c.throttle = 0;
+    c.brake = reverse || !p || p.fspeed > 0.6 ? 1 : 0;
   }
 }
 

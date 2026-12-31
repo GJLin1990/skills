@@ -9,7 +9,7 @@ const DEFAULTS = {
   char: 'hound',
   level: 'normal',
   time: 'day',
-  opts: { sfx: 0.8, music: 0.5, auto: true, steerMode: 'drag', assist: true, quality: 'auto', view: 0, far: false },
+  opts: { sfx: 0.8, music: 0.5, autoGas: false, steerMode: 'stick', assist: true, quality: 'auto', view: 0, far: false },
   boards: {},
   ghost: null,
 };
@@ -31,9 +31,9 @@ function clean(raw) {
   const p = raw.opts ?? {};
   o.opts.sfx = num(p.sfx, 0, 1, 0.8);
   o.opts.music = num(p.music, 0, 1, 0.5);
-  o.opts.auto = p.auto !== false;
+  o.opts.autoGas = p.autoGas === true;
   o.opts.assist = p.assist !== false;
-  o.opts.steerMode = p.steerMode === 'arrows' ? 'arrows' : 'drag';
+  o.opts.steerMode = p.steerMode === 'arrows' ? 'arrows' : 'stick';
   o.opts.quality = ['auto', '0', '1', '2'].includes(p.quality) ? p.quality : 'auto';
   o.opts.view = p.view === 1 ? 1 : 0;
   o.opts.far = p.far === true;

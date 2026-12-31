@@ -30,6 +30,8 @@ const HULL = [
   [0.5, -0.28, -1.15],
   [-0.5, -0.28, -1.15],
 ];
+// 離開航道：超出邊界 slow 公尺起水變重；超出 far 公尺、或抄掉 skip 公尺以上的路，倒數 wait 秒後送回
+export const COURSE = { slow: [10, 26], drag: 0.64, far: 60, skip: 260, wait: 4 };
 export const DRIFT_LEVELS = [0.7, 1.6, 2.8];
 
 // 船殼碰撞外形（凸包）
@@ -121,6 +123,9 @@ export class Ski {
     this.stuck = 0;
     this.flip = 0;
     this.off = 0;
+    this.rough = 0;
+    this.lost = 0;
+    this.skipped = false;
     this.beach = 0;
     this.lastHit = -9;
   }
@@ -321,6 +326,18 @@ export class Ski {
     if (this.mini > 0) acc = Math.max(acc, TUNE.miniThrust * stats.speed);
     if (this.nitroOn) acc = TUNE.nitroThrust * stats.nitro;
     acc *= this.jet * ctrl;
+    // 卡住約 1 秒：收掉往牆裡頂的推力，把車推向航道、車頭轉過去，通常不必傳送就能脫身
+    const esc = this.stuck > 0.9 && this.near.off !== undefined ? this.sim.track.at(this.s + 12, 0, (this.esc ??= {})) : null;
+    let ex0 = 0;
+    let ez0 = 0;
+    if (esc) {
+      const el = Math.hypot(esc.x - p.x, esc.z - p.z) || 1;
+      ex0 = (esc.x - p.x) / el;
+      ez0 = (esc.z - p.z) / el;
+      if (fwd.x * ex0 + fwd.z * ez0 < 0.5) acc *= 0.15;
+      fx += ex0 * 9 * m * water;
+      fz += ez0 * 9 * m * water;
+    }
     // 推力沿水面方向，避免把車頂上天
     const fd = fwd.x * nx + fwd.y * ny + fwd.z * nz;
     let dx = fwd.x - nx * fd;
@@ -339,6 +356,7 @@ export class Ski {
     let drag = (TUNE.dragLin + TUNE.dragQuad * sp) * wet;
     if (c.brake > 0 && fs > 0) drag += 0.95 * c.brake * water;
     if (this.beach > 0) drag += 1.6;
+    drag += this.rough * COURSE.drag;
     fx -= v.x * drag * m;
     fz -= v.z * drag * m;
     if (c.brake > 0 && fs < 6) {
@@ -411,6 +429,7 @@ export class Ski {
         yawT = turn * lerp(2.4, 1, clamp((face + 0.7) / 0.8, 0, 1));
       }
     }
+    if (esc) yawT = clamp(wrapAngle(Math.atan2(ex0, ez0) - Math.atan2(hx, hz)) * 3, -2.4, 2.4);
     const yawAuth = lerp(1, 0.6, fly) * ctrl;
     const { I } = this;
     let ax = 0;
@@ -493,10 +512,10 @@ export class Ski {
     let ds = n.s - this.s;
     if (ds > tr.length / 2) ds -= tr.length;
     if (ds < -tr.length / 2) ds += tr.length;
-    if (Math.abs(ds) < 8) {
-      this.s = n.s;
-      this.dist += ds;
-    }
+    // 切過彎道內側時最近點會一次跳幾十公尺，這是正常的，進度要跟上
+    this.s = n.s;
+    this.dist += ds;
+    this.#resync(tr, n, dt);
     this.maxDist = Math.max(this.maxDist, this.dist);
     const a = tr.at(this.s, 0, this.at ?? (this.at = {}));
     const along = this.fwd.x * a.tx + this.fwd.z * a.tz;
@@ -504,22 +523,53 @@ export class Ski {
     // 擱淺：水深不足
     const ground = this.sim.sea.heightAt(p.x, p.z);
     this.beach = this.imm < 0.1 && p.y < ground + 1.2 && ground > -0.6 ? this.beach + dt : 0;
-    this.off = n.dist > n.w + 34 ? this.off + dt : 0;
+    const over = n.dist - n.w;
+    this.rough = this.sim.racing ? clamp((over - COURSE.slow[0]) / (COURSE.slow[1] - COURSE.slow[0]), 0, 1) : 0;
+    this.off = over > COURSE.far || this.skipped ? this.off + dt : 0;
     this.flip = this.up.y < 0.15 ? this.flip + dt : 0;
-    const trying = this.controls.throttle > 0.3 || this.controls.brake > 0.3;
-    this.stuck = this.speed < 1.8 && trying && this.sim.racing ? this.stuck + dt : 0;
-    if (this.off > 2.2 || this.flip > 1.8 || this.stuck > 2.6 || this.beach > 1.6 || p.y < -9) {
-      this.respawn();
-    }
+    const trying = this.controls.throttle > 0.3;
+    // 看有沒有真的離開原地：卡在岩柱縫裡晃動也算卡住
+    const an = (this.anchor ??= { x: p.x, z: p.z });
+    if (!trying || !this.sim.racing || Math.hypot(p.x - an.x, p.z - an.z) > 4) {
+      an.x = p.x;
+      an.z = p.z;
+      this.stuck = 0;
+    } else this.stuck += dt;
+    const why = this.off > COURSE.wait ? 'off' : this.flip > 1.8 ? 'flip' : this.stuck > 3.4 ? 'stuck' : this.beach > 1.6 || p.y < -9 ? 'beach' : '';
+    if (why) this.respawn(why);
   }
 
-  respawn() {
+  /** 只看前後 60 公尺會跟丟：人明明在航道上，進度卻留在舊地方。跟丟時改用全賽道重新對位 */
+  #resync(tr, n, dt) {
+    if (n.dist < n.w + 4) {
+      this.lost = 0;
+      this.skipped = false;
+      return;
+    }
+    if ((this.lost += dt) < 0.25) return;
+    this.lost = 0;
+    const g = tr.nearest(this.p.x, this.p.z, -1, 0, (this.wide ??= {}));
+    if (g.dist > g.w + 4 || g.dist > n.dist - 4) {
+      this.skipped = false;
+      return;
+    }
+    let ds = g.s - this.s;
+    if (ds > tr.length / 2) ds -= tr.length;
+    if (ds < -tr.length / 2) ds += tr.length;
+    this.skipped = ds > COURSE.skip; // 抄太大段不算數
+    if (this.skipped) return;
+    this.s = g.s;
+    this.dist += ds;
+    Object.assign(n, g);
+  }
+
+  respawn(why = 'ask') {
     const tr = this.sim.track;
     const a = tr.at(this.s + 4, 0, {});
     this.reset(a.x, a.z, a.yaw, 9);
     this.setGhost(2);
     this.respawns++;
-    this.sim.emit({ type: 'respawn', ski: this });
+    this.sim.emit({ type: 'respawn', ski: this, why });
   }
 
   /** 與賽道方向的夾角（弧度） */
