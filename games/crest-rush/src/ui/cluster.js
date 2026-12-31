@@ -66,31 +66,12 @@ const tachColor = (f, accent) => (f > 0.9 ? HOT : f > 0.76 ? AMBER : accent);
 function dashBase(ch) {
   const c = canvas(DASH_W, DASH_H);
   const g = c.getContext('2d');
-  const bg = g.createLinearGradient(0, 0, 0, DASH_H);
-  bg.addColorStop(0, '#0a1016');
-  bg.addColorStop(1, '#030507');
-  g.fillStyle = bg;
-  g.fillRect(0, 0, DASH_W, DASH_H);
-  // 斜向碳紋
-  g.strokeStyle = 'rgba(255,255,255,.028)';
-  g.lineWidth = 5;
-  for (let x = -400; x < 1100; x += 14) {
-    g.beginPath();
-    g.moveTo(x, DASH_H);
-    g.lineTo(x + 230, 0);
-    g.stroke();
-  }
-  const glow = g.createRadialGradient(560, 210, 20, 560, 210, 420);
-  glow.addColorStop(0, `${ch.neon}26`);
-  glow.addColorStop(1, `${ch.neon}00`);
-  g.fillStyle = glow;
-  g.fillRect(0, 0, DASH_W, DASH_H);
   TACH.segs.forEach((s, i) => {
-    g.fillStyle = i / SEG > 0.9 ? 'rgba(255,58,36,.34)' : 'rgba(150,185,205,.17)';
+    g.fillStyle = i / SEG > 0.9 ? 'rgba(255,90,70,.42)' : 'rgba(225,238,245,.24)';
     quad(g, ...s);
   });
   quad(g, [682, 96], [686, 96], [648, 268], [644, 268]);
-  text(g, 'km/h', 566, 262, num(38, 700), '#b9c7d0');
+  text(g, 'km/h', 566, 262, num(38, 700), '#e3ebf0');
   text(g, '甩尾', 672, 242, zh(48), '#eef4f7');
   return c;
 }
@@ -102,10 +83,9 @@ export function paintDash(g, S, ch) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.textBaseline = 'alphabetic';
   g.globalAlpha = 1;
+  g.clearRect(0, 0, DASH_W, DASH_H); // 底是透明的，後面看得到賽道
   if (S.boot < 0.45) {
     // 開機畫面
-    g.fillStyle = '#030507';
-    g.fillRect(0, 0, DASH_W, DASH_H);
     g.globalAlpha = Math.min(1, S.boot / 0.16) * (S.boot > 0.36 ? (0.45 - S.boot) / 0.09 : 1);
     text(g, 'ZOOM', 512, 184, num(150), '#fff', 'center');
     g.fillStyle = ch.neon;
@@ -121,7 +101,7 @@ export function paintDash(g, S, ch) {
   if (boost) {
     const e = g.createRadialGradient(512, 145, 240, 512, 145, 620);
     e.addColorStop(0, 'rgba(0,0,0,0)');
-    e.addColorStop(1, S.nitroOn ? 'rgba(41,217,255,.5)' : 'rgba(255,190,46,.4)');
+    e.addColorStop(1, S.nitroOn ? 'rgba(41,217,255,.34)' : 'rgba(255,190,46,.28)');
     g.fillStyle = e;
     g.fillRect(0, 0, DASH_W, DASH_H);
   }
@@ -152,14 +132,14 @@ export function paintDash(g, S, ch) {
   for (let i = 0; i < 8; i++) {
     const x = 806 + i * 23;
     const on = i < Math.ceil(n * 8 - 0.02);
-    g.fillStyle = on ? (S.nitroOn && Math.floor(S.t * 5) % 2 ? '#fff' : CYAN) : 'rgba(150,185,205,.17)';
+    g.fillStyle = on ? (S.nitroOn && Math.floor(S.t * 5) % 2 ? '#fff' : CYAN) : 'rgba(225,238,245,.24)';
     quad(g, [x, 98], [x + 18, 98], [x + 6, 150], [x - 12, 150]);
   }
   // 甩尾蓄力
   for (let i = 0; i < 3; i++) {
     const x = 786 + i * 61;
     const f = Math.min(1, Math.max(0, (sw ? sw * 3 : S.charge) - i));
-    g.fillStyle = 'rgba(150,185,205,.17)';
+    g.fillStyle = 'rgba(225,238,245,.24)';
     quad(g, [x, 198], [x + 54, 198], [x + 42, 250], [x - 12, 250]);
     if (f > 0) {
       g.fillStyle = f >= 1 ? DRIFT[i] : `${DRIFT[i]}88`;
@@ -171,15 +151,4 @@ export function paintDash(g, S, ch) {
     g.fillRect(0, 70, DASH_W, 190);
     text(g, '方向反了', 512, 206, zh(120), '#fff', 'center');
   }
-  // 螢幕玻璃的反光，跟著車身傾斜滑動
-  const x = 540 + S.roll * 900;
-  g.globalCompositeOperation = 'lighter';
-  const s = g.createLinearGradient(x - 170, 0, x + 170, 90);
-  s.addColorStop(0, 'rgba(180,220,255,0)');
-  s.addColorStop(0.5, 'rgba(180,220,255,.075)');
-  s.addColorStop(0.52, 'rgba(180,220,255,.03)');
-  s.addColorStop(1, 'rgba(180,220,255,0)');
-  g.fillStyle = s;
-  g.fillRect(0, 0, DASH_W, DASH_H);
-  g.globalCompositeOperation = 'source-over';
 }

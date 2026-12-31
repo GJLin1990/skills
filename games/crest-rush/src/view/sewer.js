@@ -74,8 +74,8 @@ export function sewerLamps(d) {
   let i = 0;
   for (let s = S.p1 + 2; s < S.q1; s += RIB / 2, i++) {
     const P = S.at(s);
-    put(P, (i % 2 ? 1 : -1) * (P.w + 1.5), 4.4, 16, '#ffb65c');
-    if (i % 2 && P.open > 0.6) for (const e of [-1, 1]) put(P, e * (P.w + 4), -0.2, 10, '#39c4ee');
+    if (i % 2 === 0) put(P, (i % 4 ? 1 : -1) * (P.w + 1.5), 4.4, 11, '#c98a52');
+    if (i % 2 && P.open > 0.6) for (const e of [-1, 1]) put(P, e * (P.w + 4), 0.2, 13, '#2fb4ee');
   }
 }
 
@@ -123,7 +123,7 @@ export function sewer(d) {
         float seam = smoothstep(0.0, 0.05 + px, min(min(f.x, 1.0 - f.x) * 1.5, min(f.y, 1.0 - f.y) * 0.62));
         seam = mix(seam, 0.86, smoothstep(0.12, 0.4, px));
         id = mix(id, 0.5, smoothstep(0.3, 0.9, px));
-        vec3 c = mix(vec3(0.135, 0.205, 0.245), vec3(0.290, 0.385, 0.430), id * 0.6 + n1 * 0.5);
+        vec3 c = mix(vec3(0.105, 0.150, 0.215), vec3(0.200, 0.262, 0.345), id * 0.6 + n1 * 0.5);
         c = mix(c, vec3(0.42, 0.30, 0.19), step(0.86, id) * 0.6);
         c *= 0.42 + 0.58 * seam;
         c *= 1.0 - 0.14 * smoothstep(0.52, 0.72, texture2D(uNoise, vec2(s * 0.16, a * 0.012)).r);
@@ -148,10 +148,10 @@ export function sewer(d) {
         float ar = smoothstep(0.0, 0.05, cell) * smoothstep(0.42, 0.37, cell) * smoothstep(1.25, 1.1, abs(y)) * zone;
         vec3 hue = mod(floor(s / 24.0), 2.0) < 0.5 ? vec3(1.0, 0.72, 0.12) : vec3(0.30, 0.88, 1.0);
         gG = hue * ar * (0.55 + 0.45 * n2) * 0.75 + vec3(0.03, 0.14, 0.19) * smoothstep(3.0, 0.4, foot) * 0.6;
-        if (foot < 4.8) gG += vec3(0.20, 0.60, 0.72) * caustic(vec2(s * 0.8, foot * 1.1), uTime) * smoothstep(4.8, 1.0, foot) * (1.0 - rib) * 0.22; // 水光映在牆上
+        if (foot < 7.5) gG += vec3(0.20, 0.60, 0.72) * caustic(vec2(s * 0.62, foot * 0.9), uTime) * smoothstep(7.5, 0.6, foot) * (1.0 - 0.6 * rib) * 0.42; // 水光映在牆上
         diffuseColor.rgb = c; }`,
       rough: 'roughnessFactor = gRo;',
-      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vL * 1.75 + vec3(0.05, 0.065, 0.07)) + gG;',
+      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vL * 1.2 + vec3(0.022, 0.034, 0.055)) + gG;',
     }),
   );
   brick.castShadow = true;
@@ -215,10 +215,12 @@ export function sewer(d) {
     side = -side;
     const P = S.at(s);
     if (P.open < 0.8) continue;
-    const o = side * (P.R - 0.25);
     const y = 3.1;
-    const rot = (g) => place(g.rotateY(side > 0 ? -Math.PI / 2 : Math.PI / 2), P, o, y);
-    out.push(paint(rot(new THREE.TorusGeometry(1.25, 0.26, 8, 22)), '#8d938c', { rough: 0.8 }), paint(rot(new THREE.CircleGeometry(1.25, 22).translate(0, 0, 0.05)), '#0a1312', { rough: 1 }));
+    // 牆是弧形的：水管口要伸到最上緣那一點的外面，整個圓才看得到
+    const foot = -0.6 * P.open - 0.4;
+    const o = side * (P.R * Math.sqrt(1 - ((y + 1.5 - foot) / (P.H - foot)) ** (2 / 0.72)) ** 0.62 - 0.35);
+    const rot = (g) => place(g.rotateY(side > 0 ? Math.PI / 2 : -Math.PI / 2), P, o, y);
+    out.push(paint(rot(new THREE.TorusGeometry(1.25, 0.26, 8, 22)), '#8d938c', { rough: 0.8 }), paint(rot(new THREE.CylinderGeometry(1.4, 1.4, 2.6, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0, -1.3)), '#767d7b', { rough: 0.7 }), paint(rot(new THREE.CircleGeometry(1.25, 22).translate(0, 0, 0.05)), '#0a1318', { rough: 1 }));
     const seed = rnd();
     fall.grid(12, 8, (i, k) => {
       const f = i / 12;

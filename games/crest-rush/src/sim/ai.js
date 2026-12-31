@@ -2,12 +2,13 @@
 import { clamp, lerp, smooth, wrapAngle } from './world.js';
 import { TUNE } from './ski.js';
 import { sway } from './blocks.js';
+import { landing } from './bloom.js';
 
 // 用 tools/rookie.mjs 對過：輕鬆＝不用氮氣也搶得到前面；標準＝會用氮氣的新手第一、二名，不用的落在後段但追得到；硬派＝要會甩尾
 export const LEVELS = {
-  easy: { pace: 0.85, nitro: 0.8, latAcc: 15.4, jitter: 2.6, band: 0.14, rocket: 0, wait: 1.6, think: 4.2, sharp: 0.02, eyes: 0.35 },
-  normal: { pace: 0.94, nitro: 1.5, latAcc: 18, jitter: 1.7, band: 0.09, rocket: 0.2, wait: 2, think: 2.2, sharp: 0.05, eyes: 0.6 },
-  hard: { pace: 1.02, nitro: 3, latAcc: 20, jitter: 0.8, band: 0.045, rocket: 0.8, wait: 1, think: 1, sharp: 0.2, eyes: 0.9 },
+  easy: { pace: 0.85, nitro: 0.8, latAcc: 15.4, jitter: 2.6, band: 0.14, rocket: 0, wait: 1.6, think: 4.2, sharp: 0.02, eyes: 0.35, flop: 0.26 },
+  normal: { pace: 0.94, nitro: 1.5, latAcc: 18, jitter: 1.7, band: 0.09, rocket: 0.2, wait: 2, think: 2.2, sharp: 0.05, eyes: 0.6, flop: 0.15 },
+  hard: { pace: 1.02, nitro: 3, latAcc: 20, jitter: 0.8, band: 0.045, rocket: 0.8, wait: 1, think: 1, sharp: 0.2, eyes: 0.9, flop: 0.06 },
 };
 
 /** 六種開車個性：drift 愛甩尾　nitro 敢開氮氣　line 習慣偏哪一邊 */
@@ -61,12 +62,26 @@ export class Pilot {
     return best;
   }
 
+  /** 被花苞彈上天：看著落點修方向。偶爾會看錯，摔到路外面去 */
+  #soar(h, c) {
+    if (this.flight !== h) {
+      this.flight = h;
+      const w = this.sim.track.at(h.B.s1, 0, this.a).w;
+      this.aim = this.rnd() < this.L.flop ? (h.base + h.lean > 0 ? 1 : -1) * (w + 2.5) : (this.rnd() * 2 - 1) * (5.4 - this.L.eyes * 3);
+    }
+    c.steer = clamp((this.aim - landing(h)) * 0.45, -1, 1);
+    c.throttle = 1;
+    c.brake = c.pitch = 0;
+    c.drift = c.nitro = false;
+  }
+
   update(dt) {
     const { ski, sim } = this;
     const tr = sim.track;
     const c = ski.controls;
     const sp = Math.max(ski.speed, 4);
     this.wander += dt * 0.16;
+    if (ski.hop) return this.#soar(ski.hop, c);
 
     // 橡皮筋：落後玩家稍微加速、領先稍微放慢（幅度小，仍以實力為主）
     let pace = this.L.pace;

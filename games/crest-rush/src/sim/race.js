@@ -1,4 +1,5 @@
 // 比賽模擬：Rapier 世界、碰撞事件、計圈與名次。完全不依賴 DOM，可在 Node 裡快轉測試。
+import { along, arc, plant } from './bloom.js';
 import {
   Track,
   SeaMap,
@@ -109,6 +110,7 @@ export class RaceSim {
       return { ...r, s: r.at * L, x: a.x, y: a.y, z: a.z, yaw: a.yaw, id: 0 };
     };
     this.pads = map.pads.map(place).map((p, id) => ({ ...p, id, w: 2.6, l: 5 }));
+    this.buds = map.buds ? plant(track, map.buds, this.ground.gravity) : null;
     this.bounce = map.bounce.map(place).map((p, id) => ({ ...p, id, t: 0 }));
     this.pickups = [];
     const busy = [...this.ramps, ...this.pads, ...this.bounce].map((r) => r.s);
@@ -116,7 +118,7 @@ export class RaceSim {
     const drops = (map.drops ?? []).map((u) => u * L);
     for (let i = 0; i < n; i++) {
       let s = ((i + 0.55) / n) * L;
-      while (busy.some((b) => Math.abs(b - s) < 15) || drops.some((d) => s > d - 6 && s < d + 62)) s += 6;
+      while (busy.some((b) => Math.abs(b - s) < 15) || drops.some((d) => s > d - 6 && s < d + 62) || (this.buds && s > this.buds.s0 - 20 && s < this.buds.s1 + 10)) s += 6;
       const a = track.at(s, 0);
       const mid = i % 3 === 1 ? -a.w * 0.42 : i % 3 === 2 ? a.w * 0.42 : 0;
       for (let k = -1; k <= 1; k++) this.#gift(i, s + Math.abs(k) * 3, mid + k * 2.8, 0.62);
@@ -132,6 +134,16 @@ export class RaceSim {
       }
       for (const d of [13, 23, 33]) this.#gift(-2, s + d, 0, Math.max(0.8, y0 + 0.9 - 9 * (d / 30) ** 2 - track.at(s + d, 0, {}).y), true);
     }
+    // 花苞彈簧：補給掛在飛過去的弧線上
+    if (this.buds) {
+      const { list, T } = this.buds;
+      const H = arc(track, this.buds, list[1].x, list[1].y, list[1].z, 0);
+      for (const f of [0.22, 0.36, 0.5, 0.64, 0.78]) {
+        const a = along(H, f);
+        const y = H.y + H.vy * f * T - (this.ground.gravity * (f * T) ** 2) / 2 + 0.4;
+        this.pickups.push({ row: -3, x: a.x, z: a.z, y, s: track.nearest(a.x, a.z, this.buds.s0 + f * (this.buds.s1 - this.buds.s0), 50, {}).s, taken: 0, lift: 9, id: this.pickups.length });
+      }
+    }
     this.#buildBlocks();
     this.toys = toys(track, map, this.blocks);
     this.hazards = [...this.bounce.map((b) => ({ s: b.s, off: b.off, r: b.r * 0.4 })), ...this.solids.map((b) => ({ s: b.s, off: b.off, r: b.r, b })), ...this.muds.map((b) => ({ s: b.s, off: b.off, r: b.w * 0.72, soft: true }))];
@@ -146,6 +158,7 @@ export class RaceSim {
       ...this.pads.map((p) => [p.s, 12, 24]),
       ...this.bounce.map((b) => [b.s, 12, 22]),
       ...this.gates.map((g) => [g.s, 10, 10]),
+      ...(this.buds ? [[this.buds.s0, 34, this.buds.s1 - this.buds.s0 + 30]] : []),
       ...rows.map((s) => [s, 5, 8]),
       ...(map.calm ?? []).map(([a, b]) => [a * track.length, 0, (b - a) * track.length]),
       // 隧道和城門裡面比較暗，不放東西
@@ -216,6 +229,16 @@ export class RaceSim {
         this.emit({ type: 'bounce', ski: s, p: b });
       }
     }
+    if (this.buds && !s.hop && s.out <= 0)
+      for (const b of this.buds.list) {
+        const d = gap(b.s);
+        if (Math.abs(d) > b.r - 0.4 || Math.abs(off - b.off) > b.r || s.p.y - b.y > 1.6 || (!far && s.fspeed < 1)) continue;
+        if (far && this.t - (s.bud ?? -9) < 2) continue;
+        s.bud = b.t = this.t;
+        this.emit({ type: 'bud', ski: s, b });
+        if (!far) s.launch(b, off - b.off);
+        break;
+      }
     if (!far && !s.airborne && s.big <= 0)
       for (const m of this.muds)
         if (inMud(m, gap(m.s), off)) {

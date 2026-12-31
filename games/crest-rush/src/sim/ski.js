@@ -1,5 +1,6 @@
 // 小動物賽車：Rapier 剛體 + 四點支撐（海上是浮力，陸地是懸吊）+ 推進 + 側向抓地。
 // 座標慣例：車頭 +Z、左側 +X、上方 +Y。
+import { alight, glide, takeOff } from './bloom.js';
 import { clamp, lerp, smooth, wrapAngle } from './world.js';
 import { makeSurface } from './waves.js';
 import { clearItems, SLOTS } from './items.js';
@@ -56,6 +57,8 @@ export const G_BUOY = groups(GROUP.BUOY, GROUP.STATIC | GROUP.SKI | GROUP.BUOY |
 const OFF = { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 };
 /** 往下掉的時候方向盤沒有用，只能尖叫 */
 const DOWN = { throttle: 1, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 };
+
+const HOP = { x: 0, y: 0, z: 0 };
 
 export class Ski {
   constructor(sim, index) {
@@ -146,6 +149,8 @@ export class Ski {
     this.beach = 0;
     this.fall = 0; // 正從斷崖往下掉多久了
     this.surge = 0; // 掉到底，被水流推出去
+    this.hop = null; // 被花苞彈簧彈上天
+    this.later = false; // 空中按了衝刺，等落地
     this.lastHit = -9;
   }
 
@@ -300,7 +305,8 @@ export class Ski {
     this.driftLevel = r.level;
     if (r.nitro && !this.nitroOn) this.sim.emit({ type: 'nitro', ski: this });
     this.nitroOn = !!r.nitro;
-    if (this.sim.items) this.#effects(dt, 0, OFF);
+    if (r.tumble && this.out <= 0) this.tumble();
+    if (this.sim.items || this.out > 0) this.#effects(dt, 0, OFF);
     this.mini = r.mini ? 0.3 : 0;
     this.stun = Math.max(0, this.stun - dt * 2.4);
     const none = stale || r.ghost;
@@ -316,6 +322,7 @@ export class Ski {
     const out = this.out > 0;
     let c = out ? OFF : this.controls;
     const down = this.#plunge(dt);
+    const hop = this.#hop(dt);
     if (down && !out) c = Object.assign(DOWN, { nitro: c.nitro });
     const t = this.sim.t;
     const { m } = this;
@@ -450,7 +457,12 @@ export class Ski {
     // --- 氮氣 ---
     // 氮氣條跑滿就得到一個氮氣，放進格子；按衝刺用掉排最前面的那一格
     this.snack = Math.max(0, this.snack - dt);
-    if (c.nitro && !this.nitroHeld) this.sim.store.use(this);
+    // 飛在空中按衝刺：先記著，一落地就噴出去，不會白白浪費
+    const wait = (hop || down) && this.items[0]?.id === 'snack';
+    if ((c.nitro && !this.nitroHeld) || (this.later && !wait)) {
+      this.later = wait;
+      if (!wait) this.sim.store.use(this);
+    }
     this.nitroHeld = c.nitro;
     this.#can();
     const want = this.snack > 0 && !this.finished;
@@ -463,7 +475,7 @@ export class Ski {
     if (this.mini > 0) acc = Math.max(acc, TUNE.miniThrust);
     if (this.nitroOn) acc = TUNE.nitroThrust * (this.sim.items ? (0.3 + 0.7 * clamp(c.throttle, 0, 1)) * (1 + 0.3 * this.behind) : 1); // 道具賽一次衝八秒，放掉油門就能收
     acc += this.draft * 1.4 * c.throttle; // 跟在別人車尾的氣流裡
-    if (this.sim.items) acc = this.#effects(dt, acc, c);
+    if (this.sim.items || out) acc = this.#effects(dt, acc, c);
     // 上坡不會軟腳、下坡越衝越快
     const slope = clamp(-(nx * hx + nz * hz) / Math.max(0.3, ny), -0.6, 0.6);
     if (c.throttle > 0) acc += G.gravity * c.throttle * (slope > 0 ? slope * G.up : Math.max(0, -slope - 0.08) * G.down);
@@ -560,7 +572,7 @@ export class Ski {
       const a = this.at;
       const side = Math.sign(this.near.off);
       const over = Math.abs(this.near.off) - this.near.w - RAIL.lim;
-      if (over > 0 && over < 14) {
+      if (over > 0 && over < 14 && !hop) {
         const ox = -a.tz * side;
         const oz = a.tx * side;
         const out = v.x * ox + v.z * oz;
@@ -684,6 +696,14 @@ export class Ski {
       }
     }
     if (down) yawT = clamp(wrapAngle(Math.atan2(this.at.tx, this.at.tz) - Math.atan2(hx, hz)) * 4, -2.4, 2.4);
+    if (hop) {
+      // 飛在天上：沿著弧線走，方向盤只管左右
+      fx = (hop.x - v.x) * 16 * m;
+      fy = (hop.y - v.y) * 16 * m;
+      fz = (hop.z - v.z) * 16 * m;
+      tx = ty = tz = 0;
+      yawT = clamp(wrapAngle(Math.atan2(hop.x, hop.z) - Math.atan2(hx, hz)) * 5, -3, 3);
+    }
     if (esc) yawT = clamp(wrapAngle(Math.atan2(ex0, ez0) - Math.atan2(hx, hz)) * 3, -2.4, 2.4);
     const yawAuth = free || lerp(1, 0.6, fly) * ctrl;
     const { I } = this;
@@ -755,6 +775,43 @@ export class Ski {
       if (this.ghost <= 0) this.setGhost(0);
     }
     this.topSpeed = Math.max(this.topSpeed, sp);
+  }
+
+  /** 壓到花苞彈簧。lat：離花心多遠 */
+  launch(b, lat) {
+    this.hop = takeOff(this.sim, this, b, lat);
+    this.drift = 0;
+    this.driftLevel = this.driftCharge = 0;
+    this.around = null;
+  }
+
+  /** 飛行中：回傳這一刻該有的速度；著地時判定有沒有飛好 */
+  #hop(dt) {
+    const h = this.hop;
+    if (!h) return null;
+    if (this.out > 0) return (this.hop = null); // 飛到一半被打中
+    if (h.t > 0.5 && (this.imm > 0 || h.t > h.B.T + 0.8)) {
+      this.hop = null;
+      const how = alight(this.sim, this, HOP);
+      this.body.setLinvel(HOP, true);
+      Object.assign(this.v, HOP);
+      if (how === 'flop') this.tumble();
+      else {
+        this.mini = Math.max(this.mini, how === 'perfect' ? 1.4 : 0.5);
+        this.sim.emit({ type: 'bloom', ski: this, how });
+      }
+      return null;
+    }
+    return glide(h, this.steer, this.p, dt, HOP);
+  }
+
+  /** 沒飛好：整台車翻滾著彈回路上 */
+  tumble() {
+    this.out = this.outT = 1.75;
+    this.outKind = 'tumble';
+    this.drift = 0;
+    this.driftLevel = this.driftCharge = 0;
+    this.sim.emit({ type: 'tumble', ski: this });
   }
 
   /** 斷崖：車子離開路面就開始直直往下掉，著地時被水流推出去 */

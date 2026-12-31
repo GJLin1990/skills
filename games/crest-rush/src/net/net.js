@@ -26,7 +26,7 @@ const known = (c) => CHARS.some((x) => x.id === c);
 
 /** 一台車的狀態壓成 15 個整數 */
 export function pack(s) {
-  const f = (s.drift > 0 ? 1 : s.drift < 0 ? 2 : 0) | (s.driftLevel << 2) | (s.nitroOn ? 16 : 0) | (s.mini > 0 ? 32 : 0) | (s.airborne ? 64 : 0) | (s.ghost > 0 || s.held > 0 ? 128 : 0) | (s.items.length > 1 ? 256 : 0) | (s.controls.throttle > 0.3 ? 512 : 0);
+  const f = (s.drift > 0 ? 1 : s.drift < 0 ? 2 : 0) | (s.driftLevel << 2) | (s.nitroOn ? 16 : 0) | (s.mini > 0 ? 32 : 0) | (s.airborne ? 64 : 0) | (s.ghost > 0 || s.held > 0 ? 128 : 0) | (s.items.length > 1 ? 256 : 0) | (s.controls.throttle > 0.3 ? 512 : 0) | (s.out > 0 && s.outKind === 'tumble' ? 1024 : 0);
   return [s.p.x * 100, s.p.y * 100, s.p.z * 100, s.q.x * 1e3, s.q.y * 1e3, s.q.z * 1e3, s.q.w * 1e3, s.v.x * 50, s.v.y * 50, s.v.z * 50, s.w.y * 100, s.steer * 50, f, s.dist * 10, s.lap].map((v) => Math.round(v) || 0);
 }
 
@@ -39,7 +39,7 @@ export function unpack(a, r = {}) {
   return Object.assign(r, {
     x: x / 100, y: y / 100, z: z / 100, qx: qx / n, qy: qy / n, qz: qz / n, qw: qw / n,
     vx: clamp(vx / 50, -90, 90), vy: clamp(vy / 50, -60, 60), vz: clamp(vz / 50, -90, 90), wy: clamp(wy / 100, -6, 6), steer: clamp(steer / 50, -1, 1),
-    drift: f & 1 ? 1 : f & 2 ? -1 : 0, level: (f >> 2) & 3, nitro: !!(f & 16), mini: !!(f & 32), air: !!(f & 64), ghost: !!(f & 128), full: !!(f & 256), gas: f & 512 ? 1 : 0,
+    drift: f & 1 ? 1 : f & 2 ? -1 : 0, level: (f >> 2) & 3, nitro: !!(f & 16), mini: !!(f & 32), air: !!(f & 64), ghost: !!(f & 128), full: !!(f & 256), gas: f & 512 ? 1 : 0, tumble: !!(f & 1024),
     dist: dist / 10, lap: int(lap, 0, 9), pace: Math.hypot(vx, vz) / 50,
   });
 }
