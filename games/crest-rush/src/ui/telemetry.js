@@ -22,7 +22,7 @@ export class Telemetry {
   update(sim, me, dt, live, wantGo) {
     this.t += dt;
     this.boot += dt;
-    const kmh = me.speed * 3.6;
+    const kmh = (me.fall > 0 ? Math.hypot(me.speed, me.v.y) : me.speed) * 3.6; // 往下掉的時候看的是往下的速度
     this.speed = kmh;
     // 吃到的補給還在飛向儀表時先不加上去，光點到了數字才跳
     this.nitro = clamp((me.nitro - this.hold) / TUNE.nitroMax, 0, 1);

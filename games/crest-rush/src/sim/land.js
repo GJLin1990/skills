@@ -124,18 +124,19 @@ export class Land {
     o.bore = lerp(this.bore[j], this.bore[n], f);
     o.under = this.under[f < 0.5 ? j : n];
     // 高度用三次曲線，坡度才會連續
-    const p = t.y[(j + c - 1) % c];
     const a = t.y[j];
     const b = t.y[n];
-    const e = t.y[(n + 1) % c];
+    const p = j - 1 === t.brk ? 2 * a - b : t.y[(j + c - 1) % c]; // 斷崖的另一邊不算進來
+    const e = n === t.brk ? 2 * b - a : t.y[(n + 1) % c];
     const m0 = (b - p) / 2;
     const m1 = (e - a) / 2;
     const c2 = 3 * (b - a) - 2 * m0 - m1;
     const c3 = 2 * (a - b) + m0 + m1;
     o.bank = lerp(t.bank[j], t.bank[n], f);
     const db = (t.bank[n] - t.bank[j]) / t.step;
-    o.y = a + f * (m0 + f * (c2 + f * c3)) - o.bank * o.off;
-    o.dy = (m0 + f * (2 * c2 + 3 * f * c3)) / t.step - db * o.off;
+    const cut = j === t.brk;
+    o.y = (cut ? t.split(j, n, f) : a + f * (m0 + f * (c2 + f * c3))) - o.bank * o.off;
+    o.dy = (cut ? 0 : (m0 + f * (2 * c2 + 3 * f * c3)) / t.step) - db * o.off;
     return o;
   }
 

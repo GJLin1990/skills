@@ -1,6 +1,6 @@
 // 小動物賽車：Rapier 剛體 + 四點支撐（海上是浮力，陸地是懸吊）+ 推進 + 側向抓地。
 // 座標慣例：車頭 +Z、左側 +X、上方 +Y。
-import { clamp, lerp, wrapAngle } from './world.js';
+import { clamp, lerp, smooth, wrapAngle } from './world.js';
 import { makeSurface } from './waves.js';
 import { clearItems, SLOTS } from './items.js';
 
@@ -54,6 +54,8 @@ export const G_GHOST = groups(GROUP.SKI, GROUP.STATIC);
 export const G_BUOY = groups(GROUP.BUOY, GROUP.STATIC | GROUP.SKI | GROUP.BUOY | GROUP.FAR);
 
 const OFF = { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 };
+/** 往下掉的時候方向盤沒有用，只能尖叫 */
+const DOWN = { throttle: 1, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 };
 
 export class Ski {
   constructor(sim, index) {
@@ -142,6 +144,8 @@ export class Ski {
     this.lost = 0;
     this.rail = 0;
     this.beach = 0;
+    this.fall = 0; // 正從斷崖往下掉多久了
+    this.surge = 0; // 掉到底，被水流推出去
     this.lastHit = -9;
   }
 
@@ -310,7 +314,9 @@ export class Ski {
     if (this.remote) return this.#follow(dt);
     const { p, v, w, up, fwd, left } = this;
     const out = this.out > 0;
-    const c = out ? OFF : this.controls;
+    let c = out ? OFF : this.controls;
+    const down = this.#plunge(dt);
+    if (down && !out) c = Object.assign(DOWN, { nitro: c.nitro });
     const t = this.sim.t;
     const { m } = this;
     const G = this.sim.ground;
@@ -499,6 +505,26 @@ export class Ski {
     if (this.slick > 0 && !out) drag += 0.1 * water; // 剛中過招，輪胎還在滑
     fx -= v.x * drag * m;
     fz -= v.z * drag * m;
+    if (down || this.surge > 0) {
+      const { tx: ax0, tz: az0 } = this.at;
+      const along = v.x * ax0 + v.z * az0;
+      if (down) {
+        // 衝出去的力道很快用完：先愣在半空中一下，再垂直掉下去；慢慢回到正中間
+        const x = this.s - this.sim.plunge.s;
+        const go = x > 25 && p.y > this.sim.plunge.y + 8 ? 0 : x > 19 ? 4 : 8;
+        const k = x < 1.5 ? 0 : 3.6;
+        const side = -v.x * az0 + v.z * ax0;
+        const mid = -(this.near.off ?? 0) * 3 - side * 3.4;
+        fx += (ax0 * (go - along) * k - az0 * mid) * m;
+        fz += (az0 * (go - along) * k + ax0 * mid) * m;
+        fy += m * G.gravity * (0.7 * smooth(0.5, 0.25, this.fall) - 0.35 * smooth(0.45, 0.7, this.fall));
+      } else {
+        const push = clamp((36 - along) * 4, 0, 44) * m;
+        fx += ax0 * push;
+        fz += az0 * push;
+        this.surge -= dt;
+      }
+    }
     if (out) drag += this.outKind === 'bubble' ? 2.4 : 1.7;
     fx += this.pushX;
     fz += this.pushZ;
@@ -657,6 +683,7 @@ export class Ski {
         free = 1;
       }
     }
+    if (down) yawT = clamp(wrapAngle(Math.atan2(this.at.tx, this.at.tz) - Math.atan2(hx, hz)) * 4, -2.4, 2.4);
     if (esc) yawT = clamp(wrapAngle(Math.atan2(ex0, ez0) - Math.atan2(hx, hz)) * 3, -2.4, 2.4);
     const yawAuth = free || lerp(1, 0.6, fly) * ctrl;
     const { I } = this;
@@ -685,7 +712,8 @@ export class Ski {
       ux += hx * nose;
       uz += hz * nose;
     } else {
-      const pitch = clamp(-v.y * 0.018 + c.pitch * 0.35, -0.35, 0.35);
+      // 直直往下掉的時候整台車栽頭，快到底才拉平
+      const pitch = down ? clamp(-v.y * 0.045, 0, 1.25) * smooth(5, 17, p.y - this.sim.plunge.y) : clamp(-v.y * 0.018 + c.pitch * 0.35, -0.35, 0.35);
       ux = hx * pitch + -hz * lean;
       uy = 1;
       uz = hz * pitch + hx * lean;
@@ -727,6 +755,31 @@ export class Ski {
       if (this.ghost <= 0) this.setGhost(0);
     }
     this.topSpeed = Math.max(this.topSpeed, sp);
+  }
+
+  /** 斷崖：車子離開路面就開始直直往下掉，著地時被水流推出去 */
+  #plunge(dt) {
+    const P = this.sim.plunge;
+    if (!P || !this.at) return false;
+    const x = this.s - P.s;
+    if (this.fall > 0) {
+      this.fall += dt;
+      if (this.p.y < P.y + 2.2 || x < -2 || x > 60) {
+        this.fall = 0;
+        if (x > 0 && x < 60) {
+          this.surge = 0.9;
+          this.mini = Math.max(this.mini, 1.1);
+          this.sim.emit({ type: 'plunged', ski: this });
+        }
+      }
+    } else if (x > 0.4 && x < 26 && this.p.y > P.y + 14) {
+      this.fall = dt;
+      this.drift = 0;
+      this.driftLevel = this.driftCharge = 0;
+      if (this.out > 0 && this.outKind === 'bubble') this.out = 1e-3; // 泡泡撐不住，破了
+      this.sim.emit({ type: 'plunge', ski: this });
+    }
+    return this.fall > 0;
   }
 
   /** 道具賽：各種效果的倒數與推力 */

@@ -150,6 +150,17 @@ export class SkiFx {
     }
   }
 
+  /** 掉進水裡：一大圈水往外噴起來 */
+  douse(ski, gain) {
+    const { p, v } = ski;
+    for (let i = Math.round(170 * gain); i > 0; i--) {
+      const mist = R() < 0.45;
+      const a = R() * 6.283;
+      const o = (mist ? 3 : 5) + R() * 8;
+      this.spray.emit(p.x + Math.sin(a), p.y - 0.2, p.z + Math.cos(a), v.x * 0.5 + Math.sin(a) * o, (mist ? 2 : 4) + R() * 8, v.z * 0.5 + Math.cos(a) * o, 0.7 + R() * 0.7, mist ? 0.5 + R() * 0.9 : 0.03 + R() * 0.06, mist ? KIND.MIST : KIND.DROP, 5);
+    }
+  }
+
   hit(x, y, z, power, gain, hard) {
     const n = Math.round((14 + power * 60) * gain);
     for (let i = 0; i < n; i++) {

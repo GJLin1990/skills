@@ -115,6 +115,7 @@ export class Rails {
           }
           if (land && i < len && (c + i) % 2 === 0) posts.push([x, h, z, a.tx, a.tz]);
           if (i === len) break;
+          if (tr.cliff && s < tr.cliff + 0.2 && s + L / n > tr.cliff - 0.2) continue; // 路斷掉的地方護欄也斷掉
           for (let k = 0; k < sides; k++) {
             const p = b0 + i * (sides + 1) + k;
             const r = p + sides + 1;

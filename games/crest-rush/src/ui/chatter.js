@@ -103,17 +103,19 @@ const BY = {
 
 // 開到有名的地方。鍵是地標的名字（maps.js 的 marks）
 const SPOT = {
-  '超級大下坡': ['超級大下坡！煞車在哪裡？！', '屁屁離開椅子了啦～！', '衝啊啊啊啊啊～～！'],
+  '巨木螺旋坡': ['轉圈圈～轉圈圈～好像溜滑梯！', '還有幾圈啊？我頭好暈～', '衝啊啊啊啊啊～～！'],
   '千年樹洞': ['樹洞洞～有人在家嗎？', '洞好黑，誰幫我牽一下手…'],
   '地底螢光洞': ['蘑菇會發光耶！可以吃嗎？'],
   '螢火蟲谷': ['噓～不要吵醒螢火蟲。'],
-  '前面沒路了？': ['前面沒路了！沒路了啊啊啊！', '誰把馬路挖掉的啦！'],
+  '施工中的高架': ['這條路蓋好了嗎？應該有吧？', '怎麼有起重機？在蓋什麼呀？'],
   '地下水道': ['好大的鴨鴨！可以帶回家嗎？', '這裡怎麼有鴨鴨在洗澡？'],
   '霓虹隧道': ['進隧道要一起喊～啊～～～！'],
   '薑餅村': ['房子是餅乾耶！咬一口就好！'],
   '彩虹雲霄飛車': ['彩虹是什麼味道？我舔一下！', '不要往下看，不要往下看…'],
   '故事書跳台': ['從前從前，有人飛出去了～！'],
 };
+// 高架開到一半沒路了，整台車往下掉
+const PLUNGE = ['路呢？！路怎麼不見了啊啊啊～～', '啊啊啊啊啊～～～～！', '誰把馬路挖掉的啦啊啊啊～！', '等等等等我還沒準備好～～！', '我的肚子飛起來了啊啊啊～！'];
 const one = (a) => a[Math.floor(Math.random() * a.length)];
 
 export class Chatter {
@@ -166,6 +168,8 @@ export class Chatter {
       if (e.other === 'ski' && e.power > 0.25 && (s === me || e.otherSki === me)) this.want(s === me ? e.otherSki : s, 'bump', 2);
     } else if (e.type === 'land') {
       if (e.air > 0.85 && this.#near(s, 30) && Math.random() < 0.3) this.want(s, 'jump', 1.5);
+    } else if (e.type === 'plunge') {
+      if (this.#near(s, 34) && (s === me || Math.random() < 0.4)) this.want(s, 'plunge', s === me ? 4.5 : 4.2, PLUNGE);
     } else if (e.type === 'respawn') {
       if (this.#near(s, 40)) this.want(s, 'fall', 2);
     } else if (e.type === 'lap') {
@@ -267,4 +271,4 @@ export class Chatter {
 }
 
 /** 給測試用：所有台詞 */
-export const LINES = [...Object.values(ALL), ...Object.values(OWN).flatMap((o) => Object.values(o)), ...Object.values(BY), ...Object.values(SPOT)].flat();
+export const LINES = [...Object.values(ALL), ...Object.values(OWN).flatMap((o) => Object.values(o)), ...Object.values(BY), ...Object.values(SPOT), PLUNGE].flat();

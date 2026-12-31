@@ -1,4 +1,4 @@
-// 城市的地下水道：路在街上突然斷掉，掉進地底的大排水管，再從另一頭的涵洞開回街上。
+// 城市的地下水道：從大豎井（shaft.js）掉到底之後，沿著大排水管一路開回街上。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, mulberry, noise2, smooth } from '../sim/world.js';
@@ -7,9 +7,9 @@ import { canvasTexture } from './kit.js';
 import { lightAt } from './ground.js';
 import { paint, solidMaterial } from './solid.js';
 import { Skin } from './skin.js';
+import { shaft, shaftLamps, well, WELL } from './shaft.js';
 
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
-const PIT = 40; // 塌陷的洞有多長
 const RIB = 12; // 每幾公尺一道水泥環
 const WATER = 0.12; // 水面比路面低多少
 
@@ -19,18 +19,16 @@ export function span(sim) {
   const [s0, s1] = map.under.map((u) => u * t.length);
   let q1 = s1;
   while (t.at(q1, 0, {}).y > -7.9) q1 -= 1;
-  return { s0, s1, p1: s0 + PIT, q1 };
+  return { s0, s1, p1: s0 + WELL.mouth, q1 };
 }
 
-const pitW = (x) => lerp(8.2, 9.6, smooth(6, PIT, x));
-
-/** 地面要挖開的長方形：[x, z, tx, tz, 半長, 半寬] */
+/** 地面要挖開的地方。長方形：[x, z, tx, tz, 半長, 半寬]；半寬 0 的是圓，半長就是半徑 */
 export function openings(sim) {
-  const { s0, s1, p1, q1 } = span(sim);
+  const { s1, q1 } = span(sim);
   const a = {};
   const box = (from, to, w) => (sim.track.at((from + to) / 2, 0, a), [a.x, a.z, a.tx, a.tz, (to - from) / 2, w ?? a.w + 2.6]);
-  const out = [box(s0 - 9, s0 + 0.2)];
-  for (let i = 0; i < 4; i++) out.push(box(s0 + (PIT * i) / 4, s0 + (PIT * (i + 1)) / 4 + 0.3, pitW((PIT * (i + 1)) / 4) + 0.7));
+  const W = well(sim);
+  const out = [[W.x, W.z, W.t[0], W.t[1], WELL.r, 0]];
   const n = Math.ceil((s1 - q1) / 10);
   for (let i = 0; i < n; i++) out.push(box(lerp(q1, s1, i / n) - 0.3, lerp(q1, s1, (i + 1) / n) + 0.3, 10.9));
   out.push(box(s1 - 0.2, s1 + 9));
@@ -49,8 +47,8 @@ function section(sim) {
       t.at(s, 0, a);
       t.at(s, 1, b);
       const open = smooth(S.p1 + 2, S.p1 + 24, s) * smooth(S.q1 - 4, S.q1 - 26, s);
-      const H = lerp(8.2, 9.4, smooth(S.p1 + 34, S.p1, s)) - 0.9 * smooth(S.q1 - 20, S.q1, s);
-      const end = s < (S.p1 + S.q1) / 2 ? pitW(PIT) - 0.1 : a.w + 3.15;
+      const H = lerp(8.2, WELL.high, smooth(S.p1 + 34, S.p1, s)) - 0.9 * smooth(S.q1 - 20, S.q1, s);
+      const end = s < (S.p1 + S.q1) / 2 ? WELL.half : a.w + 3.15;
       return { s, px: a.x, y: a.y, pz: a.z, tx: a.tx, tz: a.tz, w: a.w, bank: a.y - b.y, open, H, R: lerp(end, a.w + 6.4, open) };
     },
   };
@@ -71,8 +69,7 @@ const wall = (P, v, k = 1) => {
 export function sewerLamps(d) {
   const S = section(d.sim);
   const put = (P, o, y, r, c) => { const [x, h, z] = pt(P, o, y); d.lamp(x, h, z, r, c); };
-  // 塌陷的洞：兩邊的警示燈往下照
-  for (const x of [4, 14, 24, 34]) for (const e of [-1, 1]) put(S.at(S.s0 + x), e * 7, 3, 15, '#ffab4a');
+  shaftLamps(d);
   let i = 0;
   for (let s = S.p1 + 2; s < S.q1; s += RIB / 2, i++) {
     const P = S.at(s);
@@ -85,7 +82,7 @@ export function sewer(d) {
   const { sim, q, lamps } = d;
   const { track: t, waves: land } = sim;
   const S = section(sim);
-  const { s0, s1, p1, q1 } = S;
+  const { s1, p1, q1 } = S;
   const group = new THREE.Group();
   const inner = new THREE.Group(); // 只有在附近才畫
   group.add(inner);
@@ -180,10 +177,12 @@ export function sewer(d) {
     });
   }
   inner.add(new THREE.Mesh(W.build(), wetMat));
+  const pit = shaft(d, wetMat);
+  group.add(pit.group);
+  inner.add(pit.inner);
 
-  const out = []; // 水管裡的東西
-  const up = []; // 地面上看得到的東西
-  const glow = [];
+  const out = pit.hoops; // 水管裡的東西
+  const { up, glow, tag, warn } = pit; // 地面上看得到的東西
   out.push(paint(F.build(), null, { rough: 0.75 }));
   const place = (g, P, o, y, yaw = 0) => g.applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(P.tx, P.tz) + yaw).setPosition(...pt(P, o, y)));
 
@@ -293,38 +292,22 @@ export function sewer(d) {
     inner.add(duck);
   }
 
-  /* ---------------- 塌陷的洞：柏油、碎石、泥土一層一層，斷掉的水管還在噴水 */
   const ground = (x, z) => land.baseAt(x, z);
-  const layers = [[0.12, '#4a4d58'], [-0.55, '#4a4d58'], [-0.56, '#a39c8d'], [-1.7, '#8f8370'], [-1.75, '#94643f'], [-5, '#7f5636'], [-5.05, '#a0764a'], [-9, '#6d5140'], [-14, '#4d433f']].map(([y, c]) => [y, C(c)]);
-  const cw = 26;
-  const rough = (x, k) => (noise2(x * 0.45 + k * 3.1, k * 1.7) - 0.5) * (k < 2 ? 0.35 : 1.0);
-  for (const e of [-1, 1]) {
-    const P0 = new Skin();
-    P0.grid(cw, layers.length - 1, (i, k) => {
-      const x = (PIT * i) / cw;
-      const P = S.at(s0 + x);
-      const o = e * (pitW(x) + (k < 2 ? 0 : 0.25) + rough(x + e * 9, k) * 0.7);
-      const [X, , Z] = pt(P, o, 0);
-      const deep = P.y - 1.2;
-      return { p: [X, Math.max(ground(X, Z) + layers[k][0], k < 2 ? -99 : deep), Z], c: layers[k][1].clone().multiplyScalar(0.8 + 0.4 * noise2(x * 0.7, k * 2 + e)) };
-    });
-    // 洞口邊緣翹起來的柏油
-    P0.grid(cw, 2, (i, k) => {
-      const x = (PIT * i) / cw;
-      const P = S.at(s0 + x);
-      const o = e * (pitW(x) + rough(x + e * 9, 0) * 0.7 + [0, 1.1, 2.6][k]);
-      const [X, , Z] = pt(P, o, 0);
-      return { p: [X, ground(X, Z) + [0.12, 0.10 + 0.22 * noise2(x * 0.5, e * 5), -0.05][k], Z], c: C(k < 2 ? '#34363f' : '#3f414a') };
-    });
-    up.push(paint(P0.build(), null, { rough: 0.95, glow: 0.085 }));
-  }
-  // 路底下的斷面
+  /* 水管從井壁伸出來的那一截，管口一圈黃黑警示色 */
   {
-    const P = S.at(s0 + 0.15);
-    const K = new Skin().grid(4, 1, (i, k) => ({ p: pt(P, k ? 9 : -9, [-0.35, -1.6, -5, -9, -15][i]), c: layers[[2, 3, 5, 7, 8][i]][1] }));
-    up.push(paint(K.build(), null, { rough: 0.95, glow: 0.085 }));
+    const K = new Skin();
+    K.grid(3, A, (i, k) => ({ p: wall(S.at(p1 + [0, 0, 2, 6][i]), k / A, i ? 1.075 : 1), c: C(i ? '#7f8782' : '#9ba19a') }));
+    out.push(paint(K.build(), null, { rough: 0.85, glow: 0.05 }));
+    const P = S.at(p1 - 0.1);
+    const path = [];
+    for (let k = 0; k <= 40; k++) path.push(new THREE.Vector3(...wall(P, k / 40, 1.04)));
+    const curve = new THREE.CatmullRomCurve3(path);
+    for (let k = 0; k < 22; k++) {
+      const part = new THREE.CatmullRomCurve3(Array.from({ length: 5 }, (_, j) => curve.getPoint((k + j / 4) / 22)));
+      out.push(paint(new THREE.TubeGeometry(part, 5, 0.42, 8), k % 2 ? '#1d1f22' : '#ffc21f', { rough: 0.45, glow: k % 2 ? 0 : 1.1 }));
+    }
   }
-  /* 水管的入口與出口：一整面水泥牆，中間是拱門，外面一圈警示色 */
+  /* 水管的出口：一整面水泥牆，中間是拱門，外面一圈警示色 */
   const portal = (s, dir, half, crest) => {
     const P = S.at(s);
     const seg = 24;
@@ -349,7 +332,6 @@ export function sewer(d) {
     }
     return P;
   };
-  portal(p1, -1, pitW(PIT) + 0.9, 0.14);
   portal(q1, 1, 10.6, 0.96);
 
   /* 出口的引道：兩邊擋土牆，牆頂一條燈 */
@@ -372,68 +354,6 @@ export function sewer(d) {
     });
   }
   up.push(paint(T.build(), null, { rough: 0.85 }), paint(L2[0].build(), '#5dff9a', { rough: 0.3, glow: 4 }), paint(L2[1].build(), '#ffc64a', { rough: 0.3, glow: 4 }));
-
-  /* 斷掉的水管、鋼筋、掉下來的石板 */
-  for (const [x, e, y, r, col] of [[8, 1, -2.4, 0.42, '#c2503d'], [15, -1, -3.2, 0.55, '#4f93a0'], [22, 1, -3.6, 0.36, '#d7a02e'], [28, -1, -2.6, 0.4, '#8d938c'], [33, 1, -5.4, 0.6, '#4f93a0']]) {
-    const P = S.at(s0 + x);
-    const [X, , Z] = pt(P, e * (pitW(x) - 0.1), 0);
-    const g = new THREE.CylinderGeometry(r, r, 2.6, 12, 1, true).rotateZ(Math.PI / 2 - e * 0.12);
-    const place2 = (h) => h.applyMatrix4(new THREE.Matrix4().makeRotationY(-Math.atan2(P.tz, P.tx) + Math.PI / 2).setPosition(X, ground(X, Z) + y, Z));
-    up.push(paint(place2(g), col, { rough: 0.5, metal: 0.2 }), paint(place2(new THREE.TorusGeometry(r, 0.09, 6, 14).rotateY(Math.PI / 2).translate(-e * 1.3, 0.15, 0)), '#2f3434', { rough: 0.6 }));
-  }
-  for (let i = 0; i < 26; i++) {
-    const e = i % 2 ? 1 : -1;
-    const x = rnd() * PIT;
-    const P = S.at(s0 + x);
-    const o = e * (P.w + 2.6 + rnd() * Math.max(0.2, pitW(x) - P.w - 2.8));
-    const k = 0.3 + rnd() * 0.8;
-    up.push(paint(place(new THREE.BoxGeometry(k * 1.7, k * 0.5, k * 1.2).rotateX(rnd() - 0.5).rotateZ(rnd() - 0.5), P, o, 0.1, rnd() * 6), i % 3 ? '#4a4c55' : '#8b8478', { rough: 0.95 }));
-  }
-
-  /* ---------------- 街上：路障、警示燈、三角錐，和正前方那一大面施工圍籬 */
-  const tag = canvasTexture(1024, 256, () => {});
-  const warn = canvasTexture(256, 256, () => {});
-  const board = (tex, w, h, P, o, y, glowK = 0.6, yaw = Math.PI) => {
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), patchMaterial(new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: glowK, roughness: 0.6 }), { key: 'banner' }));
-    const [X, , Z] = pt(P, o, 0);
-    b.position.set(X, ground(X, Z) + y, Z);
-    b.rotation.y = Math.atan2(P.tx, P.tz) + yaw;
-    group.add(b);
-    return b;
-  };
-  const stand = (g, P, o, dy = 0, yaw = 0) => { const [X, , Z] = pt(P, o, 0); return g.applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(P.tx, P.tz) + yaw).setPosition(X, Math.max(ground(X, Z), -0.4) + dy, Z)); };
-  {
-    const P = S.at(p1 + 2.2);
-    const wide = 25;
-    for (let i = 0; i < 10; i++) {
-      const o = (i - 4.5) * (wide / 10);
-      up.push(paint(stand(new THREE.BoxGeometry(wide / 10 - 0.06, 6.2, 0.16), P, o, 3.1), i % 2 ? '#e9e4d8' : '#2f8f78', { rough: 0.6 }));
-      up.push(paint(stand(new THREE.BoxGeometry(0.16, 6.6, 0.3), P, o - wide / 20, 3.2), '#4a5157', { rough: 0.5, metal: 0.4 }));
-    }
-    for (let i = 0; i < 14; i++) up.push(paint(stand(new THREE.BoxGeometry(wide / 14, 0.55, 0.22), P, (i - 6.5) * (wide / 14), 0.5), i % 2 ? '#1d1f22' : '#ffc21f', { rough: 0.5, glow: i % 2 ? 0 : 0.5 }));
-    board(tag, 15, 3.75, { ...P, px: P.px - P.tx * 0.2, pz: P.pz - P.tz * 0.2 }, 0, 3.75, 0.85);
-    for (const e of [-1, 0, 1]) glow.push(paint(stand(new THREE.SphereGeometry(0.3, 10, 8), P, e * 11.6, 6.6), '#ff9a2a', { rough: 0.3, glow: 5 }));
-  }
-  for (const [back, e] of [[78, 1], [46, -1]]) {
-    const P = S.at(s0 - back);
-    const o = e * (P.w + 4.4);
-    board(warn, 2.7, 2.7, P, o, 3.4, 0.6);
-    up.push(paint(stand(new THREE.CylinderGeometry(0.08, 0.08, 3.4, 8), P, o, 1.6), '#70777d', { rough: 0.4, metal: 0.6 }));
-    glow.push(paint(stand(new THREE.SphereGeometry(0.2, 10, 8), P, o, 5.0), '#ff9a2a', { rough: 0.3, glow: 5 }));
-  }
-  for (const e of [-1, 1])
-    for (let i = 0; i < 6; i++) {
-      const P = S.at(s0 - 3 - i * 5.2);
-      const o = e * (P.w + 3.1 + i * 0.12);
-      if (i % 2) {
-        // 三角錐
-        up.push(paint(stand(new THREE.CylinderGeometry(0.05, 0.3, 0.95, 12), P, o, 0.5), '#ff6a1f', { rough: 0.5, glow: 0.25 }), paint(stand(new THREE.CylinderGeometry(0.14, 0.2, 0.2, 12), P, o, 0.62), '#f7f3ea', { rough: 0.5 }), paint(stand(new THREE.BoxGeometry(0.75, 0.08, 0.75), P, o, 0.06), '#2a2c30', { rough: 0.8 }));
-      } else {
-        for (let j = 0; j < 5; j++) up.push(paint(stand(new THREE.BoxGeometry(0.16, 0.46, 0.5), P, o, 1.0).translate(P.tx * (j - 2) * 0.5, 0, P.tz * (j - 2) * 0.5), j % 2 ? '#f7f3ea' : '#ff6a1f', { rough: 0.5, glow: 0.2 }));
-        for (const z of [-1, 1]) up.push(paint(stand(new THREE.BoxGeometry(0.12, 1.2, 0.12), P, o, 0.6).translate(P.tx * z, 0, P.tz * z), '#4a5157', { rough: 0.5 }));
-        glow.push(paint(stand(new THREE.SphereGeometry(0.17, 8, 6), P, o, 1.42), '#ff9a2a', { rough: 0.3, glow: 5 }));
-      }
-    }
 
   /* 出口前的燈牌 */
   const exit = canvasTexture(512, 160, () => {});

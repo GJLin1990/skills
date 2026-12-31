@@ -8,6 +8,7 @@ import { canvasTexture, mat4 } from './kit.js';
 import { model, paint, solidMaterial } from './solid.js';
 import { shore } from './ground.js';
 import { span } from './sewer.js';
+import { well, WELL } from './shaft.js';
 import { GATE } from './helix.js';
 
 const HALF = LAND_SIZE / 2;
@@ -510,10 +511,12 @@ export function city(d) {
   const wheel = [62, -28];
   const tower = [-118, 48];
   d.zones.push([...wheel, 14], [...tower, 17]);
-  // 塌陷的洞和下水道出口：上面不蓋房子
+  // 豎井和下水道出口：上面不蓋房子
   {
-    const { s0, s1, p1, q1 } = span(d.sim);
-    for (const [a, b] of [[s0 - 4, p1 + 5], [q1 - 3, s1 + 2]]) for (let at = a; at <= b; at += 5) { const m = track.at(at, 0, {}); d.zones.push([m.x, m.z, 13]); }
+    const { s1, q1 } = span(d.sim);
+    const W = well(d.sim);
+    d.zones.push([W.x, W.z, WELL.r + 6]);
+    for (const [a, b] of [[q1 - 3, s1 + 2]]) for (let at = a; at <= b; at += 5) { const m = track.at(at, 0, {}); d.zones.push([m.x, m.z, 13]); }
   }
   d.wheel = { x: wheel[0], z: wheel[1], y: d.y(...wheel), yaw: 0.5 };
   s.add('wheelbase', wheel[0], d.y(...wheel) - 0.4, wheel[1], 0.5, 1);

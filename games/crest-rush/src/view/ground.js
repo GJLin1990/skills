@@ -181,18 +181,18 @@ export function road(sim, lamps) {
       gIn = clamp(-vR.w, 0.0, 1.0);
       ${map.id === 'city' ? /* glsl */ `
       float dx = vR.x - ${drain.p1.toFixed(2)};
-      if (dx > ${(drain.s0 - drain.p1 - 4).toFixed(1)} && vR.x < ${(drain.q1 + 12).toFixed(1)}) {
-        // 斷掉的路：柏油裂開、露出泥土，一路滑進水管；水管裡是濕亮的水泥地，箭頭往前跑
-        float brk = 1.0 - smoothstep(-6.0, 3.0, dx);
-        float cut = smoothstep(${(drain.s0 - drain.p1 - 1.2).toFixed(1)}, ${(drain.s0 - drain.p1 + 0.6).toFixed(1)}, dx + (n2 - 0.5) * 3.0);
+      if (dx > ${(drain.s0 - drain.p1 - 9).toFixed(1)} && vR.x < ${(drain.q1 + 12).toFixed(1)}) {
+        // 高架盡頭的柏油裂開、露出水泥；底下水管裡是濕亮的水泥地，箭頭往前跑
+        float brk = 1.0 - step(${drain.s0.toFixed(2)}, vR.x);
+        float cut = smoothstep(${(drain.s0 - drain.p1 - 5).toFixed(1)}, ${(drain.s0 - drain.p1 - 1).toFixed(1)}, dx + (n2 - 0.5) * 7.0);
         vec2 kp = vec2(vR.x / 2.3, vR.y / 1.9) + (n2 - 0.5) * 0.9;
         float crack = smoothstep(0.02, 0.10, min(min(fract(kp.x), 1.0 - fract(kp.x)) * 2.3, min(fract(kp.y), 1.0 - fract(kp.y)) * 1.9));
         float slab = step(0.45, hash(dot(floor(kp), vec2(1.0, 37.0))));
-        vec3 mud = mix(vec3(0.135, 0.085, 0.052), vec3(0.235, 0.160, 0.105), n2);
+        vec3 mud = mix(vec3(0.20, 0.19, 0.17), vec3(0.36, 0.34, 0.31), n2);
         vec3 bad = mix(mud, mix(vec3(0.085, 0.088, 0.100), vec3(0.150, 0.150, 0.160), n1), slab * crack);
         c = mix(c, bad, brk * cut);
         ro = mix(ro, 0.9, brk * cut);
-        float inn = smoothstep(-4.0, 5.0, dx) * smoothstep(${(drain.q1 + 11).toFixed(1)}, ${(drain.q1 - 2).toFixed(1)}, vR.x);
+        float inn = step(${drain.s0.toFixed(2)}, vR.x) * smoothstep(${(drain.q1 + 11).toFixed(1)}, ${(drain.q1 - 2).toFixed(1)}, vR.x);
         vec2 sl = vec2(fract(vR.x / 4.0), fract(vR.y / 3.4));
         float jn = smoothstep(0.0, 0.05, min(min(sl.x, 1.0 - sl.x) * 4.0, min(sl.y, 1.0 - sl.y) * 3.4) - 0.02);
         vec3 slb = mix(vec3(0.165, 0.200, 0.190), vec3(0.300, 0.335, 0.310), n1 * 0.6 + n2 * 0.4) * (0.55 + 0.45 * jn);
@@ -240,15 +240,19 @@ export function road(sim, lamps) {
   const p0 = {};
   const p1 = {};
   for (let c = 0; c < n; c += per) {
-    const len = Math.min(per, n - c);
     const pos = [];
     const nor = [];
     const R = [];
     const lit = [];
     const idx = [];
     let cols = 0;
+    // 斷崖兩邊各補一排，中間不連起來
+    const row = Array.from({ length: Math.min(per, n - c) + 1 }, (_, i) => ((c + i) / n) * L);
+    const gap = t.cliff ? row.findIndex((s, i) => s < t.cliff && row[i + 1] > t.cliff) : -1;
+    if (gap >= 0) row.splice(gap + 1, 0, t.cliff - 0.02, t.cliff + 0.02);
+    const len = row.length - 1;
     for (let i = 0; i <= len; i++) {
-      const s = ((c + i) / n) * L;
+      const s = row[i];
       t.at(s, 0, a);
       const w = a.w;
       const offs = [-w - 3.2, -w - 3.2, -w - 1.9, -w, -w * 0.5, 0, w * 0.5, w, w + 1.9, w + 3.2, w + 3.2];
@@ -258,8 +262,8 @@ export function road(sim, lamps) {
       const deck = land.deck[id] - dark; // 正的是橋面，負的是隧道裡
       offs.forEach((o, k) => {
         t.at(s, o, a);
-        t.at(s - 1.5, o, p0);
-        t.at(s + 1.5, o, p1);
+        t.at(Math.abs(s - t.cliff) < 1.6 && s > t.cliff ? s : s - 1.5, o, p0);
+        t.at(Math.abs(s - t.cliff) < 1.6 && s < t.cliff ? s : s + 1.5, o, p1);
         const skirt = k === 0 || k === cols - 1;
         const y = a.y - (skirt ? 1.3 : 0);
         pos.push(a.x, y, a.z);
@@ -273,6 +277,7 @@ export function road(sim, lamps) {
         lightAt(lamps, a.x, y, a.z, lit);
       });
       if (i === len) break;
+      if (gap >= 0 && i === gap + 1) continue;
       for (let k = 0; k < cols - 1; k++) {
         const q = i * cols + k;
         idx.push(q, q + 1, q + cols, q + 1, q + cols + 1, q + cols);
@@ -508,7 +513,7 @@ export function terrain(sim, ws, lamps, cell) {
       float up = normalize(vNormalW()).y;
       float n1 = texture2D(uNoise, vWPos.xz * 0.013).r;
       float n2 = texture2D(uNoise, vWPos.xz * 0.12).b;
-      ${mouths(sim).map(([x, z, tx, tz, l, w]) => `{ vec2 q = vWPos.xz - vec2(${x.toFixed(2)}, ${z.toFixed(2)}); if (abs(dot(q, vec2(${tx.toFixed(4)}, ${tz.toFixed(4)}))) < ${l.toFixed(2)} && abs(dot(q, vec2(${(-tz).toFixed(4)}, ${tx.toFixed(4)}))) < ${w.toFixed(2)}) discard; }`).join('\n      ')}
+      ${mouths(sim).map(([x, z, tx, tz, l, w]) => `{ vec2 q = vWPos.xz - vec2(${x.toFixed(2)}, ${z.toFixed(2)}); if (${w ? `abs(dot(q, vec2(${tx.toFixed(4)}, ${tz.toFixed(4)}))) < ${l.toFixed(2)} && abs(dot(q, vec2(${(-tz).toFixed(4)}, ${tx.toFixed(4)}))) < ${w.toFixed(2)}` : `dot(q, q) < ${(l * l).toFixed(2)}`}) discard; }`).join('\n      ')}
       ${TERRAIN[map.id]}
       diffuseColor.rgb = c; }`,
     emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vL * smoothstep(0.1, 0.9, uNight);',
@@ -745,7 +750,8 @@ export function decks(sim) {
   const a = {};
   for (const [u0, u1] of map.decks ?? []) {
     const s0 = (u0 - 0.002) * L;
-    const n = Math.round(((u1 - u0 + 0.004) * L) / 3);
+    const end = t.cliff && u1 * L > t.cliff - 1 && u0 * L < t.cliff ? t.cliff - 0.03 : (u1 + 0.002) * L; // 蓋到一半的高架停在斷崖
+    const n = Math.round((end - s0) / 3);
     const pos = [];
     const col = [];
     const idx = [];
@@ -754,7 +760,7 @@ export function decks(sim) {
     const sec = (w) => [[-w - 3.35, 0.75, ce], [-w - 3.35, -0.9, ce], [-w - 3.35, -0.9, cu], [-w - 1.2, -1.7, cu], [w + 1.2, -1.7, cu], [w + 3.35, -0.9, cu], [w + 3.35, -0.9, ce], [w + 3.35, 0.75, ce], [w + 3.05, 0.75, ce], [w + 3.05, -0.05, ce]];
     const K = 10;
     for (let i = 0; i <= n; i++) {
-      const s = s0 + ((u1 - u0 + 0.004) * L * i) / n;
+      const s = s0 + ((end - s0) * i) / n;
       t.at(s, 0, a);
       const S = sec(a.w);
       S.unshift([-a.w - 3.05, -0.05, ce], [-a.w - 3.05, 0.75, ce]);
@@ -772,7 +778,7 @@ export function decks(sim) {
     g2.computeVertexNormals();
     out.push(paint(g2, null, { rough: map.id === 'tale' ? 0.35 : 0.8 }));
     // 橋墩
-    for (let s = s0 + D.step * 0.6; !fly && s < u1 * L - 4; s += D.step) {
+    for (let s = s0 + D.step * 0.6; !fly && s < Math.min(u1 * L, end) - 4; s += D.step) {
       if (map.helix && s > map.helix.from * L - 26 && s < map.helix.to * L + 8) continue; // 螺旋坡由巨木的樹枝托著
       for (const k of map.id === 'forest' ? [-0.95, 0.95] : [-0.55, 0.55]) {
         t.at(s, 0, a);

@@ -334,10 +334,11 @@ export class LandView {
   shadows(views) {
     const { blob, surf, sim } = this;
     let n = 0;
-    for (const v of views) {
+    for (let i = 0; i < views.length; i++) {
+      const v = views[i];
       if (!v?.root.visible) continue;
       const p = v.root.position;
-      sim.waves.surface(p.x, p.z, 0, surf);
+      sim.waves.surface(p.x, p.z, 0, surf, sim.list[i]?.s);
       const up = clamp(p.y - 0.35 - surf.h, 0, 6);
       v3.set(0, 0, 1).applyQuaternion(v.root.quaternion);
       q5.setFromAxisAngle(UP, Math.atan2(v3.x, v3.z));
@@ -363,7 +364,7 @@ export class LandView {
       const z = sim.map.under[1] * L - o.s;
       const in_ = o.under > 0.5 && o.dist < 26 && cam.y < sim.waves.baseAt(cam.x, cam.z) + 1.5;
       const city = sim.map.id === 'city'; // 城市的洞口和出口都是露天的，進了水管才暗下來
-      if (in_ || (x > -8 && x < 12 && o.dist < 9)) this.cave = city ? smooth(26, 52, x) * smooth(34, 66, z) : smooth(-4, 26, x) * smooth(4, 40, z);
+      if (in_ || (x > -8 && x < 12 && o.dist < 9)) this.cave = city ? Math.max(smooth(26, 52, x), 0.72 * smooth(-3, -20, cam.y)) * smooth(34, 66, z) : smooth(-4, 26, x) * smooth(4, 40, z);
       const { inner } = this.piece.userData;
       if (inner) inner.visible = in_ || (x > -130 && z > -60) || this.look;
       const deep = in_ && x > (city ? 62 : 42) && z > 98;
@@ -399,7 +400,7 @@ export class LandView {
       f.x += f.vx * dt;
       f.y += f.vy * dt;
       f.z += f.vz * dt;
-      const h = sim.waves.height(f.x, f.z) + T.view.rise;
+      const h = sim.waves.height(f.x, f.z, 0, T.s) + T.view.rise;
       if (f.y < h) {
         f.y = h;
         f.vy = Math.abs(f.vy) > 1.2 ? -f.vy * 0.45 : 0;

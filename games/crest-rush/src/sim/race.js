@@ -27,6 +27,8 @@ export const DT = 1 / 60;
 export const LAPS = 3;
 
 const SOLE = {};
+/** 豎井裡的補給：離斷崖多遠、比上面的路低多少 */
+const PLUMB = [[12, -5], [16, -14], [19, -25]];
 export class RaceSim {
   constructor(R, seed = 1, map = MAPS.at(-1)) {
     this.R = R;
@@ -54,6 +56,8 @@ export class RaceSim {
     this.colliderOwner = new Map();
     this.events = [];
     this.rnd = mulberry(seed);
+    // 斷崖：整台車直直往下掉的地方
+    this.plunge = this.track.cliff ? { s: this.track.cliff, y: this.track.at(this.track.cliff + 16, 0, {}).y } : null;
     if (this.land) this.#buildLand();
     else this.#buildStatic();
     this.pads ??= [];
@@ -121,6 +125,11 @@ export class RaceSim {
     // 大落差：補給就掛在飛出去的那條弧線上
     for (const s of drops) {
       const y0 = track.at(s, 0, {}).y;
+      if (this.plunge) {
+        // 豎井裡：沿著往下掉的路線一路排下去
+        for (const [x, y] of PLUMB) this.#gift(-2, this.plunge.s + x, 0, y0 + y - track.at(s + x, 0, {}).y, true);
+        continue;
+      }
       for (const d of [13, 23, 33]) this.#gift(-2, s + d, 0, Math.max(0.8, y0 + 0.9 - 9 * (d / 30) ** 2 - track.at(s + d, 0, {}).y), true);
     }
     this.#buildBlocks();

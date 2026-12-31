@@ -1244,6 +1244,19 @@ export class Game {
           say('splash', 0.6, 0.8 + Math.random() * 0.15);
           if (mine && !quiet) this.#buzz(25);
           break;
+        case 'plunge':
+          say('plunge', 0.85);
+          if (d < 60) this.#cry(e.ski, d, pan, 0.25);
+          break;
+        case 'plunged':
+          fx?.douse(e.ski, mine ? 1 : clamp(1 - d / 90, 0, 1));
+          say('splashBig', 1.1, 0.85 + Math.random() * 0.15);
+          if (mine && !quiet) {
+            stage.wet = Math.min(1, stage.wet + 0.75);
+            stage.chase.kick(0.5);
+            this.#buzz(60);
+          }
+          break;
         case 'bounce':
           say('bounce', 0.8, 0.95 + Math.random() * 0.1);
           break;

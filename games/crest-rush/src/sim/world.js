@@ -78,7 +78,7 @@ const hill = (keys, u) => {
 
 export class Track {
   /** hills：在原本的高度上再疊的起伏 [賽道比例, 加高幾公尺]；banked：這一段彎道傾得更斜 */
-  constructor(CONTROL = SEA_CONTROL, bankK = 0, { hills = [], banked = null, narrow = [], helix = null } = {}) {
+  constructor(CONTROL = SEA_CONTROL, bankK = 0, { hills = [], banked = null, narrow = [], helix = null, cliff = null } = {}) {
     const dense = [];
     const n = CONTROL.length;
     for (let i = 0; i < n; i++) {
@@ -151,6 +151,9 @@ export class Track {
         this.bank[i] = s / (R + 1) ** 2;
       }
     }
+    // 斷崖：路在兩個取樣點的正中間斷掉，兩邊各自平順，中間沒有斜坡
+    this.brk = cliff === null ? -1 : Math.ceil(cliff * c) - 1;
+    this.cliff = cliff === null ? null : (this.brk + 0.5) * this.step;
     // 螺旋坡傾得很斜，電腦也敢開快一點
     this.lean = Float32Array.from(this.k, (_, i) => (helix ? 0.62 * smooth(helix.from - 0.012, helix.from, i / c) * smooth(helix.to + 0.004, helix.to - 0.01, i / c) : 0));
     this.#racingLine(bankK ? 3.1 : 5.5);
@@ -191,6 +194,11 @@ export class Track {
     return ((i % c) + c) % c;
   }
 
+  /** 斷崖那一格的高度：前半是上面的路，後半是下面的路 */
+  split(i, j, u) {
+    return u < 0.5 ? this.y[i] + (this.y[i] - this.y[i - 1]) * u : this.y[j] - (this.y[j + 1] - this.y[j]) * (1 - u);
+  }
+
   /** 沿賽道距離 s、右偏 off 的位置 */
   at(s, off = 0, out = {}) {
     const c = this.count;
@@ -211,7 +219,7 @@ export class Track {
     out.w = lerp(this.w[i], this.w[j], u);
     out.k = lerp(this.k[i], this.k[j], u);
     out.line = lerp(this.line[i], this.line[j], u);
-    out.y = lerp(this.y[i], this.y[j], u) - lerp(this.bank[i], this.bank[j], u) * off;
+    out.y = (i === this.brk ? this.split(i, j, u) : lerp(this.y[i], this.y[j], u)) - lerp(this.bank[i], this.bank[j], u) * off;
     return out;
   }
 
