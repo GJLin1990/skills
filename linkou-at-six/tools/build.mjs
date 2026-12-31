@@ -25,7 +25,7 @@ await build({
 });
 
 for (const d of ['tx', 'snd', 'people']) if (fs.existsSync(path.join(root, 'assets', d))) fs.cpSync(path.join(root, 'assets', d), path.join(root, 'dist', d), { recursive: true });
-fs.copyFileSync(path.join(root, 'assets/outlet.bin'), path.join(root, 'dist/outlet.bin'));
+for (const f of ['outlet.bin', 'hands.bin']) fs.copyFileSync(path.join(root, 'assets', f), path.join(root, 'dist', f));
 if (!args.entry) {
   let html = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
   const splashPath = path.join(root, 'vendor/cavis-splash.html');

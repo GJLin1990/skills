@@ -10,7 +10,7 @@ export const GLYPHS = {
   fire: { name: '火花', tip: '三角形', p: [[0, -0.85], [0.88, 0.7], [-0.88, 0.7], [0, -0.85]] },
   spiral: { name: '漩渦', tip: '蚊香一樣的螺旋', p: Array.from({ length: 71 }, (_, i) => { const t = i / 70, a = t * T * 2.4; return [Math.cos(a) * (0.08 + 0.82 * t), Math.sin(a) * (0.08 + 0.82 * t)]; }) },
   bolt: { name: '雷光', tip: '閃電', p: [[0.45, -0.95], [-0.45, 0.05], [0.42, -0.02], [-0.42, 0.95]] },
-  heart: { name: '治癒', tip: '一顆心', p: heart },
+  heart: { name: '暖心', tip: '一顆心', p: heart },
   star: { name: '流星', tip: '一筆畫的星星', p: star },
 };
 export const ORDER = ['line', 'wind', 'circle', 'fire', 'spiral', 'bolt', 'heart', 'star'];
