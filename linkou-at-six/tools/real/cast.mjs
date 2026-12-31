@@ -2,6 +2,18 @@
 const A = 'Adults/', P = 'Professions/', C = 'Children/', D = Math.PI / 180;
 export const CAST = [
   { id: 'hero', name: '主角', voice: 0.84, s: 0.985, head: [A + 'Male_Adult_10'], body: [A + 'Male_Adult_07'], cut: 'lash', scaleHead: [0.965, 1.0, 0.985], jaw: 0.055, legs: 0.86, boots: 1, hair: { seed: 21, front: 47 * D, side: 9 * D, back: -24 * D, len: [8.0, 13.0], w: 2.6, curl: 0.72, turns: 1.05, grav: 0.13, mess: 0.55, sweep: -0.75, fwd: 0.30, crown: [0.22, 0.80, -0.50], layers: [[46, { lift: 0.55, gap: 0.5, crown: 1, len: 0.8 }], [130, { lift: 0.35, gap: 0.1 }], [150, { lift: 0.7, gap: 0.7 }], [80, { lift: 1.0, gap: 1.5, top: 1, len: 0.95 }], [34, { lift: 1.1, gap: 1.1, front: 1, up: 0.02, len: 0.85 }]] } },
+  { id: 'a1', name: '女大生', voice: 1.25, s: 0.95, f: 1, head: [A + 'Female_Adult_03'], body: [A + 'Female_Adult_17'] },
+  { id: 'a2', name: '男大生', voice: 0.82, s: 0.965, head: [P + 'Business_Male_02'], body: [A + 'Male_Adult_06'], cut: 'lash', scaleHead: [0.955, 1.0, 0.98], jaw: 0.05, legs: 0.88, glasses: { r: 2.3 }, hair: { seed: 5, front: 40 * D, side: 6 * D, back: -20 * D, len: [6.0, 10.0], w: 2.6, curl: 0.22, turns: 0.5, grav: 0.18, mess: 0.38, sweep: 0.35, fwd: 0.85, crown: [0.10, 0.84, -0.48], layers: [[46, { lift: 0.4, gap: 0.3, crown: 1, len: 0.9 }], [120, { lift: 0.25, gap: 0.05 }], [140, { lift: 0.5, gap: 0.5 }], [70, { lift: 0.7, gap: 1.0, top: 1, len: 1 }], [40, { lift: 0.7, gap: 0.7, front: 1, up: 0.02, len: 0.8 }]] } },
+  { id: 'a3', name: '上班族', voice: 0.74, s: 0.965, head: [P + 'Business_Male_02'], body: [P + 'Business_Male_02'] },
+  { id: 'a4', name: '上班族姐姐', voice: 1.12, s: 0.955, f: 1, head: [A + 'Female_Adult_11'], body: [A + 'Female_Adult_05'] },
+  { id: 'a5', name: '媽媽', voice: 1.05, s: 0.95, f: 1, head: [P + 'Sports_Female_02'], body: [A + 'Female_Adult_14'] },
+  { id: 'a6', name: '機車大哥', voice: 0.70, s: 0.975, head: [P + 'Police_Male_05'], body: [A + 'Male_Adult_12'], cut: 'lash', nocap: 1, hat: { k: 'helmet', dy: -1.6, uv: [0.015, 0.985], uv2: [0.985, 0.985] } },
+  { id: 'a7', name: '阿嬤', voice: 0.95, s: 0.90, f: 1, old: 1, head: [A + 'Female_Adult_02'], body: [A + 'Female_Adult_02'], glasses: { r: 2.35 } },
+  { id: 'a8', name: '阿公', voice: 0.62, s: 0.935, old: 1, head: [P + 'Business_Male_07'], body: [A + 'Male_Adult_05'], hat: { k: 'bucket', dy: -0.9, uv: [0.015, 0.985] } },
+  { id: 'a9', name: '高中生', voice: 1.32, s: 0.935, f: 1, head: [A + 'Female_Adult_12'], body: [A + 'Female_Adult_12'] },
+  { id: 'b1', name: '攝影社學長', voice: 0.88, s: 0.97, head: [A + 'Male_Adult_09'], body: [A + 'Male_Adult_09'], hat: { k: 'cap', dy: -1.3, uv: [0.015, 0.985], uv2: [0.015, 0.985] } },
+  { id: 'k1', name: '小妹妹', voice: 1.60, s: 0.86, f: 1, head: [C + 'Female_Child_01'], body: [C + 'Female_Child_01'] },
+  { id: 'k2', name: '小弟弟', voice: 1.50, s: 0.86, head: [C + 'Male_Child_01'], body: [C + 'Male_Child_01'] },
 ];
 const s = (k, f, o = {}) => ({ k, f: 'static/' + f, ...o }), w = (k, f, o = {}) => ({ k, f: 'xy/' + f, go: 1, fps: 30, ...o });
 export const CLIPS = [

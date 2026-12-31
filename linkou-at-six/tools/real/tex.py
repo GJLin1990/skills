@@ -44,14 +44,17 @@ EYE = (0.262, 0.931)
 def eyes(c, col='#3a2115'):
     d = np.hypot(X - EYE[0], Y - EYE[1]); m = np.clip((0.0215 - d) / 0.003, 0, 1); L = lum(c); n = hexc(col)[None, None] * np.clip(L / 0.36, 0.12, 2.3)[..., None]; c = c * (1 - m[..., None]) + n * m[..., None]; w = np.clip((0.062 - d) / 0.02, 0, 1) * (1 - np.clip((0.024 - d) / 0.003, 0, 1)) * (hsv(c)[1] < 0.28); return np.clip(c * (1 + w[..., None] * 0.10), 0, 1)
 def head(cfg, src):
-    c = load(src, 'head_color'); sk = skin_mask(c).astype(np.float32); hr = cfg.get('hairbox'); up = Y < 0.72; tooth = (X < 0.24) & (Y > 0.60); s = np.clip(blur(sk, 5) * 1.3 - 0.12, 0, 1) * up * (1 - tooth)
+    c = load(src, 'head_color'); sk = skin_mask(c).astype(np.float32); hr = cfg.get('hairbox'); up = Y < 0.88; tooth = ((X < 0.24) & (Y > 0.70)) | ((X < 0.35) & (Y > 0.80)); s = np.clip(blur(sk, 5) * 1.3 - 0.12, 0, 1) * up * (1 - tooth)
     if cfg.get('hair'):
         L = lum(c); dark = np.clip(1 - s * 1.15, 0, 1) * ((Y < cfg.get('hy', 0.55)) & ~((np.abs(X - 0.5) < 0.17) & (Y > cfg.get('fy', 0.235))) | rect(cfg.get('hr', [])).astype(bool)); c = tint(c, blur(dark, 2), cfg['hair'], 1.0, cfg.get('hc', 0.9))
+    if cfg.get('blond'):  # 金髮和膚色太像，用手畫的髮際線分開
+        im = Image.new('L', (N, N), 0); d = ImageDraw.Draw(im); P = lambda l: [(x * N, y * N) for x, y in l]; d.polygon(P([(0, 0), (1, 0), (1, 0.45), (0.86, 0.45), (0.80, 0.40), (0.79, 0.33), (0.715, 0.318), (0.676, 0.272), (0.640, 0.222), (0.588, 0.186), (0.560, 0.150), (0.515, 0.148), (0.44, 0.185), (0.40, 0.225), (0.365, 0.29), (0.30, 0.295), (0.22, 0.32), (0.20, 0.40), (0.14, 0.45), (0, 0.45)]), fill=255); d.polygon(P([(0.55, 0.92), (0.55, 0.80), (0.78, 0.62), (1, 0.60), (1, 1), (0.86, 0.90), (0.74, 0.92)]), fill=255); hm = blur(np.asarray(im).astype(np.float32) / 255, 10); hh = hsv(c)[0]; hm = hm * np.where(Y > 0.6, (hh > 0.075) & (hsv(c)[1] > 0.2), ~(((X < 0.06) | (X > 0.94)) & (Y > 0.16) & (Y < 0.26) & (hh < 0.06))); hm = blur(hm.astype(np.float32), 2); c = tint(c, hm, cfg['blond'], 1.0, 0.95); s = s * (1 - np.clip(hm * 1.2, 0, 1))
     c = fix_skin(c, s, cfg['skin'], cfg.get('sk', 0.85)); 
     if cfg.get('brow'):
         for sx in (-1, 1): b = np.exp(-(((np.abs(X - 0.5) - 0.066) / 0.050) ** 2) ** 2 - ((Y - 0.246 - 0.10 * (np.abs(X - 0.5) - 0.066)) / 0.014) ** 2) * (np.sign(X - 0.5) == sx) * np.clip((blur(lum(c), 14) - lum(c)) * 9, 0, 1) * cfg['brow']; c = c * (1 - b[..., None] * 0.75)
     if cfg.get('blush'):
         for x in (0.5 - 0.092, 0.5 + 0.092): b = np.exp(-(((X - x) / 0.045) ** 2 + ((Y - 0.335) / 0.032) ** 2)) * cfg['blush']; c = c * (1 - b[..., None] * np.array([0.0, 0.20, 0.16]))
+    if cfg.get('beard'): b = np.exp(-(((X - 0.5) / 0.115) ** 2 + ((Y - 0.445) / 0.060) ** 2) ** 2) * cfg['beard'] * (0.75 + 0.5 * noise(3, 700)); c = c * (1 - b[..., None] * np.array([0.34, 0.30, 0.26]))
     if cfg.get('lip'): h_, s_, v_ = hsv(c); b = np.exp(-(((X - 0.5) / 0.05) ** 2 + ((Y - cfg.get('ly', 0.405)) / 0.020) ** 2) ** 2) * cfg['lip'] * np.clip((c[..., 0] - c[..., 1] - 0.16) * 6, 0, 1); c = c * (1 - b[..., None]) + hexc(cfg.get('lipc', '#b0605a')) * b[..., None] * (lum(c)[..., None] / 0.5)
     return eyes(np.clip(c, 0, 1), cfg.get('eye', '#3a2115'))
 def outfit_hero(c, nrm, rough):
@@ -59,7 +62,7 @@ def outfit_hero(c, nrm, rough):
     red = (((h < 0.065) | (h > 0.96)) & (s > 0.24)).astype(np.float32); shirt = np.clip(blur(red, 3) * 1.6 - 0.3, 0, 1) * ~jean * ~hand * ~shoe * ~sole; jack = np.clip(1 - shirt, 0, 1) * ~jean * ~hand * ~shoe * ~sole * (v > 0.02)
     # 外套：深咖啡蠟布，刮痕透出紅棕色
     rg = np.clip(ridges(11, 9) * 0.55 + ridges(40, 18) * 0.35, 0, 1); big = noise(5, 14); grain = noise(77, 900) - 0.5; L = lum(c); det = np.clip(L / (blur(L, 26) + 1e-3), 0.35, 1.8) ** 0.8; shade = np.clip(blur(L, 18) / 0.24, 0.35, 1.35) ** 0.55
-    jc = hexc('#33231b')[None, None] * (0.80 + 0.36 * big)[..., None] * (det * shade * (1 + grain * 0.10))[..., None]; jc = jc * (1 - (rg * 0.42)[..., None]) + hexc('#7a4a2c')[None, None] * (rg * 0.42 * shade)[..., None]
+    jc = hexc('#432e23')[None, None] * (0.80 + 0.36 * big)[..., None] * (det * shade * (1 + grain * 0.10))[..., None]; jc = jc * (1 - (rg * 0.42)[..., None]) + hexc('#7a4a2c')[None, None] * (rg * 0.42 * shade)[..., None]
     c = c * (1 - jack[..., None]) + np.clip(jc, 0, 1) * jack[..., None]; c = tint(c, shirt, '#c4561c', 0.95, 0.75); c = tint(c, jean.astype(np.float32), '#262f42', 0.92, 0.7); c = tint(c, sole.astype(np.float32), '#46301f'); sm = shoe.astype(np.float32) * (v > 0.02); red2 = np.clip(blur(((h < 0.09) & (s > 0.3) & (v > 0.22)).astype(np.float32), 3) * 1.5, 0, 1); c = tint(c, sm * red2, '#a06c30', 0.90, 0.6); c = tint(c, sm * (1 - red2), '#4a3022', 1.0, 0.6)
     im = Image.fromarray((c * 255).astype(np.uint8)); d = ImageDraw.Draw(im, 'RGBA'); bump = Image.new('L', (N, N), 128); bd = ImageDraw.Draw(bump); st = (176, 104, 56, 210); dk = (22, 13, 9, 235)
     def stitch(p, col=st, w=3, dash=9, gap=6):
@@ -85,6 +88,7 @@ def outfit_hero(c, nrm, rough):
 def body(cfg, src):
     c = load(src, 'body_color'); n = load(src, 'body_normal')[..., :3]; sp = lum(load(src, 'body_specular')); r = np.clip(0.95 - 0.75 * sp, 0.35, 0.95)
     if cfg.get('hero'): c, n, r = outfit_hero(c, n, r)
+    for q in cfg.get('chest', []): m = rect([q]) * skin_mask(c); c = fix_skin(c, np.clip(blur(m.astype(np.float32), 2), 0, 1), cfg['skin'], 0.6)
     for q in cfg.get('fill', []): c = fill(c, q)
     for o in cfg.get('tint', []):
         h, s, v = hsv(c); m = rect(o['r']) if 'r' in o else np.ones((N, N), np.float32)
@@ -101,7 +105,7 @@ def make(id, cfg):
     bc, bn, br = body(cfg, cfg['body']); hc = head(cfg, cfg['head']); hn = load(cfg['head'], 'head_normal')[..., :3]; hs = lum(load(cfg['head'], 'head_specular')); hr = np.clip(0.74 - 0.42 * hs, 0.36, 0.9); hr = np.where(np.hypot(X - EYE[0], Y - EYE[1]) < 0.07, 0.12, hr); hn = 0.5 + (hn - 0.5) * np.array([cfg.get('wr', 0.75), cfg.get('wr', 0.75), 1.0])
     pil = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)); sz = 1024
     # 藍色通道：皮膚 0–0.42、衣服和頭髮 0.51–1
-    enc = lambda r, m: np.where(m, np.clip((r - 0.26) / 1.05, 0, 0.42), np.clip((r - 0.08) / 1.9 + 0.5, 0.51, 1)); smooth = lambda m: blur(m.astype(np.float32), 5) > 0.5; bs = smooth(skin_mask(bc) & (rect(cfg.get('hands', []) + cfg.get('bare', [])) > 0)); hsk = smooth(skin_mask(hc) & (Y < 0.72) & ~((X < 0.24) & (Y > 0.60))); br = enc(br, bs); hr = enc(np.where(hsk, np.clip(hr, 0.40, 0.62), hr), hsk)
+    enc = lambda r, m: np.where(m, np.clip((r - 0.26) / 1.05, 0, 0.42), np.clip((r - 0.08) / 1.9 + 0.5, 0.51, 1)); smooth = lambda m: blur(m.astype(np.float32), 5) > 0.5; bs = smooth(skin_mask(bc) & (rect(cfg.get('hands', []) + cfg.get('bare', [])) > 0)); hsk = smooth(skin_mask(hc) & (Y < 0.88) & ~(((X < 0.24) & (Y > 0.70)) | ((X < 0.35) & (Y > 0.80)))); br = enc(br, bs); hr = enc(np.where(hsk, np.clip(hr, 0.40, 0.62), hr), hsk)
     for o in cfg.get('pads', []): d = [int(q * N) for q in o['r']]; hc[d[1]:d[3], d[0]:d[2]] = hexc(o['c'])
     im = Image.new('RGB', (sz * 2, sz)); im.paste(pil(bc).resize((sz, sz), Image.LANCZOS), (0, 0)); im.paste(pil(hc).resize((sz, sz), Image.LANCZOS), (sz, 0)); im.save(f'{OUT}/{id}.c.webp', quality=86, method=6)
     nn = lambda n, r: np.stack([n[..., 0], n[..., 1], r], 2); im = Image.new('RGB', (sz, sz // 2)); im.paste(pil(nn(bn, br)).resize((sz // 2, sz // 2), Image.LANCZOS), (0, 0)); im.paste(pil(nn(hn, hr)).resize((sz // 2, sz // 2), Image.LANCZOS), (sz // 2, 0)); im.save(f'{OUT}/{id}.n.webp', quality=88, method=6)
@@ -110,7 +114,10 @@ def make(id, cfg):
     if os.path.exists(p):
         a = np.asarray(Image.open(p).convert('RGBA').resize((1024, 1024), Image.LANCZOS)).astype(np.float32) / 255; rgb = a[..., :3]
         if cfg.get('hair'): L = lum(rgb); m = a[..., 3] > 0.1; rgb = np.clip(hexc(cfg['hair'])[None, None] * np.clip(L / (L[m].mean() + 1e-3), 0.25, 2.4)[..., None], 0, 1)
+        ok = a[..., 3] * np.clip((lum(rgb) - 0.022) * 40, 0, 1); ok = blur((ok > 0.5).astype(np.float32), 1) > 0.6; rgb = np.where(((a[..., 3] > 0.35) & ok)[..., None], rgb, bleed(rgb, ok * 1.0))  # 髮片中間全黑的地方填成頭髮的顏色
         a = np.dstack([bleed(rgb, a[..., 3]), np.clip(a[..., 3] * 1.15, 0, 1)]); o.paste(Image.fromarray((a * 255).astype(np.uint8), 'RGBA').resize((512, 512), Image.LANCZOS), (0, 0))
+    if not cfg.get('strand') and os.path.exists(p):  # 髮片比頭上的頭髮黑，亮度對齊
+        a = np.asarray(o).astype(np.float32) / 255; w = a[:, :512, 3] > 0.5; L = lum(hc); hm = (L < 0.30) & (L > 0.03) & (Y < 0.32); g = np.clip(L[hm].mean() / (lum(a[:, :512, :3])[w].mean() + 1e-3), 0.9, 2.2) if w.any() and hm.any() else 1; a[:, :512, :3] = np.clip(a[:, :512, :3] * g, 0, 1); o = Image.fromarray((a * 255).astype(np.uint8), 'RGBA')
     if cfg.get('strand'): k, lo, hi = cfg['strand']; a = np.asarray(Image.open(f'{HAIR}/{k}.png').convert('RGBA')).astype(np.float32) / 255; g = a[..., 0:1]; rgb = hexc(lo) * (1 - g) + hexc(hi) * g; t = np.linspace(0, 1, 1024)[:, None, None]; rgb = rgb * (0.50 + 0.62 * np.clip(t * 2.2, 0, 1)); a = np.dstack([bleed(np.clip(rgb, 0, 1), a[..., 3]), np.clip(a[..., 3] * 1.1, 0, 1)]); o.paste(Image.fromarray((a * 255).astype(np.uint8), 'RGBA').resize((512, 512), Image.LANCZOS), (512, 0))
     o.save(f'{OUT}/{id}.o.webp', quality=84, method=6, exact=True); print(id, *[f"{os.path.getsize(f'{OUT}/{id}.{k}.webp') // 1024}KB" for k in 'cno'])
 def bleed(rgb, a):  # 透明的地方填滿旁邊的髮色，縮小時才不會有黑邊
@@ -119,7 +126,7 @@ def bleed(rgb, a):  # 透明的地方填滿旁邊的髮色，縮小時才不會�
     out[~done] = acc.sum((0, 1)) / max(1, ww.sum()); return out
 HB = [(0, 0.82, 0.27, 1), (0.73, 0.82, 1, 1)]; HT = [(0, 0, 0.17, 0.30), (0.83, 0, 1, 0.30)]
 CFG = {
- 'hero': dict(head='Male_Adult_10', body='Male_Adult_07', hero=1, skin='#d9a07c', sk=0.72, hair='#24170f', hc=0.8, hands=HB, strand=('hair-wavy', '#0d0806', '#4b3426'), blush=0.35, brow=0.55, lip=0.35, wr=0.6, handpoly=1),
+ 'hero': dict(head='Male_Adult_10', body='Male_Adult_07', hero=1, skin='#d9a07c', sk=0.72, hair='#24170f', hc=0.8, hands=HB, strand=('hair-wavy', '#16100c', '#5b4131'), blush=0.35, brow=0.55, lip=0.35, wr=0.6, handpoly=1),
 }
 if __name__ == '__main__':
     exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'looks.py')).read()) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'looks.py')) else None; os.makedirs(OUT, exist_ok=True); [make(k, v) for k, v in CFG.items() if not only or k in only]

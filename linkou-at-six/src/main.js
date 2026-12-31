@@ -16,7 +16,7 @@ import { createFx } from './game/fx.js';
 import { createSound } from './game/sound.js';
 import { startGame } from './game/game.js';
 import { createUI, loadSave } from './game/ui.js';
-import { loadHands } from './game/hands.js';
+import { loadHuman } from './people/human.js';
 import { toyWalls } from './game/toys.js';
 
 const q = new URLSearchParams(location.search), SHOT = q.has('shot'), ui = createUI(), save = loadSave();
@@ -31,7 +31,7 @@ try {
   const pr = () => SHOT ? 1 : Math.min(devicePixelRatio || 1, Q.dpr); renderer.setPixelRatio(pr()); renderer.setSize(innerWidth, innerHeight, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping;
   const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0xffffff, 0.001); const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.08, 16000); scene.userData.cam = camera;
   const T = [performance.now()], lap = (n) => { T.push(performance.now()); SHOT && console.info(n, Math.round(T[T.length - 1] - T[T.length - 2])); }; const snd = createSound(), sndLoad = Promise.all([snd.preload(), snd.build()]);
-  const handsLoad = loadHands(); await loadPbr(Q.tx); lap('pbr');
+  const heroLoad = loadHuman('hero'); await loadPbr(Q.tx); lap('pbr');
   const sky = createSky(renderer, Q.sky); scene.add(sky.mesh); scene.environment = sky.envs[0]; scene.environmentIntensity = 2.1; lap('sky'); await breathe();
   const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.60, 0.32), 6.5); sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow); { const c = sun.shadow.camera; c.left = c.bottom = -46; c.right = c.top = 46; c.near = 1; c.far = 900; } sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
   const ground = createGround(renderer, Q); scene.add(ground.mesh, ground.markings); const kerbs = createKerbs(ground.mat); scene.add(kerbs); lap('ground'); await breathe();
@@ -48,7 +48,7 @@ try {
     for (const d of city.details) d.visible = d.geometry.boundingSphere.center.distanceTo(camera.position) - d.geometry.boundingSphere.radius < 420;
     greens.update(camera.position); G.uFlow.value += dt * Math.max(G.uLife.value, W.flow || 0); renderer.info.autoReset = false; renderer.info.reset(); const eco = touch || W.slow, odd = nf & 1; renderer.shadowMap.autoUpdate = !eco; if (eco && !odd) renderer.shadowMap.needsUpdate = true; /* 手機：影子和地面倒影輪流更新 */ if (!eco || odd) ground.reflect(scene, camera, 253.95, [sea, ground.markings, kerbs, rain.mesh, ...W.noRefl, ...city.details]); post.render(time);
   }
-  const W = { hands: await handsLoad, noRefl: [], renderer, scene, camera, site, fx, post, rain, snd, sky, outlet, setNight, frame, tier, touch, slow: false, flow: 0, size() { renderer.setPixelRatio(pr() * (W.scale || 1)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); post.resize(); }, scale: 1 };
+  const W = { hero: await heroLoad, noRefl: [], renderer, scene, camera, site, fx, post, rain, snd, sky, outlet, setNight, frame, tier, touch, slow: false, flow: 0, size() { renderer.setPixelRatio(pr() * (W.scale || 1)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); post.resize(); }, scale: 1 };
   const game = startGame(W, ui, save); babies = game.babies.night; lap('game'); await Promise.race([sndLoad, new Promise(r => setTimeout(r, SHOT ? 10 : 6000))]);
   window.__game = { ui, outlet, renderFrames: async (n) => { for (let i = 0; i < n; i++) frame(1 / 30); }, G, camera, scene, post, LM, ground, site, W, game, setNight, view: (p, l, fov = 66) => { const y = groundY(p[0], p[2]); camera.position.set(p[0], y + p[1], p[2]); camera.lookAt(l[0], groundY(l[0], l[2]) + l[1], l[2]); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
   document.getElementById('cred').textContent = CREDIT;
