@@ -252,8 +252,12 @@ export class Ski {
     }
     r.sx = (r.sx ?? 0) * (1 - dt * 1.2);
     r.sz = (r.sz ?? 0) * (1 - dt * 1.2);
-    const tx = r.x + r.vx * a + r.sx;
-    const tz = r.z + r.vz * a + r.sz;
+    // 正在轉彎的車是沿著弧線走，不是直直往前（螺旋坡、連續彎差很多）
+    const w = r.air ? 0 : clamp(r.wy, -2.4, 2.4) * a;
+    const [c1, s1, c2, s2] = [Math.cos(w / 2), Math.sin(w / 2), Math.cos(w), Math.sin(w)];
+    const tx = r.x + (r.vx * c1 + r.vz * s1) * a + r.sx;
+    const tz = r.z + (r.vz * c1 - r.vx * s1) * a + r.sz;
+    const [wx, wz] = [r.vx * c2 + r.vz * s2, r.vz * c2 - r.vx * s2];
     const ty = r.y + r.vy * a - (r.air ? 0.5 * G.gravity * a * a : 0);
     let ex = tx - p.x;
     let ey = ty - p.y;
@@ -268,8 +272,8 @@ export class Ski {
     }
     const k = 9;
     const live = stale || r.age > 0.45 ? 0 : 1;
-    r.cx = (r.vx + (r.gx ?? 0)) * live + clamp(ex * k, -14, 14);
-    r.cz = (r.vz + (r.gz ?? 0)) * live + clamp(ez * k, -14, 14);
+    r.cx = (wx + (r.gx ?? 0)) * live + clamp(ex * k, -14, 14);
+    r.cz = (wz + (r.gz ?? 0)) * live + clamp(ez * k, -14, 14);
     this.body.setLinvel({ x: r.cx, y: (r.vy - (r.air ? G.gravity * a : 0)) * live + clamp(ey * k * 1.4, -14, 14), z: r.cz }, true);
     // 車頭：同樣往前推算，再轉過去
     const h = r.wy * a * 0.5;

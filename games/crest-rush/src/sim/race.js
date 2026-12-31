@@ -400,7 +400,7 @@ export class RaceSim {
     // 航道內的障礙（給 AI 閃避用）
     this.hazards = [...this.ramps.map((r) => ({ s: r.s, off: r.off, r: r.w / 2, ramp: true })), ...this.whirls.map((w) => ({ s: w.s, off: w.off, r: w.r * 0.8, whirl: w }))];
 
-    // 玻璃浮球（氮氣補給）
+    // 電池（氮氣補給）
     this.pickups = [];
     const rows = [0.06, 0.15, 0.24, 0.31, 0.44, 0.52, 0.6, 0.665, 0.76, 0.835, 0.93];
     rows.forEach((u, i) => {

@@ -5,6 +5,7 @@ import { Rails } from './rails.js';
 import { road, terrain, water, waters, carver, ramps, pads, decks } from './ground.js';
 import { Dresser, DRESS } from './dress.js';
 import { hollowTree, underCity, coaster, tunnelLamps } from './setpiece.js';
+import { Batteries } from './battery.js';
 import { U, patchMaterial } from './env.js';
 import { BlockView } from './blockview.js';
 import { Buds } from './buds.js';
@@ -13,9 +14,9 @@ import { CHEER, STREET, fanMaterial, model, paint, solidMaterial } from './solid
 import { clamp, lerp, mulberry, smooth } from '../sim/world.js';
 
 const THEME = {
-  forest: { gate: 'gateForest', banner: [15, 2.1, 7.6, -0.75], ink: '#fff3d0', back: '#6b4226', line: '#ffcf5a', toys: ['shroomS', 'acorn', 'stump'], toyK: [1.5, 0.9, 0.7], halo: '#ffc94a', street: [0.30, 0.20, 0.10, 0.0], label: '森林' },
-  city: { gate: 'gateCity', banner: [19, 1.75, 7.72, -0.42], ink: '#fff3d0', back: '#a81d18', line: '#ffc843', toys: ['cone', 'carton', 'cone'], toyK: [1.15, 1.1, 1.15], halo: '#ff9ad0', street: [0.30, 0.16, 0.10, 0.16], label: '城市' },
-  tale: { gate: 'gateTale', banner: [11.5, 1.9, 8.1, -0.9], ink: '#ffffff', back: '#ff6f9f', line: '#fff1a8', toys: ['gumdrop', 'gift', 'gumdrop'], toyK: [1.35, 1.0, 1.35], halo: '#fff07a', street: [0.42, 0.28, 0.42, 0.0], label: '童話' },
+  forest: { gate: 'gateForest', banner: [15, 2.1, 7.6, -0.75], ink: '#fff3d0', back: '#6b4226', line: '#ffcf5a', toys: ['shroomS', 'acorn', 'stump'], toyK: [1.5, 0.9, 0.7], street: [0.30, 0.20, 0.10, 0.0], label: '森林' },
+  city: { gate: 'gateCity', banner: [19, 1.75, 7.72, -0.42], ink: '#fff3d0', back: '#a81d18', line: '#ffc843', toys: ['cone', 'carton', 'cone'], toyK: [1.15, 1.1, 1.15], street: [0.30, 0.16, 0.10, 0.16], label: '城市' },
+  tale: { gate: 'gateTale', banner: [11.5, 1.9, 8.1, -0.9], ink: '#ffffff', back: '#ff6f9f', line: '#fff1a8', toys: ['gumdrop', 'gift', 'gumdrop'], toyK: [1.35, 1.0, 1.35], street: [0.42, 0.28, 0.42, 0.0], label: '童話' },
 };
 const RISE = { acorn: 0.44, stump: 0, shroomS: 0 };
 const TOYC = ['#ff8fb0', '#8fd0ff', '#ffd84a', '#a8ecd0', '#c9b8ff'].map((c) => new THREE.Color(c));
@@ -60,7 +61,8 @@ export class LandView {
     }
     this.rails = new Rails(this.group, sim, q);
     this.#gates();
-    this.#pickups();
+    this.cans = new Batteries(this.sim.pickups);
+    this.group.add(this.cans.mesh, this.cans.halo);
     this.#toys();
     this.#bounce();
     if (sim.buds) this.buds = new Buds(this.group, sim);
@@ -136,28 +138,6 @@ export class LandView {
     const ids = ['fanRabbit', 'fanFrog', 'fanChick', 'fanPig'];
     const mat = fanMaterial();
     list.forEach(([x, y, z, yaw, k], i) => this.scatter.add(ids[i % 4], x, y, z, yaw, k * 1.15, null, { mat, tiny: 230 }));
-  }
-
-  #pickups() {
-    const n = this.sim.pickups.length;
-    this.pickMesh = new THREE.InstancedMesh(model(this.sim.map.pickup).geo, solidMaterial(), n);
-    this.pickMesh.frustumCulled = false;
-    const g = new THREE.PlaneGeometry(1, 1);
-    this.halo = new THREE.InstancedMesh(
-      g,
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        uniforms: { uC: { value: new THREE.Color(this.theme.halo) }, uTime: U.uTime },
-        vertexShader: 'varying vec2 vU; varying float vF; void main() { vU = uv * 2.0 - 1.0; vec3 c = instanceMatrix[3].xyz; float s = length(instanceMatrix[0].xyz); vec4 q = viewMatrix * vec4(c, 1.0); vF = smoothstep(150.0, 90.0, -q.z); q.xy += position.xy * 2.7 * s; gl_Position = projectionMatrix * q; }',
-        fragmentShader: 'varying vec2 vU; varying float vF; uniform vec3 uC; uniform float uTime; void main() { float r = length(vU); float a = atan(vU.y, vU.x); float ray = 0.5 + 0.5 * cos(a * 6.0 + uTime * 0.9); float k = pow(max(1.0 - r, 0.0), 2.0) * (0.45 + 0.5 * ray * (1.0 - r)); gl_FragColor = vec4(uC * k * vF, 1.0); }',
-      }),
-      n,
-    );
-    this.halo.frustumCulled = false;
-    this.halo.renderOrder = 6;
-    this.group.add(this.pickMesh, this.halo);
   }
 
   #toys() {
@@ -378,17 +358,7 @@ export class LandView {
       const d = b.m.position.distanceTo(cam);
       b.m.geometry = model(b.id, this.q.level && d < b.near ? 0 : d < b.mid ? 1 : 2).geo;
     }
-    let k = 0;
-    for (const p of sim.pickups) {
-      p.show = lerp(p.show ?? 1, p.taken > 0 ? 0 : 1, Math.min(1, dt * 7));
-      if ((p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 > 26000 || p.show < 0.01) continue;
-      const s = p.show * (1 + Math.sin(t * 3 + p.id) * 0.05) + 1e-4;
-      m4.compose(v3.set(p.x, p.y + 0.12 + Math.sin(t * 2.2 + p.id) * 0.13, p.z), q4.setFromEuler(eu.set(0, t * 1.7 + p.id, Math.sin(t * 1.3 + p.id) * 0.14)), s3.setScalar(s * 1.25));
-      this.pickMesh.setMatrixAt(k, m4);
-      this.halo.setMatrixAt(k++, m4);
-    }
-    this.pickMesh.count = this.halo.count = k;
-    this.pickMesh.instanceMatrix.needsUpdate = this.halo.instanceMatrix.needsUpdate = true;
+    this.cans.update(t, dt, cam);
     // 撞飛的小物：拋出去、彈幾下，一陣子後長回原位
     this.flying = this.flying.filter((f) => {
       f.life += dt;

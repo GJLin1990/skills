@@ -47,7 +47,6 @@ export const MAPS = [
     valley: { x: HELIX.x, z: HELIX.z, r0: 44, r1: 80, y: 6.5 },
     gates: [0, 0.2997, 0.8469],
     river: 0.1289,
-    pickup: 'mushy',
   },
   {
     id: 'city', name: '霓虹夜市', type: 'land', tag: '城市',
@@ -78,7 +77,6 @@ export const MAPS = [
     marks: [mark('夜市大街', 0.003), mark('河濱彩虹橋', 0.1554), mark('霓虹隧道', 0.1913), mark('高架道路', 0.2511), mark('捷運站前', 0.4732), mark('摩天輪廣場', 0.6076), mark('施工中的高架', 0.646), mark('地下水道', 0.6925), mark('老街巷弄', 0.805), mark('竹節高塔', 0.8506)],
     blocks: ['one', 'cross', 'mud', 'pair', 'zig', 'mud', 'one', 'cross', 'mid', 'mud', 'pair', 'cross', 'one', 'mud', 'zig'],
     river: 0.1723,
-    pickup: 'burger',
   },
   {
     id: 'tale', name: '愛心童話國', type: 'land', tag: '童話',
@@ -100,14 +98,12 @@ export const MAPS = [
     blocks: ['mud', 'one', 'cross', 'pair', 'mud', 'mid', 'cross', 'zig', 'mud', 'one', 'cross'],
     castle: 0.44,
     buds: { at: 0.7772, to: 0.8273, offs: [-4.6, 0, 4.6], r: 2.3, time: 2.4 }, // 花苞彈簧：從哪裡彈起來、落在哪裡、飛幾秒
-    pickup: 'cake',
   },
   {
     id: 'sea', name: '浪尖澎湖', type: 'sea', tag: '海上',
     note: '套上泳圈下海去。小心會把你轉反的漩渦，再衝上比房子還高的巨浪飛出去。',
     control: SEA_CONTROL,
     landmarks: SEA_MARKS,
-    pickup: 'float',
   },
 ];
 export const mapById = (id) => MAPS.find((m) => m.id === id) ?? MAPS[0];

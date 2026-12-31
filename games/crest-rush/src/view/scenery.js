@@ -5,6 +5,7 @@ import { RAIL } from '../sim/ski.js';
 import { BRIDGE, QUAY, WHALE, HALF, FIELD_N, WORLD_SIZE, mulberry, noise2, lerp, smooth } from '../sim/world.js';
 import { patchMaterial, U } from './env.js';
 import { Life } from './life.js';
+import { Batteries } from './battery.js';
 import { MIRROR_LAYER } from './mirror.js';
 import { Builder, mat4, canvasTexture } from './kit.js';
 
@@ -52,7 +53,8 @@ export class Scenery {
     this.#buoys();
     this.rails = new Rails(this.group, this.sim, q);
     this.#boats();
-    this.#pickups();
+    this.cans = new Batteries(this.sim.pickups);
+    this.group.add(this.cans.mesh, this.cans.halo);
     this.#plants();
     this.#crowd();
     this.#beam();
@@ -666,7 +668,7 @@ export class Scenery {
         const y = waves.height(x, z, this.sim.t);
         // 躺在斜斜的水面上：往中間傾
         const tilt = 0.45;
-        m.setMatrixAt(i, DRIFT.copy(mat4(x, y + 0.12, z, tilt * -Math.cos(a), 0, tilt * Math.sin(a))).multiply(mat4(0, 0, 0, 0, a * 1.3 + k, 0)));
+        m.setMatrixAt(i, DRIFT.copy(mat4(x, y + 0.12, z, tilt * -Math.cos(a), 0, tilt * Math.sin(a))).multiply(mat4(0, 0, 0, 0, a * 1.3 + k, 0, 0.72)));
       });
     });
     for (const m of this.drift) m.instanceMatrix.needsUpdate = true;
@@ -763,49 +765,6 @@ export class Scenery {
       return m;
     });
     this.lamps = this.sim.boats.map((bt) => new THREE.Vector4(bt.x, 3.6, bt.z, 1));
-  }
-
-  /* ------------------------------------------------ 玻璃浮球（氮氣） */
-  #pickups() {
-    const n = this.sim.pickups.length;
-    const g = new THREE.IcosahedronGeometry(0.6, this.q.level > 0 ? 3 : 2);
-    this.pickMat = new THREE.ShaderMaterial({
-      uniforms: { ...U },
-      transparent: true,
-      vertexShader: /* glsl */ `
-        varying vec3 vN, vV, vP; varying float vS;
-        void main() {
-          vec4 w = instanceMatrix * vec4(position, 1.0);
-          vS = length(instanceMatrix[0].xyz);
-          vP = position;
-          vN = normalize(mat3(instanceMatrix) * normal);
-          vV = cameraPosition - w.xyz;
-          gl_Position = projectionMatrix * viewMatrix * w;
-        }`,
-      fragmentShader: /* glsl */ `
-        varying vec3 vN, vV, vP; varying float vS;
-        uniform vec3 uSun, uSunCol; uniform float uTime, uNight;
-        void main() {
-          vec3 N = normalize(vN), V = normalize(vV);
-          float f = pow(1.0 - max(dot(N, V), 0.0), 2.4);
-          vec3 p = normalize(vP);
-          // 漁網：斜格繩
-          float a = atan(p.z, p.x) * 1.9099, b = asin(clamp(p.y, -1.0, 1.0)) * 1.9099;
-          float net = max(smoothstep(0.075, 0.03, abs(fract(a + b) - 0.5)), smoothstep(0.075, 0.03, abs(fract(a - b) - 0.5)));
-          float sp = pow(max(dot(N, normalize(uSun + V)), 0.0), 80.0);
-          vec3 glass = mix(vec3(0.02, 0.55, 0.46), vec3(0.62, 1.0, 0.86), f);
-          float core = pow(max(dot(N, V), 0.0), 5.0) * (0.75 + 0.25 * sin(uTime * 4.0));
-          vec3 c = glass * 0.62 + vec3(0.10, 0.85, 0.62) * core + uSunCol * sp * 0.7 + vec3(0.25, 0.9, 0.7) * f * 0.55;
-          c = mix(c, vec3(0.62, 0.47, 0.28), net * 0.85);
-          gl_FragColor = vec4(c, max(0.62 + f * 0.4, net));
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`,
-    });
-    this.pickMesh = new THREE.InstancedMesh(g, this.pickMat, n);
-    this.pickMesh.frustumCulled = false;
-    this.pickMesh.renderOrder = 6;
-    this.group.add(this.pickMesh);
   }
 
   /* ------------------------------------------------ 岸邊植被 */
@@ -928,15 +887,7 @@ export class Scenery {
       this.boatMesh[i].position.set(b.x, b.y, b.z);
       if (b.quat) this.boatMesh[i].quaternion.copy(b.quat);
     });
-    let k = 0;
-    for (const p of sim.pickups) {
-      const vis = p.taken > 0 ? 0 : 1;
-      p.show = (p.show ?? 1) + (vis - (p.show ?? 1)) * Math.min(1, dt * 7);
-      const s = p.show * (1 + Math.sin(t * 3 + p.id) * 0.05) + 1e-4;
-      m4.compose(v3.set(p.x, p.y + Math.sin(t * 2 + p.id) * 0.12, p.z), q4.setFromEuler(eu.set(0.3, t * 1.1 + p.id, 0)), sc.setScalar(s));
-      this.pickMesh.setMatrixAt(k++, m4);
-    }
-    this.pickMesh.instanceMatrix.needsUpdate = true;
+    this.cans.update(t, dt, cam);
     this.#swirl(t, cam);
     this.rails.update(dt);
     this.beam.rotation.y = t * 0.55;

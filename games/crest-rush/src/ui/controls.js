@@ -2,8 +2,8 @@
 
 // 圓滾滾的糖果按鈕。外框就是儀表：衝刺是氮氣條，煞車是甩尾的三段蓄力
 const BOLT = 'M56 18 34 47h13l-6 22 25-31H52z';
-/** 格子裡的氮氣圖案 */
-export const NITRO = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#7fe3ff"/><stop offset="1" stop-color="#1b9df0"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><path d="${BOLT}" transform="translate(-10 -3) scale(1.2)" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`)}`;
+/** 格子裡的氮氣圖案：跟路上撿的藍色電池一樣 */
+export const NITRO = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#3aa4ff"/><stop offset="1" stop-color="#0b62e0"/></linearGradient></defs><rect width="100" height="100" fill="#c4e6ff"/><rect x="38" y="9" width="24" height="14" rx="5" fill="#ffc93a"/><rect x="21" y="22" width="58" height="66" rx="13" fill="url(#g)"/><rect x="28" y="33" width="7" height="42" rx="3.5" fill="#fff" opacity=".45"/><rect x="17" y="18" width="66" height="15" rx="7" fill="#fff"/><rect x="17" y="78" width="66" height="14" rx="7" fill="#fff"/><path d="${BOLT}" transform="translate(2 8.500) scale(.96 1.02)" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>`)}`;
 const ICON = {
   boost: `<path d="${BOLT}"/>`,
   brake: '<path class="pedal" d="M27 22H73L77 27 71 57H29L23 27Z"/><path class="grip" d="M39 29v21M50 29v21M61 29v21"/>',
@@ -58,7 +58,7 @@ export const HOW = `<div class="how">
     <ul class="ilist" data-id="ilist"></ul></div>
   <ol class="moves">
     <li><h3>甩尾衝刺</h3><p><span data-dev="touch">轉彎時按住煞車，</span><span data-dev="keys" hidden>轉彎時按住空白鍵，</span><span data-dev="pad" hidden>轉彎時按住 A，</span>火花變色後放開就會衝，顏色越後面衝越久。</p><div class="spark"><i>藍</i><i>橘</i><i>粉</i></div></li>
-    <li><h3>氮氣</h3><p>甩尾、吃點心、騰空都會累積氮氣，飛得越久加越多。衝刺鈕的外框繞滿一圈，就得到一個氮氣，最多存兩個。</p></li>
+    <li><h3>氮氣</h3><p>甩尾、撿藍色電池、騰空都會累積氮氣，飛得越久加越多。衝刺鈕的外框繞滿一圈，就得到一個氮氣，最多存兩個。</p></li>
     <li><h3>道具賽</h3><p>撞道具箱抽一個，抽到氮氣就是整條加滿。按衝刺就用掉最前面那一格，先拿到的先用，不能挑。名次越後面，越容易抽到翻盤的好東西；領先的時候，攻擊會改打後面的車。</p></li>
     <li><h3>被瞄準了</h3><p>畫面上方跳出圖示、腳下出現紅圈，就是有人鎖定你。圈圈縮到底之前放出泡泡盾，就能擋掉。</p></li>
     <li><h3>路上的障礙</h3><p>撞到會彈開變慢，壓到泥巴水窪會拖速。地上一排點點，是牠們來回走的路線。</p></li>

@@ -4,15 +4,15 @@ import { clamp, lerp } from './world.js';
 
 /** at 賽道比例、off 右偏幾公尺、r 半徑、e 往哪邊轉 */
 export const POOLS = [
-  { at: 0.1294, off: -2.5, r: 6, e: 1 },
-  { at: 0.2158, off: 3.8, r: 5, e: -1 },
-  { at: 0.4978, off: 4.5, r: 6.2, e: 1 },
-  { at: 0.537, off: -6, r: 6.2, e: -1 },
-  { at: 0.7171, off: 6, r: 5.6, e: 1 },
-  { at: 0.7367, off: -4.5, r: 5.6, e: -1 },
-  { at: 0.7995, off: -3, r: 5.6, e: 1 },
+  { at: 0.1294, off: -2.5, r: 4, e: 1 },
+  { at: 0.2158, off: 3.8, r: 3.5, e: -1 },
+  { at: 0.4978, off: 4.5, r: 4.1, e: 1 },
+  { at: 0.537, off: -6, r: 4.1, e: -1 },
+  { at: 0.7171, off: 6, r: 3.8, e: 1 },
+  { at: 0.7367, off: -4.5, r: 3.8, e: -1 },
+  { at: 0.7995, off: -3, r: 3.8, e: 1 },
 ];
-export const DIP = 2; // 中間凹下去幾公尺
+export const DIP = 1.4; // 中間凹下去幾公尺
 const EYE = 0.62; // 進到半徑的幾成就被捲住
 const ORBIT = 0.5; // 被捲住之後繞著半徑的幾成轉
 const SAFE = 4.5; // 甩出來之後幾秒內不會再被捲
@@ -59,7 +59,7 @@ export function carry(h, p, at, dt, out) {
   const dx = p.x - w.x;
   const dz = p.z - w.z;
   const d = Math.max(0.2, Math.hypot(dx, dz));
-  const v = lerp(h.v, 13, clamp(h.t / 0.6, 0, 1));
+  const v = lerp(h.v, 9.5, clamp(h.t / 0.45, 0, 1)); // 圈子小，慢一點轉才看得清楚
   const inn = clamp((w.r * ORBIT - d) * 4, -9, 9);
   const tx = (w.e * dz) / d;
   const tz = (-w.e * dx) / d;

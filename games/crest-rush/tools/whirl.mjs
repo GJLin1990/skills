@@ -48,7 +48,7 @@ const only = process.argv[2]?.split(',').map(Number);
 for (const w of sim.whirls) {
   if (only && !only.includes(w.id)) continue;
   const rows = [];
-  for (const speed of [18, 31, 42]) for (const lat of [-2.2, -1.1, 0, 1.1, 2.2]) {
+  for (const speed of [18, 31, 42]) for (const lat of [-0.48, -0.25, 0, 0.25, 0.48].map((f) => f * w.r)) {
     sim.player && (sim.player.turn = null);
     const r = run(w, lat, speed, home);
     rows.push(r);

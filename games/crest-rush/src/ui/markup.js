@@ -7,7 +7,7 @@ export const MARKUP = `
 <section class="screen title" data-screen="title">
   <div class="brand">
     <h1>${LOGO}</h1>
-    <p>六隻小動物，四張地圖。甩尾、吃點心、丟香蕉皮，第一個跑完三圈的人贏。</p>
+    <p>六隻小動物，四張地圖。甩尾、撿電池、丟香蕉皮，第一個跑完三圈的人贏。</p>
   </div>
   <nav class="menu">
     <button class="btn main" data-act="race">競速賽</button>
