@@ -28,8 +28,8 @@ const breathe = () => SHOT ? null : new Promise(r => setTimeout(r));
 try {
   installEnv(); const canvas = document.getElementById('game'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ui.fatal('顯示卡暫時停下來了，重新整理一次就會回來。進度都有存著。'); });
-  const pr = () => SHOT ? 1 : Math.min(devicePixelRatio || 1, Q.dpr); renderer.setPixelRatio(pr()); renderer.setSize(innerWidth, innerHeight, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping;
-  const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0xffffff, 0.001); const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.08, 16000); scene.userData.cam = camera;
+  const pr = () => SHOT ? 1 : Math.min(devicePixelRatio || 1, Q.dpr); renderer.setPixelRatio(pr()); renderer.setSize(__view.w, __view.h, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping;
+  const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0xffffff, 0.001); const camera = new THREE.PerspectiveCamera(66, __view.w / __view.h, 0.08, 16000); scene.userData.cam = camera;
   const T = [performance.now()], lap = (n) => { T.push(performance.now()); SHOT && console.info(n, Math.round(T[T.length - 1] - T[T.length - 2])); }; const snd = createSound(), sndLoad = Promise.all([snd.preload(), snd.build()]);
   const heroLoad = loadHuman('hero'); await loadPbr(Q.tx); lap('pbr');
   const sky = createSky(renderer, Q.sky); scene.add(sky.mesh); scene.environment = sky.envs[0]; scene.environmentIntensity = 2.1; lap('sky'); await breathe();
@@ -48,7 +48,7 @@ try {
     for (const d of city.details) d.visible = d.geometry.boundingSphere.center.distanceTo(camera.position) - d.geometry.boundingSphere.radius < 420;
     greens.update(camera.position); G.uFlow.value += dt * Math.max(G.uLife.value, W.flow || 0); renderer.info.autoReset = false; renderer.info.reset(); const eco = touch || W.slow, odd = nf & 1; renderer.shadowMap.autoUpdate = !eco; if (eco && !odd) renderer.shadowMap.needsUpdate = true; /* 手機：影子和地面倒影輪流更新 */ if (!eco || odd) ground.reflect(scene, camera, 253.95, [sea, ground.markings, kerbs, rain.mesh, ...W.noRefl, ...city.details]); W.pre && W.pre(); post.render(time);
   }
-  const W = { hero: await heroLoad, noRefl: [], renderer, scene, camera, site, fx, post, rain, snd, sky, outlet, setNight, frame, tier, touch, slow: false, flow: 0, size() { renderer.setPixelRatio(pr() * (W.scale || 1)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); post.resize(); }, scale: 1 };
+  const W = { hero: await heroLoad, noRefl: [], renderer, scene, camera, site, fx, post, rain, snd, sky, outlet, setNight, frame, tier, touch, slow: false, flow: 0, size() { renderer.setPixelRatio(pr() * (W.scale || 1)); renderer.setSize(__view.w, __view.h, false); camera.aspect = __view.w / __view.h; camera.updateProjectionMatrix(); post.resize(); }, scale: 1 };
   const game = startGame(W, ui, save); babies = game.babies.night; lap('game'); await Promise.race([sndLoad, new Promise(r => setTimeout(r, SHOT ? 10 : 6000))]);
   window.__game = { ui, outlet, renderFrames: async (n) => { for (let i = 0; i < n; i++) frame(1 / 30); }, G, camera, scene, post, LM, ground, site, W, game, setNight, view: (p, l, fov = 66) => { const y = groundY(p[0], p[2]); camera.position.set(p[0], y + p[1], p[2]); camera.lookAt(l[0], groundY(l[0], l[2]) + l[1], l[2]); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
   document.getElementById('cred').textContent = CREDIT;
