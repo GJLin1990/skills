@@ -10,10 +10,12 @@ const [kind = 'room', at, shots = ''] = process.argv.slice(2);
 const LAPS = +(process.env.LAPS ?? 1);
 const QUICK = !!process.env.QUICK; // 只測到比賽中，不等跑完
 const HITCH = +(process.env.HITCH ?? 0); // 讓 B 在倒數時每 0.7 秒卡住幾毫秒，模擬比較慢的手機
+const SLOW = +(process.env.SLOW ?? 0); // 讓 B 比賽時每一格多花幾毫秒，模擬畫面跑不順的手機
+const FILE = process.env.FILE; // 換一個打包檔來測（跟舊版比較用）
 const stop = [];
 let url = at;
 if (!url) {
-  const html = fs.readFileSync(path.resolve(import.meta.dirname, '../release/ZOOM.html'));
+  const html = fs.readFileSync(FILE ?? path.resolve(import.meta.dirname, '../release/ZOOM.html'));
   const srv = http.createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(html));
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   stop.push(() => (srv.closeAllConnections(), srv.close()));
@@ -158,11 +160,29 @@ try {
     for (const p of [A, B]) console.log(await p.evaluate(() => JSON.stringify([__game.state, __game.current, __game.busy, __game.net?.me, __game.net?.cfg, __game.net?.list.map((x) => [x.id, x.r, x.g, !!x.h])])));
     throw e;
   });
-  for (const [p, ms] of [[A, 0], [B, HITCH]])
-    await p.evaluate((ms) => {
+  for (const [p, ms, slow] of [[A, 0, 0], [B, HITCH, SLOW]])
+    await p.evaluate(([ms, slow]) => {
       const g = __game;
       const { sim } = g;
       const go = sim.start.bind(sim);
+      const step = sim.step.bind(sim);
+      window.__ran = 0;
+      sim.step = (...a) => {
+        if (sim.racing) window.__ran += 1 / 60;
+        return step(...a);
+      };
+      const { render } = g.stage;
+      let was = 0;
+      window.__fps = [];
+      g.stage.render = function (dt) {
+        if (g.state === 'race') {
+          for (const t = performance.now(); performance.now() - t < slow; );
+          const n = performance.now();
+          if (was) window.__fps.push(n - was);
+          was = n;
+        }
+        return render.call(this, dt);
+      };
       sim.start = () => {
         window.__green = [Date.now(), Math.max(...sim.list.map((s) => Math.hypot(s.p.x - s.grid0[0], s.p.z - s.grid0[1])))];
         go();
@@ -172,7 +192,7 @@ try {
         if (g.hold || !['intro', 'count'].includes(g.state)) return;
         for (const t = performance.now(); performance.now() - t < ms; );
       }, 700);
-    }, ms);
+    }, [ms, slow]);
   await A.waitForTimeout(700);
   await A.tap('[data-act=skip]');
   await A.waitForTimeout(900);
@@ -194,6 +214,9 @@ try {
   console.log('同一時間兩邊看到的位置差（公尺）', gap.map((v) => v.toFixed(1)).join(' '), '取樣差', Math.abs(pos[0][0] - pos[1][0]), 'ms');
   check(gap.every((v) => v < 14), '位置差太多');
   check(pos[0][1].every((x, i) => x[2] !== pos[1][1][i][2]), '有車子沒人負責，或兩邊都在算');
+  const ran = await Promise.all([A, B].map((p) => p.evaluate(() => [window.__ran / ((Date.now() - window.__green[0]) / 1000), 1000 / (window.__fps.reduce((a, v) => a + v, 0) / window.__fps.length)])));
+  console.log('真實時間過 1 秒，車子跑了幾秒：A', ran[0][0].toFixed(2), `（每秒 ${ran[0][1].toFixed(0)} 格）　B`, ran[1][0].toFixed(2), `（每秒 ${ran[1][1].toFixed(0)} 格）`);
+  check(ran.every((v) => v[0] > 0.93), '手機跑不順的人，車子也跟著變慢');
   // 比賽中打開選單，比賽要繼續走
   await B.evaluate(() => __game.pause(true));
   const t1 = await B.evaluate(() => __game.sim.raceT);

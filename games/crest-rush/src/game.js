@@ -7,7 +7,7 @@ import { ITEMS, LAST } from './sim/items.js';
 import { makeBadges } from './view/badge.js';
 import { clamp, lerp, wrapAngle } from './sim/world.js';
 import { assist } from './sim/assist.js';
-import { fixSlider, layout, lockLandscape } from './ui/frame.js';
+import { fixSlider, frame, layout, lockLandscape, lockZoom } from './ui/frame.js';
 import { RacerView } from './view/racer.js';
 import { Stage } from './view/stage.js';
 import { guessTier } from './view/quality.js';
@@ -212,6 +212,10 @@ export class Game {
     });
     const fit = () => layout(this.root.parentElement) && this.stage.resize();
     addEventListener('resize', fit);
+    lockZoom(() => ['intro', 'count', 'race'].includes(this.state) && !this.paused && !this.talk && !this.current, () => {
+      const { w, h } = frame;
+      if (layout(this.root.parentElement) && (w !== frame.w || h !== frame.h)) this.stage.resize();
+    });
     this.root.addEventListener('focusout', () => setTimeout(fit, 60));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -1019,7 +1023,9 @@ export class Game {
     if (this.current === 'settings' && this.device === 'pad') this.hud.controls.lightPad();
     let steps = 0;
     if (run && this.state !== 'boot') {
-      this.acc = Math.min(this.acc + dt, DT * 6);
+      // 連線時卡頓的時間要補跑回來，不然手機慢的人車子就比較慢；單機就讓世界一起慢下來
+      const live = !!this.net?.race;
+      this.acc = live ? Math.min(this.acc + raw, 0.6) : Math.min(this.acc + dt, DT * 6);
       while (this.acc >= DT) {
         this.#preStep();
         this.sim.step();
@@ -1027,6 +1033,7 @@ export class Game {
         steps++;
         this.#afterStep();
       }
+      if (live && !this.hold && this.sim.racing) this.#catchUp(-this.net.until() - this.acc - this.sim.raceT, dt);
     }
     const alpha = clamp(this.acc / DT, 0, 1);
     this.#events();
@@ -1064,9 +1071,8 @@ export class Game {
 
   #afterStep() {
     const { sim } = this;
-    // 連線時看真正的時間，不數格子：手機卡一下，燈號和計時也跟大家一致
-    const due = this.net?.race && !this.hold ? this.net.until() : null;
-    if (due !== null && sim.racing) this.#catchUp(-due - sim.raceT);
+    // 連線時看真正的時間，不數格子：手機卡一下，燈號也跟大家一致。acc 是這一格之後還沒補完的時間
+    const due = this.net?.race && !this.hold ? this.net.until() + this.acc : null;
     if (this.state === 'intro') {
       if (this.talk) return void this.#talking();
       if (this.hold) return;
@@ -1111,10 +1117,10 @@ export class Game {
     if (this.state === 'title' && this.current === 'title' && sim.order && sim.t > T0 + 1500) this.toTitle();
   }
 
-  /** 計時落後了多少就補回來。少的慢慢追，路上會動的障礙才不會瞬間移動撞到人 */
-  #catchUp(lag) {
+  /** 卡太久補不完的，計時還是要跟大家一致。少的慢慢追，路上會動的障礙才不會瞬間移動撞到人 */
+  #catchUp(lag, dt) {
     if (lag < 0.05) return;
-    const k = lag > 2 ? lag : Math.min(lag, DT / 2);
+    const k = lag > 2 ? lag : Math.min(lag, dt / 2);
     this.sim.raceT += k;
     this.sim.t += k;
   }

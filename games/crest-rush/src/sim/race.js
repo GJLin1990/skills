@@ -484,10 +484,11 @@ export class RaceSim {
     this.emit({ type: 'finish', ski: s, place: this.finishOrder.indexOf(s) + 1 });
   }
 
-  /** 電腦車跟著誰調整快慢：還在跑的真人的平均位置 */
-  get lead() {
-    const l = this.list.filter((s) => s.human && !s.finished);
-    return l.length ? l.reduce((a, s) => a + s.dist, 0) / l.length : null;
+  /** 這台電腦車跟著誰調整快慢：平均分給還在跑的真人，領先的人和落後的人身邊都有對手。用平均位置的話，有人落後大家就一起放水 */
+  rival(ski) {
+    const l = this.list.filter((s) => s.human && !s.finished).sort((a, b) => b.dist - a.dist);
+    if (!l.length) return null;
+    return l[this.list.filter((s) => !s.human).indexOf(ski) % l.length] ?? l[0];
   }
 
   /** 起跑格上煞車拉死：只能上下晃，誰都不能往前。綠燈才放開 */

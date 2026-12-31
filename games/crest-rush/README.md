@@ -58,6 +58,9 @@ node tools/fight.mjs swipe normal 3          # 抓「往左打卻往右跑」
 node tools/sound.mjs                         # 48k／44.1k／24k 取樣率的裝置都要真的有輸出
 node tools/net.mjs forest item 3 80 [leave|host|sleep]   # 連線：2～3 台裝置、會延遲的假網路，跑完整場比名次與中招
 node tools/greenlight.mjs tale               # 綠燈前有沒有車偷跑（連線版：HITCH=450 node tools/online.mjs p2p，讓其中一台一直卡頓）
+node tools/zoom.mjs                          # 比賽中網頁被兩指放大，按鈕還在不在、搖桿準不準
+node tools/fair.mjs wait tale 4              # 朋友落後時，電腦有沒有對領先的人放水（same：房主和客人誰比較快）
+SLOW=150 QUICK=1 node tools/online.mjs p2p   # 手機跑不順的人，車子有沒有跟著變慢
 node tools/online.mjs room                   # 連線：開兩頁走完整個介面（p2p 需要 ws 套件：WS=路徑）
 ```
 

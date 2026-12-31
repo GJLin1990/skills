@@ -69,10 +69,10 @@ export class Pilot {
 
     // 橡皮筋：落後玩家稍微加速、領先稍微放慢（幅度小，仍以實力為主）
     let pace = this.L.pace;
-    const lead = sim.racing ? sim.lead : null;
-    if (lead !== null) {
+    const foe = sim.racing ? sim.rival(ski) : null;
+    if (foe && foe !== ski) {
       // 玩家落後時多等一點（硬派不等）
-      const d = clamp((lead - ski.dist) / 140, -1, 1);
+      const d = clamp((foe.dist - ski.dist) / 140, -1, 1);
       pace += d * this.L.band * (d < 0 ? this.L.wait : 1);
     }
 
