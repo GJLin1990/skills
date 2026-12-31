@@ -68,6 +68,6 @@ export function createMusic(ctx, dest) {
   // 固定用計時器往前排，畫面再慢、選單打開也不會斷
   M.tick = (ahead = 0.4) => { if (!M.on || !BANK.kick) return; const now = ctx.currentTime; if (M.at < now - 1) M.at = now + 0.15; while (M.at < now + ahead) { const bpm = M.night > 0.5 ? 70 : M.lv === 0 ? 74 : 84, q = 60 / bpm; playBar(SONG[M.bar], M.at, q); M.at += 4 * q; M.bar = (M.bar + 1) % SONG.length; } };
   M.jump = (bar, wait = 0) => { M.bar = bar; M.at = Math.max(M.at, ctx.currentTime + wait); };
-  // 描圖案、踢到雨滴的聲音都靠到現在的和弦上，聽起來才會和音樂一起
+  // 解謎、踢到雨滴的聲音都靠到現在的和弦上，聽起來才會和音樂一起
   M.fit = (m) => { const pc = new Set([...M.chord[1], M.chord[0]].map(x => x % 12)); for (let i = 0; i < 6; i++) { if (pc.has((m + i) % 12)) return m + i; if (pc.has((m - i + 120) % 12)) return m - i; } return m; };
   M.bus = bus; M.LV = LV; M.note = note; return M; }

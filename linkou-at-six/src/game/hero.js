@@ -1,4 +1,4 @@
-// 主角：真人模型。身體自己會走、跑、跳、坐、蹲；雙手照著一段一段的動作去碰東西、拿東西、描圖案
+// 主角：真人模型。身體自己會走、跑、跳、坐、蹲；雙手照著一段一段的動作去碰東西、拿東西
 import * as THREE from 'three';
 import { Human, GRIP, BONES } from '../people/human.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -37,12 +37,11 @@ export function createHero(W, M) {
     for (let i = 0; i < 2; i++) h.leg(i ? -1 : 1, AK[i], AQ[i], kn.set(i ? -0.16 : 0.16, 0, 1)); };
   // ---- 雙手 ----
   const T0 = V(), F0 = V(), N0 = V(), SH = V(); h.armFn = (h, dt) => {
-    const c = C, tr = c.trace, on = tr && tr.on, P = c.P, sy = h.shYn, sz = h.shZ; let need = 0, fw = 0;
+    const c = C, P = c.P, sy = h.shYn, sz = h.shZ; let need = 0, fw = 0;
     for (const n of ['R', 'L']) { const s = S[n], hs = s.hs, hi = B[(hs > 0 ? 'L' : 'R') + '_Hand']; let k = s.cur; if (k) { s.t += dt; if (k.u) k.u(Math.min(1, s.t / k.d), dt); if (s.t >= k.d) { next(s); k = s.cur; } } let act = true; const own = (p) => { s.tp.set(p[0], sy + p[1], sz + p[2]); };
       const aim = (wp, of, o) => { h.toLocal(wp, T0); T0.x *= hs; if (o) { T0.x += o[0]; T0.y += o[1]; T0.z -= o[2]; } const low = clamp((1.38 - T0.y - 0.42) / 1); if (T0.z < 1.2 && T0.y < 1.9) { need = Math.max(need, T0.y < 0.82 ? low : 0); fw = Math.max(fw, clamp((T0.z - 0.52) * 0.9, 0, 0.42)); } a5.copy(F0).normalize(); a6.copy(N0).addScaledVector(a5, -N0.dot(a5)).normalize(); a4.crossVectors(a5, a6); s.tp.copy(T0).addScaledVector(a5, -of.x).addScaledVector(a6, -of.y).addScaledVector(a4, -of.z); };
-      const holds = !on && H.hold && (H.hold.two || n === 'R') ? H.hold : null; s.te.set(0.55, -1, -0.25);
+      const holds = H.hold && (H.hold.two || n === 'R') ? H.hold : null; s.te.set(0.55, -1, -0.25);
       if (k) { const r = typeof k.r === 'function' ? k.r(clamp(s.t / k.d)) : k.r || [0.3, 0.2, -0.6]; dirs(r, F0, N0); if (k.F) F0.set(...k.F); if (k.N) N0.set(...k.N); s.tg = k.g || 'relax'; s.k = k.k || 170; if (k.s) own(k.s); else if (k.at) aim(k.at(n), k.c ? OFF[k.c] : OFF.palm, k.o); else { const q = typeof k.p === 'function' ? k.p(clamp(s.t / k.d)) : k.p; s.tp.set(q[0] * 1.12 + 0.02, sy + 0.20 + q[1], sz + 0.06 - q[2] * 0.78); } }
-      else if (on && n === 'R' && tr.reach) { const q = tr.reach; h.toLocal(q, T0); T0.x *= hs; SH.set(h.shX, sy, sz); F0.copy(T0).sub(SH).normalize(); F0.x -= 0.18; F0.y += 0.10; N0.set(-0.25, -1, 0.2); s.tg = 'point'; s.k = tr.down ? 700 : 110; aim(q, OFF.tip); need = Math.max(need, tr.kind === 'baby' ? 0.55 : 0); }
       else if (n === 'R' && c.um) { own(UMB.p); F0.set(...UMB.f); N0.set(...UMB.n); s.tg = UMB.g; s.te.set(...UMB.e); s.k = 210; }
       else if (holds) { own(holds.p); s.tp.y += Math.sin(tm * 1.6) * 0.003; F0.set(...holds.f); N0.set(...holds.n); s.tg = holds.g; s.k = 130; if (holds.two) s.te.set(0.8, -0.9, -0.3); }
       else if (n === 'L' && H.left) { own(LOON.p); F0.set(...LOON.f); N0.set(...LOON.n); s.tg = LOON.g; s.k = 120; }
@@ -57,9 +56,9 @@ export function createHero(W, M) {
       s.f.set(1, 0, 0).applyQuaternion(s.o); s.n.set(0, 1, 0).applyQuaternion(s.o); a1.copy(s.f); a1.x *= hs; a2.copy(s.n); a2.x *= hs; a3.copy(s.e); a3.x *= hs; h.ik(hs, T0.set(s.p.x * hs, s.p.y, s.p.z), a1, a2, a3, s.w); h.fingers(hs, s.g, s.w); }
     H.need = need; H.fwd = fw; if (H.snapN) H.snapN--; };
   H.snap = () => { H.snapN = 3; };
-  H.update = (dt, P, c) => { tm += dt; C.P = P; C.trace = c.trace; C.um = c.um; H.show += ((H.want && !c.hide ? 1 : 0) - H.show) * Math.min(1, dt * 9); if (c.hide || !H.want) H.show = 0; g.visible = H.show > 0.4 && (P.camD === undefined || P.camD > 0.62);
+  H.update = (dt, P, c) => { tm += dt; C.P = P; C.um = c.um; H.show += ((H.want && !c.hide ? 1 : 0) - H.show) * Math.min(1, dt * 9); if (c.hide || !H.want) H.show = 0; g.visible = H.show > 0.4 && (P.camD === undefined || P.camD > 0.62);
     // 蹲多低：照著要碰的東西有多低，加上每個動作自己要的高度
-    const sit = !!P.sit, D = sit ? 0 : Math.max(P.ground || c.trace && c.trace.on ? Math.max((P.duck || 0) * 1.02, H.need) : 0, 0), n = dt > 0.02 ? 2 : 1, hh = dt / n; for (let i = 0; i < n; i++) { H.sqv += ((D - H.sq) * 95 - H.sqv * 17.5) * hh; H.sq += H.sqv * hh; } H.dip = P.ground && !sit ? clamp(P.dip || 0, 0, 0.45) : 0; H.ln += ((sit ? H.fwd * 0.8 : H.fwd) - H.ln) * (1 - Math.exp(-dt * 8)); if (!P.ground && !sit) fl += dt; else fl = 0; const ar = fl > 0.05 && !sit ? 1 : 0; H.air += (ar - H.air) * (1 - Math.exp(-dt * (ar ? 11 : 16)));
+    const sit = !!P.sit, D = sit ? 0 : Math.max(P.ground ? Math.max((P.duck || 0) * 1.02, H.need) : 0, 0), n = dt > 0.02 ? 2 : 1, hh = dt / n; for (let i = 0; i < n; i++) { H.sqv += ((D - H.sq) * 95 - H.sqv * 17.5) * hh; H.sq += H.sqv * hh; } H.dip = P.ground && !sit ? clamp(P.dip || 0, 0, 0.45) : 0; H.ln += ((sit ? H.fwd * 0.8 : H.fwd) - H.ln) * (1 - Math.exp(-dt * 8)); if (!P.ground && !sit) fl += dt; else fl = 0; const ar = fl > 0.05 && !sit ? 1 : 0; H.air += (ar - H.air) * (1 - Math.exp(-dt * (ar ? 11 : 16)));
     if (H.snapN) { H.sq = D; H.sqv = 0; }
     g.position.set(P.pos.x, P.pos.y + (sit ? H.sitY || 0 : 0), P.pos.z); g.rotation.y = P.face; h.air = ar === 1; h.set(sit ? 'sit' : H.pose || 'stand'); h.roll = clamp(-(P.turnV || 0) * 0.030 * Math.min(1, P.spd / 4), -0.10, 0.10); h.lean = P.ground && !sit ? clamp((P.spd - 2.2) * 0.012, 0, 0.05) : 0; h.look = H.eye || null; const sm = H.smile || 0; h.mood(0.28 + 0.62 * sm, 0.25 * sm, 0.12 * sm, sm > 0.6 ? sm * 0.7 : 0, H.wow || 0);
     const p0 = h.ph; h.update(dt, P.ground && !sit ? P.spd : 0); place(); if (H.hold && H.hold.each) H.hold.each(H.hold, dt); H.world('L', 'fist', H.wrist); if (P.ground && !sit && h.key === 'walk' && P.spd > 0.5 && (Math.floor(p0 * 2) !== Math.floor(h.ph * 2))) P.on.step(P.spd, P.kind); };
