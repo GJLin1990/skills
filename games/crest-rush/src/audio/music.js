@@ -19,7 +19,7 @@ export class Music {
     this.out = ctx.createGain();
     this.filter = ctx.createBiquadFilter();
     this.filter.type = 'lowpass';
-    this.filter.frequency.value = 19000;
+    this.filter.frequency.value = Math.min(19000, ctx.sampleRate * 0.45);
     this.filter.Q.value = 0.7;
     this.filter.connect(this.out).connect(out);
     this.songs = new Map(); // 歌名 → 解碼好的聲音（或還在解碼的承諾）
@@ -36,9 +36,17 @@ export class Music {
     const bin = atob(url.slice(url.indexOf(',') + 1));
     const u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const C = window.OfflineAudioContext ?? window.webkitOfflineAudioContext;
-    const dec = C ? new C(2, 1, RATE) : this.ctx;
-    const job = new Promise((ok, no) => dec.decodeAudioData(u8.buffer, ok, no))
+    const job = new Promise((ok, no) => {
+      let dec = this.ctx;
+      try {
+        const C = window.OfflineAudioContext ?? window.webkitOfflineAudioContext;
+        dec = new C(2, 1, RATE);
+      } catch {
+        // 太舊的瀏覽器不支援 32k，就用裝置自己的取樣率解
+      }
+      setTimeout(no, 9000, new Error('解碼逾時')); // 不讓一首歌卡住整個載入
+      dec.decodeAudioData(u8.buffer, ok, no);
+    })
       .then((b) => {
         if (this.songs.get(key) === job) this.songs.set(key, b);
         return b;
@@ -69,7 +77,7 @@ export class Music {
     }
     if (same && mode === 'result' && was !== null) {
       this.src.playbackRate.setTargetAtTime(1, this.ctx.currentTime, 0.3);
-      this.#level(0.8);
+      this.#level();
       return;
     }
     this.#stop(mode === 'race' ? 0.05 : 0.35);
@@ -90,16 +98,16 @@ export class Music {
       s.start(t, this.race ? c.go : c.start); // 比賽從最高潮切進去，繞一圈再回到開頭
       this.src = s;
       this.env = g;
-      this.#level(1, true);
+      this.#level(true);
     };
     const b = this.songs.get(key);
     if (b && !b.then) go(b);
     else this.load(key).then(go);
   }
 
-  /** 選角時小動物要講話，音樂退到後面 */
-  #level(k, now = false) {
-    const v = (CUES[this.key].gain ?? 1) * (this.mode === 'select' ? 0.6 : this.mode === 'result' ? 0.8 : k);
+  /** 選角時小動物要講話，音樂退到後面；比賽時推上來 */
+  #level(now = false) {
+    const v = (CUES[this.key].gain ?? 1) * ({ select: 0.6, result: 0.8, race: 1.4, final: 1.4 }[this.mode] ?? 1);
     if (now) this.out.gain.value = v;
     else this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.2);
   }

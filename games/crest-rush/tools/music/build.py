@@ -1,5 +1,7 @@
 """把做好的歌剪成可以無縫循環的 MP3，並寫出 src/assets/music/cues.json。
 
+歌是用 ACE-Step 生成的，描述、歌詞與種子記在 recipe.json，照著跑可以得到同樣的歌。
+
 用法：python tools/music/build.py 來源資料夾
 來源資料夾裡放 picks.json：{"city": {"file": "city_1.wav", "bpm": 116, "bars": [24, 32], "from": 4, "to": 80}, ...}
 需要 numpy、scipy、librosa、soundfile、pyloudnorm 與 ffmpeg。

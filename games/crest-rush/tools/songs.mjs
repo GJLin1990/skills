@@ -36,7 +36,10 @@ const out = await Promise.all(Object.keys(NAME).map(async (key) => {
       dif += (p0 - p1) ** 2;
       ref += p0 ** 2 + p1 ** 2;
     }
-    const seam = Math.sqrt((2 * dif) / ref);
+    // 唱完自然收掉的歌，接點前是安靜的，沒有內容要接
+    let rest = 0;
+    for (let i = s1 - w; i < s1; i++) rest = Math.max(rest, Math.abs(A[i]));
+    const seam = rest < 0.02 ? 0 : Math.sqrt((2 * dif) / ref);
     const N = L.length;
     const x = new Float32Array(N);
     let sq = 0;
