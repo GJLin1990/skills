@@ -6,6 +6,7 @@ import { TIMES, U, applyTime, Sky } from './env.js';
 import { makeNoiseTexture, makeRippleTexture, makeSeaTexture } from './textures.js';
 import { Ocean, WakeField } from './ocean.js';
 import { Scenery } from './scenery.js';
+import { Flipbooks } from './flip.js';
 import { SkiView, skiMaterials, refreshLiveries, cockpitMaterial } from './skis.js';
 import { Cockpit } from './cockpit.js';
 import { Spray } from './spray.js';
@@ -47,6 +48,8 @@ export class Stage {
     this.scene.add(this.spray.mesh);
     this.streaks = new Streaks();
     this.scene.add(this.streaks.mesh);
+    this.flips = new Flipbooks();
+    this.scene.add(this.flips.mesh);
     this.views = [];
     this.fx = [];
     this.scale = 1;
@@ -207,8 +210,21 @@ export class Stage {
     return out;
   }
 
+  /** 把 3D 位置換成畫面上的比例座標（0～1），在鏡頭後面時回傳 null */
+  toScreen(x, y, z) {
+    d3.set(x, y, z).project(this.camera);
+    return d3.z < 1 ? { x: d3.x * 0.5 + 0.5, y: 0.5 - d3.y * 0.5 } : null;
+  }
+
+  /** 第一人稱儀表板上的氮氣格在畫面哪裡 */
+  dashNitro() {
+    this.cockpit.dash.localToWorld(d3.set(0.13, 0.005, 0));
+    return this.toScreen(d3.x, d3.y, d3.z);
+  }
+
   dispose() {
     this.post?.dispose();
+    this.flips.dispose();
     this.wake.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
@@ -250,6 +266,7 @@ export class Stage {
     });
     for (let i = list.length; i < 6; i++) ocean.uniforms.uBlob.value[i].set(1e5, 0, 0, 0);
     this.spray.update(steps > 0 ? dt : 0);
+    this.flips.update(steps > 0 ? dt : 0);
 
     // 尾流：固定 60 Hz 推進
     if (steps > 0) {

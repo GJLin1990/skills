@@ -44,4 +44,4 @@ node tools/fonts.mjs                         # 改了中文文案後要重跑，
 
 ## 使用的開源元件
 
-Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、00GameDevs VFX 的煙火特效（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。
+Three.js（MIT）、Rapier（Apache-2.0）、postprocessing（Zlib）、ZzFX（MIT）、00GameDevs VFX 的煙火特效（MIT）、TsubuNova 的動畫圖集（MIT，縮製成 `src/assets/vfx.webp`）、NumberFlow（MIT）、Noto Sans TC 與 Barlow Condensed（OFL）。授權全文見 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)，也內嵌在打包檔裡。

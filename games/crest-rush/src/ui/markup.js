@@ -101,7 +101,7 @@ export const MARKUP = `
 </section>
 
 <div class="hud" hidden>
-  <div class="tl"><div class="rank"><b data-id="rank">1</b><i data-id="rankOf"></i></div><div class="gap" data-id="gap"></div><ol class="tower" data-id="tower" aria-hidden="true"></ol></div>
+  <div class="tl"><div class="rank"><b class="no"><number-flow data-id="rank">1</number-flow></b><i data-id="rankOf"></i></div><div class="gap" data-id="gap"></div><ol class="tower" data-id="tower" aria-hidden="true"></ol></div>
   <canvas class="map" data-id="map" width="260" height="260" aria-hidden="true"></canvas>
   <div class="tr"><div class="time" data-id="time">0:00.0</div><div class="lap" data-id="lap"></div><div class="best" data-id="best"></div></div>
   <div class="tools"><button data-act="view" aria-label="切換第一人稱與第三人稱"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button data-act="pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
@@ -111,6 +111,7 @@ export const MARKUP = `
   <div class="land" data-id="land"></div>
   <div class="msg" data-id="msg" role="status"></div>
   <div class="toast" data-id="toast"></div>
+  <div class="orbs" data-id="orbs" aria-hidden="true"></div>
   <div class="wrong" data-id="wrong" hidden>方向反了</div>
 </div>
 

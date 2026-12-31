@@ -12,7 +12,7 @@ export class Telemetry {
 
   reset(key, sim, best = Infinity) {
     this.key = key;
-    Object.assign(this, { rpm: 0, peak: 0, peakT: 0, speed: 0, nitro: 0, nitroOn: false, mini: 0, level: 0, charge: 0, rank: 1, field: sim.list?.length ?? 1, lap: 1, laps: sim.laps, lapT: 0, raceT: 0, best, delta: null, gap: '', gx: 0, gz: 0, roll: 0, air: 0, wrong: false, boot: 0, red: false, t: 0, lastLap: 0, lastLapT: 9 });
+    Object.assign(this, { hold: 0, rpm: 0, peak: 0, peakT: 0, speed: 0, nitro: 0, nitroOn: false, mini: 0, level: 0, charge: 0, rank: 1, field: sim.list?.length ?? 1, lap: 1, laps: sim.laps, lapT: 0, raceT: 0, best, delta: null, gap: '', gx: 0, gz: 0, roll: 0, air: 0, wrong: false, boot: 0, red: false, t: 0, lastLap: 0, lastLapT: 9 });
     this.trace = new Float32Array(BINS + 1);
     this.bin = -1;
     this.lapNo = 0;
@@ -24,7 +24,8 @@ export class Telemetry {
     this.boot += dt;
     const kmh = me.speed * 3.6;
     this.speed = kmh;
-    this.nitro = clamp(me.nitro / TUNE.nitroMax, 0, 1);
+    // 吃到的補給還在飛向儀表時先不加上去，光點到了數字才跳
+    this.nitro = clamp((me.nitro - this.hold) / TUNE.nitroMax, 0, 1);
     this.nitroOn = me.nitroOn;
     this.mini = me.mini;
     this.level = me.driftLevel;

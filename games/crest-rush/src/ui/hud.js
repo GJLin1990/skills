@@ -1,4 +1,5 @@
 // 比賽中的介面更新。只在數值真的變了才動 DOM。
+import 'number-flow';
 import { fmt } from '../store.js';
 import { paintGauge, paintStrip } from './cluster.js';
 import { Controls } from './controls.js';
@@ -18,12 +19,15 @@ export class Hud {
   set(k, v) {
     if (this.last[k] === v) return false;
     this.last[k] = v;
-    this.el[k].textContent = v;
+    if (k === 'rank' && this.el[k].update) this.el[k].update(+v); // 名次用滾動數字
+    else this.el[k].textContent = v;
     return true;
   }
 
   reset(sim, trial) {
     this.last = {};
+    this.orbRun = (this.orbRun ?? 0) + 1;
+    this.el.orbs.replaceChildren();
     this.trial = trial;
     this.el.toast.replaceChildren();
     this.el.msg.className = 'msg';
@@ -31,10 +35,59 @@ export class Hud {
     this.set('gap', '');
     this.set('best', '');
     this.set('rankOf', trial ? '' : `/${sim.list.length}`);
-    this.el.rank.parentElement.hidden = trial;
+    this.el.rank.closest('.rank').hidden = trial;
     this.lights(-1);
     this.#mapBase(sim);
     this.#towerBase(sim);
+  }
+
+  /**
+   * 光點從 (x, y) 飛進氮氣格，到了才呼叫 land。座標是畫面比例 0～1；to 省略時飛向第三人稱儀表。
+   */
+  orb(x, y, to, n, land) {
+    const hud = this.el.orbs;
+    const W = hud.offsetWidth;
+    const H = hud.offsetHeight;
+    if (!to) {
+      const touch = this.root.hasAttribute('data-touch');
+      const c = touch ? this.el.strip : this.el.gauge;
+      to = { x: (c.offsetLeft + c.offsetWidth * (touch ? 0.64 : 0.51)) / W, y: (c.offsetTop + c.offsetHeight * (touch ? 0.6 : 0.85)) / H };
+    }
+    const token = (this.orbRun ??= 0);
+    const done = () => {
+      if (token !== this.orbRun) return;
+      const r = document.createElement('i');
+      r.className = 'ring';
+      r.style.translate = `${to.x * W}px ${to.y * H}px`;
+      r.addEventListener('animationend', () => r.remove());
+      const p = document.createElement('em');
+      p.textContent = `+${n}`;
+      p.style.translate = `${to.x * W}px ${to.y * H}px`;
+      p.addEventListener('animationend', () => p.remove());
+      hud.append(r, p);
+      land();
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+    // 先往外彈開一點，再加速衝進儀表
+    const bx = x + (x - 0.5) * 0.35 + (x < 0.5 ? -0.05 : 0.05);
+    const by = y - 0.2;
+    for (let k = 0; k < 4; k++) {
+      const d = document.createElement('i');
+      if (k) d.className = 'tail';
+      hud.append(d);
+      const kf = Array.from({ length: 13 }, (_, i) => {
+        const e = (i / 12) ** 1.7;
+        const a = (1 - e) ** 2;
+        const b = 2 * e * (1 - e);
+        const c = e * e;
+        return { transform: `translate(${((a * x + b * bx + c * to.x) * W).toFixed(1)}px,${((a * y + b * by + c * to.y) * H).toFixed(1)}px) scale(${(1 - k * 0.19 - e * 0.25).toFixed(2)})`, opacity: 1 - k * 0.22 };
+      });
+      const an = d.animate(kf, { duration: 430, delay: k * 26, fill: 'both' });
+      an.onfinish = () => {
+        d.remove();
+        if (!k) done();
+      };
+    }
   }
 
   message(text, num = false, dur = 0.95) {
@@ -200,7 +253,7 @@ export class Hud {
     if (!this.trial) {
       const prev = this.last.rank;
       if (this.set('rank', String(me.rank)) && prev && +prev > me.rank) {
-        const b = this.el.rank;
+        const b = this.el.rank.parentElement;
         b.classList.remove('up');
         void b.offsetWidth;
         b.classList.add('up');
