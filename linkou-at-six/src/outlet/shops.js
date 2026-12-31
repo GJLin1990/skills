@@ -2,7 +2,7 @@
 import { Build, M, lin } from './mesh.js';
 import { Y0 } from './plan.js';
 import { LAY2, THEME2, buildMore } from './shops2.js';
-export const OPEN = { 47: 's1', 50: 's2', 14: 's3', 45: 's4', 52: 's5', 41: 's6', 3: 's7' }; // 第幾間店面打開
+export const OPEN = { 47: 's1', 50: 's2', 14: 's3', 45: 's4', 52: 's5', 39: 's6', 3: 's7' }; // 第幾間店面打開
 export const HW = 3.45, DEEP = 8.4, TALL = 3.3, DOOR = 0.98; // 房間半寬、深、高、門開口的一半
 export const SIGN = { s1: 58, s2: 6, s3: 59, s4: 1, s5: 55, s6: 56, s7: 57 };
 const RB = ['#e2574c', '#ee8a3c', '#f3c445', '#8fbf5a', '#3f9e8f', '#4d8fd0', '#5a63b0', '#a56bb8', '#e58fb0', '#f3ead8'];

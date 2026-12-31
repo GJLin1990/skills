@@ -45,6 +45,7 @@ const last = new Map(); const pick = (k, l) => { if (!l || !l.length) return nul
 export const babyName = (i) => B.who[i % B.who.length].n;
 export const babyLine = (i, k) => { const own = B.who[i % B.who.length][k], c = B.common[k]; return own && (!c || Math.random() < 0.65) ? pick('b' + i + k, own) : pick('b' + k, c || own); }; // 大家共用的話，不會連著說一樣的
 export const soloLine = (id, ph) => pick(id + ph, N[id] && N[id][ph]);
+export const soloCount = (id, ph) => N[id] && N[id][ph] ? N[id][ph].length : 0;
 export const tapLines = (id) => N[id] ? N[id].tap : ['嗨！'];
 export const DUOS = D; export const duoLines = (d, ph) => pick(d.ids[0] + ph, d[ph]);
 export const allText = () => { const o = []; const w = (x) => { if (typeof x === 'string') o.push(x); else if (x && typeof x === 'object') Object.values(x).forEach(w); }; w(B); w(N); w(D); return o; };
