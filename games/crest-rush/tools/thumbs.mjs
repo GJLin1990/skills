@@ -4,7 +4,7 @@ import path from 'node:path';
 const { chromium } = createRequire(process.env.PW ?? '/opt/')('playwright');
 const root = path.resolve(import.meta.dirname, '../src/assets');
 const SHOTS = {
-  forest: 'map=forest&t=day&u=0.3485',
+  forest: 'map=forest&t=day&u=0.535',
   city: 'map=city&t=night&u=0.02',
   tale: 'map=tale&t=day&run=11&items=1',
   sea: 'map=sea&t=day&u=0.05',

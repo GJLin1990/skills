@@ -188,7 +188,7 @@ try {
         return render.call(this, dt);
       };
       sim.start = () => {
-        window.__green = [Date.now(), Math.max(...sim.list.map((s) => Math.hypot(s.p.x - s.grid0[0], s.p.z - s.grid0[1])))];
+        if (sim.list.every((s) => s.grid0)) window.__green = [Date.now(), Math.max(...sim.list.map((s) => (s.grid0 ? Math.hypot(s.p.x - s.grid0[0], s.p.z - s.grid0[1]) : 0)))];
         go();
       };
       sim.list.forEach((s) => (s.grid0 = [s.p.x, s.p.z]));
