@@ -1264,8 +1264,8 @@ export class Game {
           if (mine && !quiet) {
             stage.chase.kick(0.3);
             this.#buzz(45);
-            if (this.budTip !== sim) this.hud.toast(this.touchMode ? '搖桿左右修正，降落在花圈裡' : '左右修正，降落在花圈裡');
-            this.budTip = sim;
+            if (this.budTip !== sim.list) this.hud.toast(this.touchMode ? '搖桿左右修正，降落在花圈裡' : '左右修正，降落在花圈裡');
+            this.budTip = sim.list;
           }
           break;
         case 'bloom':
@@ -1274,6 +1274,23 @@ export class Game {
           if (mine && !quiet && e.how === 'perfect') {
             this.hud.toast('完美降落，加速！', true);
             this.#buzz(30);
+          }
+          break;
+        case 'whirl':
+          say('whirl', 1);
+          if (d < 60) this.#cry(e.ski, d, pan, 0.1);
+          if (mine && !quiet) {
+            stage.chase.kick(0.35);
+            this.#buzz(70);
+            this.hud.toast('被漩渦捲住了！', true);
+          }
+          break;
+        case 'washed':
+          say('washed', 0.8);
+          if (d < 90) fx?.douse(e.ski, mine ? 0.5 : 0.25 * near);
+          if (mine && !quiet) {
+            this.#buzz(30);
+            this.hud.toast(this.touchMode ? '搖桿往旁邊推，把車頭轉回來！' : '往旁邊打，把車頭轉回來！', true);
           }
           break;
         case 'tumble':
@@ -1677,7 +1694,15 @@ export class Game {
   }
 
   #landmark(me) {
-    const { map, track } = this.sim;
+    const { map, track, whirls } = this.sim;
+    // 每場第一個漩渦先提醒，不讓人莫名其妙被捲進去
+    if (whirls.length && this.whirlTip !== this.sim.list && me.lap === 0) {
+      const d = whirls[0].s - me.s;
+      if (d > 20 && d < 95) {
+        this.whirlTip = this.sim.list;
+        this.hud.toast('前面有漩渦，繞開它！', true);
+      }
+    }
     const i = map.landmarks
       ? map.landmarks.findIndex((l) => (l.x - me.p.x) ** 2 + (l.z - me.p.z) ** 2 < l.r * l.r)
       : map.marks.findIndex((l) => ((me.s - l.at * track.length + track.length) % track.length) < 26);

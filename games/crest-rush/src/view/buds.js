@@ -9,6 +9,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const HUES = [['#ff4f9c', '#ff9cc9'], ['#ff9a1f', '#ffd257'], ['#7d5cf5', '#b9a4ff']] // 外層、內層;
 const RING = [[8, 1.0, 0], [6, 0.74, 0.4]]; // 兩層花瓣：[幾片, 大小, 轉多少]
+const LEAF = 7;
+const SEPAL = 5;
 const m4 = new THREE.Matrix4();
 const q0 = new THREE.Quaternion();
 const q1 = new THREE.Quaternion();
@@ -35,6 +37,44 @@ function petal() {
       const c = lerp(1.18, 0.82, f) * (1 - 0.10 * Math.exp(-((e * 5) ** 2)));
       col.push(c, c, c);
       surf.push(0.55, 0, 0.12 * (1 - f), 0.5);
+      if (i < n && k < m) { const q = i * (m + 1) + k; idx.push(q, q + m + 1, q + 1, q + 1, q + m + 1, q + m + 2); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', f32(pos, 3)).setAttribute('color', f32(col, 3)).setAttribute('surf', f32(surf, 4));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** 一片葉子：從葉柄往 +z 長 1 公尺。中間一條主脈凹下去、兩邊一條一條側脈，邊緣有鋸齒，先拱起來、葉尖再垂下去 */
+function leaf() {
+  const [n, m] = [44, 18];
+  const pos = [];
+  const col = [];
+  const surf = [];
+  const idx = [];
+  const c0 = new THREE.Color('#1f7a35');
+  const c1 = new THREE.Color('#5fbf4a');
+  const c2 = new THREE.Color('#c9ec8a');
+  const c = new THREE.Color();
+  for (let i = 0; i <= n; i++) {
+    const f = i / n;
+    const blade = clamp((f - 0.1) / 0.9, 0, 1); // 前面一小段是葉柄
+    let w = 0.30 * Math.sin(Math.PI * blade ** 0.72) ** 0.85 * (1 - 0.25 * blade) + 0.018 * (1 - blade);
+    w *= 1 + 0.10 * ((blade * 9) % 1) * Math.sin(Math.PI * blade); // 鋸齒邊
+    const arch = 0.30 * Math.sin(Math.PI * Math.min(1, f * 0.92)) - 0.10 * f ** 3;
+    for (let k = 0; k <= m; k++) {
+      const e = (k / m) * 2 - 1;
+      const x = Math.abs(e);
+      const rib = ((blade * 8 - x * 1.9) % 1 + 1) % 1; // 側脈斜斜往葉尖長
+      const vein = Math.exp(-(((rib - 0.5) * 7) ** 2)) * clamp(1.15 - x, 0, 1) * clamp(x * 6, 0, 1);
+      const main = Math.exp(-((x * 11) ** 2));
+      pos.push(e * w, arch + w * (0.55 * x ** 1.3 - 0.16 * x ** 4) - 0.012 * vein + 0.014 * Math.sin(blade * 21 + e * 2) * x, f - 0.05 * x * x * w);
+      c.copy(c0).lerp(c1, clamp(0.25 + 0.55 * x + 0.35 * blade - 0.5 * Math.exp(-(((rib - 0.95) * 5) ** 2)), 0, 1)).lerp(c2, Math.max(main * 0.95, vein * 0.62));
+      if (blade <= 0) c.set('#7fbf57');
+      col.push(c.r, c.g, c.b);
+      surf.push(0.5, 0, 0.03, 0.5);
       if (i < n && k < m) { const q = i * (m + 1) + k; idx.push(q, q + m + 1, q + 1, q + 1, q + m + 1, q + m + 2); }
     }
   }
@@ -87,17 +127,24 @@ export class Buds {
     this.springs = new THREE.InstancedMesh(paint(coil(), '#6fd06a', { rough: 0.35, glow: 0.12 }), mat, list.length);
     this.hearts.frustumCulled = this.springs.frustumCulled = false;
     this.springs.castShadow = true;
-    // 底下的葉子
-    const leaves = [];
-    for (const b of list)
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2 + b.id;
-        const g = new THREE.SphereGeometry(1, 10, 6).scale(0.44, 0.045, 1.0).translate(0, 0, 1.55).rotateX(-0.03).rotateY(a).translate(b.x, b.y + 0.07, b.z);
-        leaves.push(paint(g, i % 2 ? '#4fb85a' : '#6acb63', { rough: 0.7 }));
+    // 底下的葉子：大小、角度、翹起來的程度都不一樣。最後五片是包著花苞的花萼，跟著花一起動
+    this.leaves = new THREE.InstancedMesh(leaf(), mat, list.length * (LEAF + SEPAL));
+    this.leaves.frustumCulled = false;
+    this.leaves.castShadow = this.leaves.receiveShadow = true;
+    const tint = new THREE.Color();
+    list.forEach((b, i) => {
+      for (let e = 0; e < LEAF + SEPAL; e++) {
+        const id = i * (LEAF + SEPAL) + e;
+        this.leaves.setColorAt(id, tint.setHSL(0.27 + 0.05 * rnd(), 0.25, 0.80 + 0.16 * rnd()));
+        if (e >= LEAF) continue;
+        const big = e % 2 ? 0.72 + 0.2 * rnd() : 1.05 + 0.25 * rnd();
+        q0.setFromAxisAngle(Y, ((e + 0.35 * rnd()) / LEAF) * Math.PI * 2 + i * 0.7).multiply(q1.setFromAxisAngle(X, e % 2 ? -0.05 : 0.03));
+        const o = v0.set(0, 0, 0.55).applyQuaternion(q0); // 葉柄從花的底下伸出來
+        m4.compose(o.set(b.x + o.x, b.y + 0.04 + (e % 2) * 0.03, b.z + o.z), q0, s0.set(big * 2.5, big * 0.62, big * 1.9));
+        this.leaves.setMatrixAt(id, m4);
       }
-    const base = new THREE.Mesh(mergeGeometries(leaves), solidMaterial());
-    base.receiveShadow = true;
-    group.add(this.petals, this.hearts, this.springs, base);
+    });
+    group.add(this.petals, this.hearts, this.springs, this.leaves);
 
     /* 落點的花圈：畫在路面上，隨地形起伏 */
     const a = sim.track.at(s1, 0, {});
@@ -190,6 +237,15 @@ export class Buds {
       const sq = 1 + 0.35 * kick;
       m4.compose(v0.set(b.x, cy, b.z), q0.identity(), s0.set(0.92 * sq * lerp(0.62, 1, F.open), breathe / sq, 0.92 * sq * lerp(0.62, 1, F.open)));
       this.hearts.setMatrixAt(i, m4);
+      // 花萼：花苞收著時往上包住底部，開了就往下翻
+      const cup = lerp(1.38, -0.5, F.open) - 0.6 * kick;
+      for (let e = 0; e < SEPAL; e++) {
+        const turnY = ((e + 0.5) / SEPAL) * Math.PI * 2 + i;
+        const rad = lerp(0.80, 0.55, F.open);
+        q0.setFromAxisAngle(Y, turnY).multiply(q1.setFromAxisAngle(X, -cup));
+        m4.compose(v0.set(b.x + Math.sin(turnY) * rad, cy - lerp(0.22, 0.05, F.open), b.z + Math.cos(turnY) * rad), q0, s0.set(1.7, lerp(0.35, 0.7, F.open), lerp(1.0, 1.15, F.open)));
+        this.leaves.setMatrixAt(i * (LEAF + SEPAL) + LEAF + e, m4);
+      }
       RING.forEach(([c, k, turn], j) => {
         // 收著的時候往上包成花苞，開了就攤平；被彈起來時往下甩
         const shut = j ? 1.7 : 1.62;
@@ -206,6 +262,6 @@ export class Buds {
         }
       });
     });
-    this.petals.instanceMatrix.needsUpdate = this.hearts.instanceMatrix.needsUpdate = this.springs.instanceMatrix.needsUpdate = true;
+    this.petals.instanceMatrix.needsUpdate = this.hearts.instanceMatrix.needsUpdate = this.springs.instanceMatrix.needsUpdate = this.leaves.instanceMatrix.needsUpdate = true;
   }
 }

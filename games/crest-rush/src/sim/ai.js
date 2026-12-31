@@ -6,9 +6,9 @@ import { landing } from './bloom.js';
 
 // 用 tools/rookie.mjs 對過：輕鬆＝不用氮氣也搶得到前面；標準＝會用氮氣的新手第一、二名，不用的落在後段但追得到；硬派＝要會甩尾
 export const LEVELS = {
-  easy: { pace: 0.85, nitro: 0.8, latAcc: 15.4, jitter: 2.6, band: 0.14, rocket: 0, wait: 1.6, think: 4.2, sharp: 0.02, eyes: 0.35, flop: 0.26 },
-  normal: { pace: 0.94, nitro: 1.5, latAcc: 18, jitter: 1.7, band: 0.09, rocket: 0.2, wait: 2, think: 2.2, sharp: 0.05, eyes: 0.6, flop: 0.15 },
-  hard: { pace: 1.02, nitro: 3, latAcc: 20, jitter: 0.8, band: 0.045, rocket: 0.8, wait: 1, think: 1, sharp: 0.2, eyes: 0.9, flop: 0.06 },
+  easy: { pace: 0.85, nitro: 0.8, latAcc: 15.4, jitter: 2.6, band: 0.14, rocket: 0, wait: 1.6, think: 4.2, sharp: 0.02, eyes: 0.35, flop: 0.26, swirl: 0.2 },
+  normal: { pace: 0.94, nitro: 1.5, latAcc: 18, jitter: 1.7, band: 0.09, rocket: 0.2, wait: 2, think: 2.2, sharp: 0.05, eyes: 0.6, flop: 0.15, swirl: 0.11 },
+  hard: { pace: 1.02, nitro: 3, latAcc: 20, jitter: 0.8, band: 0.045, rocket: 0.8, wait: 1, think: 1, sharp: 0.2, eyes: 0.9, flop: 0.06, swirl: 0.04 },
 };
 
 /** 六種開車個性：drift 愛甩尾　nitro 敢開氮氣　line 習慣偏哪一邊 */
@@ -141,7 +141,16 @@ export class Pilot {
       let ds = h.s - ski.s;
       if (ds > tr.length / 2) ds -= tr.length;
       if (ds < -tr.length / 2) ds += tr.length;
-      if (ds > -4 && ds < 42) {
+      if (h.whirl) {
+        // 漩渦：早一點看到就早一點繞。偶爾會不小心
+        if (ds < -8 || ds > 62) continue;
+        if (this.eye !== h) {
+          this.eye = h;
+          this.careless = this.rnd() < this.L.swirl;
+        }
+        if (this.careless || ski.eddy || ski.washed > 0) continue;
+      }
+      if (ds > -4 && ds < (h.whirl ? 62 : 42)) {
         const lat = h.off - (off + this.dodge);
         const need = h.r + (h.soft ? 1 : 2.4);
         if (Math.abs(lat) < need) dodge += (lat > 0 ? -1 : 1) * (need - Math.abs(lat)) * 1.5;
@@ -179,6 +188,9 @@ export class Pilot {
     const rate = need * Math.max(sp, 8); // 需要的轉向率
     let steer;
     steer = clamp(rate / (ski.drift ? TUNE.yawDrift : TUNE.yawNormal), -1, 1);
+    // 整台車朝反方向（剛被漩渦甩出來）：選定一邊就一路打到底，不要左右猶豫
+    if (Math.abs(err) > 1.8) steer = this.turn ??= err > 0 ? -1 : 1;
+    else this.turn = null;
     if (press > 0) steer = lerp(steer, yieldTo, press * 0.85);
     if (ski.airborne) steer *= 0.3;
 

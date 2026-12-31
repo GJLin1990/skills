@@ -434,7 +434,10 @@ export class Stage {
       b.set(r.x, r.z, Math.atan2(s.fwd.x, s.fwd.z), r.y - 0.1);
     });
     if (ocean) for (let i = list.length; i < 6; i++) ocean.uniforms.uBlob.value[i].set(1e5, 0, 0, 0);
-    if (ocean && steps > 0) this.#crests(Math.min(dt, 0.05), cam);
+    if (ocean && steps > 0) {
+      this.#crests(Math.min(dt, 0.05), cam);
+      this.#whirls(Math.min(dt, 0.05), cam);
+    }
     if (!ocean && steps > 0) this.#spouts(Math.min(dt, 0.05), cam);
     this.spray.update(steps > 0 ? dt : 0);
 
@@ -494,6 +497,26 @@ export class Stage {
         const mist = Math.random() < 0.55;
         const o = (mist ? 0.7 : 1.7) * (0.4 + Math.random());
         this.spray.emit(x + Math.sin(a) * k * r * 1.2, y + 0.1, z + Math.cos(a) * k * r * 1.2, Math.sin(a) * o, (mist ? 0.9 : 2.2) + Math.random() * 2, Math.cos(a) * o, 0.7 + Math.random() * 0.8, mist ? 0.5 + Math.random() * 0.8 : 0.025 + Math.random() * 0.03, mist ? KIND.MIST : KIND.DROP, 5);
+      }
+    }
+  }
+
+  /** 漩渦邊緣的水花，順著轉的方向甩出去，遠遠就看得到那裡有東西 */
+  #whirls(dt, cam) {
+    const { sim } = this;
+    for (const w of sim.whirls) {
+      const d = Math.hypot(w.x - cam.x, w.z - cam.z);
+      if (d > 120) continue;
+      this.whirlAcc = (this.whirlAcc ?? 0) + dt * 46 * this.q.sprayGain * clamp(1.3 - d / 110, 0.3, 1);
+      for (; this.whirlAcc > 1; this.whirlAcc--) {
+        const a = Math.random() * 6.283;
+        const r = w.r * (0.72 + Math.random() * 0.34);
+        const [s, c] = [Math.sin(a), Math.cos(a)];
+        const k = 5 + Math.random() * 4;
+        const x = w.x + s * r;
+        const z = w.z + c * r;
+        const mist = Math.random() < 0.4;
+        this.spray.emit(x, sim.waves.height(x, z, sim.t) + 0.05, z, w.e * c * k - s * 1.5, 1.2 + Math.random() * 2.6, -w.e * s * k - c * 1.5, 0.5 + Math.random() * 0.6, mist ? 0.3 + Math.random() * 0.4 : 0.03 + Math.random() * 0.05, mist ? KIND.MIST : KIND.DROP);
       }
     }
   }

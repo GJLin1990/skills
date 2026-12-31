@@ -1,6 +1,7 @@
 // 場景：澎湖。玄武岩柱、跨海大橋、漁翁島燈塔、雙心石滬、中屯風車、漁村、小管船
 import * as THREE from 'three';
 import { Rails } from './rails.js';
+import { RAIL } from '../sim/ski.js';
 import { BRIDGE, QUAY, WHALE, HALF, FIELD_N, WORLD_SIZE, mulberry, noise2, lerp, smooth } from '../sim/world.js';
 import { patchMaterial, U } from './env.js';
 import { Life } from './life.js';
@@ -47,6 +48,7 @@ export class Scenery {
     this.#rotors();
     this.#gates();
     this.#ramps();
+    this.#whirls();
     this.#buoys();
     this.rails = new Rails(this.group, this.sim, q);
     this.#boats();
@@ -607,6 +609,70 @@ export class Scenery {
     }
   }
 
+  /* ------------------------------------------------ 漩渦：跟著轉的漂流物，和前面的警告牌 */
+  #whirls() {
+    const ring = new Builder();
+    for (let i = 0; i < 8; i++) ring.add(new THREE.TorusGeometry(0.62, 0.21, 8, 6, Math.PI / 4).rotateZ((i * Math.PI) / 4), mat4(0, 0, 0, Math.PI / 2), i % 2 ? '#ffffff' : '#ff5a36', 0.1);
+    const barrel = new Builder();
+    barrel.add(new THREE.LatheGeometry([[0.02, -0.62], [0.34, -0.62], [0.46, -0.2], [0.46, 0.2], [0.34, 0.62], [0.02, 0.62]].map(([x, y]) => new THREE.Vector2(x, y)), 14), mat4(0, 0, 0, 0, 0, Math.PI / 2), '#a8703c');
+    for (const x of [-0.34, 0.34]) barrel.add(new THREE.TorusGeometry(0.43, 0.045, 5, 16), mat4(x, 0, 0, 0, Math.PI / 2), '#3c4650');
+    const ball = new Builder();
+    ['#ff5a7a', '#ffffff', '#ffd23f', '#ffffff', '#3aa7e8', '#ffffff'].forEach((c, i) => ball.add(new THREE.SphereGeometry(0.5, 5, 10, (i * Math.PI) / 3, Math.PI / 3), null, c, 0.1));
+    const { whirls } = this.sim;
+    this.drift = [ring, barrel, ball].map((b) => {
+      const m = new THREE.InstancedMesh(b.build(), this.props, whirls.length);
+      m.frustumCulled = false;
+      this.group.add(m);
+      return m;
+    });
+    // 牌子：黃色三角板上畫一個漩渦
+    const { track } = this.sim;
+    for (const w of whirls) {
+      const s = w.s - 34;
+      const side = Math.sign(w.off) || 1;
+      const a = track.at(s, 0, {});
+      const o = side * (a.w + RAIL.at + 1.7);
+      const b = new Builder();
+      const tri = (k) => new THREE.Shape([0, 1, 2].map((i) => new THREE.Vector2(Math.sin((i * Math.PI * 2) / 3) * k, Math.cos((i * Math.PI * 2) / 3) * k)));
+      const plate = (k, d, z, c, g) => b.add(new THREE.ExtrudeGeometry(tri(k), { depth: d, bevelEnabled: true, bevelSize: 0.16, bevelThickness: 0.05, bevelSegments: 2 }), mat4(0, 3.1, z), c, g);
+      plate(1.62, 0.1, -0.05, '#14181c', 0);
+      plate(1.34, 0.1, 0.05, '#ffc21a', 0.5);
+      const pts = [];
+      for (let i = 0; i <= 44; i++) { const f = i / 44; const an = f * Math.PI * 4.4 * -w.e; pts.push(new THREE.Vector3(Math.cos(an) * (0.06 + 0.66 * f), 2.98 + Math.sin(an) * (0.06 + 0.66 * f), 0.24)); }
+      b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.085, 5), null, '#14181c');
+      b.rod([0, -0.6, -0.02], [0, 2.4, -0.02], 0.11, '#e9e4d6', 8);
+      b.add(new THREE.TorusGeometry(0.72, 0.3, 8, 18), mat4(0, 0.05, 0, Math.PI / 2), '#ff7a2f', 0.2);
+      const m = new THREE.Mesh(b.build(), this.props);
+      m.position.set(a.x - a.tz * o, 0, a.z + a.tx * o);
+      m.rotation.y = a.yaw + Math.PI + side * 0.22; // 正面朝著開過來的人
+      m.userData.sign = true;
+      this.group.add(m);
+      (this.signs ??= []).push(m);
+    }
+  }
+
+  #swirl(t, cam) {
+    const { whirls, waves } = this.sim;
+    whirls.forEach((w, i) => {
+      const near = (w.x - cam.x) ** 2 + (w.z - cam.z) ** 2 < 190 ** 2;
+      this.drift.forEach((m, k) => {
+        if (!near) return void m.setMatrixAt(i, DRIFT.makeScale(0, 0, 0));
+        // 繞著轉，慢慢被吸進去又漂出來
+        const r = w.r * (0.62 + 0.14 * Math.sin(t * 0.5 + k * 2.1 + i));
+        const a = w.e * t * 1.6 + (k * Math.PI * 2) / 3 + i;
+        const x = w.x + Math.sin(a) * r;
+        const z = w.z + Math.cos(a) * r;
+        if ((x - cam.x) ** 2 + (z - cam.z) ** 2 < 14) return void m.setMatrixAt(i, DRIFT.makeScale(0, 0, 0)); // 不要擋到鏡頭
+        const y = waves.height(x, z, this.sim.t);
+        // 躺在斜斜的水面上：往中間傾
+        const tilt = 0.45;
+        m.setMatrixAt(i, DRIFT.copy(mat4(x, y + 0.12, z, tilt * -Math.cos(a), 0, tilt * Math.sin(a))).multiply(mat4(0, 0, 0, 0, a * 1.3 + k, 0)));
+      });
+    });
+    for (const m of this.drift) m.instanceMatrix.needsUpdate = true;
+    for (const m of this.signs) if ((m.position.x - cam.x) ** 2 + (m.position.z - cam.z) ** 2 < 40000) m.position.y = waves.height(m.position.x, m.position.z, this.sim.t);
+  }
+
   /* ------------------------------------------------ 浮標 */
   #buoys() {
     const mk = (main) => {
@@ -871,6 +937,7 @@ export class Scenery {
       this.pickMesh.setMatrixAt(k++, m4);
     }
     this.pickMesh.instanceMatrix.needsUpdate = true;
+    this.#swirl(t, cam);
     this.rails.update(dt);
     this.beam.rotation.y = t * 0.55;
     this.beam.visible = U.uNight.value > 0.12;
@@ -880,6 +947,7 @@ export class Scenery {
 void WORLD_SIZE;
 void smooth;
 const m4 = new THREE.Matrix4();
+const DRIFT = new THREE.Matrix4();
 const v3 = new THREE.Vector3();
 const q4 = new THREE.Quaternion();
 const eu = new THREE.Euler();

@@ -1,6 +1,7 @@
 // 小動物賽車：Rapier 剛體 + 四點支撐（海上是浮力，陸地是懸吊）+ 推進 + 側向抓地。
 // 座標慣例：車頭 +Z、左側 +X、上方 +Y。
 import { alight, glide, takeOff } from './bloom.js';
+import { carry, caught, current, wash } from './whirl.js';
 import { clamp, lerp, smooth, wrapAngle } from './world.js';
 import { makeSurface } from './waves.js';
 import { clearItems, SLOTS } from './items.js';
@@ -59,6 +60,7 @@ const OFF = { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false, pitch
 const DOWN = { throttle: 1, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 };
 
 const HOP = { x: 0, y: 0, z: 0 };
+const EDDY = { x: 0, z: 0 };
 
 export class Ski {
   constructor(sim, index) {
@@ -149,6 +151,9 @@ export class Ski {
     this.beach = 0;
     this.fall = 0; // 正從斷崖往下掉多久了
     this.surge = 0; // 掉到底，被水流推出去
+    this.eddy = null; // 被漩渦捲住了
+    this.washed = 0; // 剛被漩渦甩出來
+    this.keep = 0; // 被捲住時還沒噴完的氮氣
     this.hop = null; // 被花苞彈簧彈上天
     this.later = false; // 空中按了衝刺，等落地
     this.lastHit = -9;
@@ -323,6 +328,8 @@ export class Ski {
     let c = out ? OFF : this.controls;
     const down = this.#plunge(dt);
     const hop = this.#hop(dt);
+    const eddy = this.#swirl(dt);
+    if (eddy && !out) c = OFF;
     if (down && !out) c = Object.assign(DOWN, { nitro: c.nitro });
     const t = this.sim.t;
     const { m } = this;
@@ -617,7 +624,7 @@ export class Ski {
       slipT = this.steer * this.drift < -0.1 ? this.steer * 0.2 : this.drift * TUNE.slipHold + this.steer * TUNE.slipSteer;
     } else {
       const y = lerp(TUNE.yawSlow, TUNE.yawNormal, clamp(sp / 26, 0, 1));
-      rateT = this.steer * y * clamp(0.25 + sp / 9, 0, 1) * (fs < -0.5 ? -0.7 : 1);
+      rateT = this.steer * y * clamp(0.25 + sp / 9, 0, 1) * (fs < -0.5 ? -0.7 : 1) * (this.washed > 0 ? 1.35 : 1); // 剛被漩渦轉反，方向盤靈一點，比較快轉回來
       slipT = this.steer * 0.1 * clamp(sp / 16, 0, 1);
     }
     // 快撞上邊線、又已經朝外超過約 40 度：不再讓車頭往外轉更多，甩過頭也只是斜斜擦過去
@@ -704,8 +711,14 @@ export class Ski {
       tx = ty = tz = 0;
       yawT = clamp(wrapAngle(Math.atan2(hop.x, hop.z) - Math.atan2(hx, hz)) * 5, -3, 3);
     }
+    if (eddy) {
+      // 被水流帶著繞圈，車頭跟著轉
+      fx = (eddy.x - v.x) * 14 * m;
+      fz = (eddy.z - v.z) * 14 * m;
+      yawT = clamp(wrapAngle(Math.atan2(eddy.x, eddy.z) - Math.atan2(hx, hz)) * 11, -9, 9);
+    }
     if (esc) yawT = clamp(wrapAngle(Math.atan2(ex0, ez0) - Math.atan2(hx, hz)) * 3, -2.4, 2.4);
-    const yawAuth = free || lerp(1, 0.6, fly) * ctrl;
+    const yawAuth = free || eddy ? 1 : lerp(1, 0.6, fly) * ctrl;
     const { I } = this;
     let ax = 0;
     let ay = 0;
@@ -803,6 +816,40 @@ export class Ski {
       return null;
     }
     return glide(h, this.steer, this.p, dt, HOP);
+  }
+
+  /** 漩渦：捲住就繞著轉，轉成反方向才甩出來 */
+  #swirl(dt) {
+    if (!this.sim.whirls.length || !this.at) return null;
+    this.washed = Math.max(0, this.washed - dt);
+    if (this.keep > 0 && !this.eddy && (this.washed <= 0 || this.fwd.x * this.at.tx + this.fwd.z * this.at.tz > 0.6)) {
+      this.snack = Math.max(this.snack, this.keep); // 車頭轉回來了，剩下的氮氣還給你
+      this.keep = 0;
+    }
+    if (!this.eddy) {
+      this.eddy = this.sim.racing && this.out <= 0 ? caught(this.sim, this) : null;
+      if (!this.eddy) {
+        if (this.washed <= 0 && !this.airborne && this.big <= 0 && current(this.sim, this.p, EDDY)) {
+          this.body.applyImpulse({ x: EDDY.x * this.m * dt, y: 0, z: EDDY.z * this.m * dt }, true);
+        }
+        return null;
+      }
+      this.drift = 0;
+      this.driftLevel = this.driftCharge = 0;
+      this.keep = this.snack;
+      this.snack = this.mini = 0;
+      this.eddy.w.t = this.sim.t;
+      this.sim.emit({ type: 'whirl', ski: this, w: this.eddy.w });
+    }
+    if (this.out > 0) return (this.eddy = null);
+    if (carry(this.eddy, this.p, this.at, dt, HOP)) {
+      this.eddy = null;
+      wash(this);
+      this.wrong = 1;
+      this.sim.emit({ type: 'washed', ski: this });
+      return null;
+    }
+    return HOP;
   }
 
   /** 沒飛好：整台車翻滾著彈回路上 */

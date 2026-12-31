@@ -32,12 +32,15 @@ export function makeSurface() {
 
 const N = WAVES.length;
 let placed = []; // 巨浪的位置：海圖建好之後才知道，著色器跟物理讀同一份
+let dents = []; // 漩渦也是
+export const dented = () => dents;
 
 export class WaveField {
   /** ampAt(x, z)：該處的浪高倍率（外海大、峽谷與石滬裡小） */
-  constructor(ampAt, swells = []) {
+  constructor(ampAt, swells = [], whirls = [], dip = 0) {
     this.ampAt = ampAt;
     this.swells = placed = swells;
+    this.whirls = dents = whirls.map((w) => ({ ...w, dip }));
     this.scale = 1;
   }
 
@@ -93,6 +96,18 @@ export class WaveField {
       sx += H * (d * w.tx - e * w.tz);
       sz += H * (d * w.tz + e * w.tx);
     }
+    // 漩渦：中間凹下去，邊緣微微隆起
+    for (const w of this.whirls) {
+      const rx = x - w.x;
+      const rz = z - w.z;
+      const q = (rx * rx + rz * rz) / (w.r * w.r);
+      if (q > 4) continue;
+      const g = w.dip * Math.exp(-2 * q);
+      const d = (8 * (1 - q) * g) / (w.r * w.r);
+      h += (2 * q - 1) * g;
+      sx += d * rx;
+      sz += d * rz;
+    }
     const ny = 1 - sy;
     const inv = 1 / Math.hypot(sx, ny, sz);
     out.h = h;
@@ -138,13 +153,19 @@ export function wavesGLSL() {
       slope.x += H * (e * ${f(w.tx)} - c * ${f(w.tz)}); slope.z += H * (e * ${f(w.tz)} + c * ${f(w.tx)});
     }
   }`).join('');
+  const holes = dents.map((w) => `
+  r = q - vec2(${f(w.x)}, ${f(w.z)}); k = dot(r, r) / ${f(w.r * w.r)};
+  if (k < 4.0) {
+    g = ${f(w.dip)} * exp(-2.0 * k); H = 8.0 * (1.0 - k) * g / ${f(w.r * w.r)};
+    disp.y += (2.0 * k - 1.0) * g; slope.x += H * r.x; slope.z += H * r.y;
+  }`).join('');
   return /* glsl */ `
 float gSwell, gCrest; // 巨浪多高、浪尖有多白
 void gerstner(vec2 p, float t, float amp, vec2 fade, out vec3 disp, out vec3 slope) {
   float th, s, c, a;
   disp = vec3(0.0); slope = vec3(0.0); gSwell = 0.0; gCrest = 0.0;${body}
   ${big && `vec2 q = p + disp.xz, r; float l, b, k, g, H, u, e;${big}
-  disp.y += gSwell;`}
+  disp.y += gSwell;${holes}`}
 }
 vec3 gerstnerNormal(vec3 slope) { return normalize(vec3(-slope.x, 1.0 - slope.y, -slope.z)); }
 `;

@@ -1,5 +1,6 @@
 // 比賽模擬：Rapier 世界、碰撞事件、計圈與名次。完全不依賴 DOM，可在 Node 裡快轉測試。
 import { along, arc, plant } from './bloom.js';
+import { DIP, pools } from './whirl.js';
 import {
   Track,
   SeaMap,
@@ -38,6 +39,7 @@ export class RaceSim {
     this.land = map.type === 'land';
     this.ground = this.land ? LAND : SEA;
     this.track = new Track(map.control, this.land ? 3.4 : 0, map);
+    this.whirls = this.land ? [] : pools(this.track); // 海上的漩渦
     if (this.land) {
       // 陸地用同一套介面：waves 給路面高度，sea 只剩「深不見底」
       this.waves = new Land(this.track, map);
@@ -48,7 +50,7 @@ export class RaceSim {
       this.waves = new WaveField(this.sea.ampAt, SWELLS.map((w, i) => {
         const a = this.track.at(w.at * this.track.length, 0);
         return { ...w, s: w.at * this.track.length, x: a.x, z: a.z, tx: a.tx, tz: a.tz, w: a.w + 12, half: a.w, ph: i * 2.1 };
-      }));
+      }), this.whirls, DIP);
       this.floor = () => -9;
     }
     this.world = new R.World({ x: 0, y: -9.81, z: 0 });
@@ -256,6 +258,16 @@ export class RaceSim {
     }
   }
 
+  /** 別台裝置的車被捲進漩渦：只負責讓這裡也有聲音和水花 */
+  #swept(s) {
+    if (this.t - (s.sweptT ?? -9) < 4) return;
+    for (const w of this.whirls)
+      if ((s.p.x - w.x) ** 2 + (s.p.z - w.z) ** 2 < (w.r * 0.55) ** 2 && s.big <= 0 && !s.airborne) {
+        s.sweptT = w.t = this.t;
+        this.emit({ type: 'whirl', ski: s, w });
+      }
+  }
+
   /** 氣流：前面 3～15 公尺內有車、又差不多在同一條線上 */
   #draft(s, dt) {
     let want = 0;
@@ -386,7 +398,7 @@ export class RaceSim {
     }
 
     // 航道內的障礙（給 AI 閃避用）
-    this.hazards = this.ramps.map((r) => ({ s: r.s, off: r.off, r: r.w / 2, ramp: true }));
+    this.hazards = [...this.ramps.map((r) => ({ s: r.s, off: r.off, r: r.w / 2, ramp: true })), ...this.whirls.map((w) => ({ s: w.s, off: w.off, r: w.r * 0.8, whirl: w }))];
 
     // 玻璃浮球（氮氣補給）
     this.pickups = [];
@@ -635,6 +647,7 @@ export class RaceSim {
       this.#pickups(s);
       s.trackStep(dt);
       if (this.land) this.#touch(s, dt);
+      else if (s.remote) this.#swept(s);
     }
     this.items?.step(dt);
     if (this.racing) {

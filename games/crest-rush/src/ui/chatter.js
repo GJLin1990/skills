@@ -120,6 +120,9 @@ const PLUNGE = ['路呢？！路怎麼不見了啊啊啊～～', '啊啊啊啊�
 // 被花苞彈上天、沒飛好摔車
 const BUD = ['我會飛了耶～～～！', '好高好高！我看到城堡了！', '花花把我丟出去啦～～！', '降落傘呢？！沒有降落傘嗎？！'];
 const TUMBLE = ['哎喲喂呀～！我的屁屁！', '天旋地轉…剛剛那圈可以重來嗎？', '沒事沒事，我故意的！', '誰把地板移走了啦！'];
+// 被漩渦捲進去、甩出來方向整個反了
+const WHIRL = ['咕嚕咕嚕咕嚕～～～！', '我不是衣服，不要洗我啦！', '轉轉轉…我要吐了～～', '誰把浴缸的塞子拔掉了！'];
+const WASHED = ['咦？終點怎麼在後面？', '大家怎麼都朝我開過來？！', '頭好暈…前面是哪一邊？'];
 const one = (a) => a[Math.floor(Math.random() * a.length)];
 
 export class Chatter {
@@ -178,6 +181,8 @@ export class Chatter {
       if (this.#near(s, 34) && Math.random() < (s === me ? 0.7 : 0.35)) this.want(s, 'bud', 3.5, BUD);
     } else if (e.type === 'tumble') {
       if (this.#near(s, 40)) this.want(s, 'tumble', 4.4, TUMBLE);
+    } else if (e.type === 'whirl') {
+      if (this.#near(s, 40)) this.want(s, 'whirl', 4.3, Math.random() < 0.6 ? WHIRL : WASHED);
     } else if (e.type === 'respawn') {
       if (this.#near(s, 40)) this.want(s, 'fall', 2);
     } else if (e.type === 'lap') {
@@ -279,4 +284,4 @@ export class Chatter {
 }
 
 /** 給測試用：所有台詞 */
-export const LINES = [...Object.values(ALL), ...Object.values(OWN).flatMap((o) => Object.values(o)), ...Object.values(BY), ...Object.values(SPOT), PLUNGE, BUD, TUMBLE].flat();
+export const LINES = [...Object.values(ALL), ...Object.values(OWN).flatMap((o) => Object.values(o)), ...Object.values(BY), ...Object.values(SPOT), PLUNGE, BUD, TUMBLE, WHIRL, WASHED].flat();

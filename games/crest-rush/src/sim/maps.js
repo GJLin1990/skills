@@ -104,7 +104,7 @@ export const MAPS = [
   },
   {
     id: 'sea', name: '浪尖澎湖', type: 'sea', tag: '海上',
-    note: '套上泳圈下海去。穿過玄武岩峽谷，衝上比房子還高的巨浪飛出去。',
+    note: '套上泳圈下海去。小心會把你轉反的漩渦，再衝上比房子還高的巨浪飛出去。',
     control: SEA_CONTROL,
     landmarks: SEA_MARKS,
     pickup: 'float',

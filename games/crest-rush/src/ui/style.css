@@ -266,7 +266,7 @@ input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--hot);touch-a
 .chat img{width:var(--h);height:var(--h);border-radius:50%;object-fit:cover;display:block;background:var(--c);box-shadow:0 0 0 1.5px var(--c)}
 .chat[data-off]{animation:chatoff .2s ease both}
 @keyframes chat{from{opacity:0;transform:translateX(-14px) scale(.8)}}@keyframes chatoff{to{opacity:0;transform:translateX(-10px)}}
-.hud .tr{position:absolute;right:calc(var(--sr) + 118px);top:var(--st);text-align:right}
+.hud .tr{position:absolute;right:calc(var(--sr) + 60px);top:var(--st);text-align:right;color:#ffd27a}
 .time{font:italic 800 44px/1 var(--num);font-variant-numeric:tabular-nums}
 .lap{font:900 18px/1.4 var(--disp);margin-top:3px}
 .best{font-size:15px}
