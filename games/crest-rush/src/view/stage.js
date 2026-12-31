@@ -18,6 +18,7 @@ import { ChaseCamera } from './camera.js';
 import { Post } from './post.js';
 import { Streaks } from './streaks.js';
 import { Pip } from './pip.js';
+import { Popper } from './popper.js';
 import { StartLight } from './startlight.js';
 import { clamp, lerp } from '../sim/world.js';
 import { seaStacks } from './life.js';
@@ -218,6 +219,8 @@ export class Stage {
     });
     this.fx = list.map(() => new SkiFx(this.spray));
     this.playerIndex = playerIndex;
+    if (!this.popper) this.scene.add((this.popper = new Popper([160, 300, 420][lv])).group);
+    this.popper.stop();
   }
 
   /** 道具賽的東西只在道具賽時存在 */
@@ -236,6 +239,14 @@ export class Stage {
     this.pip.start(v, this.sim.list[i], sec);
     this.scenery.scatter && (this.scenery.scatter.spot = v.root.position);
     return true;
+  }
+
+  /** 冠軍：第 i 台車兩邊各放一支拉炮。yaw 是鏡頭看過去的方向 */
+  party(i, yaw) {
+    const s = this.sim.list[i];
+    if (!this.popper || !s) return;
+    this.popper.on = i;
+    this.popper.fire(yaw, s.v);
   }
 
   setFont(display) {
@@ -411,6 +422,7 @@ export class Stage {
       v.camPos = cam;
       v.update(s, alpha, dt, this.t);
     });
+    if (this.popper?.group.visible) this.popper.update(dt, this.views[this.popper.on]?.root.position ?? cam);
     const at = focus ? this.views[list.indexOf(focus)]?.root.position : null;
     if (at) this.chase.update(focus, at, dt);
     this.focus = at ? focus : null;
@@ -545,8 +557,12 @@ export class Stage {
     this.renderer.info.reset();
     this.mirror?.render();
     const shy = this.#tooClose();
+    const { popper } = this;
+    const warm = popper && !popper.warm; // 第一格先偷偷畫一次（什麼都看不到），衝線那一刻才不用等著色器編譯
+    if (warm) popper.warm = popper.group.visible = true;
     if (this.post) this.post.render(dt);
     else this.renderer.render(this.scene, this.camera);
+    if (warm) popper.stop();
     for (const v of shy) v.root.visible = true;
     const { pip } = this;
     if (!pip) return;

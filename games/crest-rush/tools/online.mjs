@@ -11,6 +11,8 @@ const LAPS = +(process.env.LAPS ?? 1);
 const QUICK = !!process.env.QUICK; // 只測到比賽中，不等跑完
 const HITCH = +(process.env.HITCH ?? 0); // 讓 B 在倒數時每 0.7 秒卡住幾毫秒，模擬比較慢的手機
 const SLOW = +(process.env.SLOW ?? 0); // 讓 B 比賽時每一格多花幾毫秒，模擬畫面跑不順的手機
+const MAP = process.env.MAP ?? 'tale';
+const SOLO = !!process.env.SOLO; // 關掉電腦，只有兩個玩家比
 const FILE = process.env.FILE; // 換一個打包檔來測（跟舊版比較用）
 const stop = [];
 let url = at;
@@ -149,9 +151,11 @@ try {
   console.log('房號', code, '｜A 看到', await who(A), '｜B 看到', await who(B));
   check((await who(A)) === (await who(B)), '兩邊名單不一樣');
   check(await B.evaluate(() => __game.net.players()[0].char !== __game.net.players()[1].char), '兩個人同一隻動物');
-  await A.tap('[data-netmap=tale]');
+  await A.tap(`[data-netmap=${MAP}]`);
   await A.tap('[data-seg=netMode] [data-v=item]');
-  await B.waitForFunction(() => __game.net.cfg.map === 'tale' && __game.net.cfg.mode === 'item', null, { timeout: 5000 });
+  if (SOLO) await A.tap('[data-seg=netBots] [data-v=off]');
+  await B.waitForFunction(([m, b]) => __game.net.cfg.map === m && __game.net.cfg.mode === 'item' && __game.net.cfg.bots === b, [MAP, SOLO ? 'off' : 'on'], { timeout: 5000 });
+  console.log('空位顯示', await B.evaluate(() => [...document.querySelectorAll('.seats li')].map((l) => l.textContent.trim()).join('｜')), '　按鈕', await A.evaluate(() => document.querySelector('[data-id=begin]').textContent));
   check(await B.evaluate(() => document.querySelector('[data-id=begin]').disabled), '客人也能按開始');
   await snap(A, 'lobby');
   await snap(B, 'guest');
@@ -193,6 +197,9 @@ try {
         for (const t = performance.now(); performance.now() - t < ms; );
       }, 700);
     }, [ms, slow]);
+  const cars = await Promise.all([A, B].map((p) => p.evaluate(() => __game.sim.list.length)));
+  console.log('賽場上幾台車', cars.join(' '));
+  check(cars.every((n) => n === (SOLO ? 2 : 6)), '車子數量不對');
   await A.waitForTimeout(700);
   await A.tap('[data-act=skip]');
   await A.waitForTimeout(900);
@@ -226,8 +233,8 @@ try {
   await B.evaluate(() => __game.pause(false));
   if (QUICK) throw null;
   await Promise.all([A, B].map((p) => p.waitForFunction(() => __game.state === 'result', null, { timeout: 200000 })));
-  await A.waitForFunction(() => __game.sim.finishOrder.length === 6, null, { timeout: 60000 });
-  await B.waitForFunction(() => __game.sim.finishOrder.length === 6, null, { timeout: 60000 });
+  await A.waitForFunction(() => __game.sim.finishOrder.length === __game.sim.list.length, null, { timeout: 60000 });
+  await B.waitForFunction(() => __game.sim.finishOrder.length === __game.sim.list.length, null, { timeout: 60000 });
   const res = (p) => p.evaluate(() => __game.sim.order.map((s) => `${s.char.name} ${s.finishTime.toFixed(2)}`).join('、'));
   const [ra, rb] = [await res(A), await res(B)];
   console.log('A', ra, '\nB', rb);

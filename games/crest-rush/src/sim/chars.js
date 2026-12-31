@@ -2,7 +2,7 @@
 // color：介面代表色　hull/trim/carbon/neon：儀表與泳圈配色　ring：海上泳圈　size：畫面大小
 export const CHARS = [
   {
-    id: 'shiba', name: '柴犬', car: '漢堡肉肉號', no: '07', note: '後斗載滿漢堡和肉肉，紅色小皮卡一開過去，整條路都是香味。',
+    id: 'shiba', name: '狗狗', car: '漢堡肉肉號', no: '07', note: '後斗載滿漢堡和肉肉，紅色小皮卡一開過去，整條路都是香味。',
     color: '#f0503a', hull: '#e63b2a', trim: '#fff3df', carbon: '#3a1c14', neon: '#ff7a5e', plate: '狗寶', ring: ['#e63b2a', '#fff3df'], size: 1.2,
   },
   {

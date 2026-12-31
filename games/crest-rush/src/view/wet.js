@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { SKY_GLSL, U } from './env.js';
 
-/** 陽光或燈光穿過水面，在水底、牆上晃動的網狀光紋 */
-export const CAUSTIC = /* glsl */ `
+/** 水底晃動的網狀光紋 */
+const CAUSTIC = /* glsl */ `
   float caustic(vec2 p, float t) {
     vec2 u = p * 1.25;
     for (int i = 0; i < 3; i++) { float k = float(i); u += 0.62 * sin(u.yx * (1.15 + 0.22 * k) + vec2(t * 0.85 + k * 2.1, 1.7 - t * 0.72 + k * 1.3)); }
@@ -56,7 +56,7 @@ export function clear({ lamps, pool }) {
         vec2 h = p + Rl * (${f(lamps[3])} / R.y);
         h.y = abs(h.y); h.y = h.y > 12.5 ? abs(25.0 - h.y) : h.y;
         float ds = (fract((h.x - ${f(lamps[0])}) / ${f(lamps[1])} + 0.5) - 0.5) * ${f(lamps[1])};
-        lamp = vec3(1.0, 0.62, 0.26) * exp(-ds * ds * 0.30 - sq(h.y - ${f(lamps[2])}) * 0.10) * 2.6;`}
+        lamp = vec3(1.0, 0.62, 0.26) * exp(-ds * ds * 0.30 - sq(h.y - ${f(lamps[2])}) * 0.10) * 1.3;`}
         // 倒映的牆：上面有光、靠近水的地方暗
         vec3 wall = mix(vec3(0.050, 0.120, 0.145), vec3(0.150, 0.200, 0.210), smoothstep(0.03, 0.7, R.y)) * (0.6 + 1.6 * vL);
         vec3 lum = mix(vec3(dot(vL, vec3(0.3, 0.55, 0.15))), vL, 0.45);
@@ -77,8 +77,10 @@ export function clear({ lamps, pool }) {
         tile = mix(tile, vec3(0.05, 0.24, 0.48), smoothstep(0.62 + tp, 0.62, abs(mod(q.x, 9.92) - 4.96)) * 0.85);
         tile *= 0.72 + 0.28 * grout;
         float net = caustic(q * 0.92, t * 1.15) * smoothstep(0.55, 0.12, px);
-        vec3 glow = vec3(0.10, 0.30, 0.36) + 0.62 * lum;
-        vec3 bed = tile * glow * (0.70 + 0.85 * net);
+        // 光從水底隱隱透上來：中間深的地方亮一點，慢慢地一明一暗，靠岸就暗下去
+        float seat = smoothstep(0.0, 0.75, ed) * (0.72 + 0.28 * sin(q.x * 0.16 - t * 0.5 + slow.x * 5.0));
+        vec3 glow = vec3(0.020, 0.150, 0.200) + vec3(0.015, 0.270, 0.340) * seat + 0.30 * lum;
+        vec3 bed = tile * glow * (0.80 + 0.42 * net);
         vec3 clearness = exp(-(len + deep) * vec3(0.52, 0.085, 0.055));
         vec3 body = bed * clearness + vec3(0.004, 0.075, 0.105) * (1.0 - clearness.r) * (0.5 + lum);
         vec3 col = body * (1.0 - F) + wall * F + lamp * (F * 1.5 + 0.012);

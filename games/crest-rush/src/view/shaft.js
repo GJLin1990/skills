@@ -7,7 +7,7 @@ import { canvasTexture } from './kit.js';
 import { lightAt } from './ground.js';
 import { paint } from './solid.js';
 import { Skin } from './skin.js';
-import { CAUSTIC, clear, Sheet } from './wet.js';
+import { clear, Sheet } from './wet.js';
 
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 const TAU = Math.PI * 2;
@@ -28,8 +28,8 @@ const rings = (W) => { const l = []; for (let y = W.y0 - 2.4; y > W.y1 + WELL.hi
 
 export function shaftLamps(d) {
   const W = well(d.sim);
-  rings(W).forEach((y, i) => { for (let k = 0; k < 6; k++) { const [x, z] = on(W, ((k + (i % 2) / 2) / 6) * TAU, WELL.r - 2); d.lamp(x, y, z, 13, HOT[i % 5]); } });
-  for (const g of [-2.4, -1.5, 1.5, 2.4]) { const [x, z] = on(W, g, WELL.r - 4); d.lamp(x, W.y1 + 3, z, 15, '#39c4ee'); }
+  rings(W).forEach((y, i) => { for (let k = 0; k < 6; k++) { const [x, z] = on(W, ((k + (i % 2) / 2) / 6) * TAU, WELL.r - 2); d.lamp(x, y, z, 10, new THREE.Color(HOT[i % 5]).multiplyScalar(0.42)); } });
+  for (const g of [-2.4, -1.5, 1.5, 2.4]) { const [x, z] = on(W, g, WELL.r - 4); d.lamp(x, W.y1 + 0.5, z, 10, '#1f86a8'); }
   for (let k = 0; k < 6; k++) { const [x, z] = on(W, (k / 6) * TAU, WELL.r + 2); d.lamp(x, W.y0 + 2, z, 12, '#ffab4a'); }
 }
 
@@ -70,7 +70,7 @@ export function shaft(d, spill) {
     key: 'shaft',
     vertPars: 'attribute vec2 aU; attribute vec3 aL; varying vec2 vU; varying vec3 vL;',
     vert: 'vU = aU; vL = aL;',
-    fragPars: 'varying vec2 vU; varying vec3 vL; vec3 gG; float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }' + CAUSTIC,
+    fragPars: 'varying vec2 vU; varying vec3 vL; vec3 gG; float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
     color: /* glsl */ `{
       float h = vU.x, a = vU.y;
       float px = max(fwidth(h), fwidth(a));
@@ -94,10 +94,9 @@ export function shaft(d, spill) {
       float cell = fract((h - uTime * 13.0 + abs(ax) * 0.9) / 4.2);
       float ar = smoothstep(0.0, 0.05, cell) * smoothstep(0.40, 0.34, cell) * smoothstep(1.45, 1.3, abs(ax)) * (1.0 - hz) * step(h, ${(deep - 1.5).toFixed(1)});
       vec3 hue = mix(vec3(1.0, 0.56, 0.10), vec3(0.25, 0.86, 1.0), smoothstep(4.0, 20.0, h));
-      gG = hue * ar * (0.45 + 0.4 * n2) + vec3(0.03, 0.14, 0.19) * smoothstep(${(deep - 4).toFixed(1)}, ${deep.toFixed(1)}, h) * 0.7 + c * hz * 0.35;
-      if (h > ${(deep - 8).toFixed(1)}) gG += vec3(0.20, 0.60, 0.72) * caustic(vec2(a * 0.7, h), uTime) * smoothstep(${(deep - 8).toFixed(1)}, ${(deep - 0.5).toFixed(1)}, h) * 0.22;
+      gG = hue * ar * (0.32 + 0.3 * n2) + vec3(0.03, 0.14, 0.19) * smoothstep(${(deep - 4).toFixed(1)}, ${deep.toFixed(1)}, h) * 0.5 + c * hz * 0.35;
       diffuseColor.rgb = c; }`,
-    emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vL * 1.7 + vec3(0.05, 0.06, 0.065)) + gG;',
+    emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vL * 1.5 + vec3(0.020, 0.027, 0.034)) + gG;',
   }));
   wall.castShadow = true;
   inner.add(wall);
@@ -125,7 +124,7 @@ export function shaft(d, spill) {
     inner.add(new THREE.Mesh(geo, new THREE.ShaderMaterial({
       uniforms: { uTime: U.uTime },
       vertexShader: 'attribute vec3 color; attribute float aI; varying vec3 vC; varying float vI; void main() { vC = color; vI = aI; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform float uTime; varying vec3 vC; varying float vI; void main() { float k = pow(max(0.0, 1.0 - fract(uTime * 1.1 - vI / 5.0) * 1.5), 2.0); gl_FragColor = vec4(mix(vC, vec3(1.0), 0.35 * k) * (1.5 + 4.0 * k), 1.0); }',
+      fragmentShader: 'uniform float uTime; varying vec3 vC; varying float vI; void main() { float k = pow(max(0.0, 1.0 - fract(uTime * 1.1 - vI / 5.0) * 1.5), 2.0); gl_FragColor = vec4(mix(vC, vec3(1.0), 0.35 * k) * (0.75 + 2.6 * k), 1.0); }',
     })));
   }
 

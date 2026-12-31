@@ -8,7 +8,7 @@ import { lightAt } from './ground.js';
 import { paint, solidMaterial } from './solid.js';
 import { Skin } from './skin.js';
 import { shaft, shaftLamps, well, WELL } from './shaft.js';
-import { CAUSTIC, clear, pour, Sheet } from './wet.js';
+import { clear, pour, Sheet } from './wet.js';
 
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 const RIB = 12; // 每幾公尺一道水泥環
@@ -74,8 +74,8 @@ export function sewerLamps(d) {
   let i = 0;
   for (let s = S.p1 + 2; s < S.q1; s += RIB / 2, i++) {
     const P = S.at(s);
-    if (i % 2 === 0) put(P, (i % 4 ? 1 : -1) * (P.w + 1.5), 4.4, 11, '#c98a52');
-    if (i % 2 && P.open > 0.6) for (const e of [-1, 1]) put(P, e * (P.w + 4), 0.2, 13, '#2fb4ee');
+    if (i % 2 === 0) put(P, (i % 4 ? 1 : -1) * (P.w + 1.5), 4.4, 10, '#7d5432');
+    if (i % 2 && P.open > 0.6) for (const e of [-1, 1]) put(P, e * (P.w + 4), -0.4, 7.5, '#1f86a8'); // 只照亮水邊，牆面留在暗處
   }
 }
 
@@ -111,7 +111,7 @@ export function sewer(d) {
       key: 'sewer',
       vertPars: 'attribute vec2 aU; attribute vec3 aL; varying vec2 vU; varying vec3 vL;',
       vert: 'vU = aU; vL = aL;',
-      fragPars: 'varying vec2 vU; varying vec3 vL; float gRo; vec3 gG; float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }' + CAUSTIC,
+      fragPars: 'varying vec2 vU; varying vec3 vL; float gRo; vec3 gG; float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
       color: /* glsl */ `{
         float s = vU.x, a = vU.y, foot = min(a, ${arc.toFixed(1)} - a);
         float px = max(fwidth(s), fwidth(a));
@@ -147,11 +147,10 @@ export function sewer(d) {
         float cell = fract((x + abs(y) * 0.9) / 3.0);
         float ar = smoothstep(0.0, 0.05, cell) * smoothstep(0.42, 0.37, cell) * smoothstep(1.25, 1.1, abs(y)) * zone;
         vec3 hue = mod(floor(s / 24.0), 2.0) < 0.5 ? vec3(1.0, 0.72, 0.12) : vec3(0.30, 0.88, 1.0);
-        gG = hue * ar * (0.55 + 0.45 * n2) * 0.75 + vec3(0.03, 0.14, 0.19) * smoothstep(3.0, 0.4, foot) * 0.6;
-        if (foot < 7.5) gG += vec3(0.20, 0.60, 0.72) * caustic(vec2(s * 0.62, foot * 0.9), uTime) * smoothstep(7.5, 0.6, foot) * (1.0 - 0.6 * rib) * 0.42; // 水光映在牆上
+        gG = hue * ar * (0.55 + 0.45 * n2) * 0.55 + vec3(0.02, 0.10, 0.14) * smoothstep(2.6, 0.2, foot) * 0.5; // 水底的光淡淡暈到牆腳
         diffuseColor.rgb = c; }`,
       rough: 'roughnessFactor = gRo;',
-      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vL * 1.2 + vec3(0.022, 0.034, 0.055)) + gG;',
+      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vL + vec3(0.010, 0.017, 0.029)) + gG;',
     }),
   );
   brick.castShadow = true;

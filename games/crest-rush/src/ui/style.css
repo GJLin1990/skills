@@ -353,8 +353,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 @keyframes rainy{to{transform:translateY(90px)}}
 @keyframes toast{0%{opacity:0;transform:translateY(10px) scale(.92)}12%,80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
 #ui[data-count] .toast{top:44%}
-.wrong{position:absolute;left:50%;top:40%;transform:translateX(-50%);background:rgba(0,0,0,.66);color:#ff8f7d;padding:5px 20px;border-radius:99px;font:900 21px/1.3 var(--disp);text-shadow:none;animation:blink .7s steps(2) infinite}
-@keyframes blink{50%{color:#fff}}
+.wrong{position:absolute;left:50%;top:38%;transform:translateX(-50%);color:#ffd95a;font:900 24px/1.3 var(--disp);text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 12px rgba(0,0,0,.45)}
 
 /* 觸控。看得到的圖（.v）比感應範圍（.pad）小，畫面乾淨、手感不變。外圈是即時儀表：氮氣＝存量，煞車＝甩尾蓄力 */
 .touch{position:absolute;inset:0;pointer-events:none;color:#fff}
@@ -435,7 +434,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 }
 @media (prefers-reduced-motion:reduce){
   .msg.on,.toast div,.land.on,.rank b.up{animation-duration:1.2s!important;animation-name:still!important}
-  .wrong,.lg-hub,.enter .brand *,.enter .menu .btn{animation:none!important}
+  .lg-hub,.enter .brand *,.enter .menu .btn{animation:none!important}
   .tower li{transition:none}.hurt,.hurt::before,.pip,.ouch,.chat{animation:none!important}
   .phone *{animation-duration:0s!important;animation-iteration-count:1!important}
 }

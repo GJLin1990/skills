@@ -400,7 +400,7 @@ export class Hud {
         this.set('rankOf', `/${sim.cars.length}`);
       }
     }
-    this.el.wrong.hidden = !(me.wrong > 1 && !me.finished);
+    this.el.wrong.hidden = me.finished || !(me.wrong > 1 || (me.washed > 0 && me.fwd.x * me.at.tx + me.fwd.z * me.at.tz < 0)); // 被漩渦轉反了就馬上提醒
     if (this.hurtT > 0 && (this.hurtT -= dt) <= 0) this.el.hurt.hidden = true;
     if (this.chatT > 0 && (this.chatT -= dt) <= 0) this.el.chat.toggleAttribute('data-off', true);
     if (this.ouchT > 0 && (this.ouchT -= dt) <= 0) this.el.ouch.hidden = true;

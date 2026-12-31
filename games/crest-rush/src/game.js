@@ -1289,8 +1289,7 @@ export class Game {
           say('washed', 0.8);
           if (d < 90) fx?.douse(e.ski, mine ? 0.5 : 0.25 * near);
           if (mine && !quiet) {
-            this.#buzz(30);
-            this.hud.toast(this.touchMode ? '搖桿往旁邊推，把車頭轉回來！' : '往旁邊打，把車頭轉回來！', true);
+            this.#buzz(30); // 「方向反了」的黃字會提醒
           }
           break;
         case 'tumble':
@@ -1513,7 +1512,12 @@ export class Game {
     this.past = this.place === 1 ? 'won' : 'lost'; // 再賽一次時，對手會拿這場來講
     this.scored = false;
     this.hud.message(this.trial ? '完賽' : ORD[this.place], false, 2.6);
-    this.sfx('win');
+    if (this.place === 1 && !this.trial) {
+      // 冠軍：配樂先停下來，放一段短短的得獎音樂和拉炮
+      this.audio?.music(null);
+      this.sfx('champ');
+      this.stage.party(this.sim.list.indexOf(p), this.stage.chase.yaw + Math.PI);
+    } else this.sfx('win');
     setTimeout(() => this.sfx(`v_${p.char.id}`, 0.9), 700);
     this.stage.scenery.cheer.value = 2.4;
     this.show(null);

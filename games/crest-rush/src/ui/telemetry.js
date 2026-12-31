@@ -12,7 +12,7 @@ export class Telemetry {
 
   reset(key, sim, best = Infinity) {
     this.key = key;
-    Object.assign(this, { hold: 0, rpm: 0, peak: 0, peakT: 0, speed: 0, nitro: 0, nitroOn: false, mini: 0, level: 0, charge: 0, rank: 1, field: sim.list?.length ?? 1, lap: 1, laps: sim.laps, lapT: 0, raceT: 0, best, delta: null, gx: 0, gz: 0, roll: 0, air: 0, wrong: false, boot: 0, red: false, t: 0, lastLap: 0, lastLapT: 9 });
+    Object.assign(this, { hold: 0, rpm: 0, peak: 0, peakT: 0, speed: 0, nitro: 0, nitroOn: false, mini: 0, level: 0, charge: 0, rank: 1, field: sim.list?.length ?? 1, lap: 1, laps: sim.laps, lapT: 0, raceT: 0, best, delta: null, gx: 0, gz: 0, roll: 0, air: 0, boot: 0, red: false, t: 0, lastLap: 0, lastLapT: 9 });
     this.trace = new Float32Array(BINS + 1);
     this.bin = -1;
     this.lapNo = 0;
@@ -35,7 +35,6 @@ export class Telemetry {
     this.charge = lv >= 3 ? 3 : lv + clamp((me.driftCharge - (lv ? DRIFT_LEVELS[lv - 1] : 0)) / (DRIFT_LEVELS[lv] - (lv ? DRIFT_LEVELS[lv - 1] : 0)), 0, 1);
     if (!me.drift) this.charge = 0;
     this.air = me.airborne ? me.air : 0;
-    this.wrong = me.wrong > 1 && !me.finished;
     this.roll = Math.asin(clamp(me.left.y, -1, 1));
     // 轉速：油門帶動、離水空轉、氮氣頂到紅線
     const th = live ? me.controls.throttle : wantGo ? 0.92 : 0;

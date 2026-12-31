@@ -20,7 +20,7 @@ const head = `
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1600">
 <meta property="og:image:height" content="840">
-<meta property="og:image:alt" content="柴犬、麻雀、天竺鼠、大象、黑熊和貓咪，開著各自的車在童話國迎面衝過來">
+<meta property="og:image:alt" content="狗狗、麻雀、天竺鼠、大象、黑熊和貓咪，開著各自的車在童話國迎面衝過來">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">

@@ -146,9 +146,4 @@ export function paintDash(g, S, ch) {
       quad(g, [x, 198], [x + 54 * f, 198], [x - 12 + 54 * f, 250], [x - 12, 250]);
     }
   }
-  if (S.wrong && Math.floor(S.t * 5) % 2) {
-    g.fillStyle = HOT;
-    g.fillRect(0, 70, DASH_W, 190);
-    text(g, '方向反了', 512, 206, zh(120), '#fff', 'center');
-  }
 }

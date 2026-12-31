@@ -379,7 +379,7 @@ export class Items {
       b.x = a.x;
       b.z = a.z;
       const y = o && Math.abs(d) < 14 ? Math.max(o.p.y, sim.waves.height(a.x, a.z, sim.t, b.s)) + 0.5 : sim.waves.height(a.x, a.z, sim.t, b.s) + 1; // 對方飛在半空也跟上去
-      b.y = b.t < 0.05 ? y : lerp(b.y, y, 1 - Math.exp(-dt * 14));
+      b.y = b.t < 0.05 ? y : Math.max(lerp(b.y, y, 1 - Math.exp(-dt * 14)), b.y - 30 * dt); // 過斷崖時跟著往下掉，不會瞬間跑到底
       for (const s of sim.cars) {
         if (s === b.by || s.ghost > 0 || s.finished || (s !== b.target && (s.safe > 0 || s.out > 0))) continue;
         if ((s.p.x - b.x) ** 2 + (s.p.z - b.z) ** 2 > SHOT.hit ** 2 || Math.abs(s.p.y - b.y) > 3.4) continue;
