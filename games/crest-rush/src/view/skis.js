@@ -831,7 +831,7 @@ export class SkiView {
     torso.rotation.set(tilt, this.look * 0.22, this.lean * 1.05);
     torso.position.set(-this.lean * 0.3, 0.68 + this.bump + this.cheer * 0.03, -0.44);
     head.rotation.set(-tilt * 0.86 + 0.06, this.look, -this.lean * 0.8 + s.stun * 0.2 * Math.sin(t * 33));
-    bars.rotation.y = -s.steer * (this.fp ? 0.24 : 0.42); // 第一人稱轉小一點，手才不會蓋到儀表
+    bars.rotation.y = -s.steer * (this.fp ? 0.32 : 0.42); // 第一人稱轉小一點，手才不會蓋到儀表
     this.flops.forEach((f, i) => {
       const u = f.userData;
       const w = Math.sin(t * (13 + i * 1.7) + i * 2 + id) * 0.16 * sp;

@@ -3,7 +3,7 @@
 import { fmt } from '../store.js';
 
 export const DASH_W = 1024;
-export const DASH_H = 400;
+export const DASH_H = 290;
 export const GAUGE_W = 600;
 export const GAUGE_H = 420;
 
@@ -37,8 +37,8 @@ const SEG = 64;
 const TACH = (() => {
   const P = [];
   const B = (a, b, c, d, t) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
-  for (let i = 0; i <= 60; i++) P.push([B(46, 58, 96, 262, i / 60), B(372, 190, 74, 62, i / 60)]);
-  for (let i = 1; i <= 40; i++) P.push([262 + (716 * i) / 40, 62 - (20 * i) / 40]);
+  for (let i = 0; i <= 60; i++) P.push([B(34, 44, 78, 216, i / 60), B(270, 130, 40, 30, i / 60)]);
+  for (let i = 1; i <= 40; i++) P.push([216 + (782 * i) / 40, 30 - (12 * i) / 40]);
   const L = [0];
   for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   const at = (u) => {
@@ -55,7 +55,7 @@ const TACH = (() => {
   for (let i = 0; i < SEG; i++) {
     const a = at(i / SEG + 0.002);
     const b = at((i + 1) / SEG - 0.0035);
-    const h = 16 + 34 * Math.min(1, (i / SEG) * 1.5);
+    const h = 20 + 30 * Math.min(1, (i / SEG) * 1.6);
     const sk = 0.34 * h; // 往前傾
     const e = (p, s) => [p[0] - p[3] * s + (s ? p[2] * -sk * 0.9 : 0), p[1] + p[2] * s + (s ? p[3] * -sk * 0.9 : 0)];
     segs.push([e(a, 0), e(b, 0), e(b, h), e(a, h)]);
@@ -87,21 +87,13 @@ function dashBase(ch) {
   g.fillStyle = glow;
   g.fillRect(0, 0, DASH_W, DASH_H);
   TACH.segs.forEach((s, i) => {
-    g.fillStyle = i / SEG > 0.9 ? 'rgba(255,58,36,.3)' : 'rgba(150,185,205,.15)';
+    g.fillStyle = i / SEG > 0.9 ? 'rgba(255,58,36,.34)' : 'rgba(150,185,205,.17)';
     quad(g, ...s);
   });
-  for (let k = 0; k <= 10; k++) {
-    const p = TACH.at(k / 10);
-    const off = 24 + 40 * Math.min(1, (k / 10) * 1.5);
-    text(g, String(k), p[0] - p[3] * off - 6, p[1] + p[2] * off + 12, num(30, 700), k >= 9 ? HOT : '#c9d6de', 'center');
-  }
-  g.fillStyle = 'rgba(160,190,205,.22)';
-  g.fillRect(118, 314, 846, 2);
-  quad(g, [752, 136], [755, 136], [719, 300], [716, 300]);
-  text(g, 'km/h', 646, 294, num(30, 700), DIM);
-  text(g, '氮氣', 772, 162, zh(28), '#b9c7d0');
-  text(g, '甩尾', 738, 272, zh(28), '#b9c7d0');
-  text(g, '最佳圈', 480, 368, zh(28), '#b9c7d0');
+  quad(g, [682, 96], [686, 96], [648, 268], [644, 268]);
+  text(g, 'km/h', 566, 262, num(38, 700), '#b9c7d0');
+  text(g, '氮氣', 694, 142, zh(48), '#eef4f7');
+  text(g, '甩尾', 672, 242, zh(48), '#eef4f7');
   return c;
 }
 
@@ -117,9 +109,9 @@ export function paintDash(g, S, ch) {
     g.fillStyle = '#030507';
     g.fillRect(0, 0, DASH_W, DASH_H);
     g.globalAlpha = Math.min(1, S.boot / 0.16) * (S.boot > 0.36 ? (0.45 - S.boot) / 0.09 : 1);
-    text(g, 'CREST RUSH', 512, 224, num(128), '#fff', 'center');
+    text(g, 'CREST RUSH', 512, 176, num(128), '#fff', 'center');
     g.fillStyle = ch.neon;
-    quad(g, [300, 254], [300 + 470 * Math.min(1, S.boot / 0.3), 254], [294 + 470 * Math.min(1, S.boot / 0.3), 266], [294, 266]);
+    quad(g, [276, 206], [276 + 470 * Math.min(1, S.boot / 0.3), 206], [270 + 470 * Math.min(1, S.boot / 0.3), 220], [270, 220]);
     g.globalAlpha = 1;
     return;
   }
@@ -129,7 +121,7 @@ export function paintDash(g, S, ch) {
   const accent = S.nitroOn ? CYAN : S.mini > 0 ? AMBER : ch.neon;
   const rpm = Math.max(S.rpm, sw);
   if (boost) {
-    const e = g.createRadialGradient(512, 200, 240, 512, 200, 620);
+    const e = g.createRadialGradient(512, 145, 240, 512, 145, 620);
     e.addColorStop(0, 'rgba(0,0,0,0)');
     e.addColorStop(1, S.nitroOn ? 'rgba(41,217,255,.5)' : 'rgba(255,190,46,.4)');
     g.fillStyle = e;
@@ -149,54 +141,36 @@ export function paintDash(g, S, ch) {
   }
   // 時速
   const sp = Math.round(sw ? sw * 199 : S.speed);
-  text(g, String(sp), 634, 296, num(218), '#fff', 'right');
-  // 名次與圈數
-  if (S.field > 1) {
-    text(g, 'P', 186, 222, num(60), accent);
-    text(g, String(S.rank), 218, 222, num(106), '#fff');
-    text(g, `/${S.field}`, 268, 222, num(46, 700), DIM);
-  } else text(g, 'TIME', 186, 214, num(66), accent);
-  text(g, 'LAP', 166, 288, num(34, 700), DIM);
-  text(g, `${S.lap}/${S.laps}`, 226, 290, num(54), '#fff');
+  text(g, String(sp), 552, 264, num(226), '#fff', 'right');
+  // 左下：名次；計時賽換成與最佳圈的差距。剛過線先閃單圈時間
+  if (S.lastLapT < 2.6 && S.lastLap) text(g, fmt(S.lastLap), 74, 262, num(64), AMBER);
+  else if (S.field > 1) {
+    text(g, 'P', 92, 262, num(70), accent);
+    text(g, String(S.rank), 134, 262, num(132), '#fff');
+  } else if (S.delta !== null) text(g, `${S.delta < 0 ? '−' : '+'}${Math.abs(S.delta).toFixed(2)}`, 84, 262, num(84), S.delta < 0 ? '#25e583' : '#ff6a55');
   // 氮氣
   const n = sw || S.nitro;
-  text(g, `${Math.round(n * 100)}`, 964, 164, num(40), S.nitroOn ? CYAN : '#fff', 'right');
-  for (let i = 0; i < 12; i++) {
-    const x = 764 + i * 17.2;
-    const on = i < Math.ceil(n * 12 - 0.02);
-    g.fillStyle = on ? (S.nitroOn && Math.floor(S.t * 5) % 2 ? '#fff' : CYAN) : 'rgba(150,185,205,.16)';
-    quad(g, [x, 176], [x + 13, 176], [x + 4, 218], [x - 9, 218]);
+  for (let i = 0; i < 8; i++) {
+    const x = 806 + i * 23;
+    const on = i < Math.ceil(n * 8 - 0.02);
+    g.fillStyle = on ? (S.nitroOn && Math.floor(S.t * 5) % 2 ? '#fff' : CYAN) : 'rgba(150,185,205,.17)';
+    quad(g, [x, 98], [x + 18, 98], [x + 6, 150], [x - 12, 150]);
   }
   // 甩尾蓄力
   for (let i = 0; i < 3; i++) {
-    const x = 808 + i * 54;
+    const x = 786 + i * 61;
     const f = Math.min(1, Math.max(0, (sw ? sw * 3 : S.charge) - i));
-    g.fillStyle = 'rgba(150,185,205,.16)';
-    quad(g, [x, 244], [x + 44, 244], [x + 34, 278], [x - 10, 278]);
+    g.fillStyle = 'rgba(150,185,205,.17)';
+    quad(g, [x, 198], [x + 54, 198], [x + 42, 250], [x - 12, 250]);
     if (f > 0) {
       g.fillStyle = f >= 1 ? DRIFT[i] : `${DRIFT[i]}88`;
-      quad(g, [x, 244], [x + 44 * f, 244], [x - 10 + 44 * f, 278], [x - 10, 278]);
+      quad(g, [x, 198], [x + 54 * f, 198], [x - 12 + 54 * f, 250], [x - 12, 250]);
     }
-  }
-  // 計時列
-  const show = S.lastLapT < 2.6 && S.lastLap;
-  text(g, fmt(show ? S.lastLap : S.lapT), 128, 374, num(62), show ? AMBER : '#fff');
-  text(g, Number.isFinite(S.best) ? fmt(S.best) : '–:––.––', 584, 370, num(44, 700), '#dce6ec');
-  if (S.delta !== null && !S.wrong) {
-    const good = S.delta < 0;
-    g.fillStyle = good ? '#12c46b' : HOT;
-    quad(g, [772, 330], [972, 330], [958, 384], [758, 384]);
-    text(g, `${good ? '−' : '+'}${Math.abs(S.delta).toFixed(2)}`, 865, 373, num(48), '#fff', 'center');
-  } else if (S.gap && !S.wrong) text(g, S.gap, 964, 368, zh(28), '#dce6ec', 'right');
-  if (S.air > 0.35) {
-    g.fillStyle = '#fff';
-    quad(g, [330, 330], [476, 330], [462, 384], [316, 384]);
-    text(g, `AIR ${S.air.toFixed(1)}`, 396, 372, num(44), '#05080b', 'center');
   }
   if (S.wrong && Math.floor(S.t * 5) % 2) {
     g.fillStyle = HOT;
-    g.fillRect(0, 126, DASH_W, 180);
-    text(g, '方向反了', 512, 252, zh(104), '#fff', 'center');
+    g.fillRect(0, 70, DASH_W, 190);
+    text(g, '方向反了', 512, 206, zh(120), '#fff', 'center');
   }
   // 螢幕玻璃的反光，跟著車身傾斜滑動
   const x = 540 + S.roll * 900;

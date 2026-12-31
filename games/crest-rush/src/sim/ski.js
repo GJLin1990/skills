@@ -13,11 +13,12 @@ export const TUNE = {
   dragQuad: 0.0112,
   nitroThrust: 27,
   miniThrust: 23,
-  gripNormal: 3.6,
-  gripDrift: 1.25,
+  gripNormal: 5.4,
+  gripDrift: 2.8, // 甩尾時行進方向每秒轉「側滑角 × 這個值」
   yawNormal: 1.02,
   yawSlow: 1.7,
-  yawDrift: 1.7,
+  slipHold: 0.3, // 甩尾側滑角（弧度）：不打方向
+  slipSteer: 0.16, // 往彎內打再加、往外打就減
   nitroMax: 100,
   nitroBurn: 30,
   driftCharge: 17,
@@ -177,9 +178,9 @@ export class Ski {
     const c = this.controls;
     const t = this.sim.t;
     const m = TUNE.mass;
-    const ctrl = 1 - 0.85 * clamp(this.stun, 0, 1);
+    const ctrl = 1 - 0.5 * clamp(this.stun, 0, 1); // 撞到後仍保留一半以上的操控，馬上就能救車
 
-    this.steer = lerp(this.steer, clamp(c.steer, -1, 1), 1 - Math.exp(-dt * 11));
+    this.steer = lerp(this.steer, clamp(c.steer, -1, 1), 1 - Math.exp(-dt * 24));
     const sp = Math.hypot(v.x, v.z);
     this.speed = sp;
 
@@ -337,7 +338,18 @@ export class Ski {
       fz -= hz * back * m;
     }
 
-    const grip = (this.drift ? TUNE.gripDrift : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * water;
+    // 靠岸緩衝（操作輔助）：只抵銷往航道外的速度
+    if (this.cushion > 0 && this.near.off !== undefined) {
+      const a = this.at;
+      const side = Math.sign(this.near.off);
+      const out = (-v.x * a.tz + v.z * a.tx) * side;
+      if (out > 0) {
+        fx += a.tz * side * out * this.cushion * m;
+        fz -= a.tx * side * out * this.cushion * m;
+      }
+    }
+
+    const grip = (this.drift ? TUNE.gripDrift * stats.turn : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * water;
     const lat = -ls * grip;
     fx += -hz * lat * m;
     fz += hx * lat * m;
@@ -349,27 +361,24 @@ export class Ski {
     // --- 轉向（正 steer = 右轉 = 負 yaw）---
     let yawT;
     if (this.drift) {
-      const e = this.drift * 0.62 + this.steer * 0.5;
-      yawT = -e * TUNE.yawDrift * stats.turn;
-      // 限制最大側滑角
-      const over = Math.abs(this.slip) - 0.85;
-      if (over > 0) yawT *= clamp(1 - over * 2.5, 0, 1);
+      // 控制的是側滑角，不是轉速：車頭先甩進彎，之後和行進方向一起轉，不會原地打轉
+      const hold = -(this.drift * TUNE.slipHold + this.steer * TUNE.slipSteer);
+      yawT = clamp(this.slip * TUNE.gripDrift * stats.turn + (hold - this.slip) * 3.6, -1.75, 1.75);
     } else {
       const y = lerp(TUNE.yawSlow, TUNE.yawNormal, clamp(sp / 26, 0, 1)) * stats.turn;
       const auth = clamp(0.25 + sp / 9, 0, 1) * (fs < -0.5 ? -0.7 : 1);
       yawT = -this.steer * y * auth;
     }
-    if (water < 0.35) {
-      // 騰空：車頭自動對回行進方向，只留一點點修正空間
-      yawT = lerp(clamp(this.slip * -2.4, -1.5, 1.5) - this.steer * 0.35, yawT, water / 0.35);
-    }
-    const yawAuth = (0.5 + 0.5 * water) * ctrl;
+    // 真的騰空才把車頭對回行進方向；在浪頭上小跳（0.18 秒內）時舵還是你的
+    const fly = clamp((this.air - 0.18) / 0.3, 0, 1);
+    if (fly > 0) yawT = lerp(yawT, clamp(this.slip * -2.4, -1.5, 1.5) - this.steer * 0.45, fly);
+    const yawAuth = lerp(1, 0.55, fly) * ctrl;
     const { I } = this;
     let ax = 0;
     let ay = 0;
     let az = 0;
     const wy = w.x * up.x + w.y * up.y + w.z * up.z;
-    const yk = (yawT - wy) * (this.drift ? 7.5 : 6.2) * yawAuth;
+    const yk = (yawT - wy) * (this.drift ? 9 : 11) * yawAuth;
     ax += up.x * yk;
     ay += up.y * yk;
     az += up.z * yk;
@@ -425,7 +434,7 @@ export class Ski {
     this.body.applyImpulse({ x: fx * dt, y: fy * dt, z: fz * dt }, true);
     this.body.applyTorqueImpulse({ x: tx * dt, y: ty * dt, z: tz * dt }, true);
 
-    this.stun = Math.max(0, this.stun - dt * 1.7);
+    this.stun = Math.max(0, this.stun - dt * 2.4);
     if (this.ghost > 0) {
       this.ghost -= dt;
       if (this.ghost <= 0) this.setGhost(0);

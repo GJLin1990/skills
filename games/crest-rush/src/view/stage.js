@@ -110,7 +110,6 @@ export class Stage {
     this.playerIndex = playerIndex;
     if (playerIndex >= 0) {
       this.cockpit = new Cockpit(list[playerIndex], cockpitMaterial(), this.post ? 1 : 0.8);
-      this.cockpit.fit(frame.h);
       this.cockpit.setNight(this.time.night);
       this.views[playerIndex].root.add(this.cockpit.root);
     }
@@ -138,7 +137,6 @@ export class Stage {
     this.post?.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.cockpit?.fit(h);
   }
 
   /** 動態解析度：幀時間長期偏高就降，寬裕就慢慢升回來 */

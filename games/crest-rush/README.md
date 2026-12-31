@@ -29,6 +29,7 @@ npm run playtest   # 用 Playwright 測打包檔（桌機、手機橫拿直拿�
 npm run sim        # 無畫面跑完整場 AI 比賽
 node tools/collide.mjs rock|quay|props|ski   # 碰撞壓力測試
 node tools/rookie.mjs easy 1 3               # 新手模型，檢查難度
+node tools/feel.mjs [drift]                  # 手感量測：打方向、放開、反打、甩尾時車頭與行進方向的反應
 node tools/fonts.mjs                         # 改了中文文案後要重跑，重新產生字型子集
 ```
 

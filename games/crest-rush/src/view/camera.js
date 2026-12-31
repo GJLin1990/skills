@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { clamp, lerp, wrapAngle } from '../sim/world.js';
 
 const v = new THREE.Vector3();
-const EYE = new THREE.Vector3(0, 1.3, -0.44);
+// 站姿的眼睛高度：看得到車頭前方的水面，儀表壓在畫面最下面
+export const EYE = new THREE.Vector3(0, 1.62, -0.5);
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 
 export const VIEWS = [
@@ -57,7 +58,7 @@ export class ChaseCamera {
     const look = clamp(wrapAngle(course - head), -0.5, 0.5) * 0.3 - ski.steer * 0.055 * f;
     const d = (a, b, k) => (hard ? b : damp(a, b, k, dt));
     F.yaw += wrapAngle(head + look - F.yaw) * (hard ? 1 : 1 - Math.exp(-20 * dt));
-    F.pitch = d(F.pitch, Math.asin(clamp(ski.fwd.y, -1, 1)) * (this.reduced ? 0.3 : 0.55), 11);
+    F.pitch = d(F.pitch, Math.asin(clamp(ski.fwd.y, -1, 1)) * (this.reduced ? 0.4 : 0.68), 14);
     F.roll = d(F.roll, Math.asin(clamp(ski.left.y, -1, 1)) * (this.reduced ? 0.2 : 0.5) + (ski.steer * 0.05 + ski.drift * 0.05) * f, 9);
     F.lean = d(F.lean, (ski.steer * 0.1 + ski.drift * 0.08) * Math.min(1, f * 1.4), 7);
     this.yaw = head;
@@ -72,7 +73,7 @@ export class ChaseCamera {
     const amp = this.reduced ? 0 : this.shake * this.shake * 0.05 + nitro * 0.0022 + f * f * 0.0009;
     const t = this.t * 27;
     const yaw = F.yaw + (this.back ? Math.PI : 0) + Math.sin(t * 0.9 + 2) * amp;
-    const pitch = (this.back ? -F.pitch : F.pitch) - 0.1 + Math.sin(t * 1.21 + 4) * amp;
+    const pitch = (this.back ? -F.pitch : F.pitch) - 0.145 + Math.sin(t * 1.21 + 4) * amp;
     this.at.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).add(cam.position);
     cam.up.set(0, 1, 0);
     cam.lookAt(this.at);
@@ -100,7 +101,7 @@ export class ChaseCamera {
     const course = sp > 5 ? Math.atan2(ski.v.x, ski.v.z) : head;
     // 甩尾時鏡頭跟著行進方向，看得到車身橫過來
     const want = head + wrapAngle(course - head) * 0.55;
-    const ky = hard ? 1e9 : 4.6;
+    const ky = hard ? 1e9 : 7;
     this.yaw += wrapAngle(want - this.yaw) * (1 - Math.exp(-ky * dt));
     this.y = hard ? p.y : damp(this.y, p.y, ski.airborne ? 3.2 : 5.2, dt);
 

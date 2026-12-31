@@ -163,7 +163,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 .toast div{padding:6px 22px;background:rgba(8,12,16,.84);border-left:5px solid var(--cyan);animation:toast 1.35s ease both}
 .toast .hot{background:var(--amber);color:#0a0e12;border-left-color:#fff}
 @keyframes toast{0%{opacity:0;transform:translateX(-40px) skewX(-12deg)}14%,74%{opacity:1;transform:skewX(-12deg)}100%{opacity:0;transform:translateX(40px) skewX(-12deg)}}
-#ui[data-fp] .toast{top:38%}
+#ui[data-fp] .toast{top:17%}
 .wrong{position:absolute;left:50%;top:40%;transform:translateX(-50%) skewX(-10deg);background:var(--hot-d);padding:8px 30px;font:900 32px/1.2 var(--disp);text-shadow:none;animation:blink .7s steps(2) infinite}
 @keyframes blink{50%{background:#5a1200}}
 
@@ -218,7 +218,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
   .time{font-size:32px}.lap{font-size:16px}.land{font-size:19px}
   .table li{min-height:34px}.table img{height:34px}
   .toast{font-size:18px;top:46%}
-  #ui[data-fp] .toast{top:30%}
+  #ui[data-fp] .toast{top:17%}
 }
 @media (prefers-reduced-motion:reduce){
   .msg.on,.toast div,.land.on,.rank b.up{animation-duration:1.2s!important;animation-name:still!important}

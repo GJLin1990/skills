@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Builder, mat4 } from './kit.js';
 import { paintDash, DASH_W, DASH_H } from '../ui/cluster.js';
 
-const W = 0.6;
+const W = 0.62;
 const H = (W * DASH_H) / DASH_W;
 const LED = 13;
 
@@ -18,19 +18,13 @@ function housing(ch) {
   const b = new Builder();
   const w = W / 2;
   const h = H / 2;
-  // 外框：上寬下收、兩肩往外切
-  const outer = poly([[-w - 0.045, h - 0.03], [-w + 0.02, h + 0.052], [w - 0.02, h + 0.052], [w + 0.045, h - 0.03], [w + 0.014, -h - 0.024], [w - 0.07, -h - 0.05], [-w + 0.07, -h - 0.05], [-w - 0.014, -h - 0.024]]);
-  b.add(new THREE.ExtrudeGeometry(outer, { depth: 0.05, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }), mat4(0, 0, -0.068), '#12171c');
-  // 兩側車色飾條與鎖點
+  // 外框：低矮、兩端往下削尖，像賽車方向盤上的儀表條
+  const outer = poly([[-w - 0.03, h - 0.045], [-w + 0.03, h + 0.03], [w - 0.03, h + 0.03], [w + 0.03, h - 0.045], [w + 0.006, -h - 0.004], [w - 0.03, -h - 0.018], [-w + 0.03, -h - 0.018], [-w - 0.006, -h - 0.004]]);
+  b.add(new THREE.ExtrudeGeometry(outer, { depth: 0.03, bevelEnabled: true, bevelSize: 0.007, bevelThickness: 0.007, bevelSegments: 2 }), mat4(0, 0, -0.0415), '#12171c');
   for (const s of [-1, 1]) {
-    b.add(new THREE.ExtrudeGeometry(poly([[s * (w + 0.05), h - 0.035], [s * (w - 0.02), h + 0.06], [s * (w - 0.09), h + 0.06], [s * (w + 0.018), h - 0.045]]), { depth: 0.012, bevelEnabled: false }), mat4(0, 0, -0.004), ch.hull);
-    b.rod([s * (w + 0.008), h - 0.05, 0.001], [s * (w - 0.008), -h - 0.012, 0.001], 0.0035, ch.neon, 5, 1.4);
-    for (const y of [h + 0.026, -h - 0.028]) b.add(new THREE.CylinderGeometry(0.0075, 0.0075, 0.012, 6), mat4(s * (w - 0.115), y, 0.002, Math.PI / 2), '#9aa5ad', 0, true);
-    // 支架
-    b.rod([s * 0.12, -h - 0.03, -0.05], [s * 0.09, -h - 0.15, -0.12], 0.014, '#5c666e', 8);
+    b.add(new THREE.ExtrudeGeometry(poly([[s * (w + 0.034), h - 0.048], [s * (w - 0.03), h + 0.036], [s * (w - 0.075), h + 0.036], [s * (w + 0.012), h - 0.056]]), { depth: 0.008, bevelEnabled: false }), mat4(0, 0, -0.003), ch.hull);
+    b.rod([s * 0.1, -h, -0.03], [s * 0.08, -h - 0.09, -0.07], 0.012, '#5c666e', 8);
   }
-  // 遮光罩
-  b.add(new THREE.ExtrudeGeometry(poly([[-w + 0.01, 0], [w - 0.01, 0], [w - 0.05, 0.012], [-w + 0.05, 0.012]]), { depth: 0.07, bevelEnabled: false }), mat4(0, h + 0.05, -0.05, 0.12), '#0b0f13');
   return b.build();
 }
 
@@ -66,8 +60,8 @@ export class Cockpit {
     this.root = new THREE.Group();
     const dash = (this.dash = new THREE.Group());
     dash.rotation.order = 'YXZ';
-    dash.rotation.set(-0.46, Math.PI, 0);
-    dash.position.set(0, 1.045, 0.35);
+    dash.rotation.set(-0.62, Math.PI, 0);
+    dash.position.set(0, 0.97, 0.42);
     this.root.add(dash);
     this.geos = [housing(ch)];
     dash.add(new THREE.Mesh(this.geos[0], material));
@@ -82,10 +76,10 @@ export class Cockpit {
     dash.add(scr);
     this.geos.push(scr.geometry);
     // 換檔燈
-    this.leds = new THREE.InstancedMesh(new THREE.BoxGeometry(0.026, 0.0105, 0.008), new THREE.MeshBasicMaterial(), LED);
+    this.leds = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.008, 0.006), new THREE.MeshBasicMaterial(), LED);
     const m = new THREE.Matrix4();
     for (let i = 0; i < LED; i++) {
-      m.makeTranslation((i - (LED - 1) / 2) * 0.034, H / 2 + 0.024, 0.004);
+      m.makeTranslation((i - (LED - 1) / 2) * 0.036, H / 2 + 0.017, 0.003);
       this.leds.setMatrixAt(i, m);
       this.leds.setColorAt(i, new THREE.Color(0.03, 0.03, 0.035));
     }
@@ -95,13 +89,6 @@ export class Cockpit {
     this.col = new THREE.Color();
     this.acc = 1;
     this.root.visible = false;
-  }
-
-  /** 小螢幕把儀表拉大拉近，數字才看得清楚 */
-  fit(cssH) {
-    const k = cssH < 520 ? 1.18 : 1;
-    this.dash.scale.setScalar(k);
-    this.dash.position.y = 1.045 + (k - 1) * 0.3;
   }
 
   /** 夜間自動降亮度，避免光暈蓋住數字 */

@@ -29,8 +29,8 @@ class RushEffect extends Effect {
         float r = length(c * vec2(aspect, 1.0) / max(aspect, 1.0));
         float k = uRush * smoothstep(0.16, 0.62, r);
         // 第一人稱：儀表與手臂不做速度模糊和色散，數字永遠看得清
-        vec2 dq = abs(uv - vec2(0.5, 0.2)) - vec2(0.2 / min(1.0, aspect * 0.8), 0.16);
-        k *= mix(1.0, smoothstep(0.0, 0.16, max(dq.x, dq.y)) * mix(0.15, 1.0, smoothstep(0.24, 0.44, uv.y)), uFp);
+        vec2 dq = abs(uv - vec2(0.5, 0.12)) - vec2(0.17 / min(1.0, aspect * 0.8), 0.14);
+        k *= mix(1.0, smoothstep(0.0, 0.16, max(dq.x, dq.y)) * mix(0.15, 1.0, smoothstep(0.05, 0.3, uv.y)), uFp);
         vec3 col = inputColor.rgb;
         if (k > 0.004 || uWet > 0.01) {
           vec2 st = -c * k * 0.105 / 7.0;

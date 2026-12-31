@@ -543,6 +543,7 @@ export class Game {
       }
       this.input.read(p.controls, DT, this.touchMode && this.opts.auto);
       if (this.opts.assist) assist(p, this.sim.track, this.boardKey);
+      else p.cushion = 0;
       this.stage.chase.back = this.input.lookBack;
     } else if (this.state === 'count') this.input.read((this.dummy ??= {}), DT, false);
     else if (this.state === 'select') Object.assign(p.controls, { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false });
