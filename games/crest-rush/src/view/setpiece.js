@@ -6,6 +6,8 @@ import { patchMaterial } from './env.js';
 import { canvasTexture } from './kit.js';
 import { lightAt } from './ground.js';
 import { paint, solidMaterial } from './solid.js';
+import { Skin } from './skin.js';
+import { openings, sewer, sewerLamps } from './sewer.js';
 
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 const TAU = Math.PI * 2;
@@ -20,47 +22,11 @@ export function tunnelLamps(d) {
   let i = 0;
   for (let s = s0 + 4; s < s1; s += 8) {
     // 樹洞：只有往下掉和往上爬的那兩段點暖色的燈，中間留給水晶和蘑菇發光
-    if (map.under && s > s0 + 52 && s < s1 - 66) continue;
+    if (!map.bore && s > s0 + 52 && s < s1 - 66) continue;
     t.at(s, 0, a);
-    d.lamp(a.x, a.y + 4.5, a.z, 15, map.under ? '#ffc46a' : col[i++ % col.length]);
+    d.lamp(a.x, a.y + 4.5, a.z, 15, map.bore ? col[i++ % col.length] : '#ffc46a');
   }
-}
-
-/** 一圈一圈接起來的管子。ring(i) 回傳一整圈的頂點 {p, c}，in：朝內還是朝外 */
-class Skin {
-  constructor() {
-    this.pos = [];
-    this.col = [];
-    this.uv = [];
-    this.idx = [];
-  }
-
-  grid(n, m, at, flip = false, keep = null) {
-    const b = this.pos.length / 3;
-    for (let i = 0; i <= n; i++)
-      for (let k = 0; k <= m; k++) {
-        const { p, c, u } = at(i, k);
-        this.pos.push(...p);
-        this.col.push(...(c ? [c.r, c.g, c.b] : [1, 1, 1]));
-        this.uv.push(...(u ?? [0, 0]));
-      }
-    for (let i = 0; i < n; i++)
-      for (let k = 0; k < m; k++) {
-        if (keep && !keep(i, k)) continue;
-        const q = b + i * (m + 1) + k;
-        const v = [q, q + 1, q + m + 1, q + 1, q + m + 2, q + m + 1];
-        this.idx.push(...(flip ? v.reverse() : v));
-      }
-    return this;
-  }
-
-  build() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', f32(this.pos, 3)).setAttribute('color', f32(this.col, 3)).setAttribute('aU', f32(this.uv, 2));
-    g.setIndex(this.idx);
-    g.computeVertexNormals();
-    return g;
-  }
+  if (map.id === 'city') sewerLamps(d);
 }
 
 /* ------------------------------------------------------------ 千年樹洞：掉進樹根下面，地底有一條全新的路 */
@@ -93,6 +59,7 @@ const STREAM = [6.4, 2.6]; // 溪流中心離路緣多遠、半寬
 /** 地面在洞口要挖開的長方形：[x, z, tx, tz, 半長, 半寬] */
 export function mouths(sim) {
   if (!sim.map.under) return [];
+  if (sim.map.id === 'city') return openings(sim);
   const { s0, s1 } = burrow(sim);
   const a = {};
   const box = (s, l, w) => (sim.track.at(s, 0, a), [a.x, a.z, a.tx, a.tz, l / 2, w]);
@@ -612,6 +579,16 @@ export function neonTunnel(d) {
   }
   group.userData.draw = (font) => neonSign(tex, '霓虹隧道', font);
   group.userData.draw('sans-serif');
+  return group;
+}
+
+/** 城市有兩個大場面：霓虹隧道和地下水道 */
+export function underCity(d) {
+  const group = new THREE.Group();
+  const parts = [neonTunnel(d), sewer(d)];
+  group.add(...parts);
+  group.userData.inner = parts[1].userData.inner;
+  group.userData.draw = (font) => parts.forEach((p) => p.userData.draw(font));
   return group;
 }
 

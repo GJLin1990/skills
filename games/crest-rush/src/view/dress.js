@@ -7,6 +7,7 @@ import { patchMaterial } from './env.js';
 import { canvasTexture, mat4 } from './kit.js';
 import { model, paint, solidMaterial } from './solid.js';
 import { shore } from './ground.js';
+import { span } from './sewer.js';
 
 const HALF = LAND_SIZE / 2;
 const C = (h) => new THREE.Color(h);
@@ -309,8 +310,7 @@ export class Dresser {
 
   /** 這裡是隧道裡面或往地下的引道 */
   inside(u) {
-    const [a, b] = this.map.bore ?? this.map.tunnel ?? [2, 2];
-    return u > a - 0.002 && u < b + 0.002;
+    return [this.map.bore ?? this.map.tunnel, this.map.under].some((r) => r && u > r[0] - 0.002 && u < r[1] + 0.002);
   }
 
   /** 路邊的位置：d 是離路緣多遠，side 右正左負；yaw 面向賽道 */
@@ -503,13 +503,18 @@ export function city(d) {
   const wheel = [62, -28];
   const tower = [-118, 48];
   d.zones.push([...wheel, 14], [...tower, 17]);
+  // 塌陷的洞和下水道出口：上面不蓋房子
+  {
+    const { s0, s1, p1, q1 } = span(d.sim);
+    for (const [a, b] of [[s0 - 4, p1 + 5], [q1 - 3, s1 + 2]]) for (let at = a; at <= b; at += 5) { const m = track.at(at, 0, {}); d.zones.push([m.x, m.z, 13]); }
+  }
   d.wheel = { x: wheel[0], z: wheel[1], y: d.y(...wheel), yaw: 0.5 };
   s.add('wheelbase', wheel[0], d.y(...wheel) - 0.4, wheel[1], 0.5, 1);
   d.lamp(...[wheel[0], 6, wheel[1]], 40, '#ff8ab0');
   s.add('bamboo', tower[0], -0.5, tower[1], Math.PI / 4, 0.92);
   d.lamp(tower[0], 8, tower[1], 40, '#6ff0d0');
   // 夜市段：攤位、燈籠、燈串
-  const market = (u) => u > 0.925 || u < 0.092 || (u > 0.705 && u < 0.79) || (u > 0.835 && u < 0.885);
+  const market = (u) => u > 0.925 || u < 0.092 || (u > 0.822 && u < 0.885);
   let k = 0;
   for (let s0 = 0; s0 < L; s0 += 4.6) {
     const u = s0 / L;
@@ -528,7 +533,7 @@ export function city(d) {
     }
   }
   for (let u = 0.927; u < 1.092; u += 17 / L) if (Math.abs(u - 1) > 0.004) d.string(u % 1, 7.9, 1.0, 'lanternR', 9, 1, '#ff6a3a', 17);
-  for (const [a, b] of [[0.708, 0.79], [0.838, 0.885]]) for (let u = a; u < b; u += 19 / L) d.string(u, 7.4, 0.9, 'lanternR', 8, 0.9, '#ff6a3a', 16);
+  for (const [a, b] of [[0.824, 0.885]]) for (let u = a; u < b; u += 19 / L) d.string(u, 7.4, 0.9, 'lanternR', 8, 0.9, '#ff6a3a', 16);
   // 街屋：沿路兩側一棟一棟排，轉角放不下就跳過
   for (const sd of [-1, 1]) {
     let at = 6;
@@ -632,7 +637,7 @@ export function city(d) {
   d.crowd(0.935, 0.996, 4.3, 2.4, 1);
   d.crowd(0.006, 0.085, 4.3, 2.4, 1);
   d.crowd(0.6, 0.62, 5.2, 1.4, 2);
-  d.crowd(0.715, 0.77, 4.3, 2.4, 1);
+  d.crowd(0.826, 0.862, 4.3, 2.4, 1);
 }
 
 /** 捷運高架：一條直線跨過整張地圖，列車來回開 */

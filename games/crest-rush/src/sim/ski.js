@@ -20,6 +20,7 @@ export const TUNE = {
   slipSteer: 0.18, // 往彎內打再加
   nitroMax: 100,
   driftCharge: 17,
+  airCharge: 21, // 騰空每秒存多少氮氣
 };
 /** 兩種地面的支撐參數。ride：上坡時車身跟著抬的比例　upN：貼合坡面的程度　up：上坡補多少力　down：下坡多衝多少 */
 export const SEA = {
@@ -131,7 +132,7 @@ export class Ski {
     this.squash = 0;
     this.wallT = 0;
     this.flick = 0;
-    this.air = 0;
+    this.air = this.airGain = 0;
     this.airborne = false;
     this.imm = 1;
     this.jet = 1;
@@ -374,19 +375,22 @@ export class Ski {
     // --- 騰空 ---
     if (imm === 0) {
       this.air += dt;
-      if (this.air > 0.22) this.airborne = true;
-      // 滑翔：往下掉的時候張開翅膀慢慢飄
+      if (this.air > 0.22) {
+        this.airborne = true;
+        // 飛在空中就一直存氮氣；被泡泡包起來飄著的不算
+        if (!out && !this.finished) {
+          this.airGain += TUNE.airCharge * dt;
+          this.addNitro(TUNE.airCharge * dt);
+        }
+      }
     } else {
       if (this.airborne) {
         const drop = -v.y;
-        this.sim.emit({ type: 'land', ski: this, air: this.air, power: clamp(drop / 9, 0, 1.5) });
-        if (this.air > 0.55) {
-          this.addNitro(clamp(this.air * 9, 4, 22));
-          this.airBest = Math.max(this.airBest, this.air);
-        }
+        this.sim.emit({ type: 'land', ski: this, air: this.air, gain: this.airGain, power: clamp(drop / 9, 0, 1.5) });
+        if (this.air > 0.55) this.airBest = Math.max(this.airBest, this.air);
       }
       this.airborne = false;
-      this.air = 0;
+      this.air = this.airGain = 0;
     }
 
     // --- 前進與側向 ---

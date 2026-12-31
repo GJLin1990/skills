@@ -7,6 +7,7 @@ import { U, SKY_GLSL, patchMaterial } from './env.js';
 import { canvasTexture } from './kit.js';
 import { paint, solidMaterial } from './solid.js';
 import { lids, mouths } from './setpiece.js';
+import { span } from './sewer.js';
 
 const HALF = LAND_SIZE / 2;
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
@@ -162,6 +163,7 @@ const HASH = 'float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453);
 export function road(sim, lamps) {
   const { track: t, map, waves: land } = sim;
   const L = t.length;
+  const drain = map.id === 'city' ? span(sim) : null; // 下水道
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.9 }), {
     key: `road-${map.id}`,
     vertPars: 'attribute vec4 aR; attribute vec3 aL; varying vec4 vR; varying vec3 vL;',
@@ -178,7 +180,33 @@ export function road(sim, lamps) {
       if (sl < 1.3 && e < 0.0) { float ck = mod(floor(vR.y / 0.65) + floor((vR.x + 1.3) / 0.65), 2.0); c = mix(vec3(0.02), vec3(0.92), ck); ro = 0.4; }
       gIn = clamp(-vR.w, 0.0, 1.0);
       ${map.id === 'city' ? /* glsl */ `
-      if (gIn > 0.0) {
+      float dx = vR.x - ${drain.p1.toFixed(2)};
+      if (dx > ${(drain.s0 - drain.p1 - 4).toFixed(1)} && vR.x < ${(drain.q1 + 12).toFixed(1)}) {
+        // 斷掉的路：柏油裂開、露出泥土，一路滑進水管；水管裡是濕亮的水泥地，箭頭往前跑
+        float brk = 1.0 - smoothstep(-6.0, 3.0, dx);
+        float cut = smoothstep(${(drain.s0 - drain.p1 - 1.2).toFixed(1)}, ${(drain.s0 - drain.p1 + 0.6).toFixed(1)}, dx + (n2 - 0.5) * 3.0);
+        vec2 kp = vec2(vR.x / 2.3, vR.y / 1.9) + (n2 - 0.5) * 0.9;
+        float crack = smoothstep(0.02, 0.10, min(min(fract(kp.x), 1.0 - fract(kp.x)) * 2.3, min(fract(kp.y), 1.0 - fract(kp.y)) * 1.9));
+        float slab = step(0.45, hash(dot(floor(kp), vec2(1.0, 37.0))));
+        vec3 mud = mix(vec3(0.135, 0.085, 0.052), vec3(0.235, 0.160, 0.105), n2);
+        vec3 bad = mix(mud, mix(vec3(0.085, 0.088, 0.100), vec3(0.150, 0.150, 0.160), n1), slab * crack);
+        c = mix(c, bad, brk * cut);
+        ro = mix(ro, 0.9, brk * cut);
+        float inn = smoothstep(-4.0, 5.0, dx) * smoothstep(${(drain.q1 + 11).toFixed(1)}, ${(drain.q1 - 2).toFixed(1)}, vR.x);
+        vec2 sl = vec2(fract(vR.x / 4.0), fract(vR.y / 3.4));
+        float jn = smoothstep(0.0, 0.05, min(min(sl.x, 1.0 - sl.x) * 4.0, min(sl.y, 1.0 - sl.y) * 3.4) - 0.02);
+        vec3 slb = mix(vec3(0.165, 0.200, 0.190), vec3(0.300, 0.335, 0.310), n1 * 0.6 + n2 * 0.4) * (0.55 + 0.45 * jn);
+        float pud = smoothstep(0.50, 0.60, texture2D(uNoise, vWPos.xz * 0.031 + 0.1).r);
+        slb = mix(slb, slb * 0.5, pud);
+        float ln = step(abs(e + 0.40), 0.12);
+        slb = mix(slb, vec3(0.92, 0.66, 0.10), ln);
+        c = mix(c, slb, inn);
+        ro = mix(ro, mix(0.55, 0.08, pud), inn);
+        float ax = vR.x - uTime * 7.0 + abs(vR.y) * 0.8;
+        float ch = smoothstep(0.0, 0.03, fract(ax / 9.0)) * smoothstep(0.15, 0.12, fract(ax / 9.0)) * smoothstep(2.3, 2.1, abs(vR.y));
+        gl += inn * (vec3(0.30, 1.00, 0.55) * ch * (0.26 + 0.2 * n2) + vec3(0.95, 0.66, 0.12) * ln * 0.30 + vec3(0.012, 0.022, 0.020));
+        gIn = max(gIn, inn);
+      } else if (gIn > 0.0) {
         // 隧道裡的路面映著一圈圈燈環
         float ts = vR.x - ${(map.tunnel[0] * L).toFixed(2)}, id = floor(ts / 8.0), h = fract(id / 9.0 + uTime * 0.05);
         vec3 hu = h < 0.33 ? mix(vec3(0.05, 0.75, 1.0), vec3(0.42, 0.25, 1.0), h * 3.0) : h < 0.66 ? mix(vec3(0.42, 0.25, 1.0), vec3(1.0, 0.16, 0.62), h * 3.0 - 1.0) : mix(vec3(1.0, 0.16, 0.62), vec3(0.05, 0.75, 1.0), h * 3.0 - 2.0);

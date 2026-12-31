@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Rails } from './rails.js';
 import { road, terrain, water, waters, carver, ramps, pads, decks } from './ground.js';
 import { Dresser, DRESS } from './dress.js';
-import { hollowTree, neonTunnel, coaster, tunnelLamps } from './setpiece.js';
+import { hollowTree, underCity, coaster, tunnelLamps } from './setpiece.js';
 import { U, patchMaterial } from './env.js';
 import { BlockView } from './blockview.js';
 import { canvasTexture, mat4 } from './kit.js';
@@ -47,7 +47,7 @@ export class LandView {
     this.dress = d;
     this.scatter = d.s;
     const add = (...o) => this.group.add(...o);
-    this.piece = { forest: hollowTree, city: neonTunnel, tale: coaster }[sim.map.id](d);
+    this.piece = { forest: hollowTree, city: underCity, tale: coaster }[sim.map.id](d);
     add(road(sim, d.lamps), (this.soil = terrain(sim, ws, d.lamps, [6.8, 5, 4.25][q.level])), water(sim, ws), decks(sim), this.piece, pads(sim));
     this.rampGroup = ramps(sim);
     this.#crowd(d.fans);
@@ -362,8 +362,11 @@ export class LandView {
       const x = o.s - sim.map.under[0] * L;
       const z = sim.map.under[1] * L - o.s;
       const in_ = o.under > 0.5 && o.dist < 26 && cam.y < sim.waves.baseAt(cam.x, cam.z) + 1.5;
-      if (in_ || (x > -8 && x < 12 && o.dist < 9)) this.cave = smooth(-4, 26, x) * smooth(4, 40, z);
-      const deep = in_ && x > 42 && z > 98;
+      const city = sim.map.id === 'city'; // 城市的洞口和出口都是露天的，進了水管才暗下來
+      if (in_ || (x > -8 && x < 12 && o.dist < 9)) this.cave = city ? smooth(26, 52, x) * smooth(34, 66, z) : smooth(-4, 26, x) * smooth(4, 40, z);
+      const { inner } = this.piece.userData;
+      if (inner) inner.visible = in_ || (x > -130 && z > -60) || this.look;
+      const deep = in_ && x > (city ? 62 : 42) && z > 98;
       this.scatter.hide = deep ? 1 : in_ || (x > -70 && z > -10 && o.dist < 30) ? 0 : -1;
       this.soil.visible = !deep;
     }

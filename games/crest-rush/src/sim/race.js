@@ -108,17 +108,20 @@ export class RaceSim {
     this.pickups = [];
     const busy = [...this.ramps, ...this.pads, ...this.bounce].map((r) => r.s);
     const n = Math.round(L / 118);
-    const drop = map.drop ? map.drop * L : -1e3;
+    const drops = (map.drops ?? []).map((u) => u * L);
     for (let i = 0; i < n; i++) {
       let s = ((i + 0.55) / n) * L;
-      while (busy.some((b) => Math.abs(b - s) < 15) || (s > drop - 6 && s < drop + 62)) s += 6;
+      while (busy.some((b) => Math.abs(b - s) < 15) || drops.some((d) => s > d - 6 && s < d + 62)) s += 6;
       const a = track.at(s, 0);
       const mid = i % 3 === 1 ? -a.w * 0.42 : i % 3 === 2 ? a.w * 0.42 : 0;
       for (let k = -1; k <= 1; k++) this.#gift(i, s + Math.abs(k) * 3, mid + k * 2.8, 0.62);
     }
     for (const r of this.ramps) this.#gift(-1, r.s + 15, r.off, 3.1, true);
-    // 掉下樹洞的時候，沿路吃得到補給
-    if (map.drop) for (const [d, up] of [[13, 1.8], [23, 3], [33, 3.2]]) this.#gift(-2, drop + d, 0, up, true);
+    // 大落差：補給就掛在飛出去的那條弧線上
+    for (const s of drops) {
+      const y0 = track.at(s, 0, {}).y;
+      for (const d of [13, 23, 33]) this.#gift(-2, s + d, 0, Math.max(0.8, y0 + 0.9 - 9 * (d / 30) ** 2 - track.at(s + d, 0, {}).y), true);
+    }
     this.#buildBlocks();
     this.toys = toys(track, map, this.blocks);
     this.hazards = [...this.bounce.map((b) => ({ s: b.s, off: b.off, r: b.r * 0.4 })), ...this.solids.map((b) => ({ s: b.s, off: b.off, r: b.r, b })), ...this.muds.map((b) => ({ s: b.s, off: b.off, r: b.w * 0.72, soft: true }))];
@@ -136,7 +139,7 @@ export class RaceSim {
       ...rows.map((s) => [s, 5, 8]),
       ...(map.calm ?? []).map(([a, b]) => [a * track.length, 0, (b - a) * track.length]),
       // 隧道和城門裡面比較暗，不放東西
-      ...(map.tunnel && !map.calm ? [[map.tunnel[0] * track.length, 16, (map.tunnel[1] - map.tunnel[0]) * track.length + 14]] : []),
+      ...(map.bore ? [[map.tunnel[0] * track.length, 16, (map.tunnel[1] - map.tunnel[0]) * track.length + 14]] : []),
       ...(map.castle ? [[map.castle * track.length, 26, 26]] : []),
       // 雲霄飛車上專心享受坡度，不擺障礙
       ...(map.banked ? [[map.banked.from * track.length, 20, (map.banked.to - map.banked.from) * track.length + 20]] : []),
