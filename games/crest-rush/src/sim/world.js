@@ -254,7 +254,7 @@ function islandSD(isl, x, z) {
 export function landAt(x, z, dTrack, half, out) {
   let best = 1e9;
   let isl = null;
-  const gap = half + 2.5 - dTrack + noise2(x * 0.05, z * 0.05 + 9) * 1.6;
+  const gap = half + 6 - dTrack + noise2(x * 0.05, z * 0.05 + 9) * 1.6;
   for (const i of ISLANDS) {
     if (Math.abs(x - i.x) > i.rx + 90 || Math.abs(z - i.z) > i.rz + 90) continue;
     const d = Math.max(islandSD(i, x, z), i.basalt ? gap : gap + 7);
@@ -461,7 +461,7 @@ export function bridgePiers(track) {
     const z = lerp(z0, z1, u);
     track.nearest(x, z, -1, 0, nb);
     // 主航道淨空（中央跨）
-    if (nb.dist < nb.w + 3) continue;
+    if (nb.dist < nb.w + 5.5) continue;
     piers.push([x, z]);
   }
   return piers;

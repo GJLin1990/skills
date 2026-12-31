@@ -3,9 +3,9 @@ import { clamp, lerp, smooth, wrapAngle } from './world.js';
 import { TUNE } from './ski.js';
 
 export const LEVELS = {
-  easy: { pace: 0.7, nitroAt: 88, latAcc: 11, jitter: 2.6, band: 0.14, rocket: 0 },
-  normal: { pace: 0.87, nitroAt: 60, latAcc: 15.5, jitter: 1.6, band: 0.09, rocket: 0.3 },
-  hard: { pace: 1.02, nitroAt: 28, latAcc: 20, jitter: 0.8, band: 0.045, rocket: 0.8 },
+  easy: { pace: 0.7, nitroAt: 88, latAcc: 11, jitter: 2.6, band: 0.14, rocket: 0, wait: 1.6 },
+  normal: { pace: 0.81, nitroAt: 68, latAcc: 14.6, jitter: 1.7, band: 0.09, rocket: 0.2, wait: 2 },
+  hard: { pace: 1.02, nitroAt: 28, latAcc: 20, jitter: 0.8, band: 0.045, rocket: 0.8, wait: 1 },
 };
 
 export class Pilot {
@@ -35,7 +35,9 @@ export class Pilot {
     let pace = this.L.pace;
     const lead = sim.player;
     if (lead && lead !== ski && sim.racing && !lead.finished) {
-      pace += clamp((lead.dist - ski.dist) / 140, -1, 1) * this.L.band;
+      // 玩家落後時多等一點（硬派不等）
+      const d = clamp((lead.dist - ski.dist) / 140, -1, 1);
+      pace += d * this.L.band * (d < 0 ? this.L.wait : 1);
     }
 
     // 前方彎度 → 目標速度

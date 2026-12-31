@@ -30,8 +30,8 @@ const HULL = [
   [0.5, -0.28, -1.15],
   [-0.5, -0.28, -1.15],
 ];
-// 離開航道：超出邊界 slow 公尺起水變重；超出 far 公尺、或抄掉 skip 公尺以上的路，倒數 wait 秒後送回
-export const COURSE = { slow: [10, 26], drag: 0.64, far: 60, skip: 260, wait: 4 };
+// 兩側浮欄：at = 浮欄中心離航道邊界的距離，lim = 車身中心最多能超出多少
+export const RAIL = { at: 1.8, lim: 0.5 };
 export const DRIFT_LEVELS = [0.7, 1.6, 2.8];
 
 // 船殼碰撞外形（凸包）
@@ -123,9 +123,8 @@ export class Ski {
     this.stuck = 0;
     this.flip = 0;
     this.off = 0;
-    this.rough = 0;
     this.lost = 0;
-    this.skipped = false;
+    this.rail = 0;
     this.beach = 0;
     this.lastHit = -9;
   }
@@ -281,7 +280,7 @@ export class Ski {
         this.sim.emit({ type: 'driftStart', ski: this });
       }
     } else if (!c.drift || fs < 8 || this.stun > 0.5) {
-      if (this.driftLevel > 0 && this.stun < 0.5 && fs >= 8) {
+      if (this.driftLevel > 0 && this.stun < 0.5 && (fs >= 8 || this.rail > 0)) {
         this.mini = [0, 0.55, 0.95, 1.45][this.driftLevel];
         this.sim.emit({ type: 'mini', ski: this, level: this.driftLevel });
       }
@@ -356,7 +355,7 @@ export class Ski {
     let drag = (TUNE.dragLin + TUNE.dragQuad * sp) * wet;
     if (c.brake > 0 && fs > 0) drag += 0.95 * c.brake * water;
     if (this.beach > 0) drag += 1.6;
-    drag += this.rough * COURSE.drag;
+    if (this.rail > 0) drag += 0.1; // 貼著浮欄會慢一點
     fx -= v.x * drag * m;
     fz -= v.z * drag * m;
     if (c.brake > 0 && fs < 6) {
@@ -377,7 +376,48 @@ export class Ski {
       }
     }
 
+    // 浮欄：擋住往外的速度，大部分還給前進方向，所以是順著滑過去，不會停住也不會出界
+    let slide = 0;
+    let rx0 = 0;
+    let rz0 = 0;
+    this.rail = Math.max(0, this.rail - dt);
+    if (this.near.off !== undefined && this.at) {
+      const a = this.at;
+      const side = Math.sign(this.near.off);
+      const over = Math.abs(this.near.off) - this.near.w - RAIL.lim;
+      if (over > 0 && over < 14) {
+        const ox = -a.tz * side;
+        const oz = a.tx * side;
+        const out = v.x * ox + v.z * oz;
+        const along = v.x * a.tx + v.z * a.tz;
+        const dir = hx * a.tx + hz * a.tz < -0.8 ? -1 : 1; // 除非真的掉頭，否則一律帶往比賽方向
+        if (out > 0) {
+          if (out > 2.5 && this.rail <= 0) this.sim.emit({ type: 'rail', ski: this, power: clamp(out / 16, 0.12, 1), x: p.x + ox * 0.9, z: p.z + oz * 0.9 });
+          this.rail = 0.35;
+          const at = Math.abs(along);
+          const keep = sp * (0.62 + 0.34 * (at / Math.max(1, sp)));
+          const give = Math.max(0, keep - at) * dir * 45;
+          fx += (a.tx * give - ox * out * 22) * m;
+          fz += (a.tz * give - oz * out * 22) * m;
+        }
+        fx -= ox * Math.min(over, 1.5) * 18 * m;
+        fz -= oz * Math.min(over, 1.5) * 18 * m;
+        rx0 = ox;
+        rz0 = oz;
+        // 車頭朝外就轉回來，順著浮欄
+        if (hx * ox + hz * oz > -0.06) {
+          slide = clamp(wrapAngle(Math.atan2(a.tx * dir - ox * 0.12, a.tz * dir - oz * 0.12) - Math.atan2(hx, hz)) * 6, -4.6, 4.6);
+          // 車頭還沒轉回來之前，油門先順著賽道推
+          const go = Math.max(0, acc) * (1 - clamp((hx * a.tx + hz * a.tz) * dir, 0, 1)) * m;
+          fx += a.tx * dir * go;
+          fz += a.tz * dir * go;
+        }
+      }
+    }
+
     // --- 轉向（steer、drift 正 = 往右）---
+    const sx0 = fx;
+    const sz0 = fz;
     // 核心原則：玩家打哪邊，「行進方向」當下就往哪邊彎；車頭跟著行進方向走，再加上一點側滑角。
     // 真的騰空（浪頭小跳不算）才減弱，空中仍保留一部分操控
     const fly = clamp((this.air - 0.18) / 0.3, 0, 1);
@@ -393,6 +433,14 @@ export class Ski {
       rateT = this.steer * y * clamp(0.25 + sp / 9, 0, 1) * (fs < -0.5 ? -0.7 : 1);
       slipT = this.steer * 0.1 * clamp(sp / 16, 0, 1);
     }
+    // 快撞上邊線、又已經朝外超過約 40 度：不再讓車頭往外轉更多，甩過頭也只是斜斜擦過去
+    if (this.near.off !== undefined && this.at && sp > 6) {
+      const a = this.at;
+      const side = Math.sign(rateT) || 1;
+      const out = (-v.x * a.tz + v.z * a.tx) * side;
+      const room = this.near.w - this.near.off * side;
+      if (out > sp * 0.45 && v.x * a.tx + v.z * a.tz > -sp * 0.6) rateT *= 1 - clamp((out / sp - 0.45) / 0.25, 0, 1) * clamp((out * 1.1 - room) / 6, 0, 1);
+    }
     if (sp > 2 && fs > 0) {
       // 垂直於行進方向的力：只改方向，不吃速度
       const k = (rateT * hold * ctrl * clamp(sp / 8, 0, 1) * m);
@@ -400,12 +448,16 @@ export class Ski {
       fz += v.x * k;
     }
     // 抓水：把側滑拉回該有的角度，被浪推或被撞歪時才會站得住
-    const grip = (this.drift ? TUNE.gripDrift * stats.turn : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * water;
+    const grip = (this.drift ? TUNE.gripDrift * stats.turn : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * water * (slide ? 0.06 : 1); // 正被浮欄帶著轉時先別抓水，才不會煞停
     let dls = ls + Math.sin(slipT) * sp;
     // 抓水絕不把行進方向往玩家的反方向拉（車頭還沒擺過去的那一瞬間）
     if (dls * rateT > 0) dls *= 0.1;
     fx += hz * dls * grip * m;
     fz -= hx * dls * grip * m;
+    // 已經貼著浮欄還往外打：轉向的力不再把車往外推
+    const press = Math.max(0, (fx - sx0) * rx0 + (fz - sz0) * rz0);
+    fx -= rx0 * press;
+    fz -= rz0 * press;
     // 轉彎耗掉一點速度；甩尾省一些
     const scrub = Math.abs(rateT) * (this.drift ? 0.03 : 0.06) * water;
     fx -= v.x * scrub * m;
@@ -429,6 +481,7 @@ export class Ski {
         yawT = turn * lerp(2.4, 1, clamp((face + 0.7) / 0.8, 0, 1));
       }
     }
+    if (slide) yawT = slide;
     if (esc) yawT = clamp(wrapAngle(Math.atan2(ex0, ez0) - Math.atan2(hx, hz)) * 3, -2.4, 2.4);
     const yawAuth = lerp(1, 0.6, fly) * ctrl;
     const { I } = this;
@@ -523,9 +576,7 @@ export class Ski {
     // 擱淺：水深不足
     const ground = this.sim.sea.heightAt(p.x, p.z);
     this.beach = this.imm < 0.1 && p.y < ground + 1.2 && ground > -0.6 ? this.beach + dt : 0;
-    const over = n.dist - n.w;
-    this.rough = this.sim.racing ? clamp((over - COURSE.slow[0]) / (COURSE.slow[1] - COURSE.slow[0]), 0, 1) : 0;
-    this.off = over > COURSE.far || this.skipped ? this.off + dt : 0;
+    this.off = n.dist > n.w + 14 ? this.off + dt : 0; // 有浮欄擋著，只有異常時才會發生
     this.flip = this.up.y < 0.15 ? this.flip + dt : 0;
     const trying = this.controls.throttle > 0.3;
     // 看有沒有真的離開原地：卡在岩柱縫裡晃動也算卡住
@@ -535,7 +586,7 @@ export class Ski {
       an.z = p.z;
       this.stuck = 0;
     } else this.stuck += dt;
-    const why = this.off > COURSE.wait ? 'off' : this.flip > 1.8 ? 'flip' : this.stuck > 3.4 ? 'stuck' : this.beach > 1.6 || p.y < -9 ? 'beach' : '';
+    const why = this.off > 1 ? 'off' : this.flip > 1.4 ? 'flip' : this.stuck > 2.8 ? 'stuck' : this.beach > 1.6 || p.y < -9 ? 'beach' : '';
     if (why) this.respawn(why);
   }
 
@@ -543,21 +594,15 @@ export class Ski {
   #resync(tr, n, dt) {
     if (n.dist < n.w + 4) {
       this.lost = 0;
-      this.skipped = false;
       return;
     }
     if ((this.lost += dt) < 0.25) return;
     this.lost = 0;
     const g = tr.nearest(this.p.x, this.p.z, -1, 0, (this.wide ??= {}));
-    if (g.dist > g.w + 4 || g.dist > n.dist - 4) {
-      this.skipped = false;
-      return;
-    }
+    if (g.dist > g.w + 4 || g.dist > n.dist - 4) return;
     let ds = g.s - this.s;
     if (ds > tr.length / 2) ds -= tr.length;
     if (ds < -tr.length / 2) ds += tr.length;
-    this.skipped = ds > COURSE.skip; // 抄太大段不算數
-    if (this.skipped) return;
     this.s = g.s;
     this.dist += ds;
     Object.assign(n, g);
@@ -566,7 +611,8 @@ export class Ski {
   respawn(why = 'ask') {
     const tr = this.sim.track;
     const a = tr.at(this.s + 4, 0, {});
-    this.reset(a.x, a.z, a.yaw, 9);
+    this.reset(a.x, a.z, a.yaw, 20);
+    this.mini = 1.2; // 送回時帶著速度再推一把，不讓你白白落後
     this.setGhost(2);
     this.respawns++;
     this.sim.emit({ type: 'respawn', ski: this, why });

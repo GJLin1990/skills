@@ -216,7 +216,6 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 @keyframes toast{0%{opacity:0;transform:translateX(-40px) skewX(-12deg)}14%,74%{opacity:1;transform:skewX(-12deg)}100%{opacity:0;transform:translateX(40px) skewX(-12deg)}}
 #ui[data-fp] .toast{top:17%}
 .wrong{position:absolute;left:50%;top:40%;transform:translateX(-50%) skewX(-10deg);background:var(--hot-d);padding:8px 30px;font:900 32px/1.2 var(--disp);text-shadow:none;animation:blink .7s steps(2) infinite}
-.wrong.soft{background:rgba(8,12,16,.86);border-left:6px solid var(--cyan);font-size:24px;animation:none}
 @keyframes blink{50%{background:#5a1200}}
 
 /* 觸控。看得到的圖（.v）比感應範圍（.pad）小，畫面乾淨、手感不變。外框是即時儀表：氮氣＝存量，煞車＝甩尾蓄力 */

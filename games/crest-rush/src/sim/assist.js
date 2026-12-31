@@ -57,7 +57,8 @@ export class TouchStick {
  * reverse = false 時停住就好（倒車交給搖桿後拉）。
  */
 export function brakePedal(c, p, reverse = false) {
-  if (p && (p.drift || (Math.abs(c.steer) > 0.3 && p.fspeed > 12.5))) {
+  // 甩尾擦到浮欄時不要突然變成真煞車，否則會停在邊上
+  if (p && (p.drift || (Math.abs(c.steer) > 0.3 && (p.fspeed > 12.5 || (p.rail > 0 && p.speed > 7))))) {
     c.drift = true;
     c.throttle = 1;
     c.brake = 0.07;

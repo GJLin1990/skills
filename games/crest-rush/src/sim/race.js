@@ -14,7 +14,7 @@ import {
   clamp,
 } from './world.js';
 import { WaveField, makeSurface } from './waves.js';
-import { Ski, G_STATIC, G_BUOY, TUNE } from './ski.js';
+import { RAIL, Ski, G_STATIC, G_BUOY, TUNE } from './ski.js';
 import { Pilot } from './ai.js';
 
 export const DT = 1 / 60;
@@ -122,7 +122,7 @@ export class RaceSim {
     // 充氣拱門（起點 + 兩個分段點）
     this.gates = [0, 0.335, 0.7].map((u, i) => {
       const a = track.at(u * track.length, 0);
-      const g = { u, s: u * track.length, x: a.x, z: a.z, yaw: a.yaw, half: a.w + 1.5, index: i, tx: a.tx, tz: a.tz };
+      const g = { u, s: u * track.length, x: a.x, z: a.z, yaw: a.yaw, half: a.w + 3.9, index: i, tx: a.tx, tz: a.tz };
       for (const side of [-1, 1]) {
         this.#static(
           R.ColliderDesc.cylinder(3.5, 1.25).setTranslation(a.x - a.tz * g.half * side, 1.5, a.z + a.tx * g.half * side),
@@ -162,8 +162,9 @@ export class RaceSim {
     for (const s of spaced(18, track.length - 10, 46)) {
       const a = track.at(s, 0);
       for (const side of [-1, 1]) {
-        const x = a.x - a.tz * a.w * side;
-        const z = a.z + a.tx * a.w * side;
+        const o = (a.w + RAIL.at + 1.5) * side; // 浮標立在浮欄外側
+        const x = a.x - a.tz * o;
+        const z = a.z + a.tx * o;
         if (sea.heightAt(x, z) > -1.4) continue;
         if (this.columns.some((c) => (c[0] - x) ** 2 + (c[1] - z) ** 2 < 14)) continue;
         if (this.gates.some((g) => Math.hypot(g.x - a.x, g.z - a.z) < 9)) continue;

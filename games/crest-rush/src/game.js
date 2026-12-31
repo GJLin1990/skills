@@ -660,6 +660,16 @@ export class Game {
           }
           break;
         }
+        case 'rail': {
+          if (e.ski === me || d < 60) stage.scenery.rails.flash(e.x, e.z, e.power);
+          fx?.hit(e.x, e.ski.p.y + 0.2, e.z, clamp(e.power * 0.7, 0.12, 0.7), mine ? spray : near, false);
+          say('buoy', 0.25 + e.power * 0.5, 0.8 + Math.random() * 0.15);
+          if (mine && !quiet) {
+            stage.chase.kick(0.08 + e.power * 0.3);
+            this.#buzz(15);
+          }
+          break;
+        }
         case 'driftLevel':
           if (mine) this.sfx(`lv${e.level}`, 0.7);
           break;

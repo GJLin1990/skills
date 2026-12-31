@@ -1,5 +1,6 @@
 // 場景：澎湖。玄武岩柱、跨海大橋、漁翁島燈塔、雙心石滬、中屯風車、漁村、小管船
 import * as THREE from 'three';
+import { Rails } from './rails.js';
 import { BRIDGE, QUAY, WHALE, HALF, FIELD_N, WORLD_SIZE, mulberry, noise2, lerp, smooth } from '../sim/world.js';
 import { patchMaterial, U } from './env.js';
 import { Builder, mat4, canvasTexture } from './kit.js';
@@ -45,6 +46,7 @@ export class Scenery {
     this.#gates();
     this.#ramps();
     this.#buoys();
+    this.rails = new Rails(this.group, this.sim, q);
     this.#boats();
     this.#pickups();
     this.#plants();
@@ -859,6 +861,7 @@ export class Scenery {
       this.pickMesh.setMatrixAt(k++, m4);
     }
     this.pickMesh.instanceMatrix.needsUpdate = true;
+    this.rails.update(dt);
     this.beam.rotation.y = t * 0.55;
     this.beam.visible = U.uNight.value > 0.12;
     this.cheer.value *= Math.exp(-dt * 0.35);
