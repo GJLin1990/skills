@@ -48,11 +48,13 @@ export function traps(sim, g, mat, mouth) {
     const fill = new THREE.Mesh(flat, glow({ map: fillT, color: '#ff6a3a' }));
     for (const m of [ring, fill]) { m.renderOrder = 3; g.add(m); }
     g.add(ball);
+    for (const m of [ball, ring, fill]) m.visible = false; // 還沒吐之前什麼都看不到
     return { ball, ring, fill };
   });
   const cube = new THREE.BoxGeometry(1, 1, 1);
   const bits = new THREE.InstancedMesh(cube, new THREE.MeshBasicMaterial({ color: '#ffffff' }), N * (BITS + TRAIL));
   bits.frustumCulled = false;
+  for (let i = 0; i < bits.count; i++) bits.setMatrixAt(i, ZERO);
   const hot = ['#fff2b0', '#ffc23a', '#ff8a2a', '#ff5a2a', '#6a4a86'].map((c) => new THREE.Color(c));
   for (let i = 0; i < N * BITS; i++) bits.setColorAt(i, hot[Math.floor(hash(i, 1) * 5)]);
   for (let i = 0; i < N * TRAIL; i++) bits.setColorAt(N * BITS + i, hot[1 + Math.floor((i % TRAIL) / 2)]);
