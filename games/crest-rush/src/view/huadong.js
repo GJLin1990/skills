@@ -6,8 +6,6 @@ import { LAND_SIZE } from '../sim/land.js';
 import { cropAt, fields, lilyAt, plants } from './fields.js';
 import { railway } from './coast.js';
 import { CAVE, Gorge } from './gorge.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { paint, solidMaterial } from './solid.js';
 
 const HALF = LAND_SIZE / 2;
 const C = (h) => new THREE.Color(h);
@@ -259,52 +257,9 @@ export function huadong(d) {
   }
 
   /* ---------------------------------------------------- 來接大家回家的人 */
-  const wood = [];
-  /** 兩階的木看台：攤子和屋子中間有空位才搭，一座看台站同一族的人 */
-  const stands = (u0, u1, sides = [-1, 1]) => {
-    for (const sd of sides) {
-      let run = [];
-      const close = () => {
-        if (run.length >= 3) {
-          const t = [0, 2, 1, 3, 4][tribe++ % 5];
-          run.forEach((p, i) => {
-            for (let r = 0; r < 2; r++) {
-              const w = (r ? 1.16 : 1.16);
-              const box = new THREE.BoxGeometry(w, 0.09, 1.62).translate(r * 1.18, 0.52 + r * 0.5, 0);
-              const leg = new THREE.BoxGeometry(0.1, 0.5 + r * 0.5, 1.62).translate(r * 1.18 - w / 2 + 0.08, (0.48 + r * 0.5) / 2, 0);
-              for (const [b, c] of [[box, i % 2 ? '#b98a54' : '#a87a48'], [leg, '#8a5c34']]) wood.push(paint(b.rotateY(p.yaw + Math.PI / 2).translate(p.x, p.y - 0.06, p.z), c, { rough: 0.85, metal: 6 / 255 }));
-              if (rnd() < [0.7, 0.85, 0.95][q.level]) {
-                const [bx, bz] = [-Math.sin(p.yaw) * r * 1.18, -Math.cos(p.yaw) * r * 1.18];
-                const j = (rnd() - 0.5) * 0.35;
-                d.fans.push([p.x + bx + p.tx * j, p.y + 0.5 + r * 0.5, p.z + bz + p.tz * j, p.yaw + (rnd() - 0.5) * 0.6, 0.98 + rnd() * 0.26, t]);
-              }
-            }
-          });
-        }
-        run = [];
-      };
-      for (let s0 = u0 * L; s0 < u1 * L; s0 += 1.62) {
-        const p = d.side(s0 / L, 5.1, sd);
-        const o = d.land.road(p.x, p.z, d.o);
-        const ok = o.dist - o.w > 4.4 && d.zones.every(([a, b, r]) => Math.hypot(a - p.x, b - p.z) > r + 0.5) && d.land.terrain(p.x, p.z) > 1.6;
-        if (ok) run.push(p);
-        if (!ok || run.length === 9) close();
-        if (run.length === 0 && ok) s0 += 2.2; // 兩座看台之間留一點空隙
-      }
-      close();
-    }
-  };
-  let tribe = 0;
-  stands(0.9565, 0.9975);
-  stands(0.0035, 0.036);
-  stands(0.6, 0.6225);
-  stands(0.762, 0.782, [-1]);
-  stands(0.212, 0.2275, [-1]);
-  if (wood.length) {
-    const m = new THREE.Mesh(mergeGeometries(wood), solidMaterial());
-    m.receiveShadow = true;
-    m.matrixAutoUpdate = false;
-    m.name = 'stands';
-    d.extra.push(m);
-  }
+  d.crowd(0.9565, 0.9975, 5.6, 1.7, 2);
+  d.crowd(0.0035, 0.036, 5.6, 1.7, 2);
+  d.crowd(0.6, 0.6225, 5.4, 1.6, 2);
+  d.crowd(0.762, 0.782, 5.2, 1.6, 2, -1);
+  d.crowd(0.212, 0.2275, 5.4, 1.6, 2, -1);
 }

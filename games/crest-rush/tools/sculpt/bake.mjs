@@ -174,7 +174,7 @@ async function animal(id) {
 }
 
 /** 細紋的記號：借用金屬度最小的那幾格（solid.js 會把它當成 0） */
-const GRAIN = { fur: 3 / 255, bark: 5 / 255, wood: 6 / 255, ruin: 9 / 255, thatch: 11 / 255, snow: 14 / 255, rock: 16 / 255, bloom: 17 / 255, plaster: 19 / 255, weave: 21 / 255, totem: 22 / 255, glyph: 23 / 255, glyphc: 24 / 255, tile: 10 / 255 };
+const GRAIN = { fur: 3 / 255, bark: 5 / 255, wood: 6 / 255, ruin: 9 / 255, thatch: 11 / 255, snow: 14 / 255, rock: 16 / 255, bloom: 17 / 255, plaster: 19 / 255, weave: 21 / 255, glyph: 23 / 255, glyphc: 24 / 255, tile: 10 / 255 };
 
 /** 車與道具：雕塑零件（f）＋硬表面零件（g）合併成一個模型，材質參數存在頂點上 */
 async function solid(id, def) {
