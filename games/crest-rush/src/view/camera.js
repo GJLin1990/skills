@@ -43,6 +43,12 @@ export class ChaseCamera {
     if (!this.reduced) this.shake = Math.min(1.1, this.shake + a);
   }
 
+  /** 地板被重重踩一下：畫面往下頓一下馬上彈回來，只有上下、不會左右亂晃 */
+  jolt(a) {
+    if (this.reduced) return;
+    this.thud = { a: 0.15 * a ** 1.3, t: 0 };
+  }
+
   update(ski, p, dt, hard = false) {
     const V = VIEWS[this.view];
     const cam = this.cam;
@@ -109,6 +115,14 @@ export class ChaseCamera {
       cam.position.y += Math.sin(t * 1.37 + 1) * amp * 0.6;
       this.at.x += Math.sin(t * 0.9 + 2) * amp;
       this.at.y += Math.sin(t * 1.21 + 4) * amp;
+    }
+    if (this.thud) {
+      const b = this.thud;
+      b.t += dt;
+      const k = -b.a * Math.exp(-b.t * 9) * Math.sin(Math.min(b.t * 21, 12.6));
+      cam.position.y += k;
+      this.at.y += k * 1.9;
+      if (b.t > 0.6) this.thud = null;
     }
     cam.up.set(0, 1, 0);
     cam.lookAt(this.at);

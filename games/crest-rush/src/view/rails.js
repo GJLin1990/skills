@@ -22,6 +22,7 @@ const LOOK = {
   forest: { a: '#8a5a36', b: '#a87448', post: '#5f3c24', gap: 3, r: 0.3, y: 0.62, strip: [0.86, 1.6], g1: '#ff9a1f', g2: '#ffe08a' },
   city: { a: '#e2382a', b: '#f4f4f2', post: '#8c96a3', gap: 1.5, r: 0.27, y: 0.66, strip: [0.9, 1.6], g1: '#14c8ff', g2: '#ff5fc0' },
   egypt: { a: '#1f7db4', b: '#f0d9a8', post: '#b8823e', gap: 4, run: 0.55, r: 0.26, y: 0.66, strip: [0.9, 1.55], g1: '#ffac2a', g2: '#fff0b8' },
+  ruins: { a: '#7d8f9a', b: '#d9a13c', post: '#6d5a55', gap: 4, run: 0.55, r: 0.26, y: 0.66, strip: [0.9, 1.55], g1: '#ffb03a', g2: '#fff0b8' },
   huadong: { a: '#b98a42', b: '#dcb768', post: '#7d5c2e', gap: 4, run: 0.55, r: 0.26, y: 0.66, strip: [0.9, 1.55], g1: '#ff8f3a', g2: '#ffe59a' },
   tale: { a: '#ec93b0', b: '#f6e3e2', post: '#f3dfda', gap: 4, run: 0, lit: [0.3, 0.42], r: 0.32, y: 0.6, strip: [0.92, 1.6], g1: '#ffc4da', g2: '#fff3d6' },
 };
@@ -119,8 +120,9 @@ export class Rails {
             G.root.push(x, z);
             G.sv.push(sv, v);
           }
-          if (land && i < len && (c + i) % 2 === 0) posts.push([x, h, z, a.tx, a.tz]);
+          if (land && i < len && (c + i) % 2 === 0 && !sim.map.torn?.some(([p, q]) => s > p * L - 0.5 && s < q * L + 0.5)) posts.push([x, h, z, a.tx, a.tz]);
           if (i === len) break;
+          if (sim.map.torn?.some(([p, q]) => s + L / n > p * L - 0.3 && s < q * L + 0.3)) continue; // 鐵軌斷掉的地方
           if (tr.cliff && s < tr.cliff + 0.2 && s + L / n > tr.cliff - 0.2) continue; // 路斷掉的地方護欄也斷掉
           for (let k = 0; k < sides; k++) {
             const p = b0 + i * (sides + 1) + k;

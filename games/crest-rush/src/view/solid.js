@@ -90,6 +90,11 @@ const make = (more) =>
         diffuseColor.rgb *= mix(1.0, 0.30 + 1.16 * l, 0.35 + 0.65 * near) * (0.72 + 0.46 * m);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.20, 1.10, 0.70), smoothstep(0.62, 0.92, l) * 0.6);
         gFine = l * 0.03 * near;
+      } else if (code > 2.0 && code < 4.5) { // 毛茸茸：一絲一絲往下的細毛，成束的深淺
+        vec2 f = vec2(atan(vOP.x, vOP.z) * 1.9, vOP.y * 0.16);
+        float l = texture2D(uFine, f * vec2(1.0, 1.0)).b, m = texture2D(uFine, f * vec2(0.37, 0.6) + 0.4).b, k = texture2D(uNoise, vec2(f.x * 0.55, f.y * 1.1)).b;
+        diffuseColor.rgb *= (0.50 + 0.62 * l + 0.50 * m) * (0.78 + 0.42 * k);
+        gFine = (l * 0.02 + m * 0.03) * near;
       } else if (code < 8.5) { // 木頭
         float l = texture2D(uFine, q * vec2(1.15, 0.22)).b, m = texture2D(uNoise, q * vec2(0.9, 0.12)).b;
         diffuseColor.rgb *= mix(1.0, (0.42 + 1.16 * l) * (0.82 + 0.36 * m), 0.3 + 0.7 * near);

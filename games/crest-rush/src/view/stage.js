@@ -434,6 +434,7 @@ export class Stage {
     if (at) this.chase.update(focus, at, dt);
     this.focus = at ? focus : null;
 
+    if (this.scenery.monster) this.#quake(focus ?? list[0], alpha, !!at);
     if (sim.land) this.scenery.shadows(this.views);
     this.items?.update(sim.t, dt, this.camera, this.views);
 
@@ -518,6 +519,30 @@ export class Stage {
         this.spray.emit(x + Math.sin(a) * k * r * 1.2, y + 0.1, z + Math.cos(a) * k * r * 1.2, Math.sin(a) * o, (mist ? 0.9 : 2.2) + Math.random() * 2, Math.cos(a) * o, 0.7 + Math.random() * 0.8, mist ? 0.5 + Math.random() * 0.8 : 0.025 + Math.random() * 0.03, mist ? KIND.MIST : KIND.DROP, 5);
       }
     }
+  }
+
+  /** 怪物追著跑：每一步地板震一下。鏡頭輕輕頓一下、小動物彈一下、路邊的小東西跳起來，腳邊揚起灰塵 */
+  #quake(who, alpha, mine) {
+    const m = this.scenery.monster;
+    const t = U.uTime.value;
+    const dt = clamp(t - (this.quakeT ?? t), 0, 0.1);
+    this.quakeT = t;
+    const hit = m.update(t, dt, who && { s: who.s - ((1 - alpha) * who.speed) / 60, speed: who.speed }, this.camera.position);
+    if (m.cue) this.onMonster?.(m.cue, m.near, mine);
+    if (!hit || !dt) return;
+    if (mine) this.chase.jolt(hit);
+    for (const v of this.views) if (v?.animal) v.animal.sq.v += 1.1 * hit;
+    this.scenery.quake = Math.max(this.scenery.quake ?? 0, hit);
+    if (m.group.visible && m.near > 0.05) {
+      const n = Math.round(16 * hit * this.q.sprayGain);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * 6.283;
+        const o = 2 + 5 * Math.random();
+        const mist = i % 3 > 0;
+        this.spray.emit(m.at.x + Math.sin(a) * 2, m.ground + 0.3, m.at.z + Math.cos(a) * 2, Math.sin(a) * o, mist ? 0.8 : 3 + 3 * Math.random(), Math.cos(a) * o, 0.6 + Math.random() * 0.5, mist ? 0.9 + Math.random() * 0.8 : 0.05 + Math.random() * 0.06, mist ? KIND.MIST : KIND.DROP, 0.8);
+      }
+    }
+    this.onMonster?.('step', hit, mine);
   }
 
   /** 漩渦邊緣的水花，順著轉的方向甩出去，遠遠就看得到那裡有東西 */

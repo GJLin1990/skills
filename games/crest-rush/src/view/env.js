@@ -109,6 +109,12 @@ LAND.egypt = {
   dusk: { sun: dir(-34, 17), sunCol: c('#ffc892'), sunI: 3.5, zenith: c('#5468bc'), mid: c('#e39a94'), horizon: c('#ffd9ac'), glow: c('#ffbc74'), ground: c('#9a7048'), hemi: 1.3, cloud: c('#ffd8b0'), cloudShade: c('#a0749a'), fog: 0.0018, night: 0.32, cover: 0.42, fill: c('#5a5048') },
   night: { sun: dir(24, 42), sunCol: c('#b4caff'), sunI: 2.7, zenith: c('#131f5c'), mid: c('#2d5096'), horizon: c('#7f92c0'), glow: c('#b8c0e8'), ground: c('#6c6070'), hemi: 2.3, fog: 0.0015, cover: 0.36, fill: c('#b4aeb0') },
 };
+// 廢墟：藍綠帶紫的薄暮，遠處起霧；陰陰的，但路燈和月亮夠亮，看得清楚每個人的臉
+LAND.ruins = {
+  day: { label: '陰天', sun: dir(-40, 44), sunCol: c('#f1efdc'), sunI: 2.5, zenith: c('#5f8a9c'), mid: c('#9dbdbb'), horizon: c('#dce8d4'), glow: c('#fff4d0'), glowPow: 0.5, ground: c('#74806e'), hemi: 1.75, cloud: c('#e6ede4'), cloudShade: c('#859aa0'), fog: 0.003, mist: 0.011, cover: 0.84, night: 0.12, fill: c('#5a5658') },
+  dusk: { label: '起霧的月夜', sun: dir(-36, 34), sunCol: c('#d6e2f0'), sunI: 2.9, zenith: c('#26306f'), mid: c('#4d6b9c'), horizon: c('#93c0b0'), glow: c('#d4ecc8'), glowPow: 0.5, ground: c('#5a6478'), hemi: 2.1, cloud: c('#7f93b4'), cloudShade: c('#3a4580'), fog: 0.003, mist: 0.013, cover: 0.6, night: 0.72, fill: c('#9a9296') },
+  night: { label: '紫色深夜', sun: dir(-36, 40), sunCol: c('#cfc4ff'), sunI: 2.5, zenith: c('#1b1650'), mid: c('#4a3c8c'), horizon: c('#8c78b4'), glow: c('#e0c8f0'), glowPow: 0.4, ground: c('#564c78'), hemi: 2.4, cloud: c('#6a5ca0'), cloudShade: c('#2a2358'), fog: 0.0028, mist: 0.011, cover: 0.48, fill: c('#b8b0b8') },
+};
 const NONE = new THREE.Color(0, 0, 0);
 export const timeOf = (map, key) => ({ ...TIMES[key], ...LAND[map]?.[key] });
 
@@ -124,6 +130,7 @@ export const U = {
   uGlowPow: { value: 1 },
   uFog: { value: 0.001 },
   uNight: { value: 0 },
+  uMist: { value: 0 },
   uNoise: { value: null },
   uFine: { value: null }, // 近看的細紋（textures.js 的 fineData），只有用到的地圖才會做
   uDet: { value: 0 }, // 這張地圖要不要把細紋畫上去
@@ -145,6 +152,7 @@ export function applyTime(t) {
   U.uGlowPow.value = t.glowPow;
   U.uFog.value = t.fog;
   U.uNight.value = t.night;
+  U.uMist.value = t.mist ?? 0;
   U.uCloud.value.copy(t.cloud);
   U.uCloudShade.value.copy(t.cloudShade);
   U.uCover.value = t.cover;
@@ -154,7 +162,7 @@ export function applyTime(t) {
 
 export const SKY_GLSL = /* glsl */ `
 uniform vec3 uSun, uSunCol, uZenith, uMid, uHorizon, uGlow;
-uniform float uGlowPow, uFog, uNight, uTime;
+uniform float uGlowPow, uFog, uMist, uNight, uTime;
 vec3 skyBase(vec3 d) {
   float h = clamp(d.y, 0.0, 1.0);
   vec3 col = mix(uHorizon, uMid, 1.0 - exp(-h * 9.0));
@@ -166,7 +174,13 @@ vec3 skyBase(vec3 d) {
 }
 vec3 aerial(vec3 col, vec3 toFrag, float dist) {
   col = min(max(vec3(0.0), col), vec3(10.0)); // 三角形只蓋到半格時，插值會跑出範圍：變成負的、或亮到一百多，光暈會把那一格放大成一閃
-  float f = 1.0 - exp(-pow(dist * uFog, 1.35));
+  float od = pow(dist * uFog, 1.35);
+  if (uMist > 0.0) { // 貼著地面的薄霧：越低越濃，近的地方留清楚
+    vec2 w = cameraPosition.xz + toFrag.xz;
+    float y = max(cameraPosition.y + toFrag.y, 0.0), k = 0.5 * (exp(-y * 0.20) + exp(-max(cameraPosition.y, 0.0) * 0.20));
+    od += uMist * max(dist - 16.0, 0.0) * exp(-dist * 0.004) * k * (0.9 + 0.5 * sin(w.x * 0.047 + uTime * 0.11) * sin(w.y * 0.053 - uTime * 0.08));
+  }
+  float f = 1.0 - exp(-od);
   vec3 d = normalize(vec3(toFrag.x, max(toFrag.y, 0.0) + 0.035, toFrag.z));
   return mix(col, skyBase(d), f);
 }
@@ -203,7 +217,7 @@ const RELIEF = /* glsl */ `
 /** 讓內建 PBR 材質也吃烘焙日照與大氣透視。extra 可再插入自訂片段 */
 export function patchMaterial(mat, extra = {}) {
   mat.onBeforeCompile = (sh) => {
-    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uNight', 'uTime', 'uSea', 'uNoise', 'uFine', 'uDet', 'uFill']) sh.uniforms[k] = U[k];
+    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uMist', 'uNight', 'uTime', 'uSea', 'uNoise', 'uFine', 'uDet', 'uFill']) sh.uniforms[k] = U[k];
     if (extra.fade) sh.uniforms.uFade = FADE;
     Object.assign(sh.uniforms, extra.uniforms);
     sh.vertexShader = sh.vertexShader

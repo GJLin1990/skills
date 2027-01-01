@@ -10,6 +10,7 @@ const LOOK = {
   city: { solid: ['blkDrums', 'blkCrates'], cross: 'blkSweeper', size: 1.24, lift: 0, roll: 0, path: '#7ff6ff', deep: '#0b1826', shal: '#35536e' },
   tale: { solid: ['blkPudding', 'blkMacaron'], cross: 'blkCandy', size: 1.25, lift: 1.25, roll: 1.25, path: '#ff7fb0', deep: '#d4103f', shal: '#ff4d7c' },
   egypt: { solid: ['blkPot', 'blkPyra'], cross: 'blkYarn', size: 1.3, lift: 1.3, roll: 1.3, path: '#ff6f8e', deep: '#a8702c', shal: '#e0ac5c' },
+  ruins: { solid: ['blkWreck', 'blkSlab'], cross: 'blkTyre', size: 1.3, lift: 1.3, roll: 1.3, path: '#ffd06a', deep: '#241f38', shal: '#5a5478' },
   huadong: { solid: ['blkSugar', 'blkMelon'], cross: 'blkStraw', size: 1.28, lift: 1.18, roll: 1.18, path: '#ffd98a', deep: '#4f3318', shal: '#9a7444' },
 };
 const BIG = 1.22; // 擋路的東西放大到跟碰撞半徑一樣
