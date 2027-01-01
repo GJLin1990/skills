@@ -38,7 +38,7 @@ for (const b of boards.split(',')) {
     if (!best.has(r.c) || best.get(r.c).t > r.t) best.set(r.c, r);
   };
   // 計時賽的榜單排成階梯：兩隻硬派、兩隻標準、兩隻輕鬆，新手也有名次可以追；每張地圖輪到不同的動物
-  const turn = ['forest', 'city', 'tale', 'sea', 'huadong', 'egypt'].indexOf(map);
+  const turn = ['forest', 'city', 'tale', 'sea', 'huadong', 'egypt', 'ruins'].indexOf(map);
   if (b === 'trial') CHARS.forEach((c, i) => run(['hard', 'normal', 'easy'][(i + turn) % 3], [c], i + 1).forEach(add));
   else for (const seed of [1, 2, 3]) run(b === 'item' ? 'normal' : b, [...CHARS.slice(seed), ...CHARS.slice(0, seed)], seed, b === 'item').forEach(add);
   const list = [...best.values()].sort((x, y) => x.t - y.t);

@@ -118,8 +118,8 @@ const monster = {
   monEyes: { lod: false, parts: [-1, 1].flatMap((q) => {
     const at = (o, da = 0, de = 0) => { const p = aim(mSoft, mC, q * 0.33 + da, 0.5 + de, o); return [p[0], p[1] - 2.36, p[2]]; };
     return [
-      { g: T(ball(0.35, 22, 16), ...at(0.0), -0.35, q * 0.3, 0, 1, 0.94, 0.5), rough: 0.25, glow: 1.5, c: (x, y) => mix(H('#ff9a2e'), H('#ffe66b'), clamp(0.5 + y * 1.6)) },
-      { g: T(ball(0.1, 12, 10), ...at(0.17, q * -0.04, -0.02), -0.35, q * 0.3, 0, 0.62, 1.9, 0.5), ...P('#12060f', 0.1) },
+      { g: T(ball(0.35, 22, 16), ...at(0.0), -0.35, q * 0.3, 0, 1, 0.94, 0.5), rough: 0.3, glow: 0.62, c: (x, y) => mix(H('#f0721c'), H('#ffd84a'), clamp(0.5 + y * 1.6)) },
+      { g: T(ball(0.11, 12, 10), ...at(0.17, q * -0.04, -0.02), -0.35, q * 0.3, 0, 0.8, 2.3, 0.5), ...P('#12060f', 0.1) },
     ];
   }) },
   monArm: { lod: true, err: 0.03, parts: [

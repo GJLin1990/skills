@@ -114,6 +114,7 @@ export function railway(d) {
   const men = mummies(d.zombies ?? [], d.q.level, 'zombie');
   const lune = moon(new THREE.Vector3(...map.moon).normalize());
   group.add(men, lune);
+  group.userData.men = men;
   group.userData.tick = (tt, cam, camera) => (men.userData.tick(tt, cam, camera), lune.userData.tick(cam));
   return group;
 }

@@ -252,7 +252,7 @@ if (what === 'load') {
   console.log('從打開到準備好', p.ready, 'ms（這台測試機沒有顯示卡，真手機不同）');
   const odd = p.out.filter((u) => !/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u)); // 開場動畫（共用模組）的字型
   say(!odd.length, '沒開連線時，除了開場動畫的字型，沒有連到別的地方', odd.join(' '));
-  for (const m of (process.env.MAPS ?? 'forest,city,tale,huadong,egypt,sea').split(',')) {
+  for (const m of (process.env.MAPS ?? 'forest,city,tale,huadong,egypt,ruins,sea').split(',')) {
     const row = [];
     for (const q of [0, 1, 2]) {
       await p.evaluate((q) => { __game.opts.quality = String(q); }, q);

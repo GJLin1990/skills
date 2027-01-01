@@ -106,6 +106,7 @@ export class Game {
       probe?.getExtension('WEBGL_lose_context')?.loseContext();
     }
     this.stage = new Stage(canvas, this.sim, { tier, time: this.store.data.times[this.sim.map.id] });
+    this.stage.onMonster = (cue, power, mine, at) => this.#monster(cue, power, mine, at);
     this.autoQ = o === 'auto';
     canvas.addEventListener('webglcontextlost', (e) => {
       if (this.stage.canvas !== canvas) return;
@@ -1068,11 +1069,12 @@ export class Game {
     // 調解析度會把畫布清空，所以一定要在畫之前，不然會閃一格黑
     if (this.autoQ && ['race', 'title'].includes(this.state) && run) this.stage.adapt(raw);
     this.stage.render(dt);
+    this.#gloom(dt);
     if (this.audio) {
       const p = this.sim.player;
       const on = run && p && ['count', 'race', 'finish'].includes(this.state);
       const s = on
-          ? { land: this.sim.land, speed: p.speed, throttle: this.state === 'count' ? (this.input.wantGo ? 0.9 : 0.15) : p.controls.throttle, air: p.airborne, nitro: p.nitroOn ? 1 : p.mini > 0 ? 0.55 : 0, slip: Math.min(1, Math.abs(p.slip) * 1.6), drift: !!p.drift }
+          ? { land: this.sim.land, eerie: this.sim.map.id === 'ruins', speed: p.speed, throttle: this.state === 'count' ? (this.input.wantGo ? 0.9 : 0.15) : p.controls.throttle, air: p.airborne, nitro: p.nitroOn ? 1 : p.mini > 0 ? 0.55 : 0, slip: Math.min(1, Math.abs(p.slip) * 1.6), drift: !!p.drift }
           : null;
       this.audio.drive(s, dt);
       this.audio.tickMusic(s);
@@ -1471,6 +1473,42 @@ export class Game {
     this.hud.feed(e.by && e.by !== e.ski ? this.faces[e.by.char.id] : '', this.icons[ICON_OF[BY[e.kind]]], this.faces[e.ski.char.id], e.by === player || e.ski === player);
   }
 
+  /** 大怪物和喪屍的動靜：腳步、心跳、吼一聲、絆倒、哀一聲。標題和選角畫面安靜 */
+  #monster(cue, power, mine, at) {
+    if (!mine || this.state !== 'race') return;
+    const cam = this.stage.camera;
+    const pan = at ? clamp(v3.set(at.x, at.y, at.z).sub(cam.position).applyQuaternion(q4.copy(cam.quaternion).invert()).x / 16, -0.8, 0.8) : 0;
+    if (cue === 'step') {
+      this.sfx('stomp', 0.9 * power ** 1.5, 0.92 + Math.random() * 0.14, pan);
+      if (power > 0.55) this.#buzz(12);
+    } else if (cue === 'beat') {
+      this.sfx('beat', 0.35 + 0.5 * power, 0.96 + 0.1 * power);
+      this.pulse = 1;
+    } else if (cue === 'roar') {
+      this.sfx('roar', 0.95, 0.94 + Math.random() * 0.1, pan);
+      this.#buzz(70);
+      if (this.warned !== this.sim.list) this.hud.toast('牠追上來了，快跑！', true);
+      this.warned = this.sim.list;
+      this.chat.monster('roar');
+    } else if (cue === 'fall') {
+      this.sfx('oops', 0.8, 1, pan);
+      this.chat.monster('fall');
+    } else if (cue === 'moan') {
+      this.sfx('moan', 0.75 * power, 0.82 + Math.random() * 0.34, pan);
+      if (Math.random() < 0.12) this.chat.monster('grab');
+    }
+  }
+
+  /** 怪物靠近時畫面四周慢慢暗下來，跟著心跳輕輕起伏 */
+  #gloom(dt) {
+    const d = this.state === 'race' ? (this.stage.dread ?? 0) : 0;
+    this.pulse = (this.pulse ?? 0) * Math.exp(-dt * 4.5);
+    const v = Math.round((d * 0.86 + 0.12 * this.pulse * d) * 50) / 50;
+    if (v === this.gloomV) return;
+    this.gloomV = v;
+    this.el.gloom.style.opacity = v;
+  }
+
   #buzz(ms) {
     if (!this.touchMode || this.muted) return;
     try {
@@ -1769,9 +1807,11 @@ export class Game {
         b.className = 'mapcard';
         b.dataset.map = m.id;
         b.toggleAttribute('data-last', m.id === this.store.data.map);
-        b.innerHTML = `<img src="${THUMBS[m.id]}" alt=""><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${d}"/><path d="${d}"/></svg><b>${m.name}</b><span>${m.note}</span><em>一圈 ${(tr.length / 1000).toFixed(1)} 公里${Number.isFinite(best) ? `　最佳 ${fmt(best)}` : ''}</em>`;
+        b.innerHTML = `<img src="${THUMBS[m.id]}" alt=""><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${d}"/><path d="${d}"/></svg><p><b>${m.name}</b><em>${Number.isFinite(best) ? fmt(best) : `${(tr.length / 1000).toFixed(1)} 公里`}</em></p>`;
         return b;
       }),
+      // 湊滿四欄：還沒蓋好的那一格
+      ...Array.from({ length: (4 - (MAPS.length % 4)) % 4 }, () => Object.assign(document.createElement('div'), { className: 'mapcard soon', innerHTML: '<b>施工中</b>' })),
     );
   }
 

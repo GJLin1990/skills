@@ -10,6 +10,7 @@
 #ui[data-map=tale]{--hot:#e0487f;--hot-d:#b32a60}
 #ui[data-map=huadong]{--hot:#d96a1c;--hot-d:#a84c0e}
 #ui[data-map=egypt]{--hot:#1b7fa6;--hot-d:#0f5876}
+#ui[data-map=ruins]{--hot:#6b4bb3;--hot-d:#4a3187}
 #ui[data-map=sea]{--hot:#e2511f;--hot-d:#b03a10}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:#fff;font:500 16px/1.55 var(--body);-webkit-text-size-adjust:100%;overscroll-behavior:none}
@@ -105,10 +106,10 @@ input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--hot);touch-a
 .lobby .riders{grid-template-columns:repeat(6,1fr);gap:7px}
 .lobby .rider{font-size:14px}.lobby .rider img{aspect-ratio:1.1}.lobby .rider i{display:none}
 .rider:disabled{filter:grayscale(1);opacity:.42;cursor:default}
-.minis{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
-.mini{appearance:none;border:0;padding:0;border-radius:12px;overflow:hidden;position:relative;height:62px;cursor:pointer;touch-action:manipulation;background:var(--cell)}
+.minis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mini{appearance:none;border:0;padding:0;border-radius:12px;overflow:hidden;position:relative;height:50px;cursor:pointer;touch-action:manipulation;background:var(--cell)}
 .mini img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
-.mini b{position:absolute;left:0;right:0;bottom:0;padding:9px 6px 3px;font:900 15px/1.2 var(--disp);color:#fff;background:linear-gradient(transparent,rgba(20,10,4,.75))}
+.mini b{position:absolute;left:0;right:0;bottom:0;padding:9px 9px 3px;white-space:nowrap;font:900 15px/1.2 var(--disp);color:#fff;background:linear-gradient(transparent,rgba(20,10,4,.75))}
 .mini[aria-checked=true]{box-shadow:0 0 0 4px var(--hot)}
 .mini:focus-visible{outline:3px solid #1487b8;outline-offset:3px}
 .pair{display:grid;grid-template-columns:2fr 3fr;gap:12px}
@@ -138,19 +139,21 @@ input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--hot);touch-a
 .modal .panel{width:min(800px,100%)}
 .modal .panel.wide{width:min(1060px,100%)}
 .panel.wide header .note{margin-right:auto}
-/* 地圖卡片 */
-.maps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
-.mapcard{appearance:none;border:0;cursor:pointer;touch-action:manipulation;position:relative;display:flex;flex-direction:column;align-items:stretch;gap:5px;text-align:left;padding:0 0 12px;border-radius:16px;overflow:hidden;background:var(--cell);color:var(--ink);transition:transform .15s}
-.mapcard img{width:100%;aspect-ratio:1.3;object-fit:cover;display:block;pointer-events:none}
-.mapcard b{font:900 22px/1.25 var(--disp);padding:4px 12px 0}
-.mapcard span{font-size:14px;line-height:1.5;padding:0 12px;flex:1}
-.mapcard em{font:900 13px/1.4 var(--disp);color:var(--mute);padding:2px 12px 0}
-.mapcard svg{position:absolute;right:8px;top:8px;width:34%;filter:drop-shadow(0 1px 4px rgba(20,10,4,.5))}
+/* 地圖卡片：四欄兩列，照片鋪滿，名字壓在下緣 */
+.maps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.mapcard{appearance:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;position:relative;height:min(188px,calc((100cqh - 150px)/2));border-radius:16px;overflow:hidden;background:var(--cell);color:#fff;text-align:left;transition:transform .14s}
+.mapcard img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%;display:block;pointer-events:none}
+.mapcard p{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 7px;display:flex;align-items:baseline;justify-content:space-between;gap:6px;background:linear-gradient(transparent,rgba(20,10,4,.8))}
+.mapcard b{font:900 min(23px,2.5cqw)/1.25 var(--disp);white-space:nowrap}
+.mapcard em{font:900 13px/1.3 var(--disp);opacity:.86;white-space:nowrap}
+.mapcard svg{position:absolute;right:9px;top:8px;width:25%;max-height:44%;filter:drop-shadow(0 1px 4px rgba(20,10,4,.5))}
 .mapcard path{stroke:rgba(30,16,8,.75);stroke-width:11}.mapcard path+path{stroke:#fff;stroke-width:5}
 .mapcard[data-last]{box-shadow:0 0 0 4px var(--hot)}
 .mapcard:focus-visible{outline:4px solid #1487b8;outline-offset:3px}
-@media (hover:hover){.mapcard:hover{transform:translateY(-5px)}}
-.mapcard:active{transform:scale(.97)}
+@media (hover:hover){button.mapcard:hover{transform:translateY(-4px)}}
+button.mapcard:active{transform:scale(.97)}
+.mapcard.soon{cursor:default;display:grid;place-items:center;background:rgba(74,45,28,.1);color:var(--mute)}
+.mapcard.soon b{font-size:min(19px,2.2cqw)}
 .modal .panel.slim{width:min(340px,100%)}
 .cols{display:grid;grid-template-columns:1.1fr 1fr;gap:24px}
 .modal .cols>div{display:flex;flex-direction:column;gap:8px}
@@ -354,6 +357,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 /* 雪人的臉就在畫面中間，凍住的兩秒先不要跳別的字 */
 .ouch[data-kind=cloud]:not([hidden])~.toast{opacity:0}
 @keyframes ouch{from{opacity:0;transform:translateX(-50%) scale(.6)}}
+.gloom{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse 72% 78% at 50% 54%,transparent 52%,rgba(8,4,20,.62) 86%,rgba(6,2,16,.9) 112%)}
 .hurt{position:absolute;inset:0;pointer-events:none;animation:hurt .22s ease both}
 @keyframes hurt{from{opacity:0}}
 .hurt[data-kind=bubble]{background:radial-gradient(ellipse 46% 118% at 50% -12%,rgba(190,255,120,.34),rgba(160,255,90,.16) 62%,transparent 80%),radial-gradient(ellipse 74% 78% at 50% 50%,transparent 62%,rgba(52,18,96,.5) 100%)}
@@ -429,9 +433,9 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
   .btn{min-height:44px;font-size:17px}
   .menu{grid-template-columns:repeat(3,118px);gap:12px 10px}.menu .btn{min-height:32px;font-size:14px}.menu .btn.main{min-height:42px;font-size:17px}
   .modal .panel.door{gap:7px;padding-top:9px}.door h2{line-height:1.1}.ways>*{padding:9px 14px 11px;gap:6px}.ways h3{font-size:18px}.open .btn{min-height:38px}.ways p{font-size:14px;line-height:1.45}.ways .code{min-height:46px;font-size:32px}.door input,.row input:not([type=range]){height:40px}
-  .lobby.wide{gap:7px}.hall{gap:14px}.seats{gap:4px}.seats li{min-height:41px;font-size:15px}.seats img{height:41px}.seats small{font-size:12px}.rules{gap:6px}.lobby .riders{gap:5px}.lobby .rider{font-size:12px;border-bottom-width:3px;padding-bottom:1px}.lobby .rider img{aspect-ratio:1.45;margin-bottom:0}.mini{height:44px}.mini b{font-size:13px;padding:6px 5px 2px}.lobby .seg button{min-height:36px;font-size:15px}.lobby .row{min-height:36px}.lobby .btn.wide{min-height:42px}.wait{font-size:13px;padding:4px 14px}
+  .lobby.wide{gap:7px}.hall{gap:14px}.seats{gap:4px}.seats li{min-height:41px;font-size:15px}.seats img{height:41px}.seats small{font-size:12px}.rules{gap:6px}.lobby .riders{gap:5px}.lobby .rider{font-size:12px;border-bottom-width:3px;padding-bottom:1px}.lobby .rider img{aspect-ratio:1.45;margin-bottom:0}.mini{height:29px;border-radius:9px}.minis{gap:5px}.mini b{font-size:13px;padding:5px 7px 2px}.lobby .seg button{min-height:36px;font-size:15px}.lobby .row{min-height:36px}.lobby .btn.wide{min-height:42px}.wait{font-size:13px;padding:4px 14px}
   .alert{width:50px;height:50px}
-  .maps{gap:8px}.mapcard{padding-bottom:8px;gap:2px}.mapcard img{aspect-ratio:1.45}.mapcard b{font-size:18px;padding:3px 9px 0}.mapcard span{font-size:12px;line-height:1.4;padding:0 9px}.mapcard em{font-size:12px;padding:1px 9px 0}
+  .maps{gap:8px}.mapcard{height:calc((100cqh - 122px)/2);border-radius:13px}.mapcard p{padding:20px 10px 5px}.mapcard b{font-size:19px}.mapcard em{font-size:12px}
   .brand p{margin-top:12px;max-width:30em}
   .result .panel{width:min(640px,75cqw)}.acts{position:sticky;bottom:-14px;margin:0 -16px -14px;padding:8px 16px 12px;background:var(--panel);z-index:2}
   .place b{font-size:36px}.place span{font-size:32px}
@@ -470,7 +474,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 .talk .skip:focus-visible{outline:4px solid #1487b8;outline-offset:3px}
 @keyframes bub{from{transform:scale(.5);opacity:0}}
 @media (prefers-reduced-motion:reduce){.talk .bub{animation:none}}
-/* 很小的手機（iPhone SE 第一代）：六張地圖卡片並排，名字不折行、里程看得到 */
+/* 很小的手機（iPhone SE 第一代）：地圖卡片的字再小一點，名字不折行 */
 @container app (max-width:640px){
-  .maps{gap:6px}.mapcard{padding-bottom:6px;border-radius:12px}.mapcard b{font-size:16px;padding:2px 5px 0;white-space:nowrap}.mapcard span{font-size:12px;line-height:1.32;padding:0 6px}.mapcard em{font-size:11.5px;padding:0 6px;white-space:nowrap}
+  .maps{gap:6px}.mapcard b{font-size:16px}.mapcard em{font-size:11px}.mapcard p{padding:16px 7px 4px}
 }

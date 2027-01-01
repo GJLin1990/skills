@@ -47,6 +47,7 @@ export function mummies(men, level, kind = 'mummy') {
     if (camera) FR.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const ease = dt ? 1 - Math.exp(-dt * (zombie ? 7 : 3.5)) : 1;
     for (const S of sets) S.n = 0;
+    group.userData.woke = null; // 剛抬頭撲過來的那一隻（要哀一聲）
     for (const m of state) {
       const [dx, dz] = [cam.x - m.x, cam.z - m.z];
       const dist = Math.hypot(dx, dz, cam.y - m.y);
@@ -56,6 +57,8 @@ export function mummies(men, level, kind = 'mummy') {
       const turn = Math.atan2(Math.sin(a), Math.cos(a));
       m.look += (zombie ? clamp(turn, -1.35, 1.35) * near - m.look : clamp(turn, -0.95, 0.95) * (0.3 + 0.7 * near) - m.look) * ease;
       m.up += (near - m.up) * ease;
+      if (m.up < 0.05) m.cried = false;
+      else if (m.up > 0.4 && !m.cried) (m.cried = true), dt && (group.userData.woke = m);
       ball.center.set(m.x, m.y + 2 * m.k, m.z);
       ball.radius = 3.4 * m.k + 3;
       if (camera && !FR.intersectsSphere(ball)) continue;

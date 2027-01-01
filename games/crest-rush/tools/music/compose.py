@@ -1,4 +1,4 @@
-"""五張地圖的配樂：譜寫在這裡，用取樣樂器演奏，輸出無縫循環的 MP3。
+"""七張地圖的配樂：譜寫在這裡，用取樣樂器演奏，輸出無縫循環的 MP3。
 
 用法：python tools/music/compose.py [歌名…]　　加 --check 只檢查譜，不演奏
 需要 numpy、scipy、soundfile、pyloudnorm、mido、ffmpeg、fluidsynth，
@@ -33,6 +33,8 @@ CELESTA, GLOCK, BOX, VIBES, MARIMBA, EPIANO, NYLON, UPRIGHT, FINGER = 8, 9, 10, 
 PIZZ, HARP, STRINGS, CLARINET, FLUTE, RECORDER, WHISTLE, OCARINA, STEEL, KALIMBA = 45, 46, 48, 71, 73, 74, 78, 79, 114, 108
 STEELGTR, HARMONICA, CELLO = 25, 22, 42
 DULCIMER, PANPIPE, OBOE = 15, 75, 68
+BASSOON, OOHS, TUBULAR = 70, 53, 14
+OCTAVE = {BASSOON: -24}  # 低音樂器吹同一段旋律時往下移
 
 SONGS = {
     # 小蘑菇散步：搖擺八分音符，一蹦一蹦的
@@ -138,6 +140,26 @@ SONGS = {
         form=[("A", [DULCIMER], 0), ("A2", [DULCIMER, PANPIPE], 1), ("B", [PANPIPE], 1), ("A2", [OBOE, DULCIMER], 2), ("C", [MARIMBA], 0), ("B", [PANPIPE, DULCIMER], 2)],
         harmony=CLARINET, comp=NYLON, bass=UPRIGHT, spark=GLOCK,
     ),
+    # 沒人上發條的音樂盒：小調搖籃曲，音準慢慢飄，低音是心跳，中間有人踮著腳尖跟在後面。旋律是原創的
+    "ruins": dict(
+        bpm=104, bar=8, swing=0.5, up=-2, drift=34,
+        A=("Am|Am|F|E|Am|Dm|E7|Am",
+           "A5 C6 E6:2 D#6 E6 C6:2|B5 C6 A5:2 E5:2 R:2|F5 A5 C6:2 B5 C6 A5:2|G#5 A5 B5:2 E5:2 R:2|"
+           "A5 C6 E6:2 D#6 E6 A6:2|F6 E6 D6:2 A5:2 R:2|G#5 B5 D6 F6 E6:2 B5:2|C6 B5 G#5 B5 A5:2 R:2"),
+        A2=("Am|Am|F|E|Am|Bb|E7|Am",
+            "A5 C6 E6:2 D#6 E6 C6:2|B5 C6 A5:2 E5:2 R:2|F5 A5 C6:2 B5 C6 A5:2|G#5 A5 B5:2 E5:2 R:2|"
+            "A5 C6 E6:2 D#6 E6 A6:2|F6 D6 Bb5:2 D6:2 R:2|E6 D#6 E6 B5 D6:2 G#5:2|A5 G#5 A5 E5 A5:2 R:2"),
+        B=("Dm|Am|Bb|E7|Dm|Am|F|E7",  # 遠遠有人在哼歌
+           "D6:3 E6 F6:2 A5:2|E6:3 D#6 E6:2 C6:2|D6:3 C#6 D6:2 F6:2|E6:2 D6:2 G#5:3 R|"
+           "F6:3 E6 D6:2 A5:2|C6:3 B5 C6:2 E6:2|A5 C6 F6:2 E6 D6 C6:2|B5:2 G#5 B5 E5:2 R:2"),
+        C=("Am|Am|Dm|E|Am|F|Dm|E",  # 踮著腳尖，跟在後面
+           "A5:.7 R:.3 G#5:.7 R:.3 A5:.7 R:1.3 E5:.7 R:1.3 C6:.7 R:1.3|C6:.7 R:.3 B5:.7 R:.3 C6:.7 R:1.3 A5:2 R:2|"
+           "D6:.7 R:.3 C#6:.7 R:.3 D6:.7 R:1.3 A5:.7 R:1.3 F6:.7 R:1.3|E6 D#6 E6 B5 G#5:2 R:2|"
+           "E6:.7 R:.3 D#6:.7 R:.3 E6:.7 R:1.3 C6:.7 R:1.3 A6:.7 R:1.3|F6:.7 R:.3 E6:.7 R:.3 F6:.7 R:1.3 C6:2 R:2|"
+           "D6 C#6 D6 F6 A5 G#5 A5 D6|B5 C6 B5 G#5 E5:2 R:2"),
+        form=[("A", [BOX], 0), ("A2", [BOX, CELESTA], 1), ("B", [WHISTLE], 1), ("C", [BASSOON], 0), ("A2", [BOX, CLARINET], 2), ("B", [WHISTLE, BOX], 2)],
+        harmony=CLARINET, comp=PIZZ, bass=UPRIGHT, spark=CELESTA,
+    ),
 }
 
 PC = {n: i for i, n in enumerate("C . D . E F . G . A . B".split()) if n != "."}
@@ -214,7 +236,7 @@ def arrange(name):
             beat = t % n
             v = 84 + (8 if beat == 0 else 3 if beat == n / 2 else 0) + min(8, (p - 72) * 0.6) - (6 if (t // n) % 8 == 7 else 0)
             for q, prog in enumerate(leads):
-                add(("lead", prog, q), at + t, d * 0.94, p + up, v - 6 * q)
+                add(("lead", prog, q), at + t, d * 0.94, p + up + OCTAVE.get(prog, 0), v - 6 * q)
             c = chords[int(t // n)][int(beat >= n / 2)]
             if rich == 2 and d >= 1:
                 add(("harmony", s["harmony"], 0), at + t, d * 0.9, near(p, c["tones"]) + up, v - 20)
@@ -321,6 +343,26 @@ def arrange(name):
                         add(pr, b + t, 0.4, 54, 24)
                 if rich == 2 and i % 4 == 0:
                     add(pr, b, 0.5, 81, 30)
+            elif name == "ruins":
+                # 心跳：噗通、噗通
+                for t, c, e in ((0, c0, 84), (4, c1, 76)):
+                    add(ba, b + t, 0.6, low(c["bass"]), e)
+                    add(ba, b + t + 0.75, 0.9, low(c["bass"]), e - 18)
+                    add(pr, b + t, 0.5, 36, e - 24)
+                    add(pr, b + t + 0.75, 0.5, 36, e - 40)
+                if last:
+                    add(ba, b + 7, 0.8, low(nxt["bass"]) - 1, 54)
+                # 撥弦躲在後半拍；停住的鐘還在滴答
+                for t, v in ((2, v0), (3, v0), (6, v1), (7, v1)):
+                    for x in (v[:1] if t % 2 == 0 else v[1:3]):
+                        add(co, b + t, 0.6, x + up, 54 if t % 2 == 0 else 46)
+                for t in (1, 3, 5, 7):
+                    add(pr, b + t, 0.4, 76 if t % 4 == 1 else 77, 26)
+                if rich:
+                    for x in v0[:3]:
+                        add(("pad", OOHS, 0), b, n * 0.98 if c1 is c0 else n / 2, x + up, 50)
+                if i % 8 == 0:
+                    add(("toll", TUBULAR, 0), b, 7, 57 + up, 58)
             else:
                 add(ba, b, 2.6, low(c0["bass"]), 82)
                 add(ba, b + 3, 2.6, low(c0["fifth"]), 72)
@@ -341,8 +383,8 @@ def arrange(name):
 
 
 # 各聲部比主旋律小聲多少（響度單位）
-LEVEL = dict(lead=0, harmony=-12, comp=-9, bass=-6, perc=-13, spark=-11, pad=-14)
-PAN = dict(lead=0, harmony=-0.35, comp=0.3, bass=0, perc=-0.15, spark=0.45, pad=0)
+LEVEL = dict(lead=0, harmony=-12, comp=-9, bass=-6, perc=-13, spark=-11, pad=-14, toll=-17)
+PAN = dict(lead=0, harmony=-0.35, comp=0.3, bass=0, perc=-0.15, spark=0.45, pad=0, toll=-0.5)
 
 
 def play(name, d):
@@ -372,6 +414,14 @@ def play(name, d):
         ev.append((0, 1, mido.Message("control_change", channel=ch, control=91, value={"bass": 8, "perc": 25, "comp": 40}.get(role, 58))))
         if prog == STEEL:  # 音色庫裡的鋼鼓低了 10 音分，調回來
             ev.append((0, 1, mido.Message("pitchwheel", channel=ch, pitch=410)))
+        if s.get("drift") and role == "lead":  # 走音的音樂盒：音準慢慢飄，句尾發條鬆一下；週期剛好是整首，循環才接得起來
+            bars = total / s["bar"]
+            for k in range(round(total * 3 * 4)):
+                e = k / 4
+                u = e / total
+                sag = max(0.0, ((e / s["bar"]) % 8) - 7.2) / 0.8 if prog == BOX else 0
+                cents = s["drift"] * (0.55 * np.sin(2 * np.pi * u * round(bars / 2)) + 0.45 * np.sin(2 * np.pi * u * round(bars * 0.9) + 1)) * (1 if prog in (BOX, CELESTA) else 0.4) - 46 * sag + (12 if idx else 0)
+                ev.append((tick(e, 0), 2, mido.Message("pitchwheel", channel=ch, pitch=int(cents / 200 * 8191))))
         for lap in range(3):  # 連彈三遍，取中間那遍，殘響才會自然接到開頭
             for t, l, p, v in notes:
                 a = tick(t, lap)

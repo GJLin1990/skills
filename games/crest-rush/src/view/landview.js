@@ -154,7 +154,8 @@ export class LandView {
   #crowd(list) {
     const ids = ['fanRabbit', 'fanFrog', 'fanChick', 'fanPig'];
     const mat = fanMaterial();
-    list.forEach(([x, y, z, yaw, k], i) => this.scatter.add(ids[i % 4], x, y, z, yaw, k * 1.15, null, { mat, tiny: 230 }));
+    const old = this.sim.map.id === 'ruins' ? new THREE.Color('#6d7a6c') : null; // 廢墟裡的是被丟下的舊玩偶，灰灰髒髒的
+    list.forEach(([x, y, z, yaw, k], i) => this.scatter.add(ids[i % 4], x, y, z, yaw, k * 1.15, old, { mat, tiny: 230 }));
     // 花東的觀眾頭上都戴著花環
     if (this.sim.map.id === 'huadong') list.forEach(([x, y, z, yaw, k]) => this.scatter.add('crownF', x, y, z, yaw, k * 1.15, null, { mat, tiny: 90 }));
   }

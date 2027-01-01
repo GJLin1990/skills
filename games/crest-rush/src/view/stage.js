@@ -529,8 +529,10 @@ export class Stage {
     this.quakeT = t;
     const hit = m.update(t, dt, who && { s: who.s - ((1 - alpha) * who.speed) / 60, speed: who.speed }, this.camera.position);
     this.dread = mine ? m.dread : 0;
-    if (m.cue) this.onMonster?.(m.cue, m.near, mine);
+    const woke = this.scenery.piece.userData.men?.userData.woke;
+    if (m.cue) this.onMonster?.(m.cue, m.near, mine, m.at);
     if (m.beat) this.onMonster?.('beat', m.dread, mine);
+    if (woke) this.onMonster?.('moan', clamp(1.25 - this.camera.position.distanceTo(woke) / 70, 0, 1) || 0, mine, woke);
     if (!hit || !dt) return;
     if (mine) this.chase.jolt(hit);
     for (const v of this.views) if (v?.animal) v.animal.sq.v += 1.1 * hit;
@@ -544,7 +546,7 @@ export class Stage {
         this.spray.emit(m.at.x + Math.sin(a) * 2, m.ground + 0.3, m.at.z + Math.cos(a) * 2, Math.sin(a) * o, mist ? 0.8 : 3 + 3 * Math.random(), Math.cos(a) * o, 0.6 + Math.random() * 0.5, mist ? 0.9 + Math.random() * 0.8 : 0.05 + Math.random() * 0.06, mist ? KIND.MIST : KIND.DROP, 0.8);
       }
     }
-    this.onMonster?.('step', hit, mine);
+    this.onMonster?.('step', hit, mine, m.at);
   }
 
   /** 漩渦邊緣的水花，順著轉的方向甩出去，遠遠就看得到那裡有東西 */
