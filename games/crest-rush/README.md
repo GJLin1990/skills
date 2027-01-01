@@ -54,6 +54,8 @@ node tools/tour.mjs city <資料夾> 0 1 16     # 沿賽道拍照，找破圖（
 node tools/zfight.mjs tale 1 0 1 12        # 破圖：兩片面疊在一起搶著顯示的像素（K=16 模擬深度比較粗的手機）
 node tools/nan.mjs tale 1 0.02 0.99 -      # 破圖：不是數字、或亮到會被光暈炸開的像素
 node tools/shimmer.mjs tale 1 0 1 6        # 邊緣亂跳：和三倍解析度的標準畫面比，量每一格忽大忽小多少
+node tools/vertex.mjs tale 20              # 破圖：有沒有模型的頂點或矩陣壞掉、爆成超大一片（會跑完標題、嗆聲、倒數、比賽）
+node tools/titlecam.mjs tale 60 title      # 標題和終點的鏡頭有沒有穿過護欄、樹、別台車
 node tools/bump.mjs forest                   # 撞每一個障礙物，量多花幾秒、會不會被送回
 node tools/blocks.mjs                        # 每個障礙旁邊都過得去
 node tools/launch.mjs city normal 1          # 起跑後會不會塞車

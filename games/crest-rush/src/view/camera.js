@@ -1,8 +1,12 @@
 // 第三人稱跟隨鏡頭：位置與注視點各自平滑，不直接綁在顛簸的車身上。震動是疊加層。
 import * as THREE from 'three';
-import { clamp, lerp, wrapAngle } from '../sim/world.js';
+import { clamp, lerp, smooth, wrapAngle } from '../sim/world.js';
+import { RAIL } from '../sim/ski.js';
 
 const v = new THREE.Vector3();
+const turn = new THREE.Quaternion();
+const near = {};
+const spot = {};
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 
 export const VIEWS = [
@@ -119,7 +123,48 @@ export class ChaseCamera {
     }
   }
 
-  /** 選角與標題：繞著車拍 */
+  /** 繞著車拍，鏡頭一定留在護欄以內、路面以上，不會穿過護欄、樹和橋。s：車在賽道的哪裡。回傳這個角度看不看得到車 */
+  film(target, s, angle, dist, high, lookY, fov, shiftX, dt) {
+    const { cam, sim } = this;
+    const tr = sim.track;
+    let x = target.x + Math.sin(angle) * dist;
+    let z = target.z + Math.cos(angle) * dist;
+    const n = tr.nearest(x, z, s, dist + 14, near);
+    const lim = n.w + RAIL.at - 1.2;
+    const off = clamp(n.off, -lim, lim);
+    if (off !== n.off) ({ x, z } = tr.at(n.s, off, spot));
+    const ground = sim.waves.height(x, z, sim.t, n.s);
+    // 前面有障礙或電池就先升高，從上面飛過去
+    let hop = 0;
+    for (const list of [sim.hazards, sim.pickups])
+      for (const h of list) {
+        let d = Math.abs(h.s - n.s);
+        d = Math.min(d, tr.length - d);
+        if (d > 18 || h.taken || h.whirl || (h.y ?? ground) > ground + 4) continue;
+        const o = h.off ?? tr.nearest(h.x, h.z, h.s, 8, spot).off;
+        const r = h.r ?? 1;
+        hop = Math.max(hop, (1 - smooth(5, 18, d)) * (1 - smooth(r + 1, r + 3.4, Math.abs(o - off))));
+      }
+    this.hop = damp(this.hop ?? 0, hop, 7, dt);
+    const close = Math.max(0, Math.min(dist, 5.5) - Math.hypot(x - target.x, z - target.z)); // 被護欄擠得太近就抬高、拉廣角
+    cam.position.set(x, Math.max(target.y + high + close * 0.6, ground + lerp(Math.max(1.1, high * 0.8), 3, this.hop)), z);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(v.set(target.x, target.y + lookY, target.z));
+    cam.fov = fov + close * 8 * (1 - 0.6 * Math.min(1, Math.abs(shiftX) / 6));
+    // 用轉的讓車子靠邊，位置不動；拉廣角時多轉一點，車子才會停在畫面上同一個地方
+    cam.quaternion.premultiply(turn.setFromAxisAngle(cam.up, Math.atan((-shiftX / dist) * (Math.tan(cam.fov * 0.00873) / Math.tan(fov * 0.00873)))));
+    cam.updateProjectionMatrix();
+    // 車正要掉下斷崖、或被坡頂擋住，就是看不到
+    let ds = n.s - s;
+    ds -= Math.round(ds / tr.length) * tr.length;
+    const c = cam.position;
+    const y0 = tr.at(s, 0, near).y;
+    if (Math.abs(tr.at(n.s, 0, near).y - y0) > 6) return false;
+    for (const u of [0.25, 0.5, 0.75]) if (tr.at(s + ds * u, 0, near).y > lerp(target.y + lookY, c.y, u) - 0.15) return false;
+    return true;
+  }
+
+  /** 選角：繞著車拍 */
   orbit(target, angle, dist, high, lookY, fov, shiftX = 0, shiftY = 0) {
     const cam = this.cam;
     const d = dist;

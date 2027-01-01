@@ -5,7 +5,7 @@ import { CHARS, charById } from './sim/chars.js';
 import { MAPS, mapById } from './sim/maps.js';
 import { ITEMS, LAST } from './sim/items.js';
 import { makeBadges } from './view/badge.js';
-import { clamp, lerp, wrapAngle } from './sim/world.js';
+import { clamp, lerp, smooth, wrapAngle } from './sim/world.js';
 import { assist } from './sim/assist.js';
 import { fixSlider, frame, layout, lockLandscape, lockZoom } from './ui/frame.js';
 import { RacerView } from './view/racer.js';
@@ -1521,7 +1521,7 @@ export class Game {
     setTimeout(() => this.sfx(`v_${p.char.id}`, 0.9), 700);
     this.stage.scenery.cheer.value = 2.4;
     this.show(null);
-    this.finAng = this.stage.chase.yaw + Math.PI;
+    this.finCam = { t: 0, h: this.stage.chase.yaw, side: (this.sim.player.near.off ?? 0) < 0 ? -1 : 1 }; // 從離護欄比較遠的那一側繞
     this.newRec = this.net ? 0 : this.store.placing(this.boardKey, p.finishTime);
     const { ghosts } = this.store.data;
     const id = this.sim.map.id;
@@ -1666,14 +1666,18 @@ export class Game {
       const e = u * u * (3 - 2 * u);
       const p = stage.views[sim.list.indexOf(me)].root.position;
       const a = Math.atan2(me.fwd.x, me.fwd.z);
-      cam.orbit(p, a + lerp(0.5, Math.PI - 0.12, e), lerp(11, 6.6, e), lerp(1.3, 2.5, e), lerp(0.6, 1.1, e), lerp(44, 56, e));
+      cam.film(p, me.s, a + lerp(0.5, Math.PI - 0.12, e), lerp(11, 6.6, e), lerp(1.3, 2.5, e), lerp(0.6, 1.1, e), lerp(44, 56, e), 0, dt);
     } else if (this.state === 'finish' || this.state === 'result') {
       const p = stage.views[sim.list.indexOf(me)].root.position;
-      this.finAng += dt * 0.32;
+      // 從車尾繞到車頭，停在正面輕輕擺動，看得到臉
+      const c = this.finCam;
+      c.t += dt;
+      c.h += wrapAngle(Math.atan2(me.fwd.x, me.fwd.z) - c.h) * (1 - Math.exp(-dt * 2.2));
+      const ang = c.h + c.side * (lerp(Math.PI - 0.15, 0.42, smooth(0, 3.4, c.t)) + 0.22 * Math.sin(Math.max(0, c.t - 3.4) * 0.45));
       const res = this.state === 'result';
       this.resShift = lerp(this.resShift ?? 0, res ? 1 : 0, 1 - Math.exp(-dt * 2));
       const wide = stage.camera.aspect > 1.95; // 手機橫拿：面板比較寬，車子退遠、往左靠
-      cam.orbit(p, this.finAng, lerp(7, wide ? 10 : 7.4, this.resShift), 1.9, 1.0, 46, this.resShift * (wide ? 6.9 : 2.9), 0);
+      cam.film(p, me.s, ang, lerp(7, wide ? 10 : 7.4, this.resShift), 2.1, 1.0, 46, this.resShift * (wide ? 6.9 : 2.9), dt);
       if (res) this.#resultTable();
     }
     if (['count', 'race', 'finish'].includes(this.state)) {
@@ -1758,7 +1762,7 @@ export class Game {
   }
 
   /** 標題背景：在幾種航拍角度間切換 */
-  #cinema(dt) {
+  #cinema(dt, tries = 3) {
     const { stage, sim } = this;
     const c = this.cine;
     c.t += dt;
@@ -1773,14 +1777,19 @@ export class Game {
     if (c.t === 0 || !c.y) c.y = p.y;
     c.y = lerp(c.y, p.y, 1 - Math.exp(-dt * 2.5));
     const head = Math.atan2(s.v.x, s.v.z);
-    if (c.t < dt * 1.5 || c.h === undefined) c.h = head;
+    if (c.t <= dt * 1.5 || c.h === undefined) c.h = head;
     c.h += wrapAngle(head - c.h) * (1 - Math.exp(-dt * 1.6));
     const [a, d, h, f] = [
-      [2.55, 8.5, 2.2, 50],
-      [-0.6, 9.5, 1.5, 46],
-      [2.0, 15, 7.5, 48],
-      [0.75, 7.6, 1.2, 50],
+      [2.7, 8.5, 2.5, 50],
+      [-0.5, 9.5, 2.0, 46],
+      [-2.6, 12, 4.1, 48],
+      [0.6, 7.6, 1.8, 50],
     ][c.k % 4];
-    stage.chase.orbit(v3.set(p.x, c.y, p.z), c.h + a + c.t * 0.035, d, h, 0.9, f, -2.1, 0);
+    const seen = stage.chase.film(v3.set(p.x, c.y, p.z), s.s, c.h + a + c.t * 0.035, d, h, 0.9, f, -2.1, c.t <= dt * 1.5 ? 1e9 : dt);
+    // 看不到車（掉下斷崖、被坡頂擋住）：換拍別台
+    c.lost = seen ? 0 : (c.lost ?? 0) + dt;
+    if (seen || !tries || (c.t > dt * 1.5 && c.lost < 0.3)) return;
+    c.t = 9;
+    this.#cinema(0, tries - 1);
   }
 }

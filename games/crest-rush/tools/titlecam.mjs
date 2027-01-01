@@ -14,7 +14,7 @@ await p.waitForFunction(() => window.__game);
 await p.evaluate(() => CavisSplash.kill());
 await p.waitForFunction(() => window.__ready, null, { timeout: 60000 });
 const r = await p.evaluate(
-  ([secs, mode, keep]) => {
+  ([secs, mode, keep, at]) => {
     const g = __game;
     g.stopLoop();
     g.autoQ = false;
@@ -31,7 +31,17 @@ const r = await p.evaluate(
       S.render = R;
     };
     if (mode !== 'title') {
-      g.startRace?.({ mode: 'race' });
+      g.startRace({ mode: 'race' });
+      g.autopilot = true;
+      g.skipTalk?.();
+      if (mode === 'finish') {
+        // 把自己放到最後一圈、終點前面一點點，真的衝過線
+        for (let k = 0; k < 60 && g.state !== 'race'; k++) step(60);
+        step(60 * at);
+        const me = g.sim.player;
+        g.sim.laps = me.lap + 1;
+        for (let k = 0; k < 130 && g.state === 'race'; k++) step(30);
+      }
     }
     const o = [];
     const T0 = performance.now();
@@ -50,12 +60,12 @@ const r = await p.evaluate(
       C.updateProjectionMatrix();
       let n = 0;
       for (let j = 0; j < a.length; j += 4) n += Math.abs(a[j] - d[j]) + Math.abs(a[j + 1] - d[j + 1]) + Math.abs(a[j + 2] - d[j + 2]) > 40;
-      o.push([+((i + 1) / 2).toFixed(1), Math.round((n / 1920) * 100), g.cine.k % 4, C.position.toArray().map((v) => +v.toFixed(1)).join(','), url]);
-      if (performance.now() - T0 > 85000) break;
+      o.push([+((i + 1) / 2).toFixed(1), Math.round((n / 1920) * 100), mode === 'title' ? g.cine.k % 4 : ['intro', 'finish', 'result'].indexOf(g.state), C.position.toArray().map((v) => +v.toFixed(1)).join(','), url]);
+      if (performance.now() - T0 > 80000) break;
     }
     return o;
   },
-  [+secs, mode, !!dir],
+  [+secs, mode, !!dir, 2],
 );
 const bad = r.filter((d) => d[1] >= 12);
 console.log(`${map} ${mode}：看了 ${r.length / 2} 秒，被東西擋住（≥12%）${bad.length / 2} 秒，最嚴重 ${Math.max(...r.map((d) => d[1]))}%`);

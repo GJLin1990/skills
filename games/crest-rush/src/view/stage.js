@@ -584,10 +584,6 @@ export class Stage {
 
   /** 緊跟在後面的車會剛好塞在鏡頭前、擋住半個畫面：整台一起淡出，離開了再淡回來。從旁邊經過的車不用，完整畫出來最自然 */
   #tooClose(dt) {
-    if (!this.focus) {
-      for (const v of this.views) v.setFade(1, v.lift);
-      return [];
-    }
     this.camera.updateMatrixWorld();
     const m = this.camera.matrixWorldInverse;
     const me = this.views[this.sim.list.indexOf(this.focus)];
@@ -595,7 +591,10 @@ export class Stage {
     return this.views.filter((v, i) => {
       if (!v.root.visible) return false;
       let block = false;
-      if (this.sim.list[i] !== this.focus) {
+      if (!this.focus) {
+        // 標題、開場、終點：鏡頭從別台車旁邊飛過去
+        block = this.sim.list[i] !== this.center && v.root.position.distanceTo(this.camera.position) < 3.7 * (v.grow ?? 1) * (v.block ? 1.15 : 1);
+      } else if (this.sim.list[i] !== this.focus) {
         d3.copy(v.root.position).applyMatrix4(m);
         const k = v.grow ?? 1;
         const e = v.block ? 1.15 : 1; // 進去和出來的界線錯開，才不會在邊緣來回跳
