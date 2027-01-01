@@ -115,6 +115,12 @@ LAND.ruins = {
   dusk: { label: '起霧的月夜', sun: dir(-36, 34), sunCol: c('#c4dccb'), sunI: 2.3, zenith: c('#0e1830'), mid: c('#274450'), horizon: c('#86ac8e'), glow: c('#dcecb0'), glowPow: 0.4, ground: c('#415247'), hemi: 1.95, cloud: c('#50685f'), cloudShade: c('#16232e'), fog: 0.0044, mist: 0.024, cover: 0.72, night: 0.85, fill: c('#b0a8a4') },
   night: { label: '紅月亮', sun: dir(-36, 30), sunCol: c('#ffb49c'), sunI: 2.3, zenith: c('#1c0a1e'), mid: c('#4e1f34'), horizon: c('#a85348'), glow: c('#ff8a5c'), glowPow: 0.5, ground: c('#4a2c38'), hemi: 1.9, cloud: c('#6e3240'), cloudShade: c('#26101f'), fog: 0.0042, mist: 0.020, cover: 0.62, fill: c('#b8a8a8') },
 };
+// 極光雪國：雪會反光，夜裡也亮；月亮掛在鏡頭後面偏右，動物的臉都吃得到光
+LAND.snow = {
+  day: { label: '雪晴', sun: dir(-34, 36), sunCol: c('#fff0d4'), sunI: 2.7, zenith: c('#2a74c6'), mid: c('#7dbdea'), horizon: c('#e4f0f8'), glow: c('#fff0d0'), glowPow: 0.45, ground: c('#a8bcd8'), hemi: 0.95, cloud: c('#ffffff'), cloudShade: c('#b4c6de'), fog: 0.0015, cover: 0.5, exposure: 0.9 },
+  dusk: { label: '粉紅暮色', sun: dir(-44, 19), sunCol: c('#ffc4a8'), sunI: 2.9, zenith: c('#3f57b4'), mid: c('#b48ccc'), horizon: c('#ffc9c4'), glow: c('#ffb59a'), glowPow: 0.7, ground: c('#8d86b4'), hemi: 1.05, cloud: c('#ffd2d0'), cloudShade: c('#9a80b8'), fog: 0.0017, night: 0.4, cover: 0.4, fill: c('#5c565c'), aurora: 0.55 },
+  night: { label: '極光夜', sun: dir(-32, 40), sunCol: c('#cfe0ff'), sunI: 2.2, zenith: c('#0a1440'), mid: c('#163a6c'), horizon: c('#4f8fa4'), glow: c('#a8e8d8'), glowPow: 0.3, ground: c('#5a6a9c'), hemi: 1.75, cloud: c('#3e5a8c'), cloudShade: c('#142048'), fog: 0.0015, cover: 0.2, fill: c('#a8a4aa'), exposure: 1.12, aurora: 1 },
+};
 const NONE = new THREE.Color(0, 0, 0);
 export const timeOf = (map, key) => ({ ...TIMES[key], ...LAND[map]?.[key] });
 
@@ -138,6 +144,7 @@ export const U = {
   uCloud: { value: new THREE.Color() },
   uCloudShade: { value: new THREE.Color() },
   uCover: { value: 0.5 },
+  uAurora: { value: 0 }, // 極光多亮；0 = 沒有
   uHemi: { value: new THREE.Color() },
   uFill: { value: new THREE.Color(0) }, // 夜裡打在車手身上的補光
 };
@@ -156,6 +163,7 @@ export function applyTime(t) {
   U.uCloud.value.copy(t.cloud);
   U.uCloudShade.value.copy(t.cloudShade);
   U.uCover.value = t.cover;
+  U.uAurora.value = t.aurora ?? 0;
   U.uFill.value.copy(t.fill ?? NONE);
   U.uHemi.value.copy(t.mid).lerp(t.horizon, 0.5).multiplyScalar(t.night > 0.5 ? 1.1 : t.hemi);
 }
@@ -183,6 +191,45 @@ vec3 aerial(vec3 col, vec3 toFrag, float dist) {
   float f = 1.0 - exp(-od);
   vec3 d = normalize(vec3(toFrag.x, max(toFrag.y, 0.0) + 0.035, toFrag.z));
   return mix(col, skyBase(d), f);
+}
+`;
+
+/**
+ * 極光：幾片從高空垂下來的光幕。光幕在天上是一條彎彎的長線，底邊整齊、往上慢慢散掉；
+ * 底邊偏粉紫、中間綠、最上面偏紫紅，一條一條的直紋慢慢飄。只會慢慢變，不會閃。
+ */
+export const AURORA_GLSL = /* glsl */ `
+uniform float uAurora;
+vec3 curtain(vec3 d, vec2 n, float c, float seed, float tall) {
+  vec2 e = vec2(-n.y, n.x);
+  float dn = dot(d.xz, n);
+  if (dn < 0.03) return vec3(0.0);
+  float t = c / dn, x = 0.0;
+  for (int i = 0; i < 2; i++) { // 光幕是彎的：先猜一個距離，再照那裡彎多少修正
+    x = t * dot(d.xz, e);
+    t = (c + 0.62 * sin(x * 0.62 + seed + uTime * 0.045) + 0.30 * sin(x * 1.47 - uTime * 0.062 + seed * 2.3) + 0.11 * sin(x * 3.3 + uTime * 0.05 + seed)) / dn;
+  }
+  float z = t * d.y - 1.0; // 比底邊高多少
+  float far = smoothstep(26.0, 9.0, t);
+  if (z < -0.06 || far <= 0.0) return vec3(0.0);
+  float big = texture2D(uNoise, vec2(x * 0.021 + seed * 0.13 + uTime * 0.0006, seed * 0.37)).r;
+  float ray = texture2D(uNoise, vec2(x * 0.20 + uTime * 0.0022, seed * 0.61 + 0.2)).b * 0.62 + texture2D(uNoise, vec2(x * 0.53 - uTime * 0.0016, seed * 0.23)).b * 0.38;
+  float H = tall * (0.45 + 1.05 * ray) * (0.6 + 0.8 * big);
+  float body = smoothstep(-0.05, 0.09, z) * exp(-max(z, 0.0) / H);
+  float a = body * (0.30 + 1.10 * smoothstep(0.28, 0.72, ray)) * smoothstep(0.30, 0.58, big) * far;
+  float k = clamp(z / (H * 2.4), 0.0, 1.0);
+  vec3 col = mix(vec3(0.16, 1.00, 0.50), vec3(0.12, 0.72, 0.80), smoothstep(0.10, 0.42, k));
+  col = mix(col, vec3(0.62, 0.26, 0.92), smoothstep(0.36, 0.95, k));
+  col = mix(vec3(0.95, 0.34, 0.66), col, smoothstep(-0.02, 0.13, z));
+  return col * a;
+}
+vec3 aurora(vec3 d) {
+  if (d.y < 0.015) return vec3(0.0);
+  vec3 s = curtain(d, normalize(vec2(-0.25, -1.0)), 3.3, 1.0, 0.95) * 0.95;
+  s += curtain(d, normalize(vec2(0.35, 1.0)), 3.9, 4.0, 1.0) * 0.9;
+  s += curtain(d, normalize(vec2(-1.0, 0.18)), 4.3, 7.0, 1.15) * 0.8;
+  s += curtain(d, normalize(vec2(1.0, -0.30)), 3.6, 11.0, 0.9) * 0.8;
+  return s * smoothstep(0.015, 0.10, d.y) * uAurora;
 }
 `;
 
@@ -284,6 +331,7 @@ export class Sky {
         uniform vec3 uCloud, uCloudShade;
         uniform float uCover;
         ${SKY_GLSL}
+        ${AURORA_GLSL}
         float dens(vec2 p) {
           float a = texture2D(uNoise, p).r;
           float b = texture2D(uNoise, p * 2.7 + 0.31).b;
@@ -301,6 +349,7 @@ export class Sky {
             float st = smoothstep(0.32, 0.0, length(q)) * step(0.9965, r);
             col += st * (0.6 + 0.4 * sin(uTime * 2.0 + r * 900.0)) * smoothstep(0.02, 0.3, d.y) * uNight * 1.6;
           }
+          if (uAurora > 0.0) col += aurora(d);
           if (d.y > 0.004) {
             vec2 p = d.xz / (d.y + 0.16) * 0.085 + uTime * vec2(0.00022, 0.0001);
             float c = dens(p);
@@ -324,7 +373,7 @@ export class Sky {
             float a = smoothstep(0.0, 0.17, puff - 0.20 - 0.46 * d.y / top) * smoothstep(0.010, 0.035, d.y);
             float lit = clamp(0.40 + (puff - up) * 4.2 + d.y / top * 0.42, 0.0, 1.0);
             vec3 cc = mix(mix(uCloudShade, uHorizon, 0.5), uCloud, lit) + uGlow * pow(s, 6.0) * 0.4;
-            col = mix(col, cc, a * 0.82);
+            col = mix(col, cc, a * 0.82 * (1.0 - 0.9 * min(1.0, uAurora * 1.6)));
           }
           // 太陽 / 月亮
           float disc = smoothstep(0.99958, 0.99975, dot(d, uSun));

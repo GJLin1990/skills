@@ -78,7 +78,7 @@ const hill = (keys, u) => {
 
 export class Track {
   /** hills：在原本的高度上再疊的起伏 [賽道比例, 加高幾公尺]；banked：這一段彎道傾得更斜 */
-  constructor(CONTROL = SEA_CONTROL, bankK = 0, { hills = [], banked = null, narrow = [], helix = null, cliff = null } = {}) {
+  constructor(CONTROL = SEA_CONTROL, bankK = 0, { hills = [], banked = null, narrow = [], helix = null, cliff = null, lake = null } = {}) {
     const dense = [];
     const n = CONTROL.length;
     for (let i = 0; i < n; i++) {
@@ -142,7 +142,8 @@ export class Track {
       const raw = Float32Array.from(this.k, (k, i) => {
         const z = banked ? smooth(banked.from, banked.from + 0.02, i / c) * smooth(banked.to, banked.to - 0.02, i / c) : 0;
         const m = lerp(0.13, banked?.max ?? 0, z);
-        return clamp(k * lerp(bankK, banked?.k ?? 0, z), -m, m);
+        const flat = lake ? 1 - smooth(lake.u[0] - 0.006, lake.u[0], i / c) * smooth(lake.u[1] + 0.004, lake.u[1] - 0.004, i / c) : 1; // 結冰的湖面是平的
+        return clamp(k * lerp(bankK, banked?.k ?? 0, z), -m, m) * flat;
       });
       const R = 6;
       for (let i = 0; i < c; i++) {

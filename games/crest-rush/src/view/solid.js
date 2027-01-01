@@ -5,12 +5,13 @@ import props from '../assets/props.bin?inline';
 import huadong from '../assets/huadong.bin?inline';
 import egypt from '../assets/egypt.bin?inline';
 import ruins from '../assets/ruins.bin?inline';
+import snow from '../assets/snow.bin?inline';
 import { unpack, geometry } from './models.js';
 import { patchMaterial } from './env.js';
 
 /** 街燈打在牆上的顏色與隨高度衰減 */
 export const STREET = { value: new THREE.Vector4(0, 0, 0, 0.1) };
-const PACKS = { huadong, egypt, ruins }; // 花東、埃及、廢墟的模型很多，第一次用到才解開，不玩的人不用等、也不佔記憶體
+const PACKS = { huadong, egypt, ruins, snow }; // 花東、埃及、廢墟的模型很多，第一次用到才解開，不玩的人不用等、也不佔記憶體
 let models;
 let geos;
 let mat;
@@ -108,6 +109,11 @@ const make = (more) =>
         float moss = smoothstep(0.56, 0.74, m * 0.55 + k * 0.42 + 0.22 * smoothstep(6.0, 0.0, vOP.y) + 0.24 * up);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.085, 0.165, 0.045), vec3(0.285, 0.400, 0.115), l), moss * 0.82);
         gFine = (l * 0.03 - 0.02 * cr) * near;
+      } else if (code > 13.0 && code < 15.0) { // 雪：風吹出來的起伏，凹下去的地方偏藍，近看有細細的雪粒
+        float m = texture2D(uNoise, q * 0.115 + 0.2).b, l = texture2D(uNoise, q * 0.40).b, g = texture2D(uFine, q * 0.75).g;
+        float h = m * 0.6 + l * 0.4;
+        diffuseColor.rgb *= mix(vec3(0.74, 0.82, 1.0), vec3(1.06, 1.05, 1.02), smoothstep(0.22, 0.66, h)) * (1.0 + 0.10 * (g - 0.5) * near);
+        gFine = (m * 0.075 + l * 0.030 + g * 0.004) * near;
       } else if (code < 13.5) { // 茅草：一束一束，底下的尾巴比較深
         float l = texture2D(uFine, q * vec2(0.62, 0.34)).b, m = texture2D(uFine, q * vec2(0.17, 0.11) + 0.4).b;
         float lay = fract(q.y * 1.55 + 0.35 * m);

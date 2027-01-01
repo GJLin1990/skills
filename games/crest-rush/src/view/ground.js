@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAND_SIZE } from '../sim/land.js';
 import { clamp, lerp, noise2, smooth } from '../sim/world.js';
-import { U, SKY_GLSL, patchMaterial } from './env.js';
+import { U, SKY_GLSL, AURORA_GLSL, patchMaterial } from './env.js';
 import { canvasTexture } from './kit.js';
 import { paint, solidMaterial } from './solid.js';
 import { lids, mouths } from './setpiece.js';
@@ -16,6 +16,12 @@ const HALF = LAND_SIZE / 2;
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 
 /* ------------------------------------------------------------ 水域與地形雕刻 */
+/** 結冰的湖：到岸邊還有幾公尺，正的是湖面上 */
+export const lakeIn = ({ x, z, r }, px, pz) => {
+  const a = Math.atan2(pz - z, px - x);
+  return r * (1 + 0.045 * Math.sin(a * 3 + 0.6) + 0.03 * Math.sin(a * 5 + 2) + 0.012 * Math.sin(a * 11)) - Math.hypot(px - x, pz - z);
+};
+
 /** 每張地圖的水：path 是中線 [x, z, 半寬]，y 是水面 */
 export function waters(sim) {
   const { map, track, waves: land } = sim;
@@ -61,6 +67,8 @@ export const shore = (ws, x, z) => {
   return best;
 };
 export function carver(ws, land, map) {
+  const { lake } = land.map;
+  if (lake) return (x, z) => -1.7 * smooth(1, 7, lakeIn(lake, x, z)) + 1.1 * smooth(1.5, -7, lakeIn(lake, x, z)) * smooth(-34, -12, lakeIn(lake, x, z)); // 湖面底下壓低，岸邊堆一圈雪
   if (!ws.length || ws[0].kind === 'sea') return null;
   const o = {};
   return (x, z) => {
@@ -349,6 +357,61 @@ ROAD.ruins = /* glsl */ `
     vec3 side = MEADOW(vWPos.xz, n1, n2); side = mix(vec3(dot(side, vec3(0.3, 0.6, 0.1))), side, 0.34) * mix(vec3(0.98, 0.88, 0.62), vec3(0.66, 0.68, 0.56), n2);
     float sh = smoothstep(-0.05, 0.5, e + (n2 - 0.5) * 0.9) * (1.0 - step(0.5, vR.w)) * (1.0 - clamp(-vR.w * 4.0, 0.0, 1.0));
     c = mix(c, side, sh); ro = mix(ro, 0.95, sh);`;
+/**
+ * 冰：深藍綠、看得到底下。表面是白白的裂痕和磨出來的細刮痕，底下一層一層的裂縫和結凍的泡泡，
+ * 越深的地方用視線偏一點，車子一動就看得出厚度。倒映天空和極光。
+ */
+export const ICE_GLSL = /* glsl */ `
+  ${AURORA_GLSL}
+  float iceHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  float iceCrack(vec2 p, float k, float w) { // 長長的裂縫：抖一抖才會曲折
+    vec2 q = p * k + 0.030 * (texture2D(uNoise, p * k * 5.3).rb - 0.5);
+    return smoothstep(w, w * 0.25, abs(texture2D(uNoise, q).r - 0.5));
+  }
+  /** clear：多透明（1 湖面，0 結霜的坡道）。回傳顏色，glow 是冰裡面透出來的光 */
+  vec3 ICE(vec2 p, vec3 view, float clear, out float rough, out vec3 glow) {
+    float dist = length(vWPos - cameraPosition), near = smoothstep(60.0, 10.0, dist), mid = smoothstep(150.0, 40.0, dist);
+    vec2 par = view.xz / max(0.16, -view.y); par *= min(1.0, 3.2 / max(length(par), 1e-3));
+    float big = texture2D(uNoise, p * 0.0125 + 0.3).r, n = texture2D(uNoise, p * 0.061).b, f = texture2D(uNoise, p * 0.43 + 0.1).b;
+    vec3 deep = mix(vec3(0.020, 0.135, 0.205), vec3(0.050, 0.340, 0.410), smoothstep(0.32, 0.68, big * 0.7 + n * 0.35));
+    vec3 c = mix(mix(vec3(0.225, 0.430, 0.600), vec3(0.420, 0.640, 0.780), n), deep, clear);
+    // 冰裡面的裂縫：兩層，深的偏得多、也比較淡
+    float c2 = iceCrack(p + par * 0.55 + 7.0, 0.021, 0.020), c1 = iceCrack(p + par * 0.22 + 3.0, 0.033, 0.016);
+    c = mix(c, vec3(0.170, 0.500, 0.600), c2 * 0.42 * clear); c = mix(c, vec3(0.330, 0.660, 0.740), c1 * 0.42);
+    // 結凍的泡泡：一疊一疊的白圓盤
+    if (clear > 0.3 && near > 0.0) for (int i = 2; i >= 0; i--) {
+      vec2 q = (p + par * (0.16 + 0.24 * float(i))) / 1.9, id = floor(q); float r = iceHash(id);
+      vec2 g = fract(q) - 0.5 - 0.44 * (vec2(iceHash(id + 7.0), iceHash(id + 19.0)) - 0.5);
+      float s = step(0.60, r) * smoothstep(0.42, 0.60, texture2D(uNoise, id * 0.083).r), R = (0.10 + 0.17 * fract(r * 17.0)) * (1.0 - 0.17 * float(i)), l = length(g);
+      float b = smoothstep(R, R * 0.82, l) * (0.35 + 0.65 * smoothstep(R * 0.45, R, l));
+      c = mix(c, vec3(0.62, 0.86, 0.92), b * s * near * (0.62 - 0.16 * float(i)) * clear);
+    }
+    // 表面：白色的裂痕、冰刀刮過的細線、薄薄一層霜
+    float s1 = iceCrack(p, 0.019, 0.0085), s2 = iceCrack(p + 31.0, 0.047, 0.0065) * mid;
+    float crack = max(s1, s2 * 0.7);
+    c = mix(c, vec3(0.80, 0.93, 0.98), crack * 0.72);
+    float frost = smoothstep(0.50, 0.74, n * 0.6 + big * 0.5 + 0.10 * f);
+    c = mix(c, vec3(0.62, 0.78, 0.89) * (0.86 + 0.28 * f), frost * mix(0.55, 0.50, clear));
+    rough = mix(0.10 + 0.45 * max(frost, crack), 0.34 + 0.3 * frost, 1.0 - clear);
+    vec3 R = reflect(view, vec3(0.0, 1.0, 0.0)); R.y = max(R.y, 0.02);
+    R.xz += 0.045 * (vec2(n, f) - 0.5);
+    float fr = 0.06 + 0.72 * pow(1.0 - clamp(-view.y, 0.0, 1.0), 3.0);
+    vec3 sky = skyBase(R) * 0.8; if (uAurora > 0.0) sky += aurora(normalize(R)) * 1.25;
+    glow = sky * fr * (1.0 - 0.75 * frost) * mix(0.35, 1.0, clear) + c * mix(0.10, 0.17, clear) * (0.45 + 0.75 * uNight);
+    return c;
+  }`;
+/** 雪：軟軟的起伏、風吹出來的細波、陰影偏藍；近看有一點點顆粒 */
+export const SNOW_GLSL = /* glsl */ `
+  vec3 SNOW(vec2 p, float n1, float n2, out float fine) {
+    float dist = length(vWPos - cameraPosition), near = smoothstep(55.0, 8.0, dist), mid = smoothstep(130.0, 30.0, dist);
+    vec2 w = mat2(0.86, 0.51, -0.51, 0.86) * p + 2.6 * (texture2D(uNoise, p * 0.027).rb - 0.5);
+    float rip = texture2D(uNoise, w * vec2(0.030, 0.210)).b, pw = texture2D(uNoise, p * 0.52).b, gr = texture2D(uFine, p * 0.62).g, big = texture2D(uNoise, p * 0.0078 + 0.3).r;
+    vec3 c = mix(vec3(0.560, 0.645, 0.840), vec3(0.860, 0.890, 0.950), clamp(0.10 + 0.52 * n1 + 0.42 * rip + 0.26 * (big - 0.5), 0.0, 1.0));
+    c *= 0.94 + 0.10 * pw * mid + 0.07 * (gr - 0.5) * near;
+    fine = (rip * 0.075 * mid + pw * 0.016 * near + gr * 0.004 * near);
+    return c;
+  }`;
+
 /** 花東的草地：一根一根的草葉，深淺成片，近看有小白花和枯草 */
 const MEADOW = /* glsl */ `
   vec3 MEADOW(vec2 p, float n1, float n2) {
@@ -364,17 +427,55 @@ const MEADOW = /* glsl */ `
     c = mix(c, mix(vec3(0.95, 0.94, 0.88), vec3(0.98, 0.80, 0.22), step(0.968, r)), fl);
     return c;
   }`;
+ROAD.snow = /* glsl */ `
+    // 壓雪車壓過的雪路：順著路的細溝、兩道被輪胎磨亮的車痕；滑道、湖面、冰洞換成冰。兩邊固定一道紅白相間的邊，遠遠就看得到路
+    float u = vR.x / uLen, dist = length(vWPos - cameraPosition), near = smoothstep(42.0, 7.0, dist), sf;
+    vec3 vw = normalize(vWPos - cameraPosition);
+    float n3 = texture2D(uNoise, vWPos.xz * 0.62).b, big = texture2D(uNoise, vWPos.xz * 0.018 + 0.2).r;
+    vec3 c = SNOW(vWPos.xz, n1, n2, sf);
+    vec3 packed = mix(vec3(0.375, 0.445, 0.660), vec3(0.535, 0.605, 0.790), clamp(0.15 + n1 * 0.45 + big * 0.5, 0.0, 1.0));
+    float cord = 0.5 + 0.5 * cos(vR.y * 20.94); // 壓雪的細溝，三十公分一道
+    packed *= 1.0 + (0.11 * cord - 0.05) * near + 0.10 * (n3 - 0.5);
+    float lane = smoothstep(0.62, 0.20, abs(abs(vR.y) - 1.25)) * 0.8 + smoothstep(0.62, 0.22, abs(abs(vR.y) - 4.15)) * 0.6;
+    packed = mix(packed, vec3(0.300, 0.375, 0.600) * (0.9 + 0.3 * n3), lane * (0.34 + 0.30 * smoothstep(0.35, 0.65, n2)));
+    c = packed; gFine = sf * 0.35 + cord * 0.010 * near * (1.0 - lane); ro = mix(0.86, 0.62, lane);
+    // 冰：滑道、湖面、冰洞
+    float lk = smoothstep(ICE_L0, ICE_L0 + 0.0008, u) * smoothstep(ICE_L1, ICE_L1 - 0.006, u + 0.004 * (n2 - 0.5));
+    float ch = smoothstep(ICE_C0 - 0.004, ICE_C0 + 0.006, u + 0.005 * (n2 - 0.5)) * smoothstep(ICE_C1 + 0.014, ICE_C1 + 0.002, u + 0.006 * (n2 - 0.5));
+    float cv = smoothstep(ICE_T0 - 0.004, ICE_T0 + 0.003, u + 0.005 * (n2 - 0.5)) * smoothstep(ICE_T1 + 0.004, ICE_T1 - 0.003, u + 0.005 * (n2 - 0.5));
+    float ice = max(lk, max(ch, cv));
+    if (ice > 0.0) {
+      float ir; vec3 ig, ic = ICE(vWPos.xz, vw, max(lk, 0.34 * cv), ir, ig);
+      // 前面的車刮出來的長長刮痕，順著路走
+      float sc = texture2D(uNoise, vec2(vR.y * 0.34 + 0.02 * vR.x, vR.x * 0.006)).b; sc = smoothstep(0.60, 0.74, sc) * smoothstep(0.3, 1.2, -e);
+      ic = mix(ic, vec3(0.74, 0.88, 0.96), sc * 0.34); 
+      ic = mix(ic, ic * vec3(0.82, 0.92, 1.0) + vec3(0.02, 0.05, 0.09), (ch + cv) * lane * 0.5);
+      c = mix(c, ic, ice); ro = mix(ro, ir, ice); gl += ig * ice; gFine *= 1.0 - ice;
+      c = mix(c, vec3(0.80, 0.87, 0.95), lk * smoothstep(-0.9, 0.1, e + (n3 - 0.5) * 1.3) * 0.9); // 掃到兩邊的雪
+      if (cv > 0.0) gl += cv * vec3(0.05, 0.17, 0.26) * (0.6 + 0.5 * n1);
+    }
+    // 路邊：紅白相間，一段四公尺
+    float gl1 = smoothstep(0.275, 0.245, abs(e + 0.44)), tl = fract(vR.x / 8.0);
+    vec3 tile = mix(vec3(0.93, 0.93, 0.96), vec3(0.80, 0.115, 0.120), smoothstep(0.49, 0.51, tl) * (1.0 - smoothstep(0.985, 1.0, tl))) * (0.86 + 0.20 * n3);
+    c = mix(c, tile, gl1 * 0.97); ro = mix(ro, 0.55, gl1); gFine *= 1.0 - gl1;
+    gl = mix(gl, tile * (0.05 + 0.17 * uNight), gl1);
+    // 路肩：鬆鬆的新雪蓋上來
+    float f2; vec3 side = SNOW(vWPos.xz, n1, n2, f2);
+    float sh = smoothstep(-0.05, 0.45, e + (n2 - 0.5) * 0.9) * (1.0 - clamp(-vR.w * 4.0, 0.0, 1.0));
+    c = mix(c, side, sh); ro = mix(ro, 0.9, sh); gl *= 1.0 - sh; gFine = mix(gFine, f2, sh);`;
 const HASH = 'float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }';
 
 export function road(sim, lamps) {
   const { track: t, map, waves: land } = sim;
   const L = t.length;
   const drain = map.id === 'city' ? span(sim) : null; // 下水道
+  const own = map.id === 'snow' ? `${ICE_GLSL} ${SNOW_GLSL}\n#define ICE_L0 ${map.lake.u[0].toFixed(5)}\n#define ICE_L1 ${map.lake.u[1].toFixed(5)}\n#define ICE_C0 ${map.chute[0].toFixed(5)}\n#define ICE_C1 ${map.chute[1].toFixed(5)}\n#define ICE_T0 ${map.tunnel[0].toFixed(5)}\n#define ICE_T1 ${map.tunnel[1].toFixed(5)}\n` : map.fine ? MEADOW : '';
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.9 }), {
     key: `road-${map.id}`,
+    uniforms: map.id === 'snow' && { uAurora: U.uAurora },
     vertPars: 'attribute vec4 aR; attribute vec3 aL; varying vec4 vR; varying vec3 vL;',
     vert: 'vR = aR; vL = aL;',
-    fragPars: `varying vec4 vR; varying vec3 vL; float gRo, gIn, gFine = 0.0; vec3 gGl; ${HASH} ${map.fine ? MEADOW : ''}`,
+    fragPars: `varying vec4 vR; varying vec3 vL; float gRo, gIn, gFine = 0.0; vec3 gGl; ${HASH} ${own}`,
     color: /* glsl */ `{
       float n1 = texture2D(uNoise, vWPos.xz * 0.021).r;
       float n2 = texture2D(uNoise, vWPos.xz * 0.17).b;
@@ -435,7 +536,7 @@ export function road(sim, lamps) {
         c = mix(c * 0.75, mix(vec3(0.02, 0.10, 0.10), mix(stn, vec3(0.5, 0.9, 0.9), line), gap), deep);
         gl += deep * ((1.0 - gap) * vec3(0.04, 0.50, 0.46) * (0.16 + 0.75 * run) * step(e, 0.2) + line * vec3(0.10, 0.75, 0.80) * (0.35 + 0.65 * run));
         ro = mix(ro, 0.42, deep);
-      }` : 'c *= 1.0 - 0.4 * gIn;'}
+      }` : map.id === 'snow' ? '' : 'c *= 1.0 - 0.4 * gIn;'}
       diffuseColor.rgb = c; gRo = ro; gGl = gl; }`,
     rough: 'roughnessFactor = gRo;',
     normal: map.fine && 'relief(gFine, 1.0)',
@@ -670,7 +771,21 @@ RAMP.ruins = (g, w, h) => {
   g.fillStyle = '#fff3d0';
   for (const y of [0.26, 0.74]) arrow(g, w / 2, h * y, w * 0.18);
 };
-const RAMP_SIDE = { ruins: '#e0a82e', egypt: '#c8923a', huadong: '#a97f3c', forest: '#7a4c2c', city: '#e8a81c', tale: '#d8436c' };
+/** 雪跳台：壓得硬硬的藍白雪面，紅邊，畫著大箭頭 */
+RAMP.snow = (g, w, h) => {
+  g.fillStyle = '#dfeafa';
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 34; i++) {
+    g.fillStyle = i % 2 ? 'rgba(120,150,214,.20)' : 'rgba(255,255,255,.35)';
+    g.fillRect((i * w) / 34, 0, w / 34, h);
+  }
+  g.fillStyle = '#d8323a';
+  for (const x of [0, w * 0.93]) g.fillRect(x, 0, w * 0.07, h);
+  g.fillRect(0, 0, w, h * 0.035);
+  g.fillStyle = '#e0404a';
+  for (const y of [0.26, 0.74]) arrow(g, w / 2, h * y, w * 0.18);
+};
+const RAMP_SIDE = { snow: '#b9cdf0', ruins: '#e0a82e', egypt: '#c8923a', huadong: '#a97f3c', forest: '#7a4c2c', city: '#e8a81c', tale: '#d8436c' };
 
 export function ramps(sim) {
   const { map, waves: land, track: t } = sim;
@@ -715,7 +830,7 @@ export function ramps(sim) {
 
 /** 加速帶：會往前跑的箭頭 */
 export function pads(sim) {
-  const col = { forest: ['#ffb52e', '#fff2a8'], city: ['#19e3ff', '#ff3fa8'], tale: ['#ff6fae', '#fff07a'], huadong: ['#ff8a2e', '#fff2a8'], egypt: ['#12b5c9', '#fff2a8'], ruins: ['#ffb02e', '#fff2a8'] }[sim.map.id];
+  const col = { forest: ['#ffb52e', '#fff2a8'], city: ['#19e3ff', '#ff3fa8'], tale: ['#ff6fae', '#fff07a'], huadong: ['#ff8a2e', '#fff2a8'], egypt: ['#12b5c9', '#fff2a8'], ruins: ['#ffb02e', '#fff2a8'], snow: ['#ff7a2e', '#fff0b0'] }[sim.map.id];
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -882,13 +997,24 @@ TERRAIN.ruins = /* glsl */ `
     c = mix(rock, c, smoothstep(0.50, 0.68, up + (n2 - 0.5) * 0.2));
     c *= 0.78 + 0.22 * smoothstep(0.0, 3.0, vT.y);`;
 
+TERRAIN.snow = /* glsl */ `
+    float n3 = texture2D(uNoise, vWPos.xz * 0.55).b, near = smoothstep(70.0, 10.0, length(vWPos - cameraPosition));
+    vec3 c = SNOW(vWPos.xz, n1, n2, gFine);
+    // 背風面偏藍；很陡的地方露出一點岩石，岩石上還卡著雪
+    c = mix(c, c * vec3(0.72, 0.81, 1.0), smoothstep(0.90, 0.55, up) * 0.65);
+    vec3 wn = vNormalW(); vec2 rq = wn.x > wn.z ? vWPos.zy : vWPos.xy;
+    float rk = texture2D(uFine, rq * 0.105).g;
+    vec3 rock = mix(vec3(0.150, 0.175, 0.270), vec3(0.370, 0.410, 0.540), rk);
+    float bare = smoothstep(0.60, 0.44, up + (n2 - 0.5) * 0.28 + (rk - 0.5) * 0.25);
+    c = mix(c, rock, bare); gFine = mix(gFine, rk * 0.06 * near, bare);`;
+
 export function terrain(sim, ws, lamps, cell) {
   const { map, waves: land } = sim;
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
     key: `terrain-${map.id}`,
     vertPars: 'attribute vec2 aT; attribute vec3 aL; varying vec2 vT; varying vec3 vL;',
     vert: 'vT = aT; vL = aL;',
-    fragPars: `varying vec2 vT; varying vec3 vL; float gFine = 0.0; ${HASH} ${map.fine ? MEADOW : ''}`,
+    fragPars: `varying vec2 vT; varying vec3 vL; float gFine = 0.0; ${HASH} ${map.id === 'snow' ? SNOW_GLSL : map.fine ? MEADOW : ''}`,
     color: /* glsl */ `{
       float up = normalize(vNormalW()).y;
       float n1 = texture2D(uNoise, vWPos.xz * 0.013).r;
@@ -992,18 +1118,47 @@ export function terrain(sim, ws, lamps, cell) {
   const l = [];
   const idx = [];
   const M = ring.length;
-  for (let r = 0; r < 4; r++)
+  // 雪國：四周一圈雪山。一排一排的環，越往外越高再降下來；山頭是一座一座的尖錐，往下分出稜線
+  const peaks = map.id === 'snow' ? [1, 1.05, 1.11, 1.18, 1.25, 1.32, 1.39, 1.46, 1.54, 1.62, 1.72, 1.86, 2.1, 3] : null;
+  const tops = Array.from({ length: peaks ? 19 : 0 }, (_, i) => {
+    const r = (k) => { const q = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return q - Math.floor(q); };
+    const a = ((i + 0.55 * r(1)) / 19) * 6.2832;
+    const R = HALF * (1.42 + 0.22 * r(2)) * (1 + 0.12 * Math.abs(Math.sin(2 * a)));
+    return [Math.cos(a) * R, Math.sin(a) * R, 88 + 84 * r(3), 120 + 70 * r(4), r(5) * 6];
+  });
+  const mount = (x, z) => {
+    let m = 0;
+    for (const [px, pz, h, w, ph] of tops) {
+      const [dx, dz] = [x - px, z - pz];
+      const e = Math.hypot(dx, dz) / w;
+      if (e > 1.3) continue;
+      const a = Math.atan2(dz, dx);
+      const rib = 0.11 * Math.sin(a * 5 + ph + e * 2) + 0.06 * Math.sin(a * 11 + ph * 3 - e * 3);
+      m = Math.max(m, h * Math.max(0, 1 - e * (1 - rib * smooth(0, 0.35, e))) ** 1.25);
+    }
+    return m + 9 * noise2(x * 0.02, z * 0.02) * Math.min(1, m / 14 + 0.25);
+  };
+  const rows = peaks?.length ?? 4;
+  for (let r = 0; r < rows; r++)
     for (const [i, j] of ring) {
       const x = i * c - HALF;
       const z = j * c - HALF;
-      const k = [1, 1.35, 2.2, 5][r];
+      const k = peaks ? peaks[r] : [1, 1.35, 2.2, 5][r];
       const y = h[j * N + i];
+      if (peaks) {
+        const [px, pz] = [x * k, z * k];
+        const top = mount(px, pz) * smooth(1, 1.16, k) - 26 * smooth(1.9, 3, k);
+        pos.push(px, r ? y * (1 - Math.min(1, r / 3)) + 6 * Math.min(1, r / 3) + top : y, pz);
+        T.push(60, 30);
+        l.push(0, 0, 0);
+        continue;
+      }
       const hill = map.id === 'city' ? 0 : [0, 10, 4, -20][r] * (0.6 + 0.8 * noise2(x * 0.02, z * 0.02));
       pos.push(x * k, map.coast && y < 1 ? Math.min(y, -4 - r * 3) : r ? y * 0.85 + hill : y, z * k); // 靠海那一面往外還是海
       T.push(map.coast ? 0 : 60, 30);
       l.push(0, 0, 0);
     }
-  for (let r = 0; r < 3; r++) for (let i = 0; i < M; i++) { const a = r * M + i; const b = r * M + ((i + 1) % M); idx.push(a, b, a + M, b, b + M, a + M); }
+  for (let r = 0; r < rows - 1; r++) for (let i = 0; i < M; i++) { const a = r * M + i; const b = r * M + ((i + 1) % M); idx.push(a, b, a + M, b, b + M, a + M); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', f32(pos, 3)).setAttribute('aT', f32(T, 2)).setAttribute('aL', f32(l, 3));
   g.setIndex(idx);
@@ -1140,7 +1295,7 @@ export function decks(sim) {
   const L = t.length;
   const out = [];
   const a = {};
-  if (map.id === 'ruins') return new THREE.Group();
+  if (map.id === 'ruins' || map.id === 'snow') return new THREE.Group();
   for (const [u0, u1] of map.decks ?? []) {
     if (map.pyramid && u0 < map.tunnel[1]) continue; // 金字塔裡面和出口的石坡自己有骨架（tomb.js）
     const s0 = (u0 - 0.002) * L;

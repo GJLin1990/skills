@@ -14,6 +14,7 @@ import { GATE } from './helix.js';
 import { huadong } from './huadong.js';
 import { egypt } from './egypt.js';
 import { ruins } from './ruins.js';
+import { snow } from './snow.js';
 
 const HALF = LAND_SIZE / 2;
 const C = (h) => new THREE.Color(h);
@@ -331,7 +332,7 @@ export class Dresser {
   }
 
   lamp(x, y, z, r, c) {
-    const k = C(c).multiplyScalar(this.map.id === 'city' ? 0.62 : 1);
+    const k = C(c).multiplyScalar({ city: 0.62, snow: 0.6 }[this.map.id] ?? 1);
     this.lamps.push({ x, y, z, r, c: [k.r, k.g, k.b] });
   }
 
@@ -772,4 +773,4 @@ export function tale(d) {
   d.crowd(0.845, 0.875, 5, 1.6, 2);
 }
 
-export const DRESS = { forest, city, tale, huadong, egypt, ruins };
+export const DRESS = { forest, city, tale, huadong, egypt, ruins, snow };

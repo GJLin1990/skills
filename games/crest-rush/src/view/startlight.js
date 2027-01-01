@@ -17,6 +17,7 @@ const SKIN = {
   forest: ['#ffb42e', '#fff4d8', '#ff9d92'],
   city: ['#ffb42e', '#fff4d8', '#ff9d92'],
   egypt: ['#ffc23a', '#fff6e0', '#4cc4d0'],
+  snow: ['#e0404a', '#ffffff', '#7fd0ff'],
   ruins: ['#ffc23a', '#fff6e0', '#a98bf0'],
   huadong: ['#ff9a3c', '#fff6e0', '#ff9d92'],
   tale: ['#ff86b4', '#fffaf2', '#ff7fae'],

@@ -17,7 +17,7 @@ const mat = solidMaterial(); mat.envMap = new THREE.PMREMGenerator(r).fromScene(
 const sun = new THREE.DirectionalLight(T.sunCol, T.sunI); sun.position.set(-2.5, 5, 5); s.add(sun);
 s.add(new THREE.HemisphereLight(T.mid.clone().lerp(T.horizon, .55), T.ground, T.hemi * 1.55));
 const ids = P.get('ids').split(','), cols = +P.get('cols') || 7, rows = Math.ceil(ids.length / cols);
-const tint = { oak: '#79b84a', pin: '#4d9a5c', bus: '#6fae45', fer: '#6db04a', flo: '#ff9fc0', apt: '#f3d9b8', sco: '#ff8a5c', ven: '#ff6a5a', cot: '#ffb3d1', gum: '#ff7a9a', bal: '#ff9f5c', gon: '#ff8fb0', twr: '#ffffff' };
+const tint = { oak: '#79b84a', pin: '#4d9a5c', bus: '#6fae45', fer: '#6db04a', flo: '#ff9fc0', apt: '#f3d9b8', sco: '#ff8a5c', ven: '#ff6a5a', cot: '#ffb3d1', gum: '#ff7a9a', bal: '#ff9f5c', gon: '#ff8fb0', twr: '#ffffff', cab: '#c8483a', fir: '#5f9f88', cry: '#b79bff', ski: '#ff9f5c' };
 ids.forEach((id, i) => {
   const m = model(id, +(P.get('lod') || 0)); const g = m.geo; g.computeBoundingSphere(); const b = g.boundingSphere;
   const o = new THREE.InstancedMesh(g, mat, 1); const k = 1 / b.radius;

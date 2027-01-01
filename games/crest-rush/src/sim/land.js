@@ -38,6 +38,9 @@ export class Land {
       return { ...r, s: r.at * L, x: a.x, z: a.z, y: a.y, yaw: a.yaw };
     });
     // 最近路段查表：每 4 公尺一格，之後只要在附近微調
+    // 冰面：多滑（0～1）
+    this.ice = new Float32Array(c);
+    for (const [a, b, k] of map.ice ?? []) for (let i = 0; i < c; i++) this.ice[i] = Math.max(this.ice[i], k * smooth(a, a + 0.005, i / c) * smooth(b + 0.002, b - 0.003, i / c));
     // 螺旋坡上下重疊，光看平面位置分不出是哪一層；這一段要靠呼叫的人告訴我大概在賽道的哪裡
     this.twist = map.helix ? [map.helix.from * L - 60, map.helix.to * L + 60] : null;
     this.grid = new Int16Array(N * N);
@@ -80,7 +83,7 @@ export class Land {
     const M = (this.bn = 86);
     this.bc = LAND_SIZE / (M - 1);
     this.base = new Float32Array(M * M);
-    const hill = { forest: 1, tale: 0.7, city: 0, huadong: 0.55, egypt: 0.42, ruins: 0.3 }[map.id] ?? 0.5;
+    const hill = { forest: 1, tale: 0.7, city: 0, huadong: 0.55, egypt: 0.42, ruins: 0.3, snow: 1.05 }[map.id] ?? 0.5;
     const { coast } = map;
     for (let j = 0; j < M; j++)
       for (let i = 0; i < M; i++) {

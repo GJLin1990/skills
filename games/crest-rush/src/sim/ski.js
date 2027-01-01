@@ -23,6 +23,8 @@ export const TUNE = {
   nitroMax: 100,
   driftCharge: 17,
   airCharge: 21, // 騰空每秒存多少氮氣
+  // 冰面：車頭先轉過去，車身再慢慢跟上，像溜冰。方向一定是對的，只是慢個零點幾秒
+  ice: { lag: 5.2, back: 11, turn: 0.84, slip: 0.3, grip: 0.42, drag: 0.72, brake: 0.42, scrub: 0.4, charge: 1.45 },
 };
 /** 兩種地面的支撐參數。ride：上坡時車身跟著抬的比例　upN：貼合坡面的程度　up：上坡補多少力　down：下坡多衝多少 */
 export const SEA = {
@@ -126,6 +128,8 @@ export class Ski {
     this.fspeed = speed;
     this.slip = 0;
     this.steer = 0;
+    this.ice = 0; // 腳下的冰有多滑（0～1）
+    this.arc = 0; // 冰面上：車身實際跟上的轉向率
     this.drift = 0;
     this.driftCharge = 0;
     this.driftLevel = 0;
@@ -323,6 +327,12 @@ export class Ski {
     if (none !== r.none) this.collider.setCollisionGroups((r.none = none) ? G_NONE : G_FAR);
   }
 
+  /** 腳下是冰嗎（0～1）；飛在空中不算 */
+  #icy() {
+    const { ice } = this.sim.waves;
+    return ice && this.imm > 0 ? ice[this.sim.track.idx(Math.round(this.s / this.sim.track.step))] : 0;
+  }
+
   preStep(dt) {
     Object.assign(this.pp, this.p);
     Object.assign(this.pq, this.q);
@@ -457,7 +467,7 @@ export class Ski {
       if (imm > 0) {
         this.driftCharge += dt * (0.45 + 0.75 * a);
         this.driftTotal += dt;
-        this.addNitro(TUNE.driftCharge * a * dt);
+        this.addNitro(TUNE.driftCharge * a * lerp(1, TUNE.ice.charge, this.ice) * dt);
       }
       const lv = DRIFT_LEVELS.filter((d) => this.driftCharge >= d).length;
       if (lv > this.driftLevel) {
@@ -520,8 +530,10 @@ export class Ski {
     fz += dz * acc * m;
 
     const wet = 0.12 + 0.88 * water;
-    let drag = (TUNE.dragLin + TUNE.dragQuad * sp) * wet;
-    if (c.brake > 0 && fs > 0) drag += 0.95 * c.brake * water;
+    const { ice } = TUNE;
+    const ik = (this.ice = this.#icy());
+    let drag = (TUNE.dragLin * lerp(1, ice.drag, ik) + TUNE.dragQuad * sp) * wet;
+    if (c.brake > 0 && fs > 0) drag += 0.95 * lerp(1, ice.brake, ik) * c.brake * water;
     if (this.beach > 0) drag += 1.6;
     if (this.rail > 0) drag += 0.1; // 貼著浮欄會慢一點
     // 泥巴、水窪：慢下來、車尾有點滑，方向盤照樣聽話
@@ -633,6 +645,15 @@ export class Ski {
       rateT = this.steer * y * clamp(0.25 + sp / 9, 0, 1) * (fs < -0.5 ? -0.7 : 1) * (this.washed > 0 ? 1.35 : 1); // 剛被漩渦轉反，方向盤靈一點，比較快轉回來
       slipT = this.steer * 0.1 * clamp(sp / 16, 0, 1);
     }
+    if (ik > 0 && sp > 2) {
+      // 冰面：車頭轉得比較多，行進方向晚一點點才跟上；放開方向盤還會再滑一小段。往反方向打就立刻聽話
+      slipT += this.steer * ice.slip * ik * clamp(sp / 16, 0, 1) * (this.drift ? 0.5 : 1);
+      const go = rateT * lerp(1, ice.turn, ik);
+      if (this.arc * go < 0) this.arc = 0;
+      const r = Math.abs(go) < Math.abs(this.arc) ? ice.back : ice.lag;
+      this.arc = lerp(this.arc, go, 1 - Math.exp(-dt * lerp(40, r, ik)));
+      rateT = this.arc;
+    } else this.arc = rateT;
     // 快撞上邊線、又已經朝外超過約 40 度：不再讓車頭往外轉更多，甩過頭也只是斜斜擦過去
     if (this.near.off !== undefined && this.at && sp > 6) {
       const a = this.at;
@@ -648,7 +669,7 @@ export class Ski {
       fz += v.x * k;
     }
     // 抓水：把側滑拉回該有的角度，被浪推或被撞歪時才會站得住
-    const grip = (this.drift ? TUNE.gripDrift : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * (this.mud > 0 ? 0.6 : this.slick > 0 ? 0.68 : 1) * water * (slide ? 0.06 : 1); // 正被浮欄帶著轉時先別抓水，才不會煞停
+    const grip = (this.drift ? TUNE.gripDrift : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * (this.mud > 0 ? 0.6 : this.slick > 0 ? 0.68 : 1) * lerp(1, ice.grip, ik) * water * (slide ? 0.06 : 1); // 正被浮欄帶著轉時先別抓水，才不會煞停
     let dls = ls + Math.sin(slipT) * sp;
     // 抓水絕不把行進方向往玩家的反方向拉（車頭還沒擺過去的那一瞬間）
     if (dls * rateT > 0) dls *= 0.1;
@@ -659,7 +680,7 @@ export class Ski {
     fx -= rx0 * press;
     fz -= rz0 * press;
     // 轉彎耗掉一點速度；甩尾省一些
-    const scrub = Math.abs(rateT) * (this.drift ? 0.03 : 0.06) * water;
+    const scrub = Math.abs(rateT) * (this.drift ? 0.03 : 0.06) * lerp(1, ice.scrub, ik) * water;
     fx -= v.x * scrub * m;
     fz -= v.z * scrub * m;
 

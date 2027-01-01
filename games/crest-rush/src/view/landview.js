@@ -15,6 +15,7 @@ import { pacific } from './coast.js';
 import { tomb } from './tomb.js';
 import { railway } from './railway.js';
 import { Monster } from './monster.js';
+import { frost } from './ice.js';
 import { canvasTexture, mat4 } from './kit.js';
 import { CHEER, STREET, fanMaterial, model, openPack, paint, solidMaterial } from './solid.js';
 import { clamp, lerp, mulberry, smooth } from '../sim/world.js';
@@ -25,6 +26,7 @@ const THEME = {
   tale: { gate: 'gateTale', banner: [11.5, 1.9, 8.1, -0.9], ink: '#ffffff', back: '#ff6f9f', line: '#fff1a8', toys: ['gumdrop', 'gift', 'gumdrop'], toyK: [1.35, 1.0, 1.35], street: [0.42, 0.28, 0.42, 0.0], label: '童話' },
   huadong: { gate: 'gateFlower', gate2: 'gateBamboo', banner: [13.4, 1.75, 7.5, -0.75], banner2: [10.5, 1.3, 7.95, -0.5], ink: '#fff3d6', back: '#7a4a28', line: '#ffc24a', toys: ['sugarapple', 'hat', 'sheaf'], toyK: [1.25, 1.1, 1.2], street: [0.34, 0.22, 0.12, 0.0], label: '花東' },
   egypt: { gate: 'gateBazaar', gate2: 'gatePylon', banner: [12.6, 1.75, 7.45, -0.32], banner2: [10.5, 1.3, 8.1, -1.22], ink: '#fff3d6', back: '#1c5aa8', line: '#ffc843', toys: ['jar', 'rug', 'pouf'], toyK: [1.3, 1.15, 1.35], street: [0.34, 0.23, 0.12, 0.0], label: '埃及' },
+  snow: { gate: 'gateIce', gate2: 'gateSnow', banner: [13.2, 1.8, 7.35, -0.42], banner2: [12.2, 1.35, 8.05, -0.42], ink: '#ffffff', back: '#b8323c', line: '#ffe6a8', toys: ['snowlet', 'potF', 'ballS'], toyK: [1.25, 1.15, 1.3], street: [0.20, 0.17, 0.13, 0.0], label: '雪國' },
   ruins: { gate: 'gateSign', gate2: 'gateBridge', banner: [12.6, 1.75, 7.35, -0.42], banner2: [10.5, 1.15, 8.1, -1.98], ink: '#d9cfb0', back: '#26383a', line: '#8f6a3a', toys: ['canT', 'carton', 'cone'], toyK: [1.5, 1.1, 1.1], street: [0.34, 0.24, 0.14, 0.0], label: '廢墟' },
 };
 const surf0 = { h: 0, nx: 0, ny: 1, nz: 0, vy: 0 };
@@ -58,12 +60,12 @@ export class LandView {
     const d = new Dresser(sim, ws, q);
     // 拱門先佔位置，樹和房子才不會長在門柱上
     for (const g of sim.gates) for (const s of [-1, 1]) d.zones.push([g.x - g.tz * s * (g.half + 1.6), g.z + g.tx * s * (g.half + 1.6), 3.2]);
-    if (!sim.map.pyramid) tunnelLamps(d); // 金字塔裡點的是火把（tomb.js）
+    if (!sim.map.pyramid && !sim.map.lake) tunnelLamps(d); // 金字塔裡點的是火把（tomb.js），冰洞靠水晶（snow.js）
     DRESS[sim.map.id](d);
     this.dress = d;
     this.scatter = d.s;
     const add = (...o) => this.group.add(...o);
-    this.piece = { forest: hollowTree, city: underCity, tale: coaster, huadong: pacific, egypt: tomb, ruins: railway }[sim.map.id](d);
+    this.piece = { forest: hollowTree, city: underCity, tale: coaster, huadong: pacific, egypt: tomb, ruins: railway, snow: frost }[sim.map.id](d);
     add(road(sim, d.lamps), (this.soil = terrain(sim, ws, d.lamps, [6.8, 5, 4.25][q.level])), water(sim, ws), decks(sim), this.piece, pads(sim));
     this.rampGroup = ramps(sim);
     this.#crowd(d.fans);
@@ -71,7 +73,7 @@ export class LandView {
     if (d.wires.length) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(d.wires, 3));
-      add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: { tale: '#fff3f8', huadong: '#9a7440', egypt: '#6b4a30', ruins: '#3a3348' }[sim.map.id] ?? '#2b2326' })));
+      add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: { tale: '#fff3f8', huadong: '#9a7440', egypt: '#6b4a30', ruins: '#3a3348', snow: '#4a4a6a' }[sim.map.id] ?? '#2b2326' })));
     }
     this.rails = new Rails(this.group, sim, q);
     this.#gates();
@@ -412,7 +414,7 @@ export class LandView {
       this.scatter.hide = deep ? 1 : in_ || (x > -70 && z > -10 && o.dist < 30) ? 0 : -1;
       this.soil.visible = !deep;
     }
-    if (sim.map.pyramid) this.cave = this.piece.userData.depth(cam);
+    if (this.piece.userData.depth) this.cave = this.piece.userData.depth(cam);
     this.scatter.update(camera);
     this.dress.tick?.(t, cam);
     for (const b of this.big) {
