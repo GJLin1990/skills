@@ -94,7 +94,7 @@ export class LandView {
 
   #gates() {
     this.labels = [];
-    this.big = [];
+    this.big = this.dress.big ?? [];
     const T = this.theme;
     for (const g of this.sim.gates) {
       const id = (g.index && T.gate2) || T.gate; // 起終點和中途的拱門可以不一樣
@@ -295,7 +295,7 @@ export class LandView {
           vec4 q = viewMatrix * vec4(p, 1.0);
           float d = -q.z;
           float far = length(p.xz - uCam.xz);
-          vA = smoothstep(37.0, 28.0, far) * ${id === 'forest' ? 'smoothstep(1.5, 4.5, d)' : 'smoothstep(3.0, 9.0, d) * mix(step(0.45, aS), 0.5 * uNight, vG)'};
+          vA = smoothstep(37.0, 28.0, far) * ${id === 'forest' ? 'smoothstep(3.0, 8.0, d) * mix(step(0.35, fract(aS * 23.0)), 1.0, vG)' : 'smoothstep(3.0, 9.0, d) * mix(step(0.45, aS), 0.5 * uNight, vG)'};
           ${id === 'forest'
     ? 'vC = mix(mix(vec3(0.90, 0.42, 0.08), vec3(0.62, 0.72, 0.16), fract(aS * 7.0)), vec3(0.80, 1.0, 0.30), vG); vA *= mix(1.0, 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (1.2 + aS * 2.0) + aS * 70.0), 2.0), vG);'
     : id === 'egypt' ? 'vC = mix(mix(vec3(1.0, 0.72, 0.30), vec3(1.0, 0.90, 0.62), fract(aS * 7.0)), vec3(1.0, 0.74, 0.24), vG); vA *= mix(0.42, 0.9, vG);' // 被風吹起來的金沙
@@ -313,7 +313,7 @@ export class LandView {
           vec2 p = gl_PointCoord * 2.0 - 1.0; float a; vec3 c;
           if (vG > 0.5) { float r = length(p); a = ${id === 'forest' ? 'pow(max(1.0 - r, 0.0), 2.2) + smoothstep(0.24, 0.10, r)' : 'pow(max(1.0 - r, 0.0), 1.8)'}; c = vC * ${id === 'forest' ? '1.9' : '1.0'}; }
           ${id === 'snow' ? 'else if (true) { a = smoothstep(1.0, 0.35, length(p)) * 0.95; c = vC * (uHemi * 0.9 + uSunCol * 0.14); }' : ''}
-          else { float t = uTime * ${id === 'forest' ? '(1.4 + vS * 2.0)' : '(0.5 + vS * 0.7)'} + vS * 30.0; p = mat2(cos(t), sin(t), -sin(t), cos(t)) * p; p.y /= 0.42 + 0.5 * abs(sin(t * 0.7)); a = smoothstep(1.0, 0.86, length(p * vec2(1.0, 1.25)) + 0.25 * p.x * p.x); c = vC * (uHemi * 0.7 + uSunCol * 0.14); }
+          else { float t = uTime * ${id === 'forest' ? '(1.4 + vS * 2.0)' : '(0.5 + vS * 0.7)'} + vS * 30.0; p = mat2(cos(t), sin(t), -sin(t), cos(t)) * p; p.y /= 0.42 + 0.5 * abs(sin(t * 0.7)); ${id === 'forest' ? 'float w = 0.50 * (1.0 - pow(min(abs(p.x), 1.0), 1.8)); a = smoothstep(0.10, -0.06, abs(p.y) - w) * step(abs(p.x), 1.0) * (1.0 - 0.25 * smoothstep(0.10, 0.0, abs(p.y)));' : 'a = smoothstep(1.0, 0.86, length(p * vec2(1.0, 1.25)) + 0.25 * p.x * p.x);'} c = vC * (uHemi * 0.7 + uSunCol * 0.14); }
           gl_FragColor = vec4(c, min(a, 1.0) * vA);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

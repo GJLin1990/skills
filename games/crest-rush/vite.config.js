@@ -12,7 +12,7 @@ const splash = () => ({
 });
 
 // 網站版（--mode web）：每張地圖自己的模型、歌、加載照片各自成一個檔案，要玩才下載（src/packs.js）；其他照樣包在 index.html 裡
-const APART = /assets\/((huadong|egypt|ruins|snow|city)\.bin|music\/(?!title)\w+\.mp3|load\/[\w-]+\.jpg)$/;
+const APART = /assets\/((huadong|egypt|ruins|snow|city|forest)\.bin|music\/(?!title)\w+\.mp3|load\/[\w-]+\.jpg)$/;
 const apart = () => ({
   name: 'maps-apart',
   enforce: 'post',

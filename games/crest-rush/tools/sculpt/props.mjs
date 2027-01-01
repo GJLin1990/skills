@@ -3,7 +3,7 @@
 import { ell, cap, combine, hex, mix, smooth, clamp } from './sdf.mjs';
 import items from './items.mjs';
 import blocks from './blocks.mjs';
-import { T, S, join, lathe, latheX, latheZ, cyl, ball, pill, torus, box, pad, ext, tube, sheet, oval, puffStar, star, heart, sleek, stripes } from './hard.mjs';
+import { T, S, join, scatter, kite, lathe, latheX, latheZ, cyl, ball, pill, torus, box, pad, ext, tube, sheet, oval, puffStar, star, heart, sleek, stripes } from './hard.mjs';
 
 const { abs, hypot, atan2, sin, cos, PI, max, min, floor } = Math;
 const H = hex;
@@ -33,8 +33,16 @@ const crown = (balls, o = {}) => {
   const y1 = Math.max(...balls.map(([, y, , r]) => y + r)) + 0.3;
   return { f, lo: [-R, y0, -R], hi: [R, y1, R], cell: o.cell ?? 0.15, tris: o.tris ?? 760, tint: 1, rough: 0.85, c: (x, y, z, n) => { const t = clamp(0.25 + 0.5 * smooth(y0 + 0.4, y1 - 0.4, y) + 0.3 * n[1]); return mix(o.low ?? H('#8a8a8a'), H('#ffffff'), t); } };
 };
-const trunk = (h, r, o = {}) => ({ g: lathe([[r * 2.1, 0], [r * 1.35, h * 0.08], [r, h * 0.24], [r * 0.86, h * 0.7], [r * 1.1, h]], 9, 2), rough: 0.9, c: grain(o.a ?? H('#8a5a3a'), o.b ?? H('#6b432a'), 9) });
-const tree = (h, r, balls, o = {}) => ({ lod: true, err: 0.05, low: 0.045, parts: [trunk(h, r, o), ...(o.limbs ?? []).map(([a, b, q]) => ({ g: tube([[0, a, 0], [b[0] * 0.5, a + (b[1] - a) * 0.4, b[2] * 0.5], b], q, 6, 6), rough: 0.9, c: H('#7a4e30') })), crown(balls, o)] });
+const trunk = (h, r, o = {}) => ({ g: lathe([[r * 2.1, 0], [r * 1.35, h * 0.08], [r, h * 0.24], [r * 0.86, h * 0.7], [r * 1.1, h]], 9, 2), rough: 0.9, grain: 'bark', c: grain(o.a ?? H('#8a5a3a'), o.b ?? H('#6b432a'), 9) });
+/** 樹冠表面探出來的一撮一撮葉子：輪廓才不會像光滑的氣球。法線跟著樹冠走，明暗才會連在一起 */
+const tufts = (c, balls, n, k = 1) => {
+  const leaf = (a, t) => T(kite(0.1, 0.15, 0.38, 0.02), 0, 0, 0, -t, a, 0);
+  const g = T(join(ring(4, (a, i) => leaf(a + i * 0.4, 0.5 + 0.35 * rnd(i, 2)))), 0, 0, 0, 0, 0, 0, k);
+  const rays = Array.from({ length: n }, (_, i) => { const y = 1 - (1.72 * (i + 0.5)) / n; const a = i * 2.39996; const R = Math.sqrt(1 - y * y); const b = balls[i % balls.length]; const d = [cos(a) * R, y, sin(a) * R]; const far = b[3] * 1.12 + 0.2; return [[b[0] + d[0] * far, b[1] + d[1] * far, b[2] + d[2] * far], d.map((v) => -v)]; }).filter(([o]) => c.f(...o) > 0.02);
+  const q = scatter(c.f, rays, g, 0.01, (i) => i * 1.7);
+  return { g: q, tint: 1, rough: 0.85, lv: '0', c: c.c };
+};
+const tree = (h, r, balls, o = {}) => ({ lod: true, err: 0.05, low: 0.045, parts: [trunk(h, r, o), ...(o.limbs ?? []).map(([a, b, q]) => ({ g: tube([[0, a, 0], [b[0] * 0.5, a + (b[1] - a) * 0.4, b[2] * 0.5], b], q, 6, 6), rough: 0.9, grain: 'bark', c: H('#7a4e30') })), ...((c) => [c, tufts(c, balls, o.n ?? 84, o.leaf ?? 1)])(crown(balls, o))] });
 
 /** 針葉樹：一層一層的裙襬，邊緣是圓齒 */
 const pineLayer = (y, r, h, n, seed) => sheet((u, v) => {
@@ -64,7 +72,7 @@ const shroom = (h, R, cap1, cap2, dot, glow = 0) => {
 const petal = (n, r, y, c, o = {}) => ({ g: join(ring(n, (a) => T(ball(1, 8, 5), cos(a) * r, y, sin(a) * r, 0, -a, 0, r * 0.7, r * 0.18, r * 0.42))), rough: 0.6, c, ...o });
 const stone = (R, seed) => {
   const f0 = ell(0, R * 0.36, 0, R, R * 0.7, R * 0.82);
-  return { f: (x, y, z) => f0(x, y, z) + R * 0.09 * (sin(x * (3 / R) + seed) * sin(y * (4 / R)) + sin(z * (3.6 / R) + seed * 2) * 0.8), lo: [-R * 1.25, -R * 0.5, -R * 1.2], hi: [R * 1.25, R * 1.35, R * 1.2], cell: R * 0.09, tris: 420, rough: 0.9, c: (x, y, z, n) => mix(H('#8f8c86'), H('#7fa651'), smooth(0.45, 0.85, n[1] + 0.2 * sin(x * 7 + z * 5))) };
+  return { f: (x, y, z) => f0(x, y, z) + R * 0.09 * (sin(x * (3 / R) + seed) * sin(y * (4 / R)) + sin(z * (3.6 / R) + seed * 2) * 0.8), lo: [-R * 1.25, -R * 0.5, -R * 1.2], hi: [R * 1.25, R * 1.35, R * 1.2], cell: R * 0.09, tris: 420, rough: 0.9, grain: 'rock', c: (x, y, z, n) => mix(H('#8f8c86'), H('#7fa651'), smooth(0.45, 0.85, n[1] + 0.2 * sin(x * 7 + z * 5))) };
 };
 /** 圓窗、圓門 */
 const roundDoor = (x, y, z, r, c, ry = 0) => {
@@ -340,8 +348,13 @@ const crowd = {
   fanPig: fan(H('#ffb3c2'), H('#ffd3dc'), [{ f: ell(0.21, 1.07, 0.02, 0.08, 0.1, 0.05), k: 0.02 }, { f: ell(-0.21, 1.07, 0.02, 0.08, 0.1, 0.05), k: 0.02 }], [{ g: T(latheZ([[0, 0.05], [0.075, 0.05], [0.09, 0.02], [0.09, -0.02]], 16), 0, 0.78, 0.31), ...P(H('#ff8fa5'), 0.5) }]),
 };
 
+/** forest.mjs 也用得到的零件；森林自己才有的模型搬過去，其他地圖共用的留著 */
+export { crown, crownBig, grain, hang, log, pine, rnd, ring, roundDoor, roundWin, shroom, stone, tree, trunk, tufts, vine, P, H, GX };
+const MOVED = ['acornhouse', 'tent', 'campfire', 'lantern', 'signpost', 'bigtree', 'logpile', 'shroomR', 'shroomB', 'gateForest'];
+export const moved = Object.fromEntries([...Object.entries(forest), ...Object.entries(gates)].filter(([k]) => MOVED.includes(k)));
+
 const out = {};
 // 會湊近看或整張圖只有一個的，不需要遠景版
 const single = ['spring', 'castle', 'bigtree', 'bouncer'];
-for (const g of [forest, city, tale, gates, crowd, items, blocks]) for (const [k, v] of Object.entries(g)) out[k] = single.includes(k) ? { ...v, low: false } : v;
+for (const g of [forest, city, tale, gates, crowd, items, blocks]) for (const [k, v] of Object.entries(g)) if (!MOVED.includes(k)) out[k] = single.includes(k) ? { ...v, low: false } : v;
 export default out;

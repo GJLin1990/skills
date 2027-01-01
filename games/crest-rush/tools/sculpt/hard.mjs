@@ -129,6 +129,11 @@ const raw = (pos, nor, idx) => {
   g.setIndex(idx);
   return g;
 };
+/** 一片葉子：風箏形，兩面各兩個三角形。躺在 XZ 平面，從原點往 +Z 長 */
+export const kite = (w, m, h, bend = 0) => {
+  const p = [0, 0, 0, w, bend, m, 0, 0, h, -w, bend, m];
+  return raw([...p, ...p], [...Array(4).fill([0, 1, 0]), ...Array(4).fill([0, -1, 0])].flat(), [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7]);
+};
 const gradN = (F, p) => {
   const e = 0.003;
   const [x, y, z] = p;

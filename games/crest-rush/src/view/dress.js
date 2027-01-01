@@ -9,6 +9,7 @@ import { canvasTexture, mat4 } from './kit.js';
 import { model, paint, solidMaterial } from './solid.js';
 import { shore } from './ground.js';
 import { GATE } from './helix.js';
+import { grove, shafts } from './grove.js';
 import { huadong } from './huadong.js';
 import { egypt } from './egypt.js';
 import { ruins } from './ruins.js';
@@ -365,6 +366,7 @@ export function forest(d) {
   d.zones.push([...big, 15]);
   s.add('bigtree', big[0], d.y(...big) - 0.4, big[1], Math.atan2(-1, 0.6), 1.35);
   d.lamp(big[0], d.y(...big) + 9, big[1], 34, '#ffb85a');
+  grove(d);
   // 起點：橡果營地
   for (const [u, dd, sd, id, k, dy] of [
     [0.0034, 11, 1, 'acornhouse', 1.25, 0], [0.0206, 10.5, 1, 'acornhouse', 1, 0.3], [0.9872, 11, -1, 'acornhouse', 1.1, -0.2], [0.97, 12, 1, 'acornhouse', 0.95, 0.4],
@@ -386,7 +388,7 @@ export function forest(d) {
   for (let i = 0; i < L / 38; i++) {
     const u = (i + 0.3) / (L / 38);
     const p = d.side(u, 3.9, i % 2 ? 1 : -1);
-    if (d.land.deck[track.idx(Math.round((u * L) / track.step))] > 0.1 || d.inside(u)) continue;
+    if (d.land.deck[track.idx(Math.round((u * L) / track.step))] > 0.1 || d.inside(u) || d.bells.some(([a, b]) => u > a && u < b)) continue;
     s.add('lantern', p.x, p.y - 0.1, p.z, p.yaw - Math.PI / 2, 1.5);
     d.lamp(p.x, p.y + 2.6, p.z, 17, '#ffb650');
   }
@@ -469,6 +471,7 @@ export function forest(d) {
   d.crowd(0.0026, 0.043, 5, 1.7, 2);
   d.crowd(0.2835, 0.3007, 5, 1.6, 2, -1);
   d.crowd(0.622, 0.6349, 5, 1.6, 2);
+  d.extra.push(shafts(d));
 }
 
 /* ------------------------------------------------------------ 愛心童話國 */

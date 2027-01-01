@@ -5,8 +5,9 @@ import egypt from './assets/egypt.bin?url';
 import ruins from './assets/ruins.bin?url';
 import snow from './assets/snow.bin?url';
 import city from './assets/city.bin?url';
+import forest from './assets/forest.bin?url';
 
-const BIN = { huadong, egypt, ruins, snow, city }; // 森林、童話、海上共用一包，直接包在遊戲裡
+const BIN = { huadong, egypt, ruins, snow, city, forest }; // 童話、海上和大家都用得到的是另一包，直接包在遊戲裡
 const SONG = import.meta.glob('./assets/music/*.mp3', { eager: true, query: '?url', import: 'default' });
 const PIC = import.meta.glob('./assets/load/*.jpg', { eager: true, query: '?url', import: 'default' });
 export const songOf = (id) => SONG[`./assets/music/${id}.mp3`];

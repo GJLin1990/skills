@@ -39,7 +39,7 @@ const switchback = ({ x0, x1, z, r, legs, y0, leg, turn, w }) => {
 
 export const MAPS = [
   {
-    id: 'forest', name: '螢火森林', type: 'land', tag: '森林',
+    id: 'forest', name: '螢火森林', type: 'land', tag: '森林', fine: true,
     note: '爬上山頂，繞著巨木一圈一圈螺旋往下衝，再鑽進千年樹洞，掉到地底的發光道路。',
     control: [
       [-52.8, 204.2, 7.8, 0], [26.4, 205.9, 7.8, 0], [103.8, 197.1, 7.5, 0.5], [154.9, 156.6, 7.5, 1.5], [142.6, 105.6, 7.1, 3], [181.3, 65.1, 7.1, 4.5],
