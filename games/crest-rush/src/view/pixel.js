@@ -5,7 +5,7 @@ import { clamp, lerp, smooth } from '../sim/world.js';
 import { LAND_SIZE } from '../sim/land.js';
 import { field } from './blockland.js';
 import { canvasTexture, mat4 } from './kit.js';
-import { patchMaterial } from './env.js';
+import { U, patchMaterial } from './env.js';
 import { model, solidMaterial } from './solid.js';
 import { traps } from './traps.js';
 import { voxels } from './voxel.js';
@@ -129,14 +129,78 @@ export function pixel(d) {
   /* ---------------------------------------------------- 城堡外面的塔 */
   for (const [x, z, k] of [[B.x - 30, B.z0 + 14, 1.15], [B.x + 30, B.z0 + 30, 1.0], [B.x - 30, B.z0 + 62, 1.35], [B.x + 30, B.z0 + 78, 1.2], [B.x - 30, B.z1 - 6, 1.0]]) { s.add('pxTower', x, 2, z, 0, k); d.zones.push([x, z, 7]); }
 
-  const m = new THREE.Matrix4();
-  d.tick = (t) => {
+  const blaze = torches(d, F);
+  d.tick = (t, cam) => {
+    blaze(t, cam);
     pop.forEach((a, i) => {
       const w = Math.sin(t * 1.25 + a.p);
       fire.setMatrixAt(i, mat4(a.x, map.lava - 2.6 + 2.5 * smooth(-0.5, 0.6, w), a.z, 0, a.yaw, 0.08 * Math.sin(t * 2.3 + a.p), a.k));
     });
     fire.instanceMatrix.needsUpdate = true;
     d.king?.(t);
+  };
+}
+
+/** 晚上路邊的大火把：左右輪流插，一路帶到魔王城。白天整組收起來，不花力氣畫 */
+function torches(d, F) {
+  const { track, map, land } = d;
+  const L = track.length;
+  const B = map.hall;
+  const o = {};
+  const list = [];
+  const S = 1.42; // 多大支
+  const n = Math.round(L / 18);
+  for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) / n;
+    const p = d.side(u, 3.15, i % 2 ? 1 : -1);
+    const a = track.at(u * L, 0, {});
+    if (p.z > B.z0 - 5 && p.z < B.z1 + 5 && Math.abs(p.x - B.x) < 20) continue; // 城堡裡面本來就有燈
+    land.road(p.x, p.z, o);
+    const y = F.at(p.x, p.z);
+    if (o.deck > 0.05 || o.dist - o.w < 2.5 || Math.abs(y - a.y) > 1.8) continue;
+    list.push({ x: p.x, y: y - 0.05, z: p.z, yaw: p.yaw, p: i * 2.4 });
+    d.lamp(p.x, y + 3.6, p.z, 21, '#dd8740');
+  }
+  F.fires = list;
+  const mat = solidMaterial();
+  const set = (id, lod, count) => {
+    const m = new THREE.InstancedMesh(model(id, lod).geo, mat, count);
+    m.frustumCulled = false;
+    d.extra.push(m);
+    return m;
+  };
+  const NEAR = 16;
+  const [poles, far, near] = [set('pxBrazier', 1, list.length), set('pxBlaze', 2, list.length), set('pxBlaze', 1, NEAR)];
+  const K = 4; // 每一支火把冒幾顆火星
+  const ember = new THREE.InstancedMesh(new THREE.BoxGeometry(0.17, 0.17, 0.17), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.95, 0.26) }), NEAR * K);
+  ember.frustumCulled = false;
+  d.extra.push(ember);
+  list.forEach((a, i) => poles.setMatrixAt(i, mat4(a.x, a.y, a.z, 0, a.yaw, 0, S)));
+  const all = [poles, far, near, ember];
+  return (t, cam) => {
+    const on = U.uNight.value > 0.1;
+    for (const m of all) m.visible = on;
+    if (!on) return;
+    let [i, j, e] = [0, 0, 0];
+    for (const a of list) {
+      const dist = Math.hypot(a.x - cam.x, a.z - cam.z);
+      const close = dist < 62 && j < NEAR;
+      // 火焰慢慢地晃、輕輕伸縮。亮度不變，才不會一閃一閃
+      const w = Math.sin(t * 2.6 + a.p);
+      const s = 1 + 0.07 * Math.sin(t * 3.7 + a.p * 1.7);
+      const M = mat4(a.x, a.y + 2.86 * S, a.z, 0.06 * Math.sin(t * 2.1 + a.p * 2), a.yaw, 0.07 * w, S * (1.04 - 0.3 * (s - 1)), S * s, S * (1.04 - 0.3 * (s - 1)));
+      if (!close) { far.setMatrixAt(i++, M); continue; }
+      near.setMatrixAt(j++, M);
+      for (let k = 0; k < K; k++) {
+        const f = (t * 0.42 + k / K + a.p * 0.37) % 1;
+        const q = k * 2.4 + a.p;
+        ember.setMatrixAt(e++, mat4(a.x + Math.sin(q + f * 2.2) * (0.5 + 0.6 * f), a.y + 6.1 + f * 2.8, a.z + Math.cos(q * 1.3 + f * 2) * (0.5 + 0.6 * f), 0, 0, 0, smooth(0, 0.15, f) * (1 - f)));
+      }
+    }
+    far.count = i;
+    near.count = j;
+    ember.count = e;
+    far.instanceMatrix.needsUpdate = near.instanceMatrix.needsUpdate = ember.instanceMatrix.needsUpdate = true;
   };
 }
 

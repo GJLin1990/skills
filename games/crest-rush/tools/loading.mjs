@@ -16,7 +16,7 @@ const SHOTS = {
   'tale-1': `map=tale&t=day&${PACK}&u=0.03&side=4&seed=9`,
   'tale-2': `map=tale&t=day&${VIEW}&u=0.4&back=10&up=6&fwd=30`,
   'tale-3': `map=tale&t=day&${VIEW}&u=0.56&back=70&up=34&side=-30&fwd=30`,
-  'pixel-1': `map=pixel&t=day&${PACK}&u=0.03&side=-4&seed=2`,
+  'pixel-1': `map=pixel&t=day&${PACK}&u=0.985&side=-4&seed=6`,
   'pixel-2': `map=pixel&t=day&${VIEW}&u=0.27&back=40&up=16&side=-10&fwd=60`,
   'pixel-3': `map=pixel&t=day&${VIEW}&u=0.655&back=10&up=5&fwd=30&fov=60`,
   'egypt-1': `map=egypt&t=day&${PACK}&dist=10&u=0.243&side=-5&seed=5`,

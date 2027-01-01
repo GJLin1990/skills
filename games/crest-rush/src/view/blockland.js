@@ -91,11 +91,31 @@ export function field(sim) {
   return { H, K, n, C, at: (x, z) => H[clamp(Math.floor((z + HALF) / C), 0, n - 1) * n + clamp(Math.floor((x + HALF) / C), 0, n - 1)], kind: (x, z) => K[clamp(Math.floor((z + HALF) / C), 0, n - 1) * n + clamp(Math.floor((x + HALF) / C), 0, n - 1)] };
 }
 
-const groundMaterial = (map) => patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.92 }), {
+/** 火把照在地上的光：整張地圖烘成一張小圖，晚上才亮 */
+function glow(fires = []) {
+  const M = 340;
+  const c = (HALF * 2) / M;
+  const a = new Uint8Array(M * M);
+  const R = 16;
+  for (const f of fires) {
+    const [i0, j0] = [Math.round((f.x + HALF) / c), Math.round((f.z + HALF) / c)];
+    for (let j = Math.max(0, j0 - 9); j < Math.min(M, j0 + 10); j++) for (let i = Math.max(0, i0 - 9); i < Math.min(M, i0 + 10); i++) {
+      const k = Math.max(0, 1 - Math.hypot((i + 0.5) * c - HALF - f.x, (j + 0.5) * c - HALF - f.z) / R);
+      a[j * M + i] = Math.min(255, a[j * M + i] + 230 * k * k);
+    }
+  }
+  const t = new THREE.DataTexture(a, M, M, THREE.RedFormat);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+const groundMaterial = (map, light) => patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.92 }), {
   key: 'blockland',
   vertPars: 'attribute vec3 aK; varying vec3 vK;',
   vert: 'vK = aK;',
-  fragPars: `varying vec3 vK; vec3 gEm = vec3(0.0); ${PIXEL_GLSL}`,
+  uniforms: { uGlowMap: { value: light } },
+  fragPars: `varying vec3 vK; uniform sampler2D uGlowMap; vec3 gEm = vec3(0.0); ${PIXEL_GLSL}`,
   color: /* glsl */ `{
     vec3 an = abs(normalize(cross(dFdx(vWPos), dFdy(vWPos))));
     bool top = an.y > 0.6; float kind = floor(vK.x + 0.5), k = 0.5;
@@ -127,13 +147,17 @@ const groundMaterial = (map) => patchMaterial(new THREE.MeshStandardMaterial({ r
     c *= mix(1.0, vK.z, 0.9);
     // 靠近岩漿的石頭被照得紅紅的
     if (kind > 0.5 && kind < 4.5 && (kind < 1.5 || kind > 2.5)) gEm += c * vec3(5.0, 1.5, 0.4) * exp(-max(vWPos.y - ${map.lava.toFixed(1)}, 0.0) * 0.75) * (top ? 0.16 : 0.6);
+    // 晚上的火把：一格一格的暖光
+    if (kind < 0.5 || (kind > 0.5 && kind < 1.5) || (kind > 2.5 && kind < 3.5)) gEm += c * vec3(1.0, 0.54, 0.19) * (kind > 2.0 ? 1.7 : 3.9) * texture2D(uGlowMap, (floor(vWPos.xz - an.xz * 0.01) + 0.5) / ${(HALF * 2).toFixed(1)} + 0.5).r * smoothstep(0.1, 0.9, uNight);
     diffuseColor.rgb = c; }`,
   emissive: 'totalEmissiveRadiance += gEm;',
 });
 
 export function blockland(sim, F) {
   const { map, waves: land } = sim;
-  const mat = groundMaterial(map);
+  const light = glow(F.fires);
+  const mat = groundMaterial(map, light);
+  mat.addEventListener('dispose', () => light.dispose());
   const group = new THREE.Group();
   const { H, K, n } = F;
   const o = {};

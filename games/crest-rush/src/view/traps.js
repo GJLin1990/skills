@@ -65,6 +65,8 @@ export function traps(sim, g, mat, mouth) {
     return o.set(x, lerp(from.y, b.y - inv.y + 0.6, k) + 24 * k * (1 - k), z);
   };
   const p = new THREE.Vector3();
+  /** 飛到鏡頭前就縮小，不擋視線 */
+  const far = (q, cam, a = 7, b = 19) => (cam ? smooth(a, b, Math.hypot(q.x + inv.x - cam.x, q.y + inv.y - cam.y, q.z + inv.z - cam.z)) : 1);
   return {
     AIM,
     tick(t, cam) {
@@ -91,12 +93,12 @@ export function traps(sim, g, mat, mouth) {
         m.ball.visible = true;
         at(b, k, m.ball.position);
         m.ball.rotation.set(t * 7, t * 3, 0);
-        m.ball.scale.setScalar(0.5 + 0.5 * smooth(0, 0.25, k));
+        m.ball.scale.setScalar(Math.max(0.001, (0.5 + 0.5 * smooth(0, 0.25, k)) * far(m.ball.position, cam, 5, 9.5)));
         for (let j = 0; j < TRAIL; j++) {
           const kk = k - (j + 1.4) * 0.032;
           if (kk < 0) continue;
           at(b, kk, p);
-          bits.setMatrixAt(N * BITS + i * TRAIL + j, mat4(p.x + (hash(j, 4) - 0.5) * 0.9, p.y + (hash(j, 5) - 0.5) * 0.9, p.z, t * 5 + j, j, 0, 1.25 - j * 0.17));
+          bits.setMatrixAt(N * BITS + i * TRAIL + j, mat4(p.x + (hash(j, 4) - 0.5) * 0.9, p.y + (hash(j, 5) - 0.5) * 0.9, p.z, t * 5 + j, j, 0, Math.max(0.001, (1.25 - j * 0.17) * far(p, cam))));
         }
       });
       for (let i = 0; i < N; i++) {
@@ -110,8 +112,7 @@ export function traps(sim, g, mat, mouth) {
           const up = 7 + hash(id, 4) * 9;
           const k = (0.3 + hash(id, 5) * 0.55) * smooth(0.95, 0.35, a) * smooth(-0.02, 0.05, a);
           p.set(b.x - inv.x + Math.cos(w) * v * a, Math.max(0.2, b.y - inv.y + 0.5 + up * a - 13 * a * a), b.z - inv.z + Math.sin(w) * v * a);
-          const near = cam ? smooth(3, 11, Math.hypot(p.x + inv.x - cam.x, p.y + inv.y - cam.y, p.z + inv.z - cam.z)) : 1; // 飛到鏡頭前就縮小，不擋視線
-          bits.setMatrixAt(id, mat4(p.x, p.y, p.z, a * 6 + id, id, 0, Math.max(0.001, k * near)));
+          bits.setMatrixAt(id, mat4(p.x, p.y, p.z, a * 6 + id, id, 0, Math.max(0.001, k * far(p, cam))));
         }
       }
       bits.instanceMatrix.needsUpdate = true;

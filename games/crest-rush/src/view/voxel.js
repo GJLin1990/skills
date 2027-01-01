@@ -192,6 +192,22 @@ export function voxels() {
   }, { u: 0.92 });
   model3('pxWall', [14, 12, 4], (x, y, z) => (y === 11 && x % 4 > 1 ? null : z === 0 || z === 3 || y > 9 ? brick(x, y) : null), { u: 0.92 });
   model3('pxTorch', [3, 8, 3], (x, y, z) => { const c = x === 1 && z === 1; return y < 4 ? (c ? '#6b4230' : null) : y === 4 ? '#3a3260' : y < 7 && (c || y === 5) ? [y === 5 ? '#ff8a2e' : '#ffe07a', 3, 0] : null; }, { u: 0.2, one: true });
+  // 晚上路邊的大火把：石頭腳、木柱、金箍、鐵盆；火焰另外一塊，才能自己晃
+  model3('pxBrazier', [7, 17, 7], (x, y, z) => {
+    const r = Math.max(abs(x - 3), abs(z - 3));
+    if (y < 2) return r < 3 - y ? '#6a6484' : null;
+    if (y < 12) return r < 2 && !(r === 1 && abs(x - 3) === abs(z - 3)) ? (y === 4 || y === 10 ? '#ffc843' : rnd3(x, y >> 1, z) > 0.6 ? '#4a2c1a' : '#5a3722') : null;
+    if (y === 12) return r < 2 ? '#3a3352' : null;
+    if (y === 13) return r < 3 ? '#3a3352' : null;
+    return r === 3 && !(abs(x - 3) === 3 && abs(z - 3) === 3) ? (y === 16 ? '#ffc843' : y === 14 || (x + z) % 2 ? '#4a4266' : ['#ff8a2e', 1.2, 0]) : y === 14 ? ['#ff6a1e', 1.4, 0] : null;
+  }, { u: 0.2 });
+  const FL = [2.5, 3.1, 3.2, 3.0, 2.6, 2.3, 1.9, 1.5, 1.1, 0.7, 0.5];
+  model3('pxBlaze', [7, 11, 7], (x, y, z) => {
+    const r = FL[y];
+    if (!round(x - 3 - (y > 7 ? 0.6 : 0), z - 3 + (y > 5 ? 0.4 : 0), r, 1.35)) return null;
+    const k = y / 10 + (rnd3(x, y, z) - 0.5) * 0.3;
+    return [k < 0.24 ? '#ffd868' : k < 0.5 ? '#ffc043' : k < 0.78 ? '#ff8f2a' : '#ff5a22', 0.95, 0];
+  }, { u: 0.25 });
   model3('pxGem', [7, 11, 7], (x, y, z) => { const r = [1, 2, 3, 3, 3, 3, 3, 2, 2, 1, 0][y]; return round(x - 3, z - 3, r, 1.35) ? T(rnd3(x, y >> 1, z) > 0.5 ? '#ffffff' : '#c6c6c6', 1.1) : null; }, { u: 0.22 });
   model3('pxChest', [10, 8, 7], (x, y, z) => (y === 4 || x === 0 || x === 9 ? '#ffc843' : (x === 4 || x === 5) && z === 6 && y > 2 && y < 6 ? '#ffe9a0' : y === 7 && (z === 0 || z === 6) ? null : '#a3593a'), { u: 0.24 });
   /* ---------------------------------------------- 草原的小東西 */
