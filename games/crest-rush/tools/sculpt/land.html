@@ -3,6 +3,8 @@
 <canvas id="c"></canvas><div id="e"></div>
 <script type="module">
 // 佈景預覽：?map=forest&t=day&u=0.02&tier=2&view=chase|top|fly|fp&h=30&me=0&run=秒數
+//   &cars=0 不要車，只拍風景
+//   &pack=1&seed=3&roll=1.6 六台真的跑一小段再抓拍；鏡頭 &dist（在前面幾公尺，負的是後面） &side &up &fov &aim &lead（看向隊伍前後多少）
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { RaceSim, DT } from '/src/sim/race.js';
@@ -35,8 +37,9 @@ const run = N('run', 0);
 const hero = sim.list[0];
 if (Q.u !== undefined && !run) {
   sim.list.forEach((s, i) => {
-    const a = sim.track.at(u * L + 6 - i * 4.5, (i % 3 - 1) * 3.2, {});
-    s.reset(a.x, a.z, a.yaw, 24); s.s = (u * L + 6 - i * 4.5 + L) % L; s.dist = s.maxDist = s.s;
+    const z = (Q.cars === '0' ? (u + 0.5) % 1 : u) * L + 6 - i * 4.5; // 只拍風景的時候，車子停到另一頭去
+    const a = sim.track.at(z, (i % 3 - 1) * 3.2, {});
+    s.reset(a.x, a.z, a.yaw, Q.cars === '0' ? 0 : 24); s.s = (z + L) % L; s.dist = s.maxDist = s.s;
   });
 }
 stage.chase.view = Q.view === 'fp' ? 1 : 0;
@@ -49,14 +52,48 @@ if (fx.includes('shot')) { h0.items = [{ id: 'bubble', wait: 0 }]; sim.items.use
 if (fx.includes('magnet')) { h0.items = [{ id: 'magnet', wait: 0 }]; sim.items.use(h0); }
 if (fx.includes('shield')) h0.shield = 9;
 if (fx.includes('peel')) for (const o of [18, 24, 30]) { const q = sim.track.at(h0.s + o, (o - 24) * 0.5, {}); sim.items.drops.push({ id: 90 + o, x: q.x, y: q.y, z: q.z, vy: 0, s: h0.s + o, off: 0, by: h0, t: 0.4, yaw: o }); }
+const pack = Q.pack === '1';
+if (pack) {
+  // 鬆鬆散散擠成一團，位置每次不一樣；之後全部交給電腦自己開
+  let z = N('seed', 3) * 9301 + 49297;
+  const rnd = () => (z = (z * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const order = sim.list.map((s) => [rnd() + (s === hero ? -0.25 : 0), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  let back = 0;
+  let last = 0;
+  order.forEach((s, i) => {
+    let off = 0;
+    for (let k = 0; k < 20; k++) if (Math.abs((off = (rnd() - 0.5) * 9) - last) > 2.9) break;
+    last = off;
+    const q = sim.track.at(u * L - back, off, {});
+    s.reset(q.x, q.z, q.yaw + (rnd() - 0.5) * 0.25, N('v', 23) + rnd() * 3);
+    s.s = (u * L - back + L) % L;
+    s.dist = s.maxDist = s.s;
+    back += 1.6 + rnd() * 2.6;
+  });
+}
 stage.chase.snap(hero);
-for (let i = 0; i < 40; i++) { sim.step(DT); sim.events.length = 0; stage.update(DT, 1, hero, 1, null); }
+for (let i = 0; i < (pack ? N('roll', 1.6) * 60 : 40); i++) { sim.step(DT); sim.events.length = 0; stage.update(DT, 1, hero, 1, null); }
 const cam = stage.camera;
 const a = sim.track.at(u * L, 0, {});
 const view = Q.view ?? 'chase';
 if (view === 'top') { cam.position.set(N('x', 0), N('up', 420), N('z', 0) + 1); cam.fov = 60; cam.updateProjectionMatrix(); cam.lookAt(N('x', 0), 0, N('z', 0)); }
 if (view === 'fly') { const b = N('back', 34); const s = N('side', 0); cam.position.set(a.x - a.tx * b - a.tz * s, a.y + N('up', 16), a.z - a.tz * b + a.tx * s); cam.fov = N('fov', 55); cam.updateProjectionMatrix(); const f = N('fwd', 20); cam.lookAt(a.x + a.tx * f, a.y + 1, a.z + a.tz * f); }
 if (view === 'at') { cam.position.set(N('x', 0), N('y', 20), N('z', 0)); cam.fov = N('fov', 55); cam.updateProjectionMatrix(); cam.lookAt(N('tx', 0), N('ty', 0), N('tz', 0)); }
+if (pack) {
+  const near = [...sim.list].sort((a, b) => b.dist - a.dist);
+  const c = near.slice(0, 5).reduce((m, s) => m + s.dist, 0) / 5 + N('lead', 0);
+  const g = sim.track.at(((c % L) + L) % L, 0, {});
+  const f = sim.track.at((((c + N('dist', 11)) % L) + L) % L, N('side', 4), {});
+  const y = near[1].p.y;
+  cam.fov = N('fov', 42);
+  cam.updateProjectionMatrix();
+  cam.position.set(f.x, Math.max(y, f.y) + N('up', 1.6), f.z);
+  cam.lookAt(g.x, y + N('aim', 1.2), g.z);
+  cam.updateMatrixWorld();
+  stage.views.forEach((v) => { v.setFade(1); v.setFade = () => {}; v.setLod(0); if (v.tag) v.tag.visible = false; }); // 靠近鏡頭也不要變透明
+  window.pack = near.map((s) => `${s.char.id}:${(s.dist - c).toFixed(1)}/${s.near.off.toFixed(1)}`).join(' ');
+}
+if (Q.cars === '0') { stage.views.forEach((v) => (v.root.visible = false)); stage.scenery.shadows?.([]); }
 stage.scenery.update(sim.t, 0.016, cam); stage.scenery.scatter?.update(cam, true);
 stage.render(DT);
 const t3 = performance.now();

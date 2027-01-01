@@ -88,6 +88,7 @@ node tools/songs.mjs                         # 配樂：音量齊不齊、接縫
 node tools/songflow.mjs                      # 配樂：每個畫面放對歌、最後一圈變快
 node tools/sculpt/bake.mjs                   # 動物、車、道具的雕塑 → src/assets/*.bin
 node tools/thumbs.mjs                        # 地圖縮圖（要開著 npm run dev）
+node tools/loading.mjs [forest,city-2…]      # 進入地圖時的加載照片：每張地圖一張群像、兩張風景（要開著 npm run dev）
 node tools/records.mjs                       # 規則或賽道 → 排行榜預設紀錄（用法見檔頭）
 python3 -I tools/voices/build.py <FSD50K 音檔資料夾>   # 動物叫聲
 ```

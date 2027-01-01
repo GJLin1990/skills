@@ -38,6 +38,7 @@ const ICON_OF = { snack: 'nitro', banana: 'banana', bubble: 'icoUfo', magnet: 'm
 import { banter } from './ui/lines.js';
 import { Chatter } from './ui/chatter.js';
 import { THUMBS } from './ui/thumbs.js';
+import { Loading } from './ui/loading.js';
 const LOST = {
   none: '這個頁面連不上房間。要先登入 Claude，而且作者有把遊戲分享給你，才能一起玩。',
   fail: '沒有連上，等一下再試一次。',
@@ -58,6 +59,7 @@ export class Game {
     this.root = root;
     root.innerHTML = MARKUP;
     this.el = Object.fromEntries([...root.querySelectorAll('[data-id]')].map((e) => [e.dataset.id, e]));
+    this.loading = new Loading(this.el.load);
     this.screens = Object.fromEntries([...root.querySelectorAll('[data-screen]')].map((e) => [e.dataset.screen, e]));
     this.hudEl = root.querySelector('.hud');
     this.touchEl = root.querySelector('.touch');
@@ -393,6 +395,7 @@ export class Game {
   }
 
   action(a) {
+    if (this.busy && a !== 'mute') return; // 加載畫面蓋著的時候，後面的按鈕不算
     const back = { home: 'back', back: 'back', maps: 'back' }[a];
     if (!['reset', 'mute'].includes(a)) this.sfx(back ?? 'ok', 0.7);
     switch (a) {
@@ -543,30 +546,30 @@ export class Game {
     wait();
   }
 
-  /** 換到另一張地圖：佈景要重建，先讓載入畫面顯示出來 */
+  /** 進到一張地圖：先讓加載畫面蓋上來，佈景在後面重建 */
   async #enter(id) {
-    if (this.sim.map.id === id) return;
     this.busy = true;
-    this.el.loadName.textContent = mapById(id).name;
-    this.el.load.hidden = false;
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r))));
-    this.sim = this.#simOf(id);
-    this.stage.setWorld(this.sim, this.store.data.times[id]);
+    await this.loading.open(mapById(id));
+    if (this.sim.map.id !== id) {
+      this.sim = this.#simOf(id);
+      this.stage.setWorld(this.sim, this.store.data.times[id]);
+    }
     await this.audio?.prepare(id); // 這張地圖自己的歌
+    await this.loading.wait();
     this.busy = false;
   }
 
   #loaded() {
     // 先畫過兩張再掀開，換場才不會看到半成品
     for (let i = 0; i < 2; i++) this.frame(1 / 60);
-    this.el.load.hidden = true;
+    this.loading.close();
   }
 
   toMaps() {
     this.paused = false;
     this.stack.length = 0;
     this.el.mapsTitle.textContent = { race: '競速賽', item: '道具賽', trial: '計時賽' }[this.mode];
-    this.el.mapsNote.textContent = { race: '甩尾集氮氣，直線一口氣衝出去。', item: '撞道具箱抽道具，按衝刺依序用掉。氮氣也在箱子裡。', trial: '一個人跑三圈，挑戰自己的幻影。' }[this.mode];
+    this.el.mapsNote.textContent = { race: '甩尾集氮氣，直線一口氣衝出去。', item: '撞道具箱抽道具，兩個道具框想先用哪個就點哪個。氮氣也在箱子裡。', trial: '一個人跑三圈，挑戰自己的幻影。' }[this.mode];
     this.#buildMaps();
     this.show('maps');
     this.audio?.music('title', this.sim.map.id);
@@ -577,10 +580,9 @@ export class Game {
     this.sfx('ok', 0.7);
     this.store.data.map = id;
     this.store.save();
-    const fresh = this.sim.map.id !== id;
     await this.#enter(id);
     this.toSelect();
-    if (fresh) this.#loaded();
+    this.#loaded();
   }
 
   toSelect() {
@@ -897,7 +899,7 @@ export class Game {
     this.mode = cfg.mode;
     this.store.data.map = cfg.map;
     const fresh = this.sim.map.id !== cfg.map;
-    await this.#enter(cfg.map);
+    if (fresh) await this.#enter(cfg.map); // 同一張地圖再比一場就直接上場
     if (!this.net) return void (fresh && this.#loaded());
     this.root.dataset.map = cfg.map;
     this.stage.setTime(cfg.time);
@@ -949,7 +951,7 @@ export class Game {
     const n = T.text.length;
     const c = list[i].char;
     Object.assign(T, { t: 0, shown: -1, n, end: 1.15 + n * 0.1, ski: list[i], view: this.stage.views[i], fresh: true, side: list[i] === player && list.length > 1 ? -1 : 1 });
-    this.stage.setExposure(this.stage.time.night > 0.5 ? 1.45 : 1); // 晚上特寫時補一點光，臉才看得清楚
+    this.stage.setExposure(this.stage.time.night > 0.5 ? 1.05 : 1); // 晚上特寫時再補一點光
     T.beats = this.audio?.speak(line.id, n * 0.085, -T.side * 0.25) ?? null;
     const el = this.el.talk;
     el.dataset.side = T.side < 0 ? 'r' : 'l';

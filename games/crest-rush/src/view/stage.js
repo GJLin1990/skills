@@ -477,7 +477,7 @@ export class Stage {
     if (sim.land) {
       // 鑽進地底：天光收起來、霧也收起來，靠水晶和蘑菇照明
       const g = this.scenery.cave;
-      this.hemi.intensity = this.time.hemi * 1.55 * lerp(1, this.time.night > 0.5 ? 0.3 : 0.42, g);
+      this.hemi.intensity = this.time.hemi * 1.55 * lerp(1, this.time.cave ?? (this.time.night > 0.5 ? 0.3 : 0.42), g);
       U.uFog.value = this.time.fog * (1 - 0.92 * g);
     }
     if (ocean) this.scenery.lamps.forEach((l, i) => {

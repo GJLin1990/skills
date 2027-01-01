@@ -310,8 +310,18 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 .fxs div{--n:1;width:clamp(28px,8.4cqh,42px);aspect-ratio:1;box-sizing:border-box;padding:3.5px;border-radius:50%;background:conic-gradient(#35e6c4 calc(var(--n)*360deg),rgba(0,0,0,.55) 0);animation:got .25s ease both}
 .fxs div[data-bad]{background:conic-gradient(#ff4b3e calc(var(--n)*360deg),rgba(0,0,0,.55) 0)}
 .fxs div[hidden]{display:none}.fxs img{width:100%;height:100%;border-radius:50%;display:block}
-.load{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#fff7e8;color:#3f2718}
-.load b{font:900 clamp(40px,11cqh,76px)/1.2 var(--disp)}.load span{font-size:18px;color:#7d6350}
+/* 進入地圖：那張地圖的照片調暗，下面一句正在佈置什麼。只動 transform 與 opacity，佈置卡住主執行緒時照樣會動 */
+.load{--h:2.1s;position:absolute;inset:0;z-index:5;overflow:hidden;background:#17110e;color:#fff;cursor:pointer;touch-action:manipulation}
+.load.out{opacity:0;transition:opacity .35s;pointer-events:none}
+.load img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:drift 14s ease-out both;will-change:transform}
+.load::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(20deg,rgba(14,10,18,.82),rgba(14,10,18,.4) 46%,rgba(14,10,18,.26))}
+.load div{position:absolute;z-index:2;left:calc(var(--sl) + 2.4cqw);right:var(--sr);bottom:calc(var(--sb) + 3.5cqh)}
+.load b{display:block;font:900 clamp(38px,12cqh,80px)/1.2 var(--disp);letter-spacing:.06em}
+.load p{display:grid;margin-top:.35em;font:500 clamp(15px,4.3cqh,24px)/1.5 var(--body);color:#ffeed2}
+.load span{grid-area:1/1;opacity:0;animation:say calc(var(--h)*3) linear infinite both;will-change:opacity}
+.load span:nth-child(2){animation-delay:var(--h)}.load span:nth-child(3){animation-delay:calc(var(--h)*2)}
+@keyframes drift{from{transform:scale(1.02)}to{transform:scale(1.13)}}
+@keyframes say{0%{opacity:0}4%,30%{opacity:1}34%,100%{opacity:0}}
 .strip{position:absolute;left:50%;bottom:calc(var(--sb) - 2px);width:clamp(200px,54cqh,380px);aspect-ratio:1024/290;transform:translateX(-50%);box-sizing:border-box;border-radius:18px;background:rgba(12,16,22,.4)}
 .land{position:absolute;left:50%;top:calc(var(--st) + 6px);transform:translateX(-50%);font:900 14px/1.35 var(--disp);padding:2px 12px;border-radius:99px;background:rgba(0,0,0,.58);text-shadow:none;opacity:0;white-space:nowrap}
 .land.on{animation:land 2.6s ease both}
@@ -436,7 +446,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 }
 @media (prefers-reduced-motion:reduce){
   .msg.on,.toast div,.land.on,.rank b.up{animation-duration:1.2s!important;animation-name:still!important}
-  .lg-hub,.enter .brand *,.enter .menu .btn{animation:none!important}
+  .load img,.lg-hub,.enter .brand *,.enter .menu .btn{animation:none!important}
   .tower li{transition:none}.hurt,.hurt::before,.pip,.ouch,.chat{animation:none!important}
   .phone *{animation-duration:0s!important;animation-iteration-count:1!important}
 }

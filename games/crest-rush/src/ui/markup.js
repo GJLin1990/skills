@@ -161,4 +161,4 @@ ${QUAD}
   <div class="t-steer"><div class="t-stick">${STICK}</div><div class="t-arrows">${arrow('left', '左轉')}${arrow('right', '右轉')}</div></div>
 </div>
 <div class="wait" data-id="wait" role="status" hidden></div>
-<div class="load" data-id="load" hidden><b data-id="loadName"></b><span>佈置賽道</span></div>`;
+<div class="load" data-id="load" hidden role="status"><img alt=""><div><b></b><p></p></div></div>`;
