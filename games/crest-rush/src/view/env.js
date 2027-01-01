@@ -87,9 +87,9 @@ const LAND = {
     night: { sun: dir(118, 40), sunI: 2.5, zenith: c('#101f4c'), mid: c('#22527e'), horizon: c('#4a848c'), ground: c('#345a40'), hemi: 2.1, fog: 0.0022, fill: c('#b2aeb0') },
   },
   city: {
-    day: { sun: dir(140, 48), sunI: 3.3, zenith: c('#3a86d4'), mid: c('#8cc2ea'), horizon: c('#e6edf2'), ground: c('#9a9490'), hemi: 1.3, fog: 0.0019, cover: 0.55 },
-    dusk: { sun: dir(112, 24), sunCol: c('#ffa66a'), sunI: 3.4, zenith: c('#40489a'), mid: c('#c07aa8'), horizon: c('#ffbd90'), ground: c('#7a5a68'), hemi: 1.3, fog: 0.0023, night: 0.6, fill: c('#6a5a5c') },
-    night: { sun: dir(118, 42), sunCol: c('#b9c4ff'), sunI: 1.9, zenith: c('#121848'), mid: c('#2c2f74'), horizon: c('#604a90'), glow: c('#c080c0'), ground: c('#564670'), hemi: 2.1, fill: c('#ccb8ba'), cloud: c('#4a4484'), cloudShade: c('#1c1b48'), fog: 0.002, exposure: 1.18, cave: 0.15 },
+    day: { label: '夏日午後', sun: dir(140, 46), sunCol: c('#ffeed0'), sunI: 3.3, zenith: c('#2a7ed6'), mid: c('#7cc2ee'), horizon: c('#e6f1f0'), glow: c('#fff0cc'), ground: c('#8a8468'), hemi: 1.25, cloud: c('#ffffff'), cloudShade: c('#a9bdd6'), fog: 0.0016, cover: 0.5 },
+    dusk: { label: '夕涼', sun: dir(112, 22), sunCol: c('#ffab66'), sunI: 3.4, zenith: c('#3b4c9e'), mid: c('#c77e9e'), horizon: c('#ffbf86'), glow: c('#ffa860'), ground: c('#7c5a50'), hemi: 1.3, cloud: c('#ffcaa8'), cloudShade: c('#8a6a9a'), fog: 0.0021, night: 0.55, fill: c('#6e5e5c') },
+    night: { label: '花火夜', sun: dir(118, 42), sunCol: c('#c6ccff'), sunI: 2.1, zenith: c('#0d1746'), mid: c('#23387c'), horizon: c('#6a5a92'), glow: c('#ffae82'), glowPow: 0.3, ground: c('#5c4a5c'), hemi: 2.15, fill: c('#ccbab4'), cloud: c('#45508c'), cloudShade: c('#161c48'), fog: 0.0017, cover: 0.4, exposure: 1.3 },
   },
   tale: {
     day: { sun: dir(140, 44), sunCol: c('#ffe2ba'), sunI: 2.9, zenith: c('#2f66bd'), mid: c('#6f9fdc'), horizon: c('#c9a6d6'), glow: c('#ffd2a8'), ground: c('#6d7a66'), hemi: 1.0, cloud: c('#ffeef0'), cloudShade: c('#a58cc6'), fog: 0.0015, cover: 0.55, exposure: 0.95 },

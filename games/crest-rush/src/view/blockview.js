@@ -7,7 +7,7 @@ import { clamp } from '../sim/world.js';
 
 const LOOK = {
   forest: { solid: ['blkStump', 'blkRock'], cross: 'blkLog', size: 1.36, lift: 1.14, roll: 1.14, path: '#ffe08a', deep: '#4a2a14', shal: '#96673c' },
-  city: { solid: ['blkDrums', 'blkCrates'], cross: 'blkSweeper', size: 1.24, lift: 0, roll: 0, path: '#7ff6ff', deep: '#0b1826', shal: '#35536e' },
+  city: { solid: ['blkTaiko', 'blkSuika'], cross: 'blkDaruma', size: 1.16, lift: 1.28, roll: 1.1, path: '#ffe6a8', deep: '#2b1a10', shal: '#8a6038' },
   tale: { solid: ['blkPudding', 'blkMacaron'], cross: 'blkCandy', size: 1.25, lift: 1.25, roll: 1.25, path: '#ff7fb0', deep: '#d4103f', shal: '#ff4d7c' },
   egypt: { solid: ['blkPot', 'blkPyra'], cross: 'blkYarn', size: 1.3, lift: 1.3, roll: 1.3, path: '#ff6f8e', deep: '#a8702c', shal: '#e0ac5c' },
   snow: { solid: ['blkSnowman', 'blkSled'], cross: 'blkBall', size: 1.1, lift: 1.25, roll: 1.25, path: '#ff9a4a', deep: '#6f88c0', shal: '#dbe8fb' },

@@ -96,7 +96,9 @@ if (pack) {
   window.pack = near.map((s) => `${s.char.id}:${(s.dist - c).toFixed(1)}/${s.near.off.toFixed(1)}`).join(' ');
 }
 if (Q.cars === '0') { stage.views.forEach((v) => (v.root.visible = false)); stage.scenery.shadows?.([]); }
-stage.scenery.update(sim.t, 0.016, cam); stage.scenery.scatter?.update(cam, true);
+const sky = N('sky', 0);
+for (let k = 0; k < sky; k += 0.1) stage.scenery.dress?.tick?.(sim.t + k, cam.position); // 先把天上的煙火放一陣子
+stage.scenery.update(sim.t + sky, 0.016, cam); stage.scenery.scatter?.update(cam, true);
 stage.render(DT);
 const t3 = performance.now();
 stage.render(DT);

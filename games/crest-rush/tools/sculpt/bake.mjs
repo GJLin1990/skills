@@ -1,4 +1,4 @@
-// 把雕塑烘焙成遊戲用的網格：node tools/sculpt/bake.mjs [animals|cars|props|huadong|egypt]
+// 把雕塑烘焙成遊戲用的網格：node tools/sculpt/bake.mjs [animals|cars|props|huadong|egypt|ruins|snow|city]
 // 產出 src/assets/<名稱>.bin：[標頭長度 u32][JSON 標頭][資料]
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -174,7 +174,7 @@ async function animal(id) {
 }
 
 /** 細紋的記號：借用金屬度最小的那幾格（solid.js 會把它當成 0） */
-const GRAIN = { fur: 3 / 255, wood: 6 / 255, ruin: 9 / 255, thatch: 11 / 255, snow: 14 / 255, rock: 16 / 255, plaster: 19 / 255, weave: 21 / 255, glyph: 23 / 255, glyphc: 24 / 255 };
+const GRAIN = { fur: 3 / 255, wood: 6 / 255, ruin: 9 / 255, thatch: 11 / 255, snow: 14 / 255, rock: 16 / 255, plaster: 19 / 255, weave: 21 / 255, glyph: 23 / 255, glyphc: 24 / 255, tile: 10 / 255 };
 
 /** 車與道具：雕塑零件（f）＋硬表面零件（g）合併成一個模型，材質參數存在頂點上 */
 async function solid(id, def) {
@@ -194,14 +194,15 @@ async function solid(id, def) {
     }
   };
   for (const p of def.parts.flat(3)) {
+    const lv = p.lv ?? (p.far === false ? '0' : '012'); // 這個零件出現在哪幾級
     const base = g.pos.length / 3;
     const col = (i, x, y, z, m) => (typeof p.c === 'function' ? p.c(x, y, z, m) : p.c);
     if (p.g) {
       const { position: P, normal: N } = p.g.attributes;
       put(P.count, (i) => [P.getX(i), P.getY(i), P.getZ(i)], (i) => [N.getX(i), N.getY(i), N.getZ(i)], col, p);
       const ix = p.g.index?.array ?? Uint32Array.from({ length: P.count }, (_, i) => i);
-      for (const v of ix) g.idx.push(v + base);
-      if (p.far !== false) spans.push([base, g.pos.length / 3, Array.from(ix), ...(p.keep ? [1] : [])]); // keep：薄薄的布，減面會把正反面的法線混在一起，整片保留
+      if (lv.includes('0')) for (const v of ix) g.idx.push(v + base);
+      if (lv !== '0') spans.push([base, g.pos.length / 3, Array.from(ix), p.keep ? 1 : undefined, lv]); // keep：薄薄的布，減面會把正反面的法線混在一起，整片保留
       continue;
     }
     const m = mesh(p.f, p.lo ?? def.lo, p.hi ?? def.hi, p.cell ?? 0.016);
@@ -237,7 +238,8 @@ async function solid(id, def) {
   const slim = async (tag, ratio, err, drop) => {
     const far = [];
     const kids = [];
-    for (const [b, e, ix, part = 0.12] of spans) {
+    for (const [b, e, ix, part = 0.12, lv = '012'] of spans) {
+      if (!lv.includes(tag)) continue;
       const n = e - b;
       if (drop) {
         const lo = [1e9, 1e9, 1e9];
@@ -266,7 +268,7 @@ if (!isMainThread) {
   const defs = kind === 'animals' ? null : (await import(`./${kind}.mjs`)).default;
   parentPort.on('message', async (id) => parentPort.postMessage(defs ? await solid(id, defs[id]) : await animal(id)));
 } else {
-  const kinds = process.argv[2] ? [process.argv[2]] : ['animals', 'cars', 'props', 'huadong', 'egypt', 'ruins', 'snow'];
+  const kinds = process.argv[2] ? [process.argv[2]] : ['animals', 'cars', 'props', 'huadong', 'egypt', 'ruins', 'snow', 'city'];
   for (const kind of kinds) {
     const t = Date.now();
     const ids = kind === 'animals' ? Object.keys(ANIMALS) : Object.keys((await import(`./${kind}.mjs`)).default);

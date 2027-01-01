@@ -16,11 +16,12 @@ vec3 ride(vec2 p) { vec3 d, s; gerstner(p, uTime, seaMap(p).r, vec2(1.0), d, s);
 const FLAT = 'uniform float uTime; vec3 ride(vec2 p) { return vec3(0.0); }';
 
 /** 每張地圖的護欄長相：條紋兩色、柱子、流光兩色；r 粗細、y 高度、strip 流光帶上下緣；run 流光裡往前跑的箭頭多明顯；lit 白天、晚上自己亮多少
+ *  veil 流光帶多濃（路邊有人的地圖要淡一點，才看得到人）
  *  gap 是一段顏色幾公尺：全速時一格畫面走半公尺，太短會像閃光燈一樣一直跳 */
 const LOOK = {
   sea: { a: '#eb3f22', b: '#f7f7f7', gap: 3, r: 0.52, y: 0.14, strip: [0.6, 1.8], g1: '#ff5d19', g2: '#ffcb70' },
   forest: { a: '#8a5a36', b: '#a87448', post: '#5f3c24', gap: 3, r: 0.3, y: 0.62, strip: [0.86, 1.6], g1: '#ff9a1f', g2: '#ffe08a' },
-  city: { a: '#e2382a', b: '#f4f4f2', post: '#8c96a3', gap: 1.5, r: 0.27, y: 0.66, strip: [0.9, 1.6], g1: '#14c8ff', g2: '#ff5fc0' },
+  city: { a: '#d8391f', b: '#f2dfbd', post: '#2f2a33', gap: 4, run: 0.45, r: 0.24, y: 0.70, strip: [0.94, 1.5], g1: '#ffa23a', g2: '#ffe6b0', board: '#8f2014', veil: 0.34 },
   egypt: { a: '#1f7db4', b: '#f0d9a8', post: '#b8823e', gap: 4, run: 0.55, r: 0.26, y: 0.66, strip: [0.9, 1.55], g1: '#ffac2a', g2: '#fff0b8' },
   snow: { a: '#c83238', b: '#eef2f8', post: '#7a5238', gap: 4, run: 0.45, r: 0.22, y: 0.70, strip: [0.92, 1.5], g1: '#ffb45a', g2: '#fff0c8' },
   ruins: { a: '#8a8a84', b: '#b0623a', post: '#4a3f40', gap: 4, run: 0.55, r: 0.26, y: 0.66, strip: [0.9, 1.55], g1: '#d8c86a', g2: '#f0f0c8' },
@@ -86,7 +87,7 @@ export class Rails {
           vec3 col = mix(uG1, uG2, chev * 0.75 + top * 0.3);
           col = mix(col, vec3(1.0, 0.96, 0.85), clamp(hit, 0.0, 1.0));
           a *= mix(0.5, 1.0, smoothstep(0.0, 0.4, uNight)) + 0.5 * top; // 白天淡一點，讓得出後面的風景
-          ${land ? 'a *= 0.55;' : ''}
+          ${land ? `a *= mix(${(K.veil ?? 0.55).toFixed(2)}, 0.55, top);` : ''}
           a = (a + hit * 0.7) * smoothstep(420.0, 200.0, d) * smoothstep(0.8, 3.0, d);
           gl_FragColor = vec4(col * (1.0 + 0.7 * uNight + hit), clamp(a, 0.0, 1.0));
         }`,

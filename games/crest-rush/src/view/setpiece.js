@@ -1,14 +1,15 @@
-// 每張陸地地圖的大場面：森林的千年樹洞與地底洞窟、城市的霓虹隧道、童話的彩虹雲霄飛車。
+// 每張陸地地圖的大場面：森林的千年樹洞與地底洞窟、神社的金魚隧道、童話的彩虹雲霄飛車。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, mulberry, noise2, smooth } from '../sim/world.js';
-import { patchMaterial } from './env.js';
+import { patchMaterial, U } from './env.js';
 import { canvasTexture } from './kit.js';
 import { lightAt } from './ground.js';
-import { paint, solidMaterial } from './solid.js';
+import { model, paint, solidMaterial } from './solid.js';
 import { Skin } from './skin.js';
 import { openings, sewer, sewerLamps } from './sewer.js';
 import { helixLamps, spiralTree } from './helix.js';
+import { beams, CAUSTIC } from './wet.js';
 
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 const TAU = Math.PI * 2;
@@ -19,7 +20,7 @@ export function tunnelLamps(d) {
   if (!map.tunnel) return;
   const [s0, s1] = map.tunnel.map((u) => u * L);
   const a = {};
-  const col = ['#38d8ff', '#b26bff', '#ff5fc0', '#ffb45a'];
+  const col = ['#58cfe0', '#7fe0e8', '#4ab8d8', '#8fe8e0'];
   let i = 0;
   for (let s = s0 + 4; s < s1; s += 8) {
     // 樹洞：只有往下掉和往上爬的那兩段點暖色的燈，中間留給水晶和蘑菇發光
@@ -27,7 +28,11 @@ export function tunnelLamps(d) {
     t.at(s, 0, a);
     d.lamp(a.x, a.y + 4.5, a.z, 15, map.bore ? col[i++ % col.length] : '#ffc46a');
   }
-  if (map.id === 'city') sewerLamps(d);
+  if (map.id === 'city') {
+    sewerLamps(d);
+    // 兩段引道夾在石牆中間，照不到月光：點暖暖的燈
+    for (const [x0, x1] of [[map.bore[0] * L, s0], [s1, map.bore[1] * L], [map.under[1] * L - 82, map.under[1] * L + 6]]) for (let s = x0 + 3, k = 0; s < x1; s += 7, k++) { t.at(s, (k % 2 ? 1 : -1) * 5, a); d.lamp(a.x, a.y + 3, a.z, 13, '#e0904a'); }
+  }
   if (map.helix) helixLamps(d);
 }
 
@@ -447,8 +452,9 @@ export function lids(sim, cell, y0 = (x, z) => sim.waves.baseAt(x, z)) {
   return out;
 }
 
-export function neonTunnel(d) {
-  const { sim, lamps } = d;
+/** 金魚隧道：整條像泡在水裡。水光從頭頂透下來，在牆上、路上慢慢晃；金魚在空中游來游去 */
+export function fishTunnel(d) {
+  const { sim, lamps, q } = d;
   const { track: t, map, waves: land } = sim;
   const group = new THREE.Group();
   const L = t.length;
@@ -461,64 +467,146 @@ export function neonTunnel(d) {
     t.at(s, o, a);
     return [a.x, lerp(a.y, y1, clamp(y / 3, 0, 1)) + y, a.z];
   };
-  // 內壁
+  // 內壁。aV：沿著斷面走了幾公尺；aG：路往哪個方向
   const n = Math.round((s1 - s0) / 2.4);
+  const dir = [];
   const S = new Skin().grid(n, 20, (i, k) => {
     const s = lerp(s0, s1, i / n);
     t.at(s, 0, a);
+    dir.push(a.tx, 0, a.tz);
     const [o, y] = shape(a.w)[k];
-    return { p: at(s, o, y), u: [s - s0, y * (k < 10 ? 1 : -1) - (k === 10 ? 0 : 0)] };
+    return { p: at(s, o, y), u: [s - s0, y] };
   });
   const g = S.build();
-  g.setAttribute('aV', f32(S.uv.flatMap((_, i) => (i % 2 ? [] : [(i / 2) % 21])), 1));
+  const run = [0];
+  shape(t.at((s0 + s1) / 2, 0, a).w).forEach(([o, y], k, l) => k && run.push(run[k - 1] + Math.hypot(o - l[k - 1][0], y - l[k - 1][1])));
+  g.setAttribute('aV', f32(S.uv.flatMap((_, i) => (i % 2 ? [] : [run[(i / 2) % 21]])), 1));
+  g.setAttribute('aG', f32(dir, 3));
   const lit = [];
   for (let i = 0; i < S.pos.length; i += 3) lightAt(lamps, S.pos[i], S.pos[i + 1], S.pos[i + 2], lit);
   g.setAttribute('aL', f32(lit, 3));
+  const mid = (run[20] / 2).toFixed(2);
   const wall = new THREE.Mesh(
     g,
     patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.4, side: THREE.DoubleSide }), {
-      key: 'neon',
-      vertPars: 'attribute vec2 aU; attribute float aV; attribute vec3 aL; varying vec3 vU; varying vec3 vL;',
-      vert: 'vU = vec3(aU.x, abs(aU.y), aV); vL = aL;',
-      fragPars: /* glsl */ `varying vec3 vU; varying vec3 vL; vec3 gG;
-        float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
-        vec3 hue(float h) { h = fract(h); return h < 0.33 ? mix(vec3(0.05, 0.75, 1.0), vec3(0.42, 0.25, 1.0), h * 3.0) : h < 0.66 ? mix(vec3(0.42, 0.25, 1.0), vec3(1.0, 0.16, 0.62), h * 3.0 - 1.0) : mix(vec3(1.0, 0.16, 0.62), vec3(0.05, 0.75, 1.0), h * 3.0 - 2.0); }`,
+      key: 'fishway',
+      vertPars: 'attribute vec2 aU; attribute float aV; attribute vec3 aL, aG; varying vec3 vU; varying vec3 vL, vG, vNn;',
+      vert: 'vU = vec3(aU.x, abs(aU.y), aV); vL = aL; vG = aG; vNn = normal;',
+      fragPars: `varying vec3 vU; varying vec3 vL, vG, vNn; vec3 gG; ${CAUSTIC}`,
       color: /* glsl */ `{
-        float s = vU.x, y = vU.y, L = ${(s1 - s0).toFixed(1)};
-        float n2 = texture2D(uNoise, vec2(s, y) * 0.11).b;
-        vec2 tq = fract(vec2(s / 1.2, y / 0.6));
-        float seam = step(0.04, min(tq.x, tq.y));
-        vec3 c = mix(vec3(0.030, 0.034, 0.075), vec3(0.060, 0.066, 0.125), n2) * (0.6 + 0.4 * seam);
-        gG = vec3(0.0);
-        // 一圈一圈的燈環，亮點往前跑
-        float r = abs(fract(s / 8.0) - 0.5) * 8.0;
-        float id = floor(s / 8.0);
-        float beat = pow(max(0.0, 1.0 - fract(uTime * 1.55 - id / 5.0) * 1.25), 2.0);
-        gG += hue(id / 9.0 + uTime * 0.05) * smoothstep(0.26, 0.10, r) * (0.55 + 2.6 * beat);
-        gG += hue(id / 9.0 + uTime * 0.05) * exp(-r * 1.5) * 0.16 * (0.4 + beat);
-        // 牆上的音波：跟著節奏高高低低
-        float cell = floor(s / 0.8), q = abs(fract(s / 0.8) - 0.5);
-        float bar = 1.05 + 2.5 * pow(0.5 + 0.5 * sin(uTime * (3.0 + 3.5 * h1(cell)) + cell * 1.7), 1.6) * (0.55 + 0.45 * sin(cell * 0.21 - uTime * 2.2));
-        float on = step(q, 0.30) * step(0.85, y) * step(y, bar) * step(0.22, fract(y / 0.36)) * step(0.75, r);
-        gG += hue(0.05 + y * 0.13 + s * 0.004) * on * 0.95;
-        // 腳邊兩條流光
-        float dash = smoothstep(0.0, 0.04, fract(s / 11.0 - uTime * 2.4)) * smoothstep(0.62, 0.40, fract(s / 11.0 - uTime * 2.4));
-        gG += vec3(1.0, 0.62, 0.22) * smoothstep(0.10, 0.04, abs(y - 0.55)) * (0.25 + 1.7 * dash);
-        // 頭頂的燈管
-        float cv = abs(vU.z - 10.0);
-        gG += vec3(1.0, 0.93, 0.80) * smoothstep(0.24, 0.16, abs(cv - 1.9)) * step(0.20, abs(fract(s / 6.0) - 0.5)) * 0.8;
-        diffuseColor.rgb = c; }`,
-      rough: 'roughnessFactor = 0.32;',
-      emissive: 'totalEmissiveRadiance += gG + diffuseColor.rgb * vL * 2.2;',
+        float s = vU.x, y = vU.y, h = smoothstep(0.0, 7.4, y);
+        float gr = texture2D(uFine, vec2(s * 0.34, vU.z * 0.30)).r;
+        // 牆是一面清清的水：往裡面看三公尺、七公尺深，各有一層光
+        vec3 view = normalize(vWPos - cameraPosition), N = normalize(vNn); if (dot(N, view) > 0.0) N = -N;
+        vec3 T = normalize(vG), B = cross(N, T);
+        vec2 par = vec2(dot(view, T), dot(view, B)) / max(-dot(view, N), 0.22);
+        vec2 p = vec2(s, vU.z);
+        float c1 = caustic((p + par * 1.2) * 0.34, uTime * 0.55), c2 = caustic((p + par * 4.0) * 0.20 + 7.0, uTime * 0.40);
+        float n1 = texture2D(uNoise, (p + par * 5.0) * 0.016 + vec2(uTime * 0.004, 0.0)).r;
+        vec3 deep = mix(vec3(0.012, 0.105, 0.200), vec3(0.030, 0.250, 0.360), n1);
+        vec3 c = mix(deep, vec3(0.120, 0.520, 0.600), h * h * 0.75);
+        // 從水面斜斜照下來的光柱
+        float ray = texture2D(uNoise, vec2((s + par.x * 4.0 + (vU.z - ${mid}) * 0.35) * 0.045 + uTime * 0.006, 0.37)).b;
+        gG = vec3(0.30, 0.86, 0.90) * smoothstep(0.45, 0.85, ray) * (0.10 + 0.34 * h);
+        gG += mix(vec3(0.16, 0.66, 0.78), vec3(0.72, 1.0, 0.94), h) * (c1 * 0.20 + c2 * 0.19) * (0.30 + 0.70 * h);
+        gG += c * mix(0.34, 0.80, h);
+        float r = abs(fract(s / 11.0) - 0.5) * 11.0, rib = smoothstep(5.16, 5.22, r);
+        // 腳邊的白沙和一排浪
+        float sand = smoothstep(1.02, 0.96, y + 0.10 * sin(s * 1.3) + 0.06 * sin(s * 2.9 + 1.0));
+        vec3 sc = mix(vec3(0.40, 0.46, 0.42), vec3(0.66, 0.68, 0.56), gr) * (0.7 + 0.5 * n1);
+        c = mix(c, sc, sand); gG = mix(gG, sc * vec3(0.16, 0.30, 0.32) + vec3(0.30, 0.55, 0.52) * caustic(p * 0.5, uTime * 0.6) * 0.5, sand);
+        // 每十一公尺一道朱紅的木拱
+        vec3 wood = vec3(0.520, 0.085, 0.040) * (0.62 + 0.62 * texture2D(uFine, vec2(vU.z * 0.11, s * 0.9)).b);
+        c = mix(c, wood, rib); gG = mix(gG, wood * vec3(0.30, 0.34, 0.36), rib);
+        gG *= mix(1.0, 0.6, smoothstep(4.0, 5.16, r) * (1.0 - rib));
+        diffuseColor.rgb = c * mix(0.45, 1.0, rib); }`,
+      rough: 'roughnessFactor = 0.55;',
+      emissive: 'totalEmissiveRadiance += gG + diffuseColor.rgb * vL * 1.2;',
     }),
   );
   wall.castShadow = true;
   group.add(wall);
 
+  /* 從頭頂照下來的光 */
+  const spots = [];
+  for (let s = s0 + 9, i = 0; s < s1 - 5; s += 11, i++) { const [x, y, z] = at(s, (i % 2 ? 1 : -1) * 3.1, 0); spots.push([x, y + ARCH - 0.5, z, y + 0.05, 1.2, 3.4]); }
+  const light = beams(spots, '#8ff0ea', 0.2);
+  if (light) group.add(light);
+
+  /* 金魚：兩三隻一群，在車子上方往前游；游到洞口就慢慢變小不見，再從另一頭游出來 */
+  const rnd = mulberry(515);
+  const N = [14, 24, 32][q.level];
+  const len = s1 - s0 + 26;
+  const list = Array.from({ length: N }, (_, i) => {
+    const lead = Math.floor(i / 2);
+    const e = (lead + i) % 2 ? 1 : -1;
+    // 一半跟著車子往前游，一半迎面游過來（才看得到臉）
+    return { s: (lead / (N / 2)) * len + (i % 2) * 3.4 + rnd() * 2, o: e * (1.6 + rnd() * 4.6), y: 3.6 + rnd() * 1.5, v: lead % 2 ? 3.6 + rnd() : -(2.2 + rnd() * 1.2), k: 0.5 + rnd() * 0.4, w: 0.35 + rnd() * 0.3, f: rnd() * 6.28 };
+  });
+  const fish = new THREE.InstancedMesh(
+    model('kingyo', q.level > 1 ? 0 : 1).geo,
+    patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }), {
+      key: 'flyfish',
+      vertPars: 'uniform float uTime; attribute vec4 surf; varying float vGl;',
+      // 身體越靠尾巴擺得越大，尾鰭再慢半拍
+      vert: `vGl = surf.z; { float ph = instanceMatrix[3].y * 9.0 + float(gl_InstanceID) * 1.7, b = smoothstep(0.7, -1.7, transformed.z);
+        transformed.x += b * b * 0.42 * sin(uTime * 5.2 + ph - (1.0 - transformed.z) * 1.3); transformed.y += b * 0.06 * sin(uTime * 2.6 + ph); }`,
+      fragPars: 'varying float vGl;',
+      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (0.34 + vGl * 1.4);',
+    }),
+    N,
+  );
+  fish.frustumCulled = false;
+  const M = new THREE.Matrix4();
+  const Q = new THREE.Quaternion();
+  const E = new THREE.Euler(0, 0, 0, 'YXZ');
+  const [P, K] = [new THREE.Vector3(), new THREE.Vector3()];
+  const c0 = t.at((s0 + s1) / 2, 0, {});
+  /* 往上飄的泡泡 */
+  const bub = new THREE.BufferGeometry();
+  const B = [90, 170, 260][q.level];
+  {
+    const pos = [];
+    const sd = [];
+    for (let i = 0; i < B; i++) { const s = lerp(s0 + 2, s1 - 2, rnd()); t.at(s, 0, a); const w = a.w + 2; const [x, y, z] = at(s, (rnd() * 2 - 1) * w, 0); pos.push(x, y, z); sd.push(rnd(), rnd()); }
+    bub.setAttribute('position', f32(pos, 3)).setAttribute('aS', f32(sd, 2));
+  }
+  const px = { value: 900 };
+  const pts = new THREE.Points(bub, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uPx: px },
+    vertexShader: `attribute vec2 aS; uniform float uTime, uPx; varying float vA; void main() { float f = fract(uTime * (0.05 + 0.05 * aS.x) + aS.y); vec3 p = position + vec3(0.3 * sin(uTime * 1.1 + aS.x * 40.0), 0.2 + f * 6.4, 0.3 * cos(uTime * 0.9 + aS.y * 40.0));
+      vec4 c = viewMatrix * vec4(p, 1.0); vA = smoothstep(0.0, 0.12, f) * smoothstep(1.0, 0.82, f) * smoothstep(46.0, 24.0, -c.z) * smoothstep(1.5, 5.0, -c.z); gl_Position = projectionMatrix * c; gl_PointSize = uPx * (0.10 + 0.16 * aS.x) / max(-c.z, 0.5); }`,
+    fragmentShader: 'varying float vA; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p); if (r > 1.0) discard; float a = smoothstep(0.66, 0.90, r) * smoothstep(1.0, 0.92, r) * 0.55 + 0.9 * smoothstep(0.24, 0.08, length(p - vec2(-0.36, -0.38))) + 0.06; gl_FragColor = vec4(vec3(0.62, 0.95, 1.0) * a * vA * 0.5, 1.0); }',
+  }));
+  pts.frustumCulled = false;
+  group.add(fish, pts);
+  group.userData.tick = (time, cam, camera) => {
+    const near = Math.hypot(cam.x - c0.x, cam.z - c0.z) < 175;
+    fish.visible = pts.visible = near;
+    if (!near) return;
+    if (camera) px.value = (innerHeight * 0.9) / Math.tan((camera.fov * Math.PI) / 360) / 2 * Math.min(devicePixelRatio, 2);
+    list.forEach((f, i) => {
+      const x = (((f.s + time * f.v) % len) + len) % len;
+      const s = s0 - 11 + x;
+      const sway = Math.sin(time * f.w + f.f);
+      const o = clamp(f.o + sway * 1.5, -7.2, 7.2);
+      const out = Math.max(s0 - s, s - s1, 0); // 游出洞口就往天上飛
+      const y = f.y + 0.35 * Math.sin(time * 0.9 + f.f * 2) + out * 0.22;
+      const k = f.k * smooth(0, 7, x) * smooth(len, len - 9, x);
+      t.at(s, o, a);
+      E.set(-0.10 * Math.cos(time * 0.9 + f.f * 2) - (out > 0 ? 0.2 : 0), a.yaw - Math.atan2(Math.cos(time * f.w + f.f) * 1.5 * f.w, f.v), 0);
+      M.compose(P.set(a.x, a.y + y - k, a.z), Q.setFromEuler(E), K.setScalar(Math.max(k, 1e-3)));
+      fish.setMatrixAt(i, M);
+    });
+    fish.instanceMatrix.needsUpdate = true;
+  };
+  group.userData.tick(0, c0);
+
   // 引道兩側的擋土牆與洞口
   const out = [];
-  const conc = new THREE.Color('#8b919c');
-  const dark = new THREE.Color('#5d636f');
+  const conc = new THREE.Color('#a39b90');
+  const dark = new THREE.Color('#6a6058');
+  const pile = { rough: 0.85, metal: 12 / 255 }; // 石垣（solid.js 的材質記號）
   const W = new Skin();
   const G = [];
   for (const [x0, x1] of [[b0, s0 + 0.5], [s1 - 0.5, b1]]) {
@@ -536,17 +624,17 @@ export function neonTunnel(d) {
       G.push([x0, x1, e, m]);
     }
   }
-  out.push(paint(W.build(), null, { rough: 0.8 }));
+  out.push(paint(W.build(), null, pile));
   for (const [x0, x1, e, m] of G) {
-    // 牆頂一條霓虹
+    // 牆頂一排燈
     const N = new Skin().grid(m, 1, (i, k) => {
       t.at(lerp(x0, x1, i / m), 0, a);
       t.at(lerp(x0, x1, i / m), e * (a.w + 3.07), a);
       return { p: [a.x, land.baseAt(a.x, a.z) + (k ? 0.82 : 0.62), a.z] };
     }, e > 0);
-    out.push(paint(N.build(), e < 0 ? '#22d8ff' : '#ff4fb4', { rough: 0.3, glow: 5 }));
+    out.push(paint(N.build(), '#ffb257', { rough: 0.3, glow: 2.6 }));
   }
-  // 洞口：拱形外框 + 兩圈霓虹 + 招牌
+  // 洞口：石頭拱門 + 一圈朱紅木框 + 一圈燈 + 招牌
   const signs = [];
   for (const [s, dir] of [[s0, -1], [s1, 1]]) {
     t.at(s, 0, a);
@@ -561,13 +649,13 @@ export function neonTunnel(d) {
     fr.grid(1, 20, (i, k) => ({ p: pt(...(i ? outer[k] : P[k]), f0), c: conc }), dir < 0);
     fr.grid(1, 20, (i, k) => ({ p: pt(...P[k], i ? f0 : -f0 * 1.4), c: dark }), dir > 0);
     fr.grid(1, 20, (i, k) => ({ p: pt(...outer[k], i ? f0 : -f0 * 3), c: conc }), dir < 0);
-    out.push(paint(fr.build(), null, { rough: 0.75 }));
-    [['#22d8ff', 0.5], ['#ff4fb4', 1.05]].forEach(([col, grow]) => {
+    out.push(paint(fr.build(), null, pile));
+    [['#c8331c', 0.34, 0.26, 0], ['#ffb257', 0.86, 0.09, 2.6]].forEach(([col, grow, thick, lit]) => {
       const path = new THREE.CatmullRomCurve3(P.map(([o, y]) => {
         const k = 1 + grow / 8.5;
         return new THREE.Vector3(...pt(o * k, Math.max(y, -0.2) + (y > 2.6 ? grow : 0), f0 + dir * 0.16));
       }));
-      out.push(paint(new THREE.TubeGeometry(path, 40, 0.11, 6), col, { rough: 0.3, glow: 5 }));
+      out.push(paint(new THREE.TubeGeometry(path, 40, thick, 7), col, { rough: 0.5, glow: lit }));
     });
     if (dir < 0) signs.push([pt(0, ARCH + 1.95, f0 - 0.12), A0.yaw]);
   }
@@ -576,55 +664,44 @@ export function neonTunnel(d) {
   group.add(m);
   const tex = canvasTexture(1024, 200, () => {});
   for (const [p, yaw] of signs) {
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.25), patchMaterial(new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 1.1, roughness: 0.5 }), { key: 'banner' }));
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.25), patchMaterial(new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.62, roughness: 0.6 }), { key: 'banner' }));
     b.position.set(...p);
     b.rotation.y = yaw + Math.PI;
     group.add(b);
   }
-  group.userData.draw = (font) => neonSign(tex, '霓虹隧道', font);
+  group.userData.draw = (font) => plank(tex, '金魚隧道', font);
   group.userData.draw('sans-serif');
   return group;
 }
 
-/** 城市有兩個大場面：霓虹隧道和地下水道 */
+/** 神社有兩個大場面：金魚隧道和祕密水道 */
 export function underCity(d) {
   const group = new THREE.Group();
-  const parts = [neonTunnel(d), sewer(d)];
+  const parts = [fishTunnel(d), sewer(d)];
   group.add(...parts);
   group.userData.inner = parts[1].userData.inner;
   group.userData.spouts = parts[1].userData.spouts;
+  group.userData.tick = parts[0].userData.tick;
   group.userData.draw = (font) => parts.forEach((p) => p.userData.draw(font));
   return group;
 }
 
-function neonSign(tex, text, font) {
+/** 木頭匾額：朱紅底、金邊、米白的字 */
+function plank(tex, text, font) {
   const c = tex.image;
   const g = c.getContext('2d');
   const { width: w, height: h } = c;
-  g.fillStyle = '#0c0e24';
+  g.fillStyle = '#4a2414';
   g.fillRect(0, 0, w, h);
-  g.lineWidth = 8;
-  g.strokeStyle = '#22d8ff';
-  g.strokeRect(14, 14, w - 28, h - 28);
-  g.font = `900 ${h * 0.6}px ${font}`;
+  g.fillStyle = '#e8b04a';
+  g.fillRect(12, 12, w - 24, h - 24);
+  g.fillStyle = '#9c1f14';
+  g.fillRect(20, 20, w - 40, h - 40);
+  g.font = `900 ${h * 0.58}px ${font}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  [...text].forEach((k, i) => {
-    const x = w / 2 + (i - (text.length - 1) / 2) * h * 0.86;
-    g.shadowColor = '#ff4fb4';
-    g.shadowBlur = 26;
-    g.fillStyle = '#ffd9ef';
-    g.fillText(k, x, h * 0.53);
-  });
-  g.shadowBlur = 0;
-  g.fillStyle = '#ffd257';
-  for (const e of [-1, 1])
-    for (let i = 0; i < 3; i++) {
-      const x = w / 2 + e * (w * 0.31 + i * 46);
-      g.beginPath();
-      for (const [px, py] of [[-13, -34], [13, 0], [-13, 34], [-30, 34], [-4, 0], [-30, -34]]) g.lineTo(x + px, h / 2 + py);
-      g.fill();
-    }
+  g.fillStyle = '#fff0cf';
+  [...text].forEach((k, i) => g.fillText(k, w / 2 + (i - (text.length - 1) / 2) * h * 0.72, h * 0.53));
   tex.needsUpdate = true;
 }
 

@@ -7,7 +7,7 @@ const root = path.resolve(import.meta.dirname, '../src');
 const files = fs.readdirSync(root, { recursive: true }).filter((f) => f.endsWith('.js'));
 let src = '';
 for (const f of files) src += fs.readFileSync(path.join(root, f), 'utf8').replace(/(^|\s)\/\*[\s\S]*?\*\//g, '$1').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-const cjk = [...new Set(src.match(/[\u2010-\u203b\u22ef\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/g))].sort().join('');
+const cjk = [...new Set(src.match(/[\u2010-\u203b\u22ef\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]/g))].sort().join('');
 const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('');
 const numerals = `${ascii}–−`;
 

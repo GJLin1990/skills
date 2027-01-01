@@ -22,7 +22,7 @@ import { clamp, lerp, mulberry, smooth } from '../sim/world.js';
 
 const THEME = {
   forest: { gate: 'gateForest', banner: [15, 2.1, 7.6, -0.75], ink: '#fff3d0', back: '#6b4226', line: '#ffcf5a', toys: ['shroomS', 'acorn', 'stump'], toyK: [1.5, 0.9, 0.7], street: [0.30, 0.20, 0.10, 0.0], label: '森林' },
-  city: { gate: 'gateCity', banner: [19, 1.75, 7.72, -0.42], ink: '#fff3d0', back: '#a81d18', line: '#ffc843', toys: ['cone', 'carton', 'cone'], toyK: [1.15, 1.1, 1.15], street: [0.30, 0.16, 0.10, 0.16], label: '城市' },
+  city: { gate: 'gateMatsu', gate2: 'gateMat2', banner: [13.4, 1.55, 7.35, -0.4], banner2: [12, 1.3, 6.75, -0.4], ink: '#fff3d0', back: '#b3261a', line: '#ffc843', toys: ['suika', 'yoyo', 'oke'], toyK: [1.25, 1.2, 1.15], street: [0.34, 0.19, 0.09, 0.10], label: '神社' },
   tale: { gate: 'gateTale', banner: [11.5, 1.9, 8.1, -0.9], ink: '#ffffff', back: '#ff6f9f', line: '#fff1a8', toys: ['gumdrop', 'gift', 'gumdrop'], toyK: [1.35, 1.0, 1.35], street: [0.42, 0.28, 0.42, 0.0], label: '童話' },
   huadong: { gate: 'gateFlower', gate2: 'gateBamboo', banner: [13.4, 1.75, 7.5, -0.75], banner2: [10.5, 1.3, 7.95, -0.5], ink: '#fff3d6', back: '#7a4a28', line: '#ffc24a', toys: ['sugarapple', 'hat', 'sheaf'], toyK: [1.25, 1.1, 1.2], street: [0.34, 0.22, 0.12, 0.0], label: '花東' },
   egypt: { gate: 'gateBazaar', gate2: 'gatePylon', banner: [12.6, 1.75, 7.45, -0.32], banner2: [10.5, 1.3, 8.1, -1.22], ink: '#fff3d6', back: '#1c5aa8', line: '#ffc843', toys: ['jar', 'rug', 'pouf'], toyK: [1.3, 1.15, 1.35], street: [0.34, 0.23, 0.12, 0.0], label: '埃及' },
@@ -32,6 +32,7 @@ const THEME = {
 const surf0 = { h: 0, nx: 0, ny: 1, nz: 0, vy: 0 };
 const RISE = { acorn: 0.44, stump: 0, shroomS: 0 };
 const TOYC = ['#ff8fb0', '#8fd0ff', '#ffd84a', '#a8ecd0', '#c9b8ff'].map((c) => new THREE.Color(c));
+const HAPPI = ['#2f5fc0', '#d8382a', '#1f8f7a', '#f0a030', '#7a4fc0'].map((c) => new THREE.Color(c));
 const m4 = new THREE.Matrix4();
 const v3 = new THREE.Vector3();
 const s3 = new THREE.Vector3();
@@ -159,6 +160,8 @@ export class LandView {
     const old = this.sim.map.id === 'ruins' ? new THREE.Color('#6d7a6c') : null; // 廢墟裡的是被丟下的舊玩偶，灰灰髒髒的
     list.forEach(([x, y, z, yaw, k], i) => this.scatter.add(ids[i % 4], x, y, z, yaw, k * 1.15, old, { mat, tiny: 230 }));
     // 花東的觀眾頭上都戴著花環
+    // 神社的觀眾穿法被、綁頭巾
+    if (this.sim.map.id === 'city') list.forEach(([x, y, z, yaw, k], i) => this.scatter.add('happi', x, y, z, yaw, k * 1.15, HAPPI[i % HAPPI.length], { mat: fanMaterial(true), tiny: 120 }));
     if (this.sim.map.id === 'huadong') list.forEach(([x, y, z, yaw, k]) => this.scatter.add('crownF', x, y, z, yaw, k * 1.15, null, { mat, tiny: 90 }));
   }
 
@@ -286,22 +289,12 @@ export class LandView {
       puff.computeBoundingSphere();
       g.add(puff);
     }
-    // 城市夜空的天燈
-    if (this.sim.map.id === 'city') {
-      const lan = new THREE.LatheGeometry([[0.42, -0.6], [0.62, 0.15], [0.5, 0.62], [0, 0.78]].map(([a, b]) => new THREE.Vector2(a, b)), 9);
-      const rnd = mulberry(4);
-      this.sky = new THREE.InstancedMesh(paint(lan, '#ffb45a', { glow: 3 }), solidMaterial(true), [24, 50, 80][this.q.level]);
-      this.skyList = Array.from({ length: this.sky.count }, () => [(rnd() - 0.5) * 520, rnd() * 120, (rnd() - 0.5) * 520, 0.6 + rnd() * 0.8, rnd() * 6]);
-      this.sky.frustumCulled = false;
-      g.add(this.sky);
-    }
   }
 
   /** 空氣裡的小東西：森林的落葉與螢火蟲；童話白天只有慢慢飄的花瓣，晚上多一點柔柔的小光球（一直亮著，不閃） */
   #motes() {
     const id = this.sim.map.id;
     const n = [140, 320, 620][this.q.level];
-    if (id === 'city') return;
     const rnd = mulberry(8);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, rnd), 3));
@@ -314,7 +307,7 @@ export class LandView {
         attribute float aS; uniform vec3 uCam; uniform float uTime, uNight, uPx; varying float vS, vG, vA; varying vec3 vC;
         void main() {
           vS = aS;
-          vG = step(aS, ${{ forest: 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))', huadong: '0.34 * smoothstep(0.1, 0.9, uNight)', egypt: '0.34 * smoothstep(0.1, 0.9, uNight)', ruins: '0.42 * smoothstep(0.1, 0.9, uNight)', snow: '-1.0' }[id] ?? '0.20'}); // 1 = 會發光的
+          vG = step(aS, ${{ forest: 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))', huadong: '0.34 * smoothstep(0.1, 0.9, uNight)', egypt: '0.34 * smoothstep(0.1, 0.9, uNight)', city: '0.50 * smoothstep(0.1, 0.9, uNight)', ruins: '0.42 * smoothstep(0.1, 0.9, uNight)', snow: '-1.0' }[id] ?? '0.20'}); // 1 = 會發光的
           vec3 box = vec3(76.0, 24.0, 76.0);
           vec3 v = mix(vec3(0.9, -1.15, 0.5), vec3(0.25, 0.10, 0.2), vG);
           vec3 p = position * box + v * uTime + vec3(sin(uTime * (0.5 + aS) + aS * 40.0), 0.5 * sin(uTime * (0.7 + aS) + aS * 90.0), cos(uTime * (0.45 + aS) + aS * 60.0)) * 1.3;
@@ -328,6 +321,7 @@ export class LandView {
     : id === 'egypt' ? 'vC = mix(mix(vec3(1.0, 0.72, 0.30), vec3(1.0, 0.90, 0.62), fract(aS * 7.0)), vec3(1.0, 0.74, 0.24), vG); vA *= mix(0.42, 0.9, vG);' // 被風吹起來的金沙
     : id === 'ruins' ? 'vC = mix(mix(vec3(0.86, 0.90, 0.92), vec3(0.98, 0.78, 0.88), fract(aS * 7.0)), mix(vec3(0.55, 1.0, 0.86), vec3(1.0, 0.86, 0.50), step(0.5, fract(aS * 13.0))), vG);' // 蒲公英的棉絮和小小的光點
     : id === 'snow' ? 'vC = mix(vec3(0.94, 0.97, 1.0), vec3(1.15), fract(aS * 7.0));' // 雪花
+    : id === 'city' ? 'vC = mix(mix(vec3(1.0, 0.80, 0.88), vec3(0.72, 0.86, 1.0), fract(aS * 7.0)), mix(vec3(1.0, 0.62, 0.24), vec3(1.0, 0.86, 0.48), fract(aS * 13.0)), vG); vA *= mix(0.7, 0.8, vG);' // 紫陽花的花瓣，晚上是祭典飄起來的小火光
     : id === 'huadong' ? 'vC = mix(mix(vec3(1.0, 0.50, 0.06), vec3(1.0, 0.82, 0.30), fract(aS * 7.0)), vec3(1.0, 0.86, 0.45), vG);' // 金針花和萬壽菊的花瓣
       : 'vC = mix(mix(vec3(1.0, 0.62, 0.76), vec3(1.0, 0.90, 0.95), fract(aS * 7.0)), mix(vec3(1.0, 0.92, 0.55), vec3(0.70, 0.92, 1.0), fract(aS * 13.0)), vG);'}
           gl_Position = projectionMatrix * q;
@@ -418,7 +412,7 @@ export class LandView {
       this.soil.visible = !deep;
     }
     if (this.piece.userData.depth) this.cave = this.piece.userData.depth(cam);
-    if (sim.map.lake) this.motes.visible = this.cave < 0.3; // 冰洞裡不會下雪
+    if (sim.map.lake || sim.map.cliff) this.motes.visible = this.cave < 0.3; // 冰洞裡不會下雪，水道裡也不會飄花瓣
     this.scatter.update(camera);
     this.dress.tick?.(t, cam);
     for (const b of this.big) {

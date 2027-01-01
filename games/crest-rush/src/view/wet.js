@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { SKY_GLSL, U } from './env.js';
 
 /** 水底晃動的網狀光紋 */
-const CAUSTIC = /* glsl */ `
+export const CAUSTIC = /* glsl */ `
   float caustic(vec2 p, float t) {
     vec2 u = p * 1.25;
     for (int i = 0; i < 3; i++) { float k = float(i); u += 0.62 * sin(u.yx * (1.15 + 0.22 * k) + vec2(t * 0.85 + k * 2.1, 1.7 - t * 0.72 + k * 1.3)); }
@@ -156,4 +156,33 @@ export class Sheet {
     g.setIndex(this.idx);
     return g;
   }
+}
+
+/** 從上面照下來的光：一束一束往下散開，邊緣柔和，靠近鏡頭就淡掉。list：[x, 頂, z, 底, 上面半徑, 下面半徑] */
+export function beams(list, color, power) {
+  if (!list.length) return null;
+  const [pos, nor, dep, idx] = [[], [], [], []];
+  for (const [x, y1, z, y0, r1, r0] of list) {
+    const at = pos.length / 3;
+    for (let i = 0; i <= 20; i++) {
+      const g = (i / 20) * Math.PI * 2;
+      const [cx, cz] = [Math.cos(g), Math.sin(g)];
+      pos.push(x + cx * r1, y1, z + cz * r1, x + cx * r0, y0, z + cz * r0);
+      nor.push(cx, 0, cz, cx, 0, cz);
+      dep.push(0, 1);
+      if (i < 20) idx.push(at + i * 2, at + i * 2 + 1, at + i * 2 + 2, at + i * 2 + 1, at + i * 2 + 3, at + i * 2 + 2);
+    }
+  }
+  const f = (a, n) => new THREE.Float32BufferAttribute(a, n);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', f(pos, 3)).setAttribute('normal', f(nor, 3)).setAttribute('aD', f(dep, 1));
+  g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, uniforms: { uCol: { value: new THREE.Color(color).multiplyScalar(power) } },
+    vertexShader: 'attribute float aD; varying float vD; varying vec3 vN, vW; void main() { vD = aD; vN = normal; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 uCol; varying float vD; varying vec3 vN, vW; void main() { vec3 v = vW - cameraPosition; float d = length(v.xz); float e = abs(dot(normalize(vN.xz), v.xz / max(d, 0.01)));
+      gl_FragColor = vec4(uCol * e * e * pow(1.0 - vD, 1.4) * smoothstep(5.0, 16.0, d) * smoothstep(120.0, 60.0, d), 1.0); }`,
+  }));
+  m.renderOrder = 7;
+  return m;
 }

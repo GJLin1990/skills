@@ -1,4 +1,4 @@
-// 城市的地下水道：從大豎井（shaft.js）掉到底之後，沿著大排水管一路開回街上。
+// 花火神社的祕密水道：從大井（shaft.js）掉到底之後，沿著石頭水道一路開回地面。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, mulberry, noise2, smooth } from '../sim/world.js';
@@ -8,7 +8,7 @@ import { lightAt } from './ground.js';
 import { paint, solidMaterial } from './solid.js';
 import { Skin } from './skin.js';
 import { shaft, shaftLamps, well, WELL } from './shaft.js';
-import { clear, pour, Sheet } from './wet.js';
+import { beams, clear, pour, Sheet } from './wet.js';
 
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 const RIB = 12; // 每幾公尺一道水泥環
@@ -136,10 +136,10 @@ export function sewer(d) {
         tcol = mix(tcol, vec3(0.05, 0.20, 0.40), smoothstep(1.88 - px, 1.88 + px, foot));
         c = mix(c, tcol * (0.7 + 0.3 * tg), til);
         gRo = mix(0.42, 0.22, til);
-        // 水泥環
+        // 一道一道朱紅的木拱
         float r = abs(fract(s / ${RIB.toFixed(1)}) - 0.5) * ${RIB.toFixed(1)};
         float rib = smoothstep(${(RIB / 2 - 0.62).toFixed(2)}, ${(RIB / 2 - 0.5).toFixed(2)}, r);
-        c = mix(c * (1.0 - 0.35 * smoothstep(${(RIB / 2 - 1.6).toFixed(2)}, ${(RIB / 2 - 0.62).toFixed(2)}, r)), vec3(0.34, 0.35, 0.34) * (0.75 + 0.4 * n2), rib);
+        c = mix(c * (1.0 - 0.35 * smoothstep(${(RIB / 2 - 1.6).toFixed(2)}, ${(RIB / 2 - 0.62).toFixed(2)}, r)), vec3(0.400, 0.075, 0.040) * (0.75 + 0.5 * n2), rib);
         // 噴漆：一格一格往前跑的箭頭，兩邊牆上都有
         float zone = step(0.5, fract(s / 48.0 + step(${(arc / 2).toFixed(1)}, a) * 0.5)) * (1.0 - rib);
         float y = foot - 6.0;
@@ -160,7 +160,7 @@ export function sewer(d) {
   const bake = (x, y, z, out) => lightAt(lamps, x, y, z, out);
   const W = new Sheet();
   const F = new Skin();
-  const conc = C('#7c827e');
+  const conc = C('#857c70');
   const [w0, w1] = [p1 + 3, q1 - 5];
   const m = Math.round((w1 - w0) / 2.5);
   for (const e of [-1, 1]) {
@@ -186,27 +186,16 @@ export function sewer(d) {
   out.push(paint(F.build(), null, { rough: 0.75 }));
   const place = (g, P, o, y, yaw = 0) => g.applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(P.tx, P.tz) + yaw).setPosition(...pt(P, o, y)));
 
-  /* 燈籠一樣的防爆燈，掛在水泥環上 */
+  /* 兩邊牆上的紙燈籠 */
   for (let s = p1 + RIB; s < q1 - 1; s += RIB) {
     const P = S.at(s);
     for (const v of [0.3, 0.7]) {
-      const [x, y, z] = wall(P, v, 0.955);
-      glow.push(paint(new THREE.SphereGeometry(0.27, 10, 8).scale(1, 1.25, 1).translate(x, y - 0.35, z), '#ffc06a', { rough: 0.4, glow: 5 }));
-      out.push(paint(new THREE.CylinderGeometry(0.34, 0.22, 0.24, 10).translate(x, y + 0.02, z), '#3a4144', { rough: 0.5, metal: 0.5 }));
-      for (const g of [0, 1, 2]) out.push(paint(new THREE.TorusGeometry(0.36, 0.028, 4, 14).rotateY((g / 3) * Math.PI).translate(x, y - 0.35, z), '#2c3235', { rough: 0.5, metal: 0.5 }));
+      const [x, y, z] = wall(P, v, 0.945);
+      glow.push(paint(new THREE.SphereGeometry(0.46, 12, 9).scale(1, 1.3, 1).translate(x, y - 0.62, z), '#ffb65e', { rough: 0.5, glow: 2.6 }));
+      for (const e of [-1, 1]) out.push(paint(new THREE.CylinderGeometry(0.25, 0.25, 0.14, 12).translate(x, y - 0.62 + e * 0.6, z), '#2a2026', { rough: 0.5 }));
     }
   }
-  /* 天花板上的管線 */
-  for (const [v, r, col] of [[0.415, 0.34, '#d7a02e'], [0.385, 0.2, '#b8503a'], [0.6, 0.26, '#4f93a0']]) {
-    const pts = [];
-    for (let s = p1 + 0.5; s <= q1; s += 4) pts.push(new THREE.Vector3(...wall(S.at(s), v, 0.94)));
-    out.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, r, [5, 7, 8][q.level]), col, { rough: 0.45, metal: 0.25 }));
-    for (let i = 1; i < pts.length - 1; i += 2) {
-      const D = pts[i + 1].clone().sub(pts[i]).normalize();
-      out.push(paint(new THREE.CylinderGeometry(r * 1.45, r * 1.45, 0.3, 10).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D)).translate(pts[i].x, pts[i].y, pts[i].z), '#59625f', { rough: 0.5, metal: 0.4 }));
-    }
-  }
-  /* 牆上的大水管，水嘩啦啦流下來 */
+  /* 牆上的木桶水口，水嘩啦啦流下來 */
   const fall = new Sheet();
   const spouts = pit.spouts; // 水沖到底的地方，會一直冒水霧
   let side = 1;
@@ -219,7 +208,7 @@ export function sewer(d) {
     const foot = -0.6 * P.open - 0.4;
     const o = side * (P.R * Math.sqrt(1 - ((y + 1.5 - foot) / (P.H - foot)) ** (2 / 0.72)) ** 0.62 - 0.35);
     const rot = (g) => place(g.rotateY(side > 0 ? Math.PI / 2 : -Math.PI / 2), P, o, y);
-    out.push(paint(rot(new THREE.TorusGeometry(1.25, 0.26, 8, 22)), '#8d938c', { rough: 0.8 }), paint(rot(new THREE.CylinderGeometry(1.4, 1.4, 2.6, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0, -1.3)), '#767d7b', { rough: 0.7 }), paint(rot(new THREE.CircleGeometry(1.25, 22).translate(0, 0, 0.05)), '#0a1318', { rough: 1 }));
+    out.push(paint(rot(new THREE.TorusGeometry(1.25, 0.26, 8, 22)), '#c8331c', { rough: 0.5 }), paint(rot(new THREE.CylinderGeometry(1.4, 1.4, 2.6, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0, -1.3)), '#8a5632', { rough: 0.8 }), paint(rot(new THREE.CircleGeometry(1.25, 22).translate(0, 0, 0.05)), '#0a1318', { rough: 1 }));
     const seed = rnd();
     fall.grid(12, 8, (i, k) => {
       const f = i / 12;
@@ -233,76 +222,85 @@ export function sewer(d) {
   if (fall.idx.length) inner.add(new THREE.Mesh(fall.build(), spill));
 
   /* 人孔：街上的光從頭頂照下來 */
-  const beam = { pos: [], nor: [], uv: [], idx: [] };
+  const beam = [];
   for (let s = p1 + 26; s < q1 - 20; s += 35) {
     const P = S.at(s);
     const [x, y, z] = pt(P, 0, P.H - 0.1);
     out.push(paint(new THREE.CylinderGeometry(1.25, 1.25, 2.4, 20, 1, true).translate(x, y + 0.9, z), '#59605c', { rough: 0.9 }), paint(new THREE.TorusGeometry(1.3, 0.2, 6, 22).rotateX(Math.PI / 2).translate(x, y - 0.12, z), '#a3a89f', { rough: 0.7 }));
     glow.push(paint(new THREE.CircleGeometry(1.24, 20).rotateX(Math.PI / 2).translate(x, y + 1.6, z), '#cfe4ff', { rough: 1, glow: 2.6 }));
     for (let i = 0; i < 5; i++) out.push(paint(new THREE.BoxGeometry(0.09, 0.09, 2.5).translate(x - 1 + i * 0.5, y + 1.3, z), '#2b3033', { rough: 0.5 }));
-    const at = beam.pos.length / 3;
-    for (let i = 0; i <= 20; i++) {
-      const g = (i / 20) * Math.PI * 2;
-      const [cx, cz] = [Math.cos(g), Math.sin(g)];
-      beam.pos.push(x + cx * 1.1, y, z + cz * 1.1, x + cx * 2.6, P.y + 0.05, z + cz * 2.6);
-      beam.nor.push(cx, 0, cz, cx, 0, cz);
-      beam.uv.push(0, 1);
-      if (i < 20) beam.idx.push(at + i * 2, at + i * 2 + 1, at + i * 2 + 2, at + i * 2 + 1, at + i * 2 + 3, at + i * 2 + 2);
-    }
+    beam.push([x, y, z, P.y + 0.05, 1.1, 2.6]);
   }
-  if (beam.idx.length) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', f32(beam.pos, 3)).setAttribute('normal', f32(beam.nor, 3)).setAttribute('aD', f32(beam.uv, 1));
-    g.setIndex(beam.idx);
-    const b = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: 'attribute float aD; varying float vD; varying vec3 vN, vW; void main() { vD = aD; vN = normal; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
-      // 邊緣柔和，靠近鏡頭就淡掉，開進去不會一片白
-      fragmentShader: `varying float vD; varying vec3 vN, vW; void main() { vec3 v = vW - cameraPosition; float d = length(v.xz); float e = abs(dot(normalize(vN.xz), v.xz / max(d, 0.01)));
-        gl_FragColor = vec4(vec3(0.62, 0.80, 1.0) * 0.17 * e * e * pow(1.0 - vD, 1.4) * smoothstep(5.0, 16.0, d) * smoothstep(120.0, 60.0, d), 1.0); }`,
-    }));
-    b.renderOrder = 7;
-    inner.add(b);
-  }
+  const sky = beams(beam, '#9ecbff', 0.17);
+  if (sky) inner.add(sky);
 
-  /* 漂在水上的小鴨鴨 */
+  /* 漂在水上的水球，和在旁邊繞圈圈的錦鯉 */
   {
-    const g = mergeGeometries([
-      paint(new THREE.SphereGeometry(0.62, 14, 10).scale(1, 0.72, 1.28).translate(0, 0.28, 0), '#ffcf2e', { rough: 0.35 }),
-      paint(new THREE.ConeGeometry(0.34, 0.7, 10).rotateX(-1.0).translate(0, 0.62, -0.78), '#ffcf2e', { rough: 0.35 }),
-      paint(new THREE.SphereGeometry(0.44, 14, 10).translate(0, 1.0, 0.5), '#ffd640', { rough: 0.35 }),
-      paint(new THREE.SphereGeometry(0.2, 10, 8).scale(1.15, 0.42, 1.3).translate(0, 0.93, 0.98), '#ff7a1e', { rough: 0.35 }),
-      ...[-1, 1].map((e) => paint(new THREE.SphereGeometry(0.075, 8, 6).translate(e * 0.2, 1.12, 0.85), '#15100c', { rough: 0.2 })),
-      ...[-1, 1].map((e) => paint(new THREE.SphereGeometry(0.34, 10, 8).scale(0.32, 0.62, 1.1).translate(e * 0.6, 0.38, -0.1), '#f5b91c', { rough: 0.4 })),
-    ]);
     const spots = [];
+    const pond = [];
     for (let s = p1 + 26, i = 0; s < q1 - 26; s += 6 + rnd() * 5, i++) {
       const P = S.at(s);
       if (P.open < 0.9) continue;
       const e = i % 2 ? 1 : -1;
-      spots.push([pt(P, e * lerp(P.w + 3.9, P.R - 1.7, rnd()), WATER - 0.14), Math.atan2(P.tx, P.tz) + (rnd() - 0.5) * 2.4, 1.25 + rnd() * 1.0]);
+      const o = e * lerp(P.w + 4.1, P.R - 2.0, rnd());
+      if (i % 3 === 2) spots.push([pt(P, o, WATER + 0.16), rnd() * 6.28, 0.5 + rnd() * 0.2]);
+      else pond.push([pt(P, o, WATER + 0.02), rnd() * 6.28, 1.0 + rnd() * 0.5]);
     }
-    const duck = new THREE.InstancedMesh(
-      g,
-      patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }), {
-        key: 'duck',
-        vertPars: 'uniform float uTime;',
-        vert: `{ float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z; float r = 0.16 * sin(uTime * 2.1 + ph); transformed.xy = mat2(cos(r), sin(r), -sin(r), cos(r)) * transformed.xy; transformed.y += 0.09 * sin(uTime * 2.7 + ph); }`,
-        emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vec3(0.34, 0.33, 0.26);',
-      }),
-      spots.length,
-    );
     const M = new THREE.Matrix4();
-    spots.forEach(([p, yaw, k], i) => duck.setMatrixAt(i, M.compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(k, k, k))));
-    duck.computeBoundingSphere();
-    inner.add(duck);
+    const Y = new THREE.Vector3(0, 1, 0);
+    const lay = (geo, list, pal, key, vert, lift) => {
+      const im = new THREE.InstancedMesh(geo, patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 }), { key, vertPars: 'uniform float uTime;', vert, emissive: `totalEmissiveRadiance += diffuseColor.rgb * ${lift};` }), list.length);
+      list.forEach(([p, yaw, k], i) => {
+        im.setMatrixAt(i, M.compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromAxisAngle(Y, yaw), new THREE.Vector3(k, k, k)));
+        im.setColorAt(i, C(pal[i % pal.length]));
+      });
+      im.computeBoundingSphere();
+      im.boundingSphere.radius += 4;
+      inner.add(im);
+    };
+    const ball = mergeGeometries([
+      paint(new THREE.SphereGeometry(1, 20, 14), '#ffffff', { rough: 0.2 }),
+      ...[0.35, -0.1, -0.5].map((h) => paint(new THREE.TorusGeometry(Math.sqrt(1 - h * h), 0.055, 5, 26).rotateX(Math.PI / 2).translate(0, h, 0), '#fff2b0', { rough: 0.3 })),
+      paint(new THREE.ConeGeometry(0.14, 0.3, 8).translate(0, 1.05, 0), '#ffffff', { rough: 0.3 }),
+    ]);
+    lay(ball, spots, ['#ff5a6e', '#3fa8e8', '#ffc23a', '#7ccf5a', '#b06ae0'], 'yoyo', '{ float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z; float r = 0.20 * sin(uTime * 1.7 + ph); transformed.xy = mat2(cos(r), sin(r), -sin(r), cos(r)) * transformed.xy; transformed.y += 0.10 * sin(uTime * 2.2 + ph); }', '0.34');
+    // 錦鯉：身體胖胖的，尾巴左右擺，繞著小圈圈游
+    const body = new THREE.SphereGeometry(1, 16, 12);
+    {
+      const q = body.attributes.position;
+      const col = [];
+      const c = new THREE.Color();
+      for (let i = 0; i < q.count; i++) {
+        const [x, y, z] = [q.getX(i), q.getY(i), q.getZ(i)];
+        const taper = lerp(0.24, 1, smooth(-1.05, 0.35, z));
+        q.setXYZ(i, x * 0.30 * taper, y * 0.20 * taper, z * 0.86);
+        c.set(y > -0.1 && noise2(x * 1.3 + 9, z * 1.9 + 3) > -0.05 ? '#f0481e' : '#fff6ea'); // 白底紅斑
+        col.push(c.r, c.g, c.b);
+      }
+      body.setAttribute('color', f32(col, 3)).computeVertexNormals();
+    }
+    const fin = (r, from, to, x, z) => paint(new THREE.CircleGeometry(r, 7, from, to).rotateX(-Math.PI / 2).translate(x, 0.02, z), '#ffd9c4', { rough: 0.4 });
+    const koi = mergeGeometries([
+      paint(body, null, { rough: 0.3 }),
+      fin(0.62, Math.PI / 2 - 0.62, 1.24, 0, -0.66), // 尾巴
+      ...[-1, 1].map((e) => fin(0.36, e > 0 ? 0.1 : Math.PI - 1.0, 0.9, e * 0.2, 0.28)),
+      ...[-1, 1].map((e) => paint(new THREE.SphereGeometry(0.035, 6, 5).translate(e * 0.17, 0.08, 0.66), '#1a1216', { rough: 0.2 })),
+    ]);
+    lay(koi, pond, ['#ffffff'], 'koi', `{
+      float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z, dir = sin(ph * 9.0) > 0.0 ? 1.0 : -1.0;
+      transformed.x += 0.16 * sin(uTime * 5.0 + ph - transformed.z * 2.6) * smoothstep(0.7, -1.0, transformed.z); // 擺尾
+      float an = (uTime * 0.42 + ph) * dir, r = 1.15;
+      transformed.x += r * -dir;
+      mat2 m = mat2(cos(an), -sin(an), sin(an), cos(an));
+      transformed.xz = m * transformed.xz;
+      transformed.y += 0.03 * sin(uTime * 1.3 + ph); }`, '0.3');
   }
 
   const ground = (x, z) => land.baseAt(x, z);
-  /* 水管從井壁伸出來的那一截，管口一圈黃黑警示色 */
+  /* 水道口：一圈朱紅和米白相間的木框 */
   {
     const K = new Skin();
-    K.grid(3, A, (i, k) => ({ p: wall(S.at(p1 + [0, 0, 2, 6][i]), k / A, i ? 1.075 : 1), c: C(i ? '#7f8782' : '#9ba19a') }));
+    K.grid(3, A, (i, k) => ({ p: wall(S.at(p1 + [0, 0, 2, 6][i]), k / A, i ? 1.075 : 1), c: C(i ? '#8c8276' : '#b0a698') }));
     out.push(paint(K.build(), null, { rough: 0.85, glow: 0.05 }));
     const P = S.at(p1 - 0.1);
     const path = [];
@@ -310,10 +308,10 @@ export function sewer(d) {
     const curve = new THREE.CatmullRomCurve3(path);
     for (let k = 0; k < 22; k++) {
       const part = new THREE.CatmullRomCurve3(Array.from({ length: 5 }, (_, j) => curve.getPoint((k + j / 4) / 22)));
-      out.push(paint(new THREE.TubeGeometry(part, 5, 0.42, 8), k % 2 ? '#1d1f22' : '#ffc21f', { rough: 0.45, glow: k % 2 ? 0 : 1.1 }));
+      out.push(paint(new THREE.TubeGeometry(part, 5, 0.42, 8), k % 2 ? '#f2dfbd' : '#d8391f', { rough: 0.5, glow: k % 2 ? 0.5 : 0.7 }));
     }
   }
-  /* 水管的出口：一整面水泥牆，中間是拱門，外面一圈警示色 */
+  /* 水道的出口：一整面石牆，中間是拱門，外面一圈木框 */
   const portal = (s, dir, half, crest) => {
     const P = S.at(s);
     const seg = 24;
@@ -325,16 +323,16 @@ export function sewer(d) {
       return [clamp(o * 1.45, -half, half), v < 0.12 || v > 0.88 ? lerp(P.y - 1.8, crest, Math.min(v, 1 - v) / 0.12) : crest];
     };
     const edge = (v) => { const [o, y] = rim(v); return [P.px - P.tz * o, y, P.pz + P.tx * o]; };
-    K.grid(1, seg, (i, k) => ({ p: o3(i ? edge(k / seg) : wall(P, k / seg), dir * 0.5), c: C('#8f958f') }));
-    K.grid(1, seg, (i, k) => ({ p: o3(wall(P, k / seg), i ? dir * 0.5 : -dir * 0.4), c: C('#5b615d') }));
-    K.grid(1, seg, (i, k) => ({ p: o3(edge(k / seg), i ? dir * 0.5 : -dir * 1.4), c: C('#9ba19a') }));
+    K.grid(1, seg, (i, k) => ({ p: o3(i ? edge(k / seg) : wall(P, k / seg), dir * 0.5), c: C('#a59c90') }));
+    K.grid(1, seg, (i, k) => ({ p: o3(wall(P, k / seg), i ? dir * 0.5 : -dir * 0.4), c: C('#6d645a') }));
+    K.grid(1, seg, (i, k) => ({ p: o3(edge(k / seg), i ? dir * 0.5 : -dir * 1.4), c: C('#b0a698') }));
     up.push(paint(K.build(), null, { rough: 0.85 }));
     const path = [];
     for (let k = 0; k <= 40; k++) path.push(new THREE.Vector3(...o3(wall(P, k / 40, 1.045), dir * 0.62)));
     const curve = new THREE.CatmullRomCurve3(path);
     for (let k = 0; k < 20; k++) {
       const part = new THREE.CatmullRomCurve3(Array.from({ length: 5 }, (_, j) => curve.getPoint((k + j / 4) / 20)));
-      up.push(paint(new THREE.TubeGeometry(part, 5, 0.24, 7), k % 2 ? '#1d1f22' : '#ffc21f', { rough: 0.45, glow: k % 2 ? 0 : 0.9 }));
+      up.push(paint(new THREE.TubeGeometry(part, 5, 0.24, 7), k % 2 ? '#f2dfbd' : '#d8391f', { rough: 0.5, glow: 0.25 }));
     }
     return P;
   };
@@ -351,7 +349,7 @@ export function sewer(d) {
       const [X, , Z] = pt(P, o, 0);
       const g = ground(X, Z);
       const low = P.y - 0.9;
-      return { p: [X, Math.max(low, [low, g - 0.3, g + 0.95, g + 0.95, g + 0.08, g + 0.05][k]), Z], c: C(k < 1 ? '#565d59' : k < 4 ? '#949a93' : '#5a5e66') };
+      return { p: [X, Math.max(low, [low, g - 0.3, g + 0.95, g + 0.95, g + 0.08, g + 0.05][k]), Z], c: C(k < 1 ? '#6a6058' : k < 4 ? '#a89e92' : '#7a7466') };
     });
     L2[e < 0 ? 0 : 1].grid(m2, 1, (i, k) => {
       const P = S.at(lerp(q1, s1 + 0.5, i / m2));
@@ -359,13 +357,13 @@ export function sewer(d) {
       return { p: [X, ground(X, Z) + (k ? 0.8 : 0.6), Z] };
     });
   }
-  up.push(paint(T.build(), null, { rough: 0.85 }), paint(L2[0].build(), '#5dff9a', { rough: 0.3, glow: 4 }), paint(L2[1].build(), '#ffc64a', { rough: 0.3, glow: 4 }));
+  up.push(paint(T.build(), null, { rough: 0.85, metal: 12 / 255 }), paint(L2[0].build(), '#ffb257', { rough: 0.3, glow: 2.4 }), paint(L2[1].build(), '#ffb257', { rough: 0.3, glow: 2.4 }));
 
   /* 出口前的燈牌 */
   const exit = canvasTexture(512, 160, () => {});
   {
     const P = S.at(q1 - 16);
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2), patchMaterial(new THREE.MeshStandardMaterial({ map: exit, emissive: '#ffffff', emissiveMap: exit, emissiveIntensity: 1.5, roughness: 0.5 }), { key: 'banner' }));
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2), patchMaterial(new THREE.MeshStandardMaterial({ map: exit, emissive: '#ffffff', emissiveMap: exit, emissiveIntensity: 0.8, roughness: 0.6 }), { key: 'banner' }));
     b.position.set(...pt(P, 0, P.H - 1.75));
     b.rotation.y = Math.atan2(P.tx, P.tz) + Math.PI;
     inner.add(b);
@@ -383,41 +381,33 @@ export function sewer(d) {
   group.userData.inner = inner;
   group.userData.spouts = spouts;
   group.userData.draw = (font) => {
-    draw(tag, font, (g, w, h) => {
-      g.fillStyle = '#10241f';
+    const wood = (g, w, h, b) => {
+      g.fillStyle = '#4a2414';
       g.fillRect(0, 0, w, h);
-      for (let i = -1; i < 22; i++) {
-        g.fillStyle = i % 2 ? '#1d1f22' : '#ffc21f';
-        for (const y of [0, h - 30]) { g.beginPath(); g.moveTo(i * 52, y); g.lineTo(i * 52 + 52, y); g.lineTo(i * 52 + 26, y + 30); g.lineTo(i * 52 - 26, y + 30); g.fill(); }
-      }
-      g.fillStyle = '#fff4d2';
-      g.font = `900 112px ${font}`;
-      g.fillText('前面沒路了', w * 0.40, h * 0.52);
-      g.fillStyle = '#ffc21f';
-      for (const y of [58, 104]) { g.beginPath(); for (const [x, z] of [[800, 0], [856, 44], [912, 0], [912, 34], [856, 78], [800, 34]]) g.lineTo(x, y + z); g.fill(); }
+      g.fillStyle = '#e8b04a';
+      g.fillRect(b, b, w - b * 2, h - b * 2);
+      g.fillStyle = '#9c1f14';
+      g.fillRect(b * 1.7, b * 1.7, w - b * 3.4, h - b * 3.4);
+      g.fillStyle = '#fff0cf';
+    };
+    draw(tag, font, (g, w, h) => {
+      wood(g, w, h, 14);
+      g.font = `900 120px ${font}`;
+      g.fillText('往下跳囉', w * 0.40, h * 0.53);
+      g.fillStyle = '#ffc94a';
+      for (const y of [58, 112]) { g.beginPath(); for (const [x, z] of [[760, 0], [816, 44], [872, 0], [872, 34], [816, 78], [760, 34]]) g.lineTo(x, y + z); g.fill(); }
     });
     draw(warn, font, (g, w, h) => {
-      g.clearRect(0, 0, w, h);
-      g.fillStyle = '#ffc21f';
-      g.fillRect(0, 0, w, h);
-      g.lineWidth = 12;
-      g.strokeStyle = '#1d1f22';
-      g.strokeRect(14, 14, w - 28, h - 28);
-      g.fillStyle = '#1d1f22';
-      g.font = `900 74px ${font}`;
-      g.fillText('道路', w / 2, h * 0.33);
-      g.fillText('中斷', w / 2, h * 0.68);
+      wood(g, w, h, 10);
+      g.font = `900 72px ${font}`;
+      g.fillText('前面', w / 2, h * 0.34);
+      g.fillText('沒路', w / 2, h * 0.67);
     });
     draw(exit, font, (g, w, h) => {
-      g.fillStyle = '#04140d';
-      g.fillRect(0, 0, w, h);
-      g.lineWidth = 7;
-      g.strokeStyle = '#5dff9a';
-      g.strokeRect(10, 10, w - 20, h - 20);
-      g.fillStyle = '#c9ffde';
+      wood(g, w, h, 8);
       g.font = `900 92px ${font}`;
       g.fillText('出口', w * 0.38, h * 0.54);
-      g.fillStyle = '#5dff9a';
+      g.fillStyle = '#ffc94a';
       g.beginPath();
       for (const [x, y] of [[360, 82], [400, 36], [440, 82], [414, 82], [414, 124], [386, 124], [386, 82]]) g.lineTo(x, y);
       g.fill();

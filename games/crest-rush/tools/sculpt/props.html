@@ -5,13 +5,13 @@ import * as THREE from 'three';
 import { model, openPack, solidMaterial } from '/src/view/solid.js';
 import { PACKED, need } from '/src/packs.js';
 import { TIMES, U, applyTime, Sky } from '/src/view/env.js';
-import { makeNoiseTexture } from '/src/view/textures.js';
+import { makeNoiseTexture, makeFineTexture } from '/src/view/textures.js';
 for (const k of PACKED) (await need(k), openPack(k)); // 排隊看模型：每一包都打開
 const P = new URLSearchParams(location.search);
 const W = +P.get('w') || 1600, H = +P.get('h') || 900;
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
 r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping;
-const T = TIMES[P.get('t') || 'day']; applyTime(T); U.uNoise.value = makeNoiseTexture();
+const T = TIMES[P.get('t') || 'day']; applyTime(T); U.uNoise.value = makeNoiseTexture(); U.uFine.value = makeFineTexture(2); U.uDet.value = P.has('flat') ? 0 : 1;
 const flat = new THREE.DataTexture(new Float32Array([1, 0, 80, -1000]), 1, 1, THREE.RGBAFormat, THREE.FloatType); flat.needsUpdate = true; U.uSea.value = flat;
 const s = new THREE.Scene(); s.background = new THREE.Color(P.get('bg') || '#bcd8c8');
 const sky = new Sky(); const es = new THREE.Scene(); es.add(new THREE.Mesh(sky.mesh.geometry, sky.mat));

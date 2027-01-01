@@ -105,6 +105,28 @@ const make = (more) =>
         float moss = smoothstep(0.56, 0.74, m * 0.55 + k * 0.42 + 0.22 * smoothstep(6.0, 0.0, vOP.y) + 0.24 * up);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.085, 0.165, 0.045), vec3(0.285, 0.400, 0.115), l), moss * 0.82);
         gFine = (l * 0.03 - 0.02 * cr) * near;
+      } else if (code > 9.5 && code < 10.5) { // 屋瓦：一條一條圓圓的瓦壟，一片疊一片往下
+        float a = (an.z > an.x ? vOP.x : vOP.z) / 0.36, r = vOP.y / 0.19, fa = fwidth(a), fr = fwidth(r);
+        float c = abs(fract(a) - 0.5) * 2.0, tube = sqrt(max(0.0, 1.0 - pow(min(1.0, c / 0.62), 2.0))); // 圓瓦；旁邊是平平的凹槽
+        float lap = fract(r + 0.5 * step(0.62, c)), edge = smoothstep(0.0, 0.16, lap);
+        float ka = smoothstep(0.55, 0.22, fa), kr = smoothstep(0.55, 0.22, fr);
+        float id = h1(floor(a + 0.5) * 3.7 + floor(r + 0.5 * step(0.62, c)) * 7.3);
+        diffuseColor.rgb *= mix(0.86, 0.46 + 0.72 * tube, ka) * mix(0.94, 0.62 + 0.42 * edge, kr) * (0.84 + 0.30 * mix(0.5, id, ka * kr));
+        gFine = (tube * 0.05 + (1.0 - lap) * 0.018 * kr) * ka * smoothstep(60.0, 15.0, length(vWPos - cameraPosition)) + 1e-5;
+      } else if (code > 11.5 && code < 12.5) { // 石垣：一塊一塊大小不一的石頭疊起來，縫裡長一點青苔
+        vec2 w = vec2(an.z > an.x ? vOP.x : vOP.z, vOP.y);
+        float n0 = texture2D(uNoise, w * 0.07).r, l = texture2D(uFine, w * 0.30).g, m = texture2D(uFine, w * 0.11 + 0.2).g;
+        w += (vec2(n0, texture2D(uNoise, w * 0.07 + 0.5).r) - 0.5) * 0.9;
+        float row = floor(w.y / 0.92), x = w.x / (1.15 + 0.5 * h1(row * 3.7)) + h1(row * 9.1) * 9.0, id = h1(floor(x) * 5.3 + row * 2.9);
+        vec2 f = abs(vec2(fract(x), fract(w.y / 0.92)) - 0.5) * 2.0;
+        float far = clamp(max(fwidth(x), fwidth(w.y / 0.92)) * 1.6, 0.0, 1.0);
+        float joint = smoothstep(0.80, 0.98, length(pow(f, vec2(5.0)))) * (1.0 - far), dome = (1.0 - f.x * f.x * 0.5) * (1.0 - f.y * f.y * 0.5);
+        diffuseColor.rgb *= mix(1.0, (0.50 + 1.0 * l) * (0.70 + 0.60 * m), 0.4 + 0.6 * near) * (0.80 + 0.36 * mix(0.5, id, 1.0 - far)) * (0.84 + 0.24 * dome);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1.0, 0.90), id);
+        float moss = smoothstep(0.50, 0.68, n0 * 0.7 + l * 0.3) * (0.35 + 0.65 * joint);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.120, 0.190, 0.070) * (0.6 + 0.8 * l), moss * 0.7);
+        diffuseColor.rgb *= 1.0 - 0.62 * joint;
+        gFine = (l * 0.03 + dome * 0.05 * (1.0 - far)) * near;
       } else if (code > 13.0 && code < 15.0) { // 雪：風吹出來的起伏，凹下去的地方偏藍，近看有細細的雪粒
         float m = texture2D(uNoise, q * 0.115 + 0.2).b, l = texture2D(uNoise, q * 0.40).b, g = texture2D(uFine, q * 0.75).g;
         float h = m * 0.6 + l * 0.4;
@@ -197,16 +219,20 @@ let fan;
 /** 觀眾的興奮程度，所有陸地地圖共用 */
 export const CHEER = { value: 0 };
 /** 觀眾：跟道具同一套外觀，加上原地蹦跳 */
-export function fanMaterial() {
-  if (!fan) {
-    fan = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }), {
-      key: 'fan',
-      vertPars: 'uniform float uTime, uCheer;',
-      begin: `{ float ph = instanceMatrix[3].x * 3.7 + instanceMatrix[3].z * 1.3; float j = abs(sin(uTime * (4.4 + fract(ph) * 1.6) + ph)); float h = j * 0.22 * (1.0 + uCheer);
+let fan2;
+/** dyed：只有布料的部分吃每個人自己的顏色（法被） */
+export function fanMaterial(dyed = false) {
+  if (dyed ? !fan2 : !fan) {
+    const m = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }), {
+      key: dyed ? 'fan2' : 'fan',
+      vertPars: `uniform float uTime, uCheer; ${dyed ? 'attribute vec4 surf;' : ''}`,
+      begin: `${dyed ? 'if (surf.w < 0.25) vColor.rgb = color.rgb;' : ''}{ float ph = instanceMatrix[3].x * 3.7 + instanceMatrix[3].z * 1.3; float j = abs(sin(uTime * (4.4 + fract(ph) * 1.6) + ph)); float h = j * 0.22 * (1.0 + uCheer);
         transformed.xz *= 1.0 + 0.10 * (1.0 - j); transformed.y *= 0.92 + 0.10 * j; transformed.y += h; transformed.x += sin(uTime * 3.0 + ph) * 0.05 * transformed.y; }`,
       emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (0.05 + 0.25 * uNight);',
       uniforms: { uCheer: CHEER },
     });
+    if (dyed) fan2 = m;
+    else fan = m;
   }
-  return fan;
+  return dyed ? fan2 : fan;
 }

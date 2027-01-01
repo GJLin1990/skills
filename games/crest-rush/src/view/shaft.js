@@ -1,4 +1,4 @@
-// 城市的大豎井：還沒蓋好的高架開到一半就沒了，底下是一口直通地下水道的大井。
+// 花火神社的大井：看煙火的展望台開到盡頭就沒路了，底下是一口直通祕密水道的石頭大井。
 // 井壁一圈一圈的燈往下跑，掉下去的時候從身邊刷過，才看得出有多深。
 import * as THREE from 'three';
 import { lerp, mulberry, noise2 } from '../sim/world.js';
@@ -80,14 +80,14 @@ export function shaft(d, spill) {
       vec2 b = vec2(a / 1.7 + 0.5 * mod(row, 2.0), h / 0.72), f = fract(b);
       float id = mix(h1(floor(b)), 0.5, smoothstep(0.3, 0.9, px));
       float seam = mix(smoothstep(0.0, 0.05 + px, min(min(f.x, 1.0 - f.x) * 1.7, min(f.y, 1.0 - f.y) * 0.72)), 0.86, smoothstep(0.12, 0.4, px));
-      // 上面是新灌的水泥，越往下越藍
+      // 一塊一塊疊起來的石頭：上面暖暖的，越往下越藍
       float old = smoothstep(4.0, ${deep.toFixed(1)}, h);
-      vec3 c = mix(mix(vec3(0.30, 0.30, 0.31), vec3(0.44, 0.43, 0.42), id * 0.5 + n1 * 0.5), mix(vec3(0.120, 0.195, 0.240), vec3(0.270, 0.370, 0.420), id * 0.6 + n1 * 0.5), old);
+      vec3 c = mix(mix(vec3(0.235, 0.215, 0.205), vec3(0.430, 0.395, 0.360), id * 0.6 + n1 * 0.4), mix(vec3(0.120, 0.195, 0.240), vec3(0.270, 0.370, 0.420), id * 0.6 + n1 * 0.5), old);
       c *= 0.45 + 0.55 * seam;
       c *= 1.0 - 0.16 * smoothstep(0.50, 0.72, texture2D(uNoise, vec2(a * 0.16, h * 0.012)).r);
-      // 井口一圈黃黑警示色
+      // 井口一圈朱紅的木邊
       float hz = step(h, 1.7);
-      c = mix(c, mix(vec3(0.02), vec3(0.95, 0.60, 0.04), step(0.5, fract((a + h) / 2.2))), hz);
+      c = mix(c, vec3(0.56, 0.085, 0.040) * (0.7 + 0.5 * n2), hz);
       // 往下跑的箭頭，八條
       float col = ${((TAU * R) / 8).toFixed(3)};
       float ax = (fract(a / col) - 0.5) * col;
@@ -106,7 +106,7 @@ export function shaft(d, spill) {
   const tubes = [];
   const order = [];
   rings(W).forEach((h, i) => {
-    hoops.push(paint(new THREE.TorusGeometry(R - 0.1, 0.42, 7, seg).rotateX(Math.PI / 2).translate(W.x, h + 0.6, W.z), '#8b908c', { rough: 0.8 }));
+    hoops.push(paint(new THREE.TorusGeometry(R - 0.1, 0.42, 7, seg).rotateX(Math.PI / 2).translate(W.x, h + 0.6, W.z), '#7c3a24', { rough: 0.8 }));
     const c = C(HOT[i % 5]);
     const tube = new THREE.TorusGeometry(R - 0.42, 0.15, 6, seg).rotateX(Math.PI / 2).translate(W.x, h, W.z).toNonIndexed();
     tube.deleteAttribute('uv');
@@ -144,7 +144,7 @@ export function shaft(d, spill) {
   for (const [g0, h, r] of FALLS) {
     const top = W.y1 + h;
     const put = (geo, out, y2 = 0) => { const [x, z] = on(W, g0, R + out); return face(geo, x, top + y2, z, Math.atan2(W.t[0] * Math.cos(g0) + W.n[0] * Math.sin(g0), W.t[1] * Math.cos(g0) + W.n[1] * Math.sin(g0))); };
-    hoops.push(paint(put(new THREE.CylinderGeometry(r, r, 2.6, 20, 1, true).rotateX(Math.PI / 2), -0.9), '#6f7a76', { rough: 0.6, metal: 0.3 }), paint(put(new THREE.TorusGeometry(r, 0.24, 8, 22), -2.2), '#a3a89f', { rough: 0.7 }), paint(put(new THREE.CircleGeometry(r, 20).rotateY(Math.PI), -1.2), '#081210', { rough: 1 }));
+    hoops.push(paint(put(new THREE.CylinderGeometry(r, r, 2.6, 20, 1, true).rotateX(Math.PI / 2), -0.9), '#8a5632', { rough: 0.8 }), paint(put(new THREE.TorusGeometry(r, 0.24, 8, 22), -2.2), '#a3a89f', { rough: 0.7 }), paint(put(new THREE.CircleGeometry(r, 20).rotateY(Math.PI), -1.2), '#081210', { rough: 1 }));
     const e = [Math.cos(g0) * W.n[0] - Math.sin(g0) * W.t[0], Math.cos(g0) * W.n[1] - Math.sin(g0) * W.t[1]];
     // 前後兩片，中間看得到厚度
     for (const back of [0, 0.5])
@@ -160,18 +160,18 @@ export function shaft(d, spill) {
   }
   inner.add(new THREE.Mesh(pool.build(), water), new THREE.Mesh(fall.build(), spill));
 
-  /* 井口：一圈水泥圍欄加警示燈 */
+  /* 井口：一圈石頭矮牆，上面立著朱紅的小柱子和紙燈籠 */
   const N = 60;
   for (let k = 0; k < N; k++) {
     const [x, z] = on(W, ((k + 0.5) / N) * TAU, R + 0.9);
     const yaw = Math.atan2(x - W.x, z - W.z);
-    up.push(paint(face(new THREE.BoxGeometry((TAU * (R + 1.8)) / N + 0.02, 1.15, 1.8), x, W.y0 + 0.45, z, yaw), k % 2 ? '#26282c' : '#ffc21f', { rough: 0.6, glow: k % 2 ? 0 : 0.25 }));
+    up.push(paint(face(new THREE.BoxGeometry((TAU * (R + 1.8)) / N + 0.02, 1.15, 1.8), x, W.y0 + 0.45, z, yaw), k % 2 ? '#a69c90' : '#938a80', { rough: 0.9 }));
     if (k % 5) continue;
-    up.push(paint(face(new THREE.CylinderGeometry(0.07, 0.07, 1, 6), x, W.y0 + 1.5, z, 0), '#4a5157', { rough: 0.5, metal: 0.4 }));
-    glow.push(paint(face(new THREE.SphereGeometry(0.26, 10, 8), x, W.y0 + 2.1, z, 0), '#ff9a2a', { rough: 0.3, glow: 5 }));
+    up.push(paint(face(new THREE.CylinderGeometry(0.13, 0.15, 1.5, 8), x, W.y0 + 1.6, z, 0), '#c8331c', { rough: 0.5 }));
+    glow.push(paint(face(new THREE.SphereGeometry(0.42, 12, 9).scale(1, 1.2, 1), x, W.y0 + 2.75, z, 0), '#ffb457', { rough: 0.5, glow: 2.2 }));
   }
 
-  /* ---------------- 斷掉的高架：斷面、鋼筋、垂下來的板子和電線 */
+  /* ---------------- 展望台的盡頭：木頭斷面和一根一根伸出來的橫樑 */
   const w = t.at(S - 0.5, 0, a).w;
   const slab = new THREE.BoxGeometry(1, 1, 1, 14, 3, 1);
   {
@@ -179,39 +179,29 @@ export function shaft(d, spill) {
     for (let i = 0; i < p.count; i++) {
       const [bx, by, bz] = [p.getX(i), p.getY(i), p.getZ(i)];
       const o = bx * 2 * (w + 3.2) * (by < 0 ? lerp(1, 0.74, -by * 2) : 1);
-      const v = V(S + (bz > 0 ? 0.25 + 1.5 * noise2(bx * 9, by * 3 + 4) : -0.6), o, -0.72 + by * 1.35);
+      const v = V(S + (bz > 0 ? 0.35 + 0.12 * noise2(bx * 9, by * 3 + 4) : -0.6), o, -0.72 + by * 1.35);
       p.setXYZ(i, v.x, v.y, v.z);
     }
     slab.computeVertexNormals();
-    up.push(paint(slab, '#a29a8b', { rough: 0.95 }));
+    up.push(paint(slab, '#8a4f2c', { rough: 0.9 }));
   }
   const bar = (A, B, r, col) => {
     const D = B.clone().sub(A);
     const m = A.clone().add(B).multiplyScalar(0.5);
     return paint(new THREE.CylinderGeometry(r, r, D.length(), 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize())).translate(m.x, m.y, m.z), col, { rough: 0.6, metal: 0.4 });
   };
-  for (let i = 0; i < 26; i++) {
-    const o = ((i + 0.5) / 26 - 0.5) * 2 * (w + 2.4) + (rnd() - 0.5) * 0.3;
-    const h = -0.35 - (i % 2) * 0.7;
-    const l = 0.9 + rnd() * 1.6;
-    const mid = V(S + 0.6 + l * 0.6, o, h - 0.1);
-    up.push(bar(V(S + 0.2, o, h), mid, 0.055, '#8a4a2c'), bar(mid, V(S + 0.7 + l, o + (rnd() - 0.5) * 0.7, h - 0.35 - rnd() * 1.1), 0.055, '#8a4a2c'));
+  for (let i = 0; i < 9; i++) {
+    const o = ((i + 0.5) / 9 - 0.5) * 2 * (w + 1.6);
+    up.push(bar(V(S - 0.4, o, -0.9), V(S + 1.5, o, -0.9), 0.24, '#6b3a20'), bar(V(S + 1.45, o, -0.9), V(S + 1.62, o, -0.9), 0.26, '#e6c07a'));
   }
-  for (const [o, l, k] of [[-5.4, 3.4, 1.5], [1.6, 4.6, 1.9], [5.8, 2.6, 1.2]]) {
-    up.push(bar(V(S + 0.6, o - 0.4, -1), V(S + 1.0, o - 0.3, -l), 0.045, '#8a4a2c'), bar(V(S + 0.6, o + 0.5, -1), V(S + 1.0, o + 0.4, -l), 0.045, '#8a4a2c'));
-    const v = V(S + 1.0, o, -l - k * 0.4);
-    up.push(paint(face(new THREE.BoxGeometry(k * 1.5, k, 0.5).rotateZ((rnd() - 0.5) * 0.7), v.x, v.y, v.z, W.yaw), '#8f887b', { rough: 0.95 }));
+  // 盡頭兩邊各一支燈籠柱，提醒前面要跳了
+  for (const e of [-1, 1]) {
+    const v = V(S - 0.8, e * (w + 2.7), 0);
+    up.push(bar(v, v.clone().setY(v.y + 4.2), 0.17, '#c8331c'));
+    glow.push(paint(new THREE.SphereGeometry(0.62, 14, 10).scale(1, 1.25, 1).translate(v.x, v.y + 4.7, v.z), '#ff6a3a', { rough: 0.5, glow: 2 }));
   }
-  // 橋頭的路障被撞開了，倒在兩旁
-  for (const e of [-1, 1])
-    for (let i = 0; i < 3; i++) {
-      const v = V(S - 2.2 - i * 3.4, e * (w + 1.0), 0);
-      for (let j = 0; j < 5; j++) up.push(paint(face(new THREE.BoxGeometry(0.5, 0.5, 0.18).translate((j - 2) * 0.5, 0.95, 0), v.x, v.y, v.z, W.yaw + Math.PI / 2 + e * (0.2 + i * 0.12)), j % 2 ? '#f7f3ea' : '#ff6a1f', { rough: 0.5, glow: 0.25 }));
-      up.push(paint(face(new THREE.BoxGeometry(2.3, 0.12, 0.5).translate(0, 0.06, 0), v.x, v.y, v.z, W.yaw + Math.PI / 2 + e * (0.2 + i * 0.12)), '#4a5157', { rough: 0.5 }), paint(face(new THREE.BoxGeometry(0.12, 1, 0.12).translate(0, 0.5, 0), v.x, v.y, v.z, W.yaw), '#4a5157', { rough: 0.5 }));
-      glow.push(paint(new THREE.SphereGeometry(0.17, 8, 6).translate(v.x, v.y + 1.36, v.z), '#ff9a2a', { rough: 0.3, glow: 5 }));
-    }
 
-  /* ---------------- 對岸的鷹架看板：開上坡頂才看得到 */
+  /* ---------------- 對岸的木頭大看板：開上坡頂才看得到 */
   const tag = canvasTexture(1024, 256, () => {});
   const warn = canvasTexture(256, 256, () => {});
   const board = (tex, bw, bh, x, y2, z, yaw, k) => {
@@ -223,44 +213,25 @@ export function shaft(d, spill) {
   {
     const P = (o, y2, x = WELL.x + R + 5) => new THREE.Vector3(W.x + W.t[0] * (x - WELL.x) + W.n[0] * o, y2, W.z + W.t[1] * (x - WELL.x) + W.n[1] * o);
     const hi = W.top + 7.4;
-    for (const o of [-9.6, -3.2, 3.2, 9.6]) for (const x of [0, 2.4]) up.push(bar(P(o, W.y0 - 0.4, WELL.x + R + 5 + x), P(o, hi, WELL.x + R + 5 + x), 0.13, '#c9862c'));
+    for (const o of [-9.6, -3.2, 3.2, 9.6]) for (const x of [0, 2.4]) up.push(bar(P(o, W.y0 - 0.4, WELL.x + R + 5 + x), P(o, hi, WELL.x + R + 5 + x), 0.2, '#c8331c'));
     for (let y2 = W.y0 + 2.2, i = 0; y2 < hi; y2 += 3.1, i++) {
-      for (const x of [0, 2.4]) up.push(bar(P(-10.2, y2, WELL.x + R + 5 + x), P(10.2, y2, WELL.x + R + 5 + x), 0.09, '#d79a3a'));
-      for (const o of [-9.6, -3.2, 3.2]) up.push(bar(P(o, y2 - 3.1 + (i ? 0 : 0.9)), P(o + 6.4, y2), 0.06, '#b9762a'));
+      for (const x of [0, 2.4]) up.push(bar(P(-10.2, y2, WELL.x + R + 5 + x), P(10.2, y2, WELL.x + R + 5 + x), 0.13, '#b52a17'));
+      for (const o of [-9.6, -3.2, 3.2]) up.push(bar(P(o, y2 - 3.1 + (i ? 0 : 0.9)), P(o + 6.4, y2), 0.08, '#8a4a2a'));
       up.push(paint(face(new THREE.BoxGeometry(20.2, 0.09, 2.2), ...P(0, y2 + 0.1, WELL.x + R + 6.2).toArray(), W.yaw), '#8a6a44', { rough: 0.9 }));
     }
     const m = P(0, W.top + 4.2, WELL.x + R + 4.75);
-    up.push(paint(face(new THREE.BoxGeometry(18.6, 5, 0.24), ...P(0, W.top + 4.2, WELL.x + R + 4.95).toArray(), W.yaw), '#1d1f22', { rough: 0.7 }));
-    board(tag, 18, 4.5, m.x, m.y, m.z, W.yaw + Math.PI, 0.95);
-    for (const o of [-8.8, -3, 3, 8.8]) glow.push(paint(new THREE.SphereGeometry(0.32, 10, 8).translate(...P(o, hi + 0.2, WELL.x + R + 4.9).toArray()), '#ff9a2a', { rough: 0.3, glow: 5 }));
+    up.push(paint(face(new THREE.BoxGeometry(18.6, 5, 0.24), ...P(0, W.top + 4.2, WELL.x + R + 4.95).toArray(), W.yaw), '#5a2c18', { rough: 0.8 }));
+    board(tag, 18, 4.5, m.x, m.y, m.z, W.yaw + Math.PI, 0.6);
+    for (const o of [-8.8, -3, 3, 8.8]) glow.push(paint(new THREE.SphereGeometry(0.55, 12, 9).scale(1, 1.2, 1).translate(...P(o, hi + 0.5, WELL.x + R + 4.9).toArray()), '#ffb457', { rough: 0.5, glow: 2.2 }));
     d.zones.push([...[m.x, m.z], 12]);
   }
-  /* 高架沿路的告示牌 */
+  /* 展望台沿路的小木牌 */
   for (const [back, e] of [[74, 1], [40, -1]]) {
     const v = V(S - back, e * (t.at(S - back, 0, a).w + 2.9), 0);
     const yaw = t.at(S - back, 0, a).yaw + Math.PI;
     board(warn, 2.6, 2.6, v.x, v.y + 3.4, v.z, yaw, 0.6);
-    up.push(paint(new THREE.CylinderGeometry(0.08, 0.08, 4, 8).translate(v.x + a.tx * 0.1, v.y + 1.6, v.z + a.tz * 0.1), '#70777d', { rough: 0.4, metal: 0.6 }));
-    glow.push(paint(new THREE.SphereGeometry(0.2, 10, 8).translate(v.x, v.y + 4.95, v.z), '#ff9a2a', { rough: 0.3, glow: 5 }));
-  }
-
-  /* 塔式起重機：遠遠就看得出這裡在施工 */
-  {
-    const [x, z] = on(W, 1.9, R + 11);
-    const mast = 34;
-    const yel = '#f0a52a';
-    d.zones.push([x, z, 4]);
-    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) up.push(paint(new THREE.BoxGeometry(0.22, mast, 0.22).translate(x + i * 0.9, W.y0 + mast / 2, z + j * 0.9), yel, { rough: 0.5 }));
-    for (let h = 0; h < mast - 2; h += 2) for (const [i, j] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) up.push(bar(new THREE.Vector3(x + (i || -1) * 0.9, W.y0 + h, z + (j || -1) * 0.9), new THREE.Vector3(x + (i || 1) * 0.9, W.y0 + h + 2, z + (j || 1) * 0.9), 0.06, yel));
-    const dir = [W.x - x, W.z - z];
-    const l = Math.hypot(...dir);
-    const at = (s, y2) => new THREE.Vector3(x + (dir[0] / l) * s, W.y0 + mast + y2, z + (dir[1] / l) * s);
-    for (const [o, y2] of [[0, 1.5], [0, 0]]) up.push(bar(at(-11 + o, y2), at(33, y2 ? 0.5 : 0), 0.14, yel));
-    for (let s = -11; s < 32; s += 2.2) up.push(bar(at(s, 0), at(s + 1.1, 1.4), 0.06, yel), bar(at(s + 1.1, 1.4), at(s + 2.2, 0), 0.06, yel));
-    up.push(paint(face(new THREE.BoxGeometry(2.4, 2.4, 3.4), ...at(-10, -0.6).toArray(), Math.atan2(...dir)), '#7d8288', { rough: 0.9 }), paint(face(new THREE.BoxGeometry(1.8, 2, 1.8), x, W.y0 + mast - 0.6, z, 0), '#e8e4da', { rough: 0.5 }), bar(at(0, 0), at(0, 5), 0.16, yel), bar(at(0, 5), at(24, 0.7), 0.05, '#3a3f45'), bar(at(0, 5), at(-10, 0.7), 0.05, '#3a3f45'));
-    const h = at(l + 6, 0);
-    up.push(bar(h, h.clone().setY(W.top + 15), 0.04, '#3a3f45'), paint(new THREE.BoxGeometry(5.2, 0.5, 0.6).rotateY(0.5).translate(h.x, W.top + 14.6, h.z), '#a8452e', { rough: 0.6 }));
-    glow.push(paint(new THREE.SphereGeometry(0.3, 8, 6).translate(...at(33, 0.8).toArray()), '#ff4a3a', { rough: 0.3, glow: 6 }), paint(new THREE.SphereGeometry(0.3, 8, 6).translate(...at(0, 5.3).toArray()), '#ff4a3a', { rough: 0.3, glow: 6 }));
+    up.push(paint(new THREE.CylinderGeometry(0.08, 0.08, 4, 8).translate(v.x + a.tx * 0.1, v.y + 1.6, v.z + a.tz * 0.1), '#c8331c', { rough: 0.6 }));
+    glow.push(paint(new THREE.SphereGeometry(0.34, 12, 9).scale(1, 1.2, 1).translate(v.x, v.y + 5.1, v.z), '#ffb457', { rough: 0.5, glow: 2.2 }));
   }
 
   return { group, inner, up, glow, hoops, tag, warn, spouts };
