@@ -41,22 +41,26 @@ export function snow(d) {
   const inCave = (u) => u > map.tunnel[0] - 0.006 && u < map.tunnel[1] + 0.006;
   d.keepOut = [0.5325];
 
-  /* ---------------------------------------------------- 雪怪：坐在冰洞出口和山谷中間，繞一圈都看得到他 */
-  const big = { x: 58, z: 104, yaw: 1.35, k: 3.5 };
+  /* ---------------------------------------------------- 雪怪：正對著冰洞的出口，一開出來就看到他在揮手 */
+  const big = { x: 127, z: 101, yaw: -2.18, k: 3.7 };
   big.y = d.y(big.x, big.z) - 0.5;
-  d.zones.push([big.x, big.z, 15]);
+  d.zones.push([big.x, big.z, 14]);
   const him = yeti(big, q.level);
   d.extra.push(him);
-  for (const [dx, dz, c] of [[16, 6, '#ffb27a'], [10, -15, '#a8b4ff'], [8, 18, '#a8b4ff'], [-4, 20, '#ffb27a']]) d.lamp(big.x + dx, big.y + 6, big.z + dz, 26, c);
-  // 他腳邊的小朋友：雪人、營火
-  for (const [dx, dz, id, k, turn] of [[17, -4, 'blkSnowman', 0.9, 1.5], [18.5, 6, 'blkSnowman', 0.75, 1.1], [15.5, 11, 'fire', 1.3, 0], [13, -12, 'sledG', 1, 0.5], [20, 1, 'polar', 0.8, 1.4]]) {
-    const [x, z] = [big.x + dx, big.z + dz];
-    s.add(id, x, d.y(x, z) - 0.06, z, turn, k);
+  /** 以他為中心：左右、往前幾公尺 */
+  const by = (sx, f) => [big.x + Math.cos(big.yaw) * sx + Math.sin(big.yaw) * f, big.z - Math.sin(big.yaw) * sx + Math.cos(big.yaw) * f];
+  for (const [sx, f, c] of [[-9, 13, '#ffb27a'], [12, 12, '#a8b4ff'], [0, 17, '#ffd0a0'], [-15, 2, '#a8b4ff']]) { const [x, z] = by(sx, f); d.lamp(x, big.y + 7, z, 26, c); }
+  // 他腳邊的朋友：雪人、小熊、營火、一車禮物
+  for (const [sx, f, id, k, turn] of [[-10, 15, 'blkSnowman', 0.95, 0.15], [10.5, 14, 'blkSnowman', 0.75, -0.2], [-14.5, 11, 'fire', 1.3, 0], [14, 9, 'sledG', 1.1, 0.6], [1, 17, 'polar', 0.85, 0]]) {
+    const [x, z] = by(sx, f);
+    s.add(id, x, d.y(x, z) - 0.06, z, big.yaw + turn, k);
     d.zones.push([x, z, 2]);
   }
+  // 從路上看過去的視線留空，樹不要擋住他的臉
+  for (let u = 0.74; u < 0.795; u += 0.004) { const p = at(u); for (const f of [0.2, 0.32, 0.44, 0.56, 0.68, 0.8]) d.zones.push([lerp(big.x, p.x, f), lerp(big.z, p.z, f), 2.6]); }
 
   /* ---------------------------------------------------- 纜車：從村子一路拉到山頂 */
-  const A = [136, 152];
+  const A = [159, 152];
   const B = [168, -188];
   const N = 6;
   const posts = [];
@@ -126,7 +130,7 @@ export function snow(d) {
     const n = i < 2 ? 2 : 4;
     for (let j = 0; j < n; j++) {
       const a = (j / n) * 6.283 + i + rnd();
-      const [x, z] = [hx + Math.cos(a) * (hr + 2.2), hz + Math.sin(a) * (hr + 2.2)];
+      const [x, z] = [hx + Math.cos(a) * (hr + 2.9), hz + Math.sin(a) * (hr + 2.9)];
       const o = d.land.road(x, z, d.o);
       const p = track.at(o.s, 0, {});
       onIce('seal', x, z, Math.atan2(p.x - x, p.z - z) + (rnd() - 0.5), 1.15 + rnd() * 0.5, 1.5, { c: pick(rnd, SKIN), tiny: 190 });

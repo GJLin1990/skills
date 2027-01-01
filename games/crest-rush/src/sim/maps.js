@@ -246,7 +246,7 @@ export const MAPS = [
     strew: [80, 60, 2.4],
     space: 90,
     calm: [[0.335, 0.7], [0.7, 0.756]],
-    gates: [0, 0.3225, 0.7585],
+    gates: [0, 0.3225, 0.8135],
   },
   {
     id: 'sea', name: '浪尖澎湖', type: 'sea', tag: '海上',

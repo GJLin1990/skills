@@ -1,4 +1,4 @@
-"""七張地圖的配樂：譜寫在這裡，用取樣樂器演奏，輸出無縫循環的 MP3。
+"""八張地圖的配樂：譜寫在這裡，用取樣樂器演奏，輸出無縫循環的 MP3。
 
 用法：python tools/music/compose.py [歌名…]　　加 --check 只檢查譜，不演奏
 需要 numpy、scipy、soundfile、pyloudnorm、mido、ffmpeg、fluidsynth，
@@ -159,6 +159,26 @@ SONGS = {
            "D6 C#6 D6 F6 A5 G#5 A5 D6|B5 C6 B5 G#5 E5:2 R:2"),
         form=[("A", [BOX], 0), ("A2", [BOX, CELESTA], 1), ("B", [WHISTLE], 1), ("C", [BASSOON], 0), ("A2", [BOX, CLARINET], 2), ("B", [WHISTLE, BOX], 2)],
         harmony=CLARINET, comp=PIZZ, bass=UPRIGHT, spark=CELESTA,
+    ),
+    # 雪橇鈴鐺：鐵片琴在雪地上小跑步，跳上坡再一路溜下來；極光出來的時候長笛慢慢拉長。旋律是原創的
+    "snow": dict(
+        bpm=134, bar=8, swing=0.6, up=0,
+        A=("D|Bm|G|A|D|F#m|G A|D",
+           "D5 A5:2 F#5 A5:1.5 B5:.5 A5:2|F#5 B5:2 A5 B5:1.5 C#6:.5 B5:2|D6 C#6 B5 A5 G5:2 B5:2|A5:3 E5 C#5:2 R:2|"
+           "D5 A5:2 F#5 A5:1.5 B5:.5 A5:2|F#5 C#6:2 A5 C#6:1.5 D6:.5 C#6:2|D6 C#6 B5 G5 A5 G5 F#5 E5|F#5 E5 D5:4 R:2"),
+        A2=("D|Bm|G|A|D|F#m|G A|D",
+            "D5 A5:2 F#5 A5:1.5 B5:.5 A5:2|F#5 B5:2 A5 B5:1.5 C#6:.5 B5:2|D6 C#6 B5 A5 G5:2 B5:2|A5:3 E5 C#5:2 R:2|"
+            "D5 A5:2 F#5 A5:1.5 B5:.5 A5:2|F#5 C#6:2 A5 C#6:1.5 D6:.5 C#6:2|B5 D6 G6 F#6 E6 D6 C#6 E6|D6:3 A5 D6:2 R:2"),
+        B=("G|A|F#m|Bm|Em|A|D|A7",  # 極光慢慢飄過去
+           "D6:3 E6 D6:2 B5:2|C#6:3 D6 C#6:2 A5:2|A5:2 C#6:2 F#6:3 E6|D6:4 B5:2 R:2|"
+           "E6:3 F#6 E6:2 B5:2|C#6:1.5 B5:1.5 A5 E6:2 C#6:2|F#6:3 E6 D6:2 A5:2|G5:2 A5 B5 C#6:2 R:2"),
+        C=("Bm|F#m|G|D|Em|Bm|G|A7",  # 冰洞裡的水滴
+           "F#6:.7 R:.3 D6:.7 R:.3 B5:.7 R:1.3 F#5:.7 R:.3 B5:.7 R:.3 D6:2|C#6:.7 R:.3 A5:.7 R:.3 F#5:.7 R:1.3 C#5:.7 R:.3 F#5:.7 R:.3 A5:2|"
+           "B5 D6 G6:2 F#6 D6 B5:2|A5:2 F#5:2 D5:2 R:2|"
+           "G6:.7 R:.3 E6:.7 R:.3 B5:.7 R:1.3 G5:.7 R:.3 B5:.7 R:.3 E6:2|F#6:.7 R:.3 D6:.7 R:.3 B5:.7 R:1.3 F#5:.7 R:.3 B5:.7 R:.3 D6:2|"
+           "B5 A5 G5 B5 D6 C#6 B5 D6|C#6 E6 C#6 A5 G5 E5 A5:2"),
+        form=[("A", [CELESTA], 0), ("A2", [CELESTA, CLARINET], 1), ("B", [FLUTE], 1), ("C", [VIBES], 0), ("A2", [OCARINA, CELESTA], 2), ("B", [FLUTE, CELESTA], 2)],
+        harmony=CLARINET, comp=HARP, bass=UPRIGHT, spark=GLOCK,
     ),
 }
 
@@ -363,6 +383,28 @@ def arrange(name):
                         add(("pad", OOHS, 0), b, n * 0.98 if c1 is c0 else n / 2, x + up, 50)
                 if i % 8 == 0:
                     add(("toll", TUBULAR, 0), b, 7, 57 + up, 58)
+            elif name == "snow":
+                add(ba, b, 1.7, low(c0["bass"]), 80)
+                add(ba, b + 4, 1.7, low(c1["bass"] if c1["root"] != c0["root"] else c0["fifth"]), 72)
+                if last:
+                    add(ba, b + 6, 1.0, low(nxt["fifth"]), 62)
+                    add(ba, b + 7, 0.8, low(nxt["bass"]) - 1, 56)
+                if sec == "B":  # 豎琴往上撥，像光幕掀開
+                    for t, x in enumerate([v0[0], v0[1], v0[2], v0[0] + 12, v1[0], v1[1], v1[2], v1[0] + 12]):
+                        add(co, b + t, 2.6, x + up, 58 if t % 4 == 0 else 48)
+                else:
+                    for t, v in ((2, v0), (6, v1)):
+                        for q, x in enumerate(v[:3]):
+                            add(co, b + t + q * 0.05, 1.2, x + up, 62)
+                # 雪橇鈴鐺與馬蹄聲
+                for t in (0, 2, 4, 6):
+                    add(pr, b + t, 0.5, 83, (40 if t % 4 == 0 else 32) if rich else 26)
+                if sec != "B":
+                    for t, e in ((1, 24), (3, 30), (5, 24), (7, 30)):
+                        add(pr, b + t, 0.4, 76 if t % 4 == 1 else 77, e)
+                if rich:
+                    for x in v0[:3]:
+                        add(("pad", STRINGS, 0), b, n * 0.98 if c1 is c0 else n / 2, x + up, 46)
             else:
                 add(ba, b, 2.6, low(c0["bass"]), 82)
                 add(ba, b + 3, 2.6, low(c0["fifth"]), 72)
@@ -469,7 +511,7 @@ def main():
             z[2 * L : 2 * L + int(POST * SR)] = z[L : L + int(POST * SR)]
             z[L - int(PRE * SR) : L] = z[2 * L - int(PRE * SR) : 2 * L]
             sf.write(f"{d}/c.wav", z[L - int(PRE * SR) : 2 * L + int(POST * SR)], SR, subtype="FLOAT")
-            subprocess.run([*ff, f"{d}/c.wav", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "72k" if name == "ruins" else "96k", "-map_metadata", "-1", str(OUT / f"{name}.mp3")], check=True)
+            subprocess.run([*ff, f"{d}/c.wav", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "72k" if name in ("ruins", "snow") else "96k", "-map_metadata", "-1", str(OUT / f"{name}.mp3")], check=True)
         cues[name] = {"start": PRE, "end": round(PRE + L / SR, 5), "go": PRE, "bpm": bpm, "gain": round(10 ** ((PLAY - TARGET) / 20), 2), "final": 1.06}
         print(f"{name}：{L / SR:.2f} 秒、{n} 個聲部　{(OUT / f'{name}.mp3').stat().st_size / 1e6:.2f} MB")
     f.write_text(json.dumps(cues, indent=1) + "\n")
