@@ -4,12 +4,13 @@ import bin from '../assets/cars.bin?inline';
 import props from '../assets/props.bin?inline';
 import huadong from '../assets/huadong.bin?inline';
 import egypt from '../assets/egypt.bin?inline';
+import ruins from '../assets/ruins.bin?inline';
 import { unpack, geometry } from './models.js';
 import { patchMaterial } from './env.js';
 
 /** 街燈打在牆上的顏色與隨高度衰減 */
 export const STREET = { value: new THREE.Vector4(0, 0, 0, 0.1) };
-const PACKS = { huadong, egypt }; // 花東與埃及的模型很多，第一次用到才解開，不玩的人不用等、也不佔記憶體
+const PACKS = { huadong, egypt, ruins }; // 花東、埃及、廢墟的模型很多，第一次用到才解開，不玩的人不用等、也不佔記憶體
 let models;
 let geos;
 let mat;
@@ -93,6 +94,15 @@ const make = (more) =>
         float l = texture2D(uFine, q * vec2(1.15, 0.22)).b, m = texture2D(uNoise, q * vec2(0.9, 0.12)).b;
         diffuseColor.rgb *= mix(1.0, (0.42 + 1.16 * l) * (0.82 + 0.36 * m), 0.3 + 0.7 * near);
         gFine = l * 0.012 * near;
+      } else if (code < 9.5) { // 廢墟的水泥牆：雨水流下來的痕、裂縫、青苔
+        float l = texture2D(uFine, q * 0.30).g, m = texture2D(uNoise, q * 0.055 + 0.3).b, k = texture2D(uNoise, q * 0.21).r;
+        float run = texture2D(uNoise, vec2(q.x * 0.42, q.y * 0.022)).b, up = smoothstep(0.5, 0.9, an.y) * step(0.0, vON.y);
+        diffuseColor.rgb *= (0.66 + 0.46 * m) * mix(1.0, 0.52 + 0.96 * l, 0.3 + 0.6 * near) * (0.74 + 0.40 * mix(run, 0.6, up));
+        float cr = smoothstep(0.020, 0.0, abs(texture2D(uNoise, q * 0.085 + 0.6).r - 0.5)) * smoothstep(0.52, 0.62, k) * smoothstep(90.0, 25.0, length(vWPos - cameraPosition));
+        diffuseColor.rgb *= 1.0 - 0.55 * cr;
+        float moss = smoothstep(0.56, 0.74, m * 0.55 + k * 0.42 + 0.22 * smoothstep(6.0, 0.0, vOP.y) + 0.24 * up);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.085, 0.165, 0.045), vec3(0.285, 0.400, 0.115), l), moss * 0.82);
+        gFine = (l * 0.03 - 0.02 * cr) * near;
       } else if (code < 13.5) { // 茅草：一束一束，底下的尾巴比較深
         float l = texture2D(uFine, q * vec2(0.62, 0.34)).b, m = texture2D(uFine, q * vec2(0.17, 0.11) + 0.4).b;
         float lay = fract(q.y * 1.55 + 0.35 * m);

@@ -174,7 +174,7 @@ async function animal(id) {
 }
 
 /** 細紋的記號：借用金屬度最小的那幾格（solid.js 會把它當成 0） */
-const GRAIN = { wood: 6 / 255, thatch: 11 / 255, rock: 16 / 255, plaster: 19 / 255, weave: 21 / 255, glyph: 23 / 255, glyphc: 24 / 255 };
+const GRAIN = { wood: 6 / 255, ruin: 9 / 255, thatch: 11 / 255, rock: 16 / 255, plaster: 19 / 255, weave: 21 / 255, glyph: 23 / 255, glyphc: 24 / 255 };
 
 /** 車與道具：雕塑零件（f）＋硬表面零件（g）合併成一個模型，材質參數存在頂點上 */
 async function solid(id, def) {
@@ -266,7 +266,7 @@ if (!isMainThread) {
   const defs = kind === 'animals' ? null : (await import(`./${kind}.mjs`)).default;
   parentPort.on('message', async (id) => parentPort.postMessage(defs ? await solid(id, defs[id]) : await animal(id)));
 } else {
-  const kinds = process.argv[2] ? [process.argv[2]] : ['animals', 'cars', 'props', 'huadong', 'egypt'];
+  const kinds = process.argv[2] ? [process.argv[2]] : ['animals', 'cars', 'props', 'huadong', 'egypt', 'ruins'];
   for (const kind of kinds) {
     const t = Date.now();
     const ids = kind === 'animals' ? Object.keys(ANIMALS) : Object.keys((await import(`./${kind}.mjs`)).default);
