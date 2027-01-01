@@ -11,8 +11,8 @@ const splash = () => window.CavisSplash;
 
 async function boot() {
   layout(document.getElementById('app'));
-  const last = new Store().data.map; // 標題背景是上次玩的那張；下載不到就先用森林
-  const [map] = await Promise.all([need(last).then(() => last, () => 'forest'), R.init()]);
+  const last = new Store().data.map; // 標題背景是上次玩的那張；下載不到就先用童話國（模型包在遊戲裡，不用下載）
+  const [map] = await Promise.all([need(last).then(() => last, () => 'tale'), R.init()]);
   const game = new Game(R, document.getElementById('gl'), document.getElementById('ui'), map);
   try {
     game.audio = new GameAudio();

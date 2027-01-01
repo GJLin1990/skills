@@ -1,5 +1,6 @@
 // 介面骨架。文字集中在這裡，方便抽字做子集字型。
 import { LOGO } from './logo.js';
+import { BYLINE } from './byline.js';
 import { HOW, STICK, QUAD, arrow } from './controls.js';
 
 export const MARKUP = `
@@ -7,7 +8,7 @@ export const MARKUP = `
 <section class="screen title" data-screen="title">
   <div class="brand">
     <h1>${LOGO}</h1>
-    <p>六隻小動物，八張地圖。甩尾、撿電池、丟香蕉皮，第一個跑完三圈的人贏。</p>
+    ${BYLINE}
   </div>
   <nav class="menu">
     <button class="btn main" data-act="race">競速賽</button>
