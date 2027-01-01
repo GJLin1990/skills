@@ -4,7 +4,7 @@ const PACK = [['shiba', 0, 0], ['sparrow', -3.4, -2.4], ['cavy', -4.6, 2.5], ['e
 
 export const CINE = {
   // 開頭：一群車從鏡頭旁邊呼嘯過去
-  rush: { map: 'city', time: 'night', u: 0.952, warm: 1.25, len: 0.95, v: 27, cars: PACK, sky: 9,
+  rush: { map: 'city', time: 'night', u: 0.952, warm: 1.8, len: 0.95, v: 27, cars: PACK, sky: 9,
     cam: { tri: { at: 0.985, off: -3.6, up: 0.7, aim: 0.7 }, fov: [34, 52], ease: 'in' } },
   // 海上：飛過浪頭
   wave: { map: 'sea', time: 'day', u: 0.03, warm: 1.1, len: 0.95, v: 30, cars: [['cavy', 0, 0], ['bear', -7, 3.4], ['cat', -11, -3.5]],

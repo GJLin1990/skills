@@ -101,7 +101,9 @@ export class Pip {
     // 小視窗每兩幀更新一次就夠順
     if (this.flip++ % 2 === 0) {
       const old = r.toneMapping;
+      const keep = r.autoClear;
       r.toneMapping = THREE.NoToneMapping;
+      r.autoClear = true; // 後製會把自動清空關掉；不清空的話，前幾格的車和雪會一直留在小視窗裡
       r.setRenderTarget(rt);
       // 剛好擋在鏡頭前面的別台車先藏起來
       const block = this.on ? views.filter((o) => o !== this.on.view && o.root.visible && o.root.position.distanceTo(this.cam.position) < 4.6) : [];
@@ -112,6 +114,7 @@ export class Pip {
       if (boxes) boxes.visible = true;
       r.setRenderTarget(null);
       r.toneMapping = old;
+      r.autoClear = keep;
     }
     this.mat.uniforms.uExp.value = r.toneMappingExposure;
     const auto = r.autoClear;

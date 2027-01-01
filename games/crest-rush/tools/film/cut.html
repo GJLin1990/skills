@@ -78,9 +78,9 @@ function panel(e, t, I) {
   x.save(); x.beginPath(); x.roundRect(px, py, w, h, 30); x.clip(); x.fillStyle = '#10131c'; x.fillRect(px, py, w, h);
   if (I) {
     if (e.lobby) {
-      // 房間畫面往左上靠近：房號和名字要看得清楚。每進來一個人就輕輕彈一下
-      const k = (t / BEAT) % 1; const z = 1.1 + 0.03 * (t / (e.n * BEAT)) + 0.016 * Math.exp(-k * 7);
-      x.drawImage(I, px - w * 0.02 * z, py - h * 0.03 * z, w * z, h * z);
+      // 整個房間都看得到，每進來一個人就輕輕彈一下
+      const k = (t / BEAT) % 1; const z = 1.004 + 0.016 * Math.exp(-k * 7);
+      x.drawImage(I, px - (w * (z - 1)) / 2, py - (h * (z - 1)) / 2, w * z, h * z);
     } else x.drawImage(I, px, py, w, h);
   }
   x.restore();

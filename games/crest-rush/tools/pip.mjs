@@ -65,7 +65,27 @@ for (const [name, far, prep] of [['最近', false, ''], ['最遠', true, ''], ['
     }
     g.frame(1 / 60);
     // 每一格都要先清空，不然會疊出殘影
-    const clean = S.post || S.renderer.autoClear;
+    // 先把小視窗塗成洋紅色、深度塗到最前面：有清空的話一點都不會剩下
+    let clean = true;
+    if (S.pipBox) {
+      const { renderer: R, pip } = S;
+      const { color, depth } = R.state.buffers;
+      R.setRenderTarget(pip.rt);
+      depth.setMask(true); depth.setClear(0); color.setClear(1, 0, 1, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      depth.setClear(1); color.setClear(0, 0, 0, 1);
+      R.setRenderTarget(null);
+      pip.flip = 0;
+      S.render(0);
+      const k = R.getPixelRatio();
+      const [x, y, w, h] = S.pipBox.map((v) => v * k);
+      const a = new Uint8Array(Math.floor(w) * Math.floor(h) * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(Math.ceil(x), Math.ceil(gl.drawingBufferHeight - y - h), Math.floor(w), Math.floor(h), gl.RGBA, gl.UNSIGNED_BYTE, a);
+      let n = 0;
+      for (let j = 0; j < a.length; j += 4) if (a[j] > 190 && a[j + 1] < 110 && a[j + 2] > 190) n++;
+      clean = n / (a.length / 4) < 0.02;
+    }
     return { clean, d: Math.round(Math.hypot(o.p.x - me.p.x, o.p.z - me.p.z)), who: o.char.id, on: !!S.pip.on, box: S.pipBox?.map(Math.round), out };
   }, [far, prep]);
   if (shots) await p.screenshot({ path: `${shots}/pip-${q}-${name}.png` });
