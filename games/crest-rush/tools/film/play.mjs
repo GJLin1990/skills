@@ -49,6 +49,7 @@ for (const name of names.split(',')) {
   });
   // 影片要在手機上看，中招小視窗和動物講的話放大一點才看得清楚（字和畫面都是遊戲自己畫的）
   if (S.big) await p.addStyleTag({ content: '.pip{width:308px!important}.pip div{font-size:18px!important}.chat{--h:50px!important;font-size:30px!important}' });
+  if (S.clean) await p.addStyleTag({ content: '.touch,.strip,.orbs{visibility:hidden!important}' }); // 下面要放地名，先收起按鈕
   await p.tap(`[data-act=${S.mode}]`);
   await p.evaluate((m) => window.__game.pickMap(m), S.map);
   await p.waitForFunction((m) => window.__game.state === 'select' && !window.__game.busy && window.__game.sim.map.id === m, S.map, { timeout: 60000 });
@@ -56,6 +57,7 @@ for (const name of names.split(',')) {
     const g = window.__game;
     g.stage.q.dpr = devicePixelRatio;
     g.stage.resize();
+    { let a = S.seed >>> 0; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; } // 亂數固定，同一個鏡頭每次都拍到一樣的比賽
     g.action('go');
     g.action('skip');
     const R = g.stage.render;
@@ -81,7 +83,7 @@ for (const name of names.split(',')) {
     };
     window.__step(Math.round((S.warm ?? 1) * 60), false);
     window.F = F;
-  }, [{ ...S, pre: 0, each: 0 }, `${place}`, S.pre ? `${S.pre}` : '', S.each ? `${S.each}` : '']);
+  }, [{ ...S, seed: +opt('seed', S.seed ?? 1), pre: 0, each: 0 }, `${place}`, S.pre ? `${S.pre}` : '', S.each ? `${S.each}` : '']);
   const dir = `${out}/${name}`;
   fs.mkdirSync(dir, { recursive: true });
   const t1 = Date.now();

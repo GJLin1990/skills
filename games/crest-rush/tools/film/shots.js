@@ -38,7 +38,7 @@ export const CINE = {
   ghost2: { map: 'city', time: 'night', u: 0.89, warm: 1, len: 1.9, v: 29, ghost: -1.4, cars: [['shiba', 0, -2.4]],
     cam: { ring: { turn: [-50, -32], dist: [7.6, 6.6], up: [1.4, 1.2], aim: 0.9, side: 0.8 }, fov: 50 } },
   // 多人連線：頭上有朋友的名字
-  net: { map: 'city', time: 'night', u: 0.012, warm: 1, len: 1.9, v: 27, sky: 9, tags: { sparrow: '米米', cat: '阿哲', elephant: '小波' }, cars: [['shiba', 0, 0], ['cat', -3.5, 3], ['elephant', -5, -3.2], ['sparrow', -9, 0.4]],
+  net: { map: 'city', time: 'night', u: 0.0145, warm: 1, len: 1.9, v: 27, sky: 9, tags: { sparrow: '米米', cat: '阿哲', elephant: '小波' }, cars: [['shiba', 0, 0], ['cat', -3.5, 3], ['elephant', -5, -3.2], ['sparrow', -9, 0.4]],
     cam: { ring: { turn: [12, -8], dist: [10, 9], up: [2, 1.6], aim: 1.3 }, fov: 38 } },
 
   // 八張地圖：每張一小節，拍最有特色的那個地方
@@ -49,7 +49,7 @@ export const CINE = {
   m_pixel: { map: 'pixel', time: 'day', u: 0.655, warm: 1.2, len: 1.9, v: 25, raceT: 0, cars: PACK, cam: { ring: { turn: [180, 172], dist: [9.5, 8], up: 3, aim: 3 }, fov: 60 } },
   m_egypt: { map: 'egypt', time: 'day', u: 0.236, warm: 1, len: 1.9, v: 26, cars: PACK, cam: { ring: { turn: [172, 184], dist: [12, 9], up: [3.4, 2.4], aim: 4.5 }, fov: 62 } },
   m_ruins: { map: 'ruins', time: 'dusk', u: 0.53, warm: 1, len: 1.9, v: 26, cars: PACK, cam: { ring: { turn: [10, -6], dist: [9.5, 7.5], up: 1.2, aim: 3.2 }, fov: 58 } },
-  m_city: { map: 'city', time: 'night', u: 0.262, warm: 1, len: 0.95, v: 26, cars: PACK, sky: 9, cam: { ring: { turn: [176, 184], dist: 11, up: 2, aim: 5.4 }, fov: 62 } },
+  m_city: { map: 'city', time: 'night', u: 0.262, warm: 1, len: 0.95, v: 26, cars: PACK, sky: 13.8, cam: { ring: { turn: [176, 184], dist: 11, up: 2, aim: 5.4 }, fov: 62 } },
   end: { map: 'city', time: 'night', u: 0.24, warm: 1, len: 5.6, v: 24, cars: PACK, sky: 10, cam: { ring: { turn: [178, 183], dist: 11, up: 2, aim: 5.6 }, fov: 62 } },
   m_city2: { map: 'city', time: 'night', u: 0.209, warm: 1, len: 0.95, v: 28, cars: PACK, cam: { ring: { turn: [170, 182], dist: 9, up: 2.2, aim: 1.6 }, fov: 66 } },
   m_snow: { map: 'snow', time: 'night', u: 0.55, warm: 1, len: 1.9, v: 28, cars: PACK, cam: { ring: { turn: [156, 140], dist: [11, 9], up: [2.8, 2.2], aim: 3.2 }, fov: 60 } },
@@ -68,8 +68,10 @@ export const PLAY = {
     pre: ({ me }) => { me.items.splice(0, 9, { id: 'cloud', wait: 0, slot: 0 }, { id: 'onigiri', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -1.35 && me.items.length > 1) sim.store.use(me, 0); } },
   p_ufo: { mode: 'item', big: true, map: 'egypt', time: 'day', u: 0.05, warm: 2.3, len: 1.9, v: 28, off: 1, line: '放我下來！我不好吃啦！', cars: [['bear', 20, -1], ['sparrow', 60, 0]],
     pre: ({ me }) => { me.items.splice(0, 9, { id: 'bubble', wait: 0, slot: 0 }, { id: 'magnet', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -1.7 && me.items.length > 1) sim.store.use(me, 0); } },
-  p_rice: { mode: 'item', big: true, map: 'pixel', time: 'day', u: 0.06, warm: 1.3, len: 1.9, v: 30, off: 0, line: '飯糰？！飯糰怎麼會撞人啊！', cars: [['cavy', 13, -0.6, 20], ['elephant', 19, 0.8, 20], ['sparrow', 90, 0]],
-    pre: ({ me }) => { me.items.splice(0, 9, { id: 'onigiri', wait: 0, slot: 0 }, { id: 'bubble', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -0.98 && me.items.length > 1) sim.store.use(me, 0); } },
+  p_rice: { mode: 'item', big: true, map: 'pixel', time: 'day', seed: 1, u: 0.06, warm: 1.1, len: 1.9, v: 30, off: 0, line: '飯糰？！飯糰怎麼會撞人啊！', cars: [['cavy', 13, -0.6, 20], ['elephant', 19, 0.8, 20], ['sparrow', 90, 0]],
+    pre: ({ me }) => { me.items.splice(0, 9, { id: 'onigiri', wait: 0, slot: 0 }, { id: 'bubble', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -0.78 && me.items.length > 1) sim.store.use(me, 0); } },
+  // 廢墟：真的玩的時候，大怪物從旁邊衝出來
+  p_ruins: { mode: 'race', big: true, clean: true, map: 'ruins', time: 'dusk', seed: 1, u: 0.545, warm: 1, len: 1.9, v: 28, cars: [['cavy', 9, 2.5], ['sparrow', 17, -1], ['cat', -9, 2], ['bear', 26, 2]] },
   // 計時：追自己的影子
   p_ghost: { mode: 'trial', map: 'tale', time: 'day', u: 0.3, off: -3.4, warm: 0.5, len: 1.9, v: 29, ghost: true,
     // 時間對到影子剛好在前面一點點的地方

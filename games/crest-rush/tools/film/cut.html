@@ -66,8 +66,8 @@ async function scene(e, f) {
   if (e.logo) {
     const s = spring(t + 0.05, 2.5, 8.5); const w = 1120 * s, h = (w * 600) / 1788;
     fade(H * 0.72, 0, 0.3);
-    x.drawImage(logo, W / 2 - w / 2, 372 - h / 2, w, h);
-    const a = spring(t - BEAT); if (a > 0) { const tw = width(e.logo, 74) + 96; x.save(); x.translate(W / 2, 668); x.scale(a, a); plate(-tw / 2 + 9, -58, tw, 112, '#ff4a22'); text(e.logo, 0, 24, 74, { al: 'center', skew: SKEW }); x.restore(); }
+    x.drawImage(logo, W / 2 - w / 2, 286 - h / 2, w, h);
+    const a = spring(t - BEAT); if (a > 0) { const tw = width(e.logo, 74) + 96; x.save(); x.translate(W / 2, 572); x.scale(a, a); plate(-tw / 2 + 9, -58, tw, 112, '#ff4a22'); text(e.logo, 0, 24, 74, { al: 'center', skew: SKEW }); x.restore(); }
   }
   if (e.big) e.big.forEach((w, i) => { const s = spring(t + 0.06 - i * 2 * BEAT); if (s > 0) text(w, 110 - (1 - s) * 900, 250 + i * 170, 150, { skew: SKEW, sh: 0.45 }); });
   if (e.end) endcard(t);
