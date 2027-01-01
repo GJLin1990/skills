@@ -274,20 +274,6 @@ export function voxels() {
     if (!face && z === 4 && m < 4.6 && y > 17 && y < 31 - m) return m > 3.4 || y > 29.4 - m ? '#ffcb3f' : '#c2385a';
     return wall(x, yy);
   }, { u: 1, oy: LOW, keep: 2 });
-  // 閘門：粗粗的柵欄，下緣有尖牙；門框兩邊貼著柱子，上面一根橫樑
-  model3('pxGrate', [16, 12, 3], (x, y, z) => {
-    const bar = x % 4 === 1 || x % 4 === 2;
-    if (y < 2) return bar && z === 1 && (y > 0 || x % 4 === 1) ? '#fff6e4' : null;
-    const rung = y % 4 === 3;
-    if (bar) return rung && z !== 1 ? (x % 4 === 1 ? '#ffb13a' : '#f09a2c') : z === 1 || rung ? (x % 4 === 1 ? '#c6cdf0' : '#aab2de') : null;
-    return rung && z === 1 ? '#8f98cc' : null;
-  }, { u: 0.4, keep: 2 });
-  model3('pxGateway', [50, 19, 4], (x, y, z) => {
-    const m = abs(x - 24.5);
-    if (y < 13) return m > 20.6 && (z > 0 && z < 3 || m > 22) ? (y % 4 === 0 ? '#4a3f78' : '#6a5aa4') : null;
-    if (z === 0 || z === 3) return y === 13 || y === 18 ? '#ffb13a' : null;
-    return y === 13 || y === 18 ? '#e0922e' : x % 6 === 0 ? '#4a3f78' : '#6a5aa4';
-  }, { u: 0.5, keep: 2 });
   // 魔王的火球
   model3('pxBall', [9, 9, 9], (x, y, z) => {
     const r = Math.hypot(x - 4, y - 4, z - 4);

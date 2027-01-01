@@ -174,7 +174,7 @@ export function castle(d) {
   const head = add('bossHead', 0, 7.6, 0.4, 0, 1, 0, king);
   const pad = add('bossPad', 0, 3.4, 5.4, 0, 1, 0, king);
   const feet = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(s * 6.2, 1.2, 5.2); add('bossFoot', 0, -5.2, 0.6, 0, 1, 0, p); king.add(p); return p; });
-  // 機關：閘門和火球
+  // 火球
   const T = traps(d.sim, g, mat, [0, 20, B.z1 - 13.5]);
   g.userData.tick = (t, cam) => T.tick(t, cam);
   const ca = d.sim.castle;
@@ -183,14 +183,14 @@ export function castle(d) {
     const s = ca.spat;
     const a = s ? d.sim.raceT - s.t0 : 9;
     const up = smooth(0, T.AIM * 0.8, a) * smooth(T.AIM + 0.06, T.AIM * 0.85, a);
-    const puff = smooth(T.AIM * 0.9, T.AIM + 0.1, a) * smooth(T.AIM + 0.6, T.AIM + 0.16, a);
+    const puff = smooth(T.AIM * 0.9, T.AIM + 0.08, a) * smooth(T.AIM + 0.27, T.AIM + 0.1, a);
     const turn = s ? clamp((s.x - B.x) * 0.03, -0.2, 0.2) * smooth(1.6, 0.9, a) : 0;
     const b = Math.sin(t * 2.1);
     body.scale.set(1 + 0.008 * b, 1 - 0.012 * b, 1);
     head.position.y = 7.6 + 0.16 * Math.sin(t * 2.1 - 0.5) + 0.5 * up;
     head.position.z = 0.4 - 0.5 * up + 1.1 * puff;
     head.scale.setScalar(1 + 0.05 * up);
-    head.rotation.set(0.1 + 0.03 * Math.sin(t * 1.3) - 0.42 * up + 0.2 * puff, 0.1 * Math.sin(t * 0.7) * (1 - up) - turn, 0.05 * Math.sin(t * 1.05));
+    head.rotation.set(0.1 + 0.03 * Math.sin(t * 1.3) - 0.34 * up + 0.2 * puff, 0.1 * Math.sin(t * 0.7) * (1 - up) - turn, 0.05 * Math.sin(t * 1.05));
     pad.position.y = 3.4 + 0.12 * Math.sin(t * 7.0) * (0.4 + 0.6 * Math.max(0, Math.sin(t * 0.9)));
     pad.rotation.z = 0.09 * Math.sin(t * 2.6);
     feet.forEach((f, i) => { f.rotation.x = -0.24 + 0.22 * Math.sin(t * 2.4 + i * 2.6); });

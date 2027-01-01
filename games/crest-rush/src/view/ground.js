@@ -542,7 +542,7 @@ ROAD.snow = /* glsl */ `
     c = mix(c, side, sh); ro = mix(ro, 0.9, sh); gl *= 1.0 - sh; gFine = mix(gFine, f2, sh);`;
 const HASH = 'float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }';
 
-// 像素大冒險：草原是沙子路、迷宮是石板、城堡是石頭地板鋪紫地毯（紅色留給閘門和火球的警告）。路面很素，只有淡淡的一格一格；交界的地方像素一顆一顆換過去
+// 像素大冒險：草原是沙子路、迷宮是石板、城堡是石頭地板鋪紫地毯（紅色留給火球的警告）。路面很素，只有淡淡的一格一格；交界的地方像素一顆一顆換過去
 ROAD.pixel = /* glsl */ `
     float u = vR.x / uLen, k = 0.5; vec2 p = vec2(vR.x, vR.y);
     float f = pxf(p, k), v = mix(0.5, pxv(p, k), f), dz = mix(0.5, pxh(floor(p / k) + 5.0), f) - 0.5, du = u + dz * 0.010;

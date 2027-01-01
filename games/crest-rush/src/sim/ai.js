@@ -164,9 +164,9 @@ export class Pilot {
         const lat = d.off - (off + this.dodge);
         if (Math.abs(lat) < 3.4) dodge += (lat > 0 ? -1 : 1) * (3.4 - Math.abs(lat)) * 1.6;
       }
-    // 魔王城堡：挑開著的那一格，火球要落下來的地方先讓開
+    // 魔王城堡：火球要落下來的地方先讓開
     const way = sim.castle?.guide(ski, off, sp, this.L.eyes);
-    if (way) { off = way.off; dodge *= 0.4; }
+    if (way !== null && way !== undefined) { off = way; dodge *= 0.4; }
     this.dodge = lerp(this.dodge, clamp(dodge, -9, 9), 1 - Math.exp(-dt * 4));
     off = clamp(off + this.dodge, -room, room);
     // 偏離太多時分段回到賽車線，不急切
@@ -209,7 +209,6 @@ export class Pilot {
     c.throttle = over > 1.5 && !c.drift ? clamp(1 - over * 0.25, 0, 1) : clamp(pace, 0, 1.05);
     if (ski.snack > 0 || ski.magnet > 0 || ski.big > 0) c.throttle = Math.max(c.throttle, Math.abs(kmax) < 0.014 ? 1 : 0.6); // 衝刺中就大膽一點
     if (press > 0.3) c.throttle *= 1 - 0.3 * press;
-    if (way?.stop) c.throttle = Math.min(c.throttle, 0.3);
     c.brake = over > 8 ? clamp((over - 8) * 0.12, 0, 0.7) : 0;
 
     // 氮氣：存好了，等直線再用。nitro 是每秒會不會想到要按的機率

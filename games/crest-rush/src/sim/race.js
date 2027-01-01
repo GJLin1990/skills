@@ -111,10 +111,8 @@ export class RaceSim {
     this.buds = map.buds ? plant(track, map.buds, this.ground.gravity) : null;
     this.bounce = map.bounce.map(place).map((p, id) => ({ ...p, id, t: -99 }));
     this.pickups = [];
-    // 魔王城堡的閘門：平常收在上面、碰不到，降下來才會擋住
-    const { R } = this;
-    this.castle = map.boss ? new Castle(this, (p, hw, yaw) => this.#static(R.ColliderDesc.cuboid(hw, 3, 0.45).setTranslation(p.x, p.y + 3, p.z).setRotation(eulerYXZ(yaw, 0, 0)), 'gate', 0.12, 0.05)) : null;
-    const busy = [...this.ramps, ...this.pads, ...this.bounce, ...(this.castle?.gates ?? [])].map((r) => r.s);
+    this.castle = map.fire ? new Castle(this) : null;
+    const busy = [...this.ramps, ...this.pads, ...this.bounce].map((r) => r.s);
     const n = Math.round(L / 118);
     const drops = (map.drops ?? []).map((u) => u * L);
     for (let i = 0; i < n; i++) {
@@ -560,7 +558,7 @@ export class RaceSim {
       b.body.setNextKinematicRotation(b.quat);
     }
 
-    this.castle?.step(dt);
+    this.castle?.step();
     if (this.racing) for (const p of this.pilots) p.update(dt);
     for (const s of this.cars) {
       this.#draft(s, dt);

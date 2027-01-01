@@ -1273,13 +1273,12 @@ export class Game {
           }
           break;
         case 'spit':
-        case 'boom':
-        case 'clang': {
+        case 'boom': {
           // 魔王城堡：離得越近越大聲；火球炸在旁邊，鏡頭也會震一下
           const o = e.b ?? e;
           const l = clamp(1 - v3.set(o.x, o.y, o.z).distanceTo(cam) / (e.type === 'spit' ? 130 : 75), 0, 1);
           if (quiet || l <= 0) break;
-          this.sfx(e.type, { spit: 0.55, boom: 1.1, clang: 0.7 }[e.type] * l ** 1.5, 0.92 + Math.random() * 0.16);
+          this.sfx(e.type, { spit: 0.42, boom: 0.9 }[e.type] * l ** 1.5, 0.92 + Math.random() * 0.16);
           if (e.type === 'boom') stage.chase.kick(0.4 * l ** 2);
           break;
         }

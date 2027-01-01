@@ -1004,7 +1004,7 @@ export class Ski {
     const trying = this.controls.throttle > 0.3;
     // 看有沒有真的離開原地：卡在岩柱縫裡晃動也算卡住
     const an = (this.anchor ??= { x: p.x, z: p.z });
-    if (!trying || !this.sim.racing || this.out > 0 || this.sim.castle?.holds(this) || Math.hypot(p.x - an.x, p.z - an.z) > 4) {
+    if (!trying || !this.sim.racing || this.out > 0 || Math.hypot(p.x - an.x, p.z - an.z) > 4) {
       an.x = p.x;
       an.z = p.z;
       this.stuck = 0;
