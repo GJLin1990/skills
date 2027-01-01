@@ -149,9 +149,9 @@ function torches(d, F) {
   const o = {};
   const list = [];
   const S = 1.42; // 多大支
-  const n = Math.round(L / 18);
+  const n = Math.floor((L - 12) / 18);
   for (let i = 0; i < n; i++) {
-    const u = (i + 0.5) / n;
+    const u = (6 + 12 * Math.round(i * 1.5)) / L; // 轉彎的箭頭牌每 12 公尺一塊（rails.js），插在兩塊中間
     const p = d.side(u, 3.15, i % 2 ? 1 : -1);
     const a = track.at(u * L, 0, {});
     if (p.z > B.z0 - 5 && p.z < B.z1 + 5 && Math.abs(p.x - B.x) < 20) continue; // 城堡裡面本來就有燈
