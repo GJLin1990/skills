@@ -1,15 +1,16 @@
-// 道具賽的畫面：道具箱、香蕉皮、外星飛碟與牠的光、泡泡盾、下雪的雲與雪人、磁鐵、方向相反、
+// 道具賽的畫面：道具箱、香蕉皮、外星飛碟與牠的光、泡泡盾、下雪的雲與大冰塊、磁鐵、方向相反、
 // 前搖時腳下的鎖定圈、生效時的衝擊環。全部用實例化，每一種只多一次繪製。
 import * as THREE from 'three';
 import { U } from './env.js';
 import { model, solidMaterial } from './solid.js';
 import { starGeo } from './badge.js';
+import { IceBlocks } from './iceblock.js';
 import { clamp, lerp } from '../sim/world.js';
 import { PEEL_R } from '../sim/items.js';
 
 const CANDY = ['#ff7f9f', '#ffc23d', '#58c9f0', '#7edb7a', '#b79bff'].map((c) => new THREE.Color(c));
 const SOAP = { glass: new THREE.Color('#bfe8ff'), shield: new THREE.Color('#5ff0d0') };
-const BITS = { soap: new THREE.Color('#c9f2ff'), snow: new THREE.Color('#ffffff') };
+const BITS = { soap: new THREE.Color('#c9f2ff'), ice: new THREE.Color('#bfeaff'), ice2: new THREE.Color('#ffffff') };
 const UFO = 1.6; // 飛碟的半徑（公尺）
 const m4 = new THREE.Matrix4();
 const v3 = new THREE.Vector3();
@@ -118,14 +119,12 @@ export class ItemView {
     it.boxes.forEach((_, i) => this.box.setColorAt(i, CANDY[0]));
     this.peel = inst(model('banana', fine).geo, M, 40);
     this.cloud = inst(model('snowcloud', fine).geo, M, 12);
-    this.snowman = inst(model('snowman', fine).geo, M, 6);
-    this.snowman.setColorAt(0, TINT.white);
+    this.ice = new IceBlocks();
     this.ufo = inst(model('ufo', fine).geo, M, 16);
     this.light = inst(beamGeo(), beamMat(), 16, 6);
     this.light.geometry.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array(16), 1));
     this.mag = inst(model('magnet', fine).geo, M, 12);
     this.off = []; // 任務完成（或是撲空）正在飛走的飛碟
-    this.scarf = sim.list.map((x) => new THREE.Color(x.char.color).multiplyScalar(0.9));
     this.aim = flats('aim', 12);
     this.ring = flats('ring', 72);
     this.waves = []; // 往外擴的衝擊環
@@ -174,9 +173,11 @@ export class ItemView {
     // 磁力波：一圈一圈往回收
     this.wave = inst(new THREE.TorusGeometry(0.5, 0.075, 6, 26), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }), 60, 6);
     this.wave.setColorAt(0, TINT.red);
-    // 泡泡破掉的水珠、雪人裂開的雪塊
+    // 泡泡破掉的水珠、冰塊裂開的碎冰
     this.drop = inst(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthWrite: false }), 120, 7);
     this.drop.setColorAt(0, BITS.soap);
+    this.shard = inst(new THREE.TetrahedronGeometry(0.16).scale(0.8, 1.35, 0.8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false }), 120, 7);
+    this.shard.setColorAt(0, BITS.ice);
     this.bits = [];
     // 頭上轉圈圈的星星
     this.star = inst(starGeo(), new THREE.MeshBasicMaterial(), STARS, 3);
@@ -191,7 +192,7 @@ export class ItemView {
       this.group.add(o);
       return { o, t: 9, T: 1, hit: false };
     });
-    this.all = [this.box, this.peel, this.cloud, this.snowman, this.ufo, this.light, this.mag, this.aim, this.ring, this.soap, this.snow, this.wave, this.drop, this.star];
+    this.all = [this.box, this.peel, this.cloud, this.ufo, this.light, this.mag, this.aim, this.ring, this.soap, this.snow, this.wave, this.drop, this.shard, this.star, ...this.ice.mesh];
     this.group.add(...this.all);
     this.ease = new Map();
   }
@@ -203,15 +204,15 @@ export class ItemView {
     while (this.waves.length > 20) this.waves.shift();
   }
 
-  /** 往外炸開：泡泡的水珠，或是雪人的雪塊 */
+  /** 往外炸開：泡泡的水珠，或是冰塊的碎冰 */
   pop(x, y, z, r = 1.1, n = 26, kind = 'soap') {
-    const snow = kind === 'snow';
+    const ice = kind === 'ice';
     for (let i = 0; i < n && this.bits.length < 120; i++) {
       const u = Math.random() * 2 - 1;
       const a = Math.random() * 6.283;
       const c = Math.sqrt(1 - u * u);
       const s = 3 + Math.random() * 3.5;
-      this.bits.push({ x: x + c * Math.cos(a) * r, y: y + u * r, z: z + c * Math.sin(a) * r, vx: c * Math.cos(a) * s, vy: u * s + (snow ? 3.5 : 2), vz: c * Math.sin(a) * s, t: 0, k: snow ? 1.4 + Math.random() * 2.6 : 0.5 + Math.random(), c: BITS[kind] });
+      this.bits.push({ x: x + c * Math.cos(a) * r, y: y + u * r, z: z + c * Math.sin(a) * r, vx: c * Math.cos(a) * s, vy: u * s + (ice ? 3.5 : 2), vz: c * Math.sin(a) * s, t: 0, k: ice ? 0.7 + Math.random() * 1.9 : 0.5 + Math.random(), c: BITS[ice && i % 2 ? 'ice2' : kind], ice });
     }
   }
 
@@ -281,7 +282,6 @@ export class ItemView {
     let st = 0;
     let uf = 0;
     let li = 0;
-    let sm = 0;
     const at = (o) => views[sim.list.indexOf(o)]?.root;
     const face = (p) => Math.atan2(cam.x - p.x, cam.z - p.z);
     /** 下雪的雲，h 是離地多高。回傳雲底的高度 */
@@ -415,13 +415,14 @@ export class ItemView {
       const clear = clamp((d - 3) / 2.5, 0, 1); // 貼在鏡頭前的先收起來，不要擋住視線
       const held = s.out > 0 && s.outKind === 'bubble';
       const cold = s.out > 0 && s.outKind === 'snow';
+      const snowing = cold && s.outT - s.out < 0.8; // 結凍以後雲就散了，冰塊裡面看得清楚
       if (E.b > 0.3 && !held) {
         this.leave(p.x, p.y + 2.85, p.z);
         E.b = 0;
       }
       E.b = held ? lerp(E.b, 1, k(14)) : 0;
       E.s = lerp(E.s, s.shield > 0 ? 1 : 0, s.shield > 0 ? k(10) : 1);
-      E.r = lerp(E.r, cold ? 1 : 0, cold ? k(16) : k(7));
+      E.r = lerp(E.r, snowing ? 1 : 0, snowing ? k(16) : k(5));
       if (held) {
         // 飛碟停在頭頂，綠光把整台車吸在半空中
         const low = s.surf[0].h + 0.05;
@@ -442,18 +443,8 @@ export class ItemView {
       }
       if (E.r > 0.02) {
         flakes(p, cloud(p, E.r * 0.9, i, 4.2), E.r);
-        ring(p.x, p.y + 0.08, p.z, 1.9 + 0.1 * Math.sin(t * 5), TINT.snow, 0.8 * E.r, root.quaternion);
       }
-      if (cold && sm < 6) {
-        // 一下子長成雪人，快融掉的時候開始發抖
-        const u = s.outT - s.out;
-        const g1 = Math.min(1, u / 0.16);
-        const pop = g1 * (1 + 0.28 * Math.exp(-u * 7) * Math.sin(u * 26));
-        const shake = s.out < 0.6 ? Math.sin(t * 52) * 0.05 : 0;
-        q4.setFromEuler(eu.set(0, face(p) + shake, shake * 0.9, 'YXZ'));
-        this.snowman.setMatrixAt(sm, m4.compose(v3.set(p.x, p.y - 0.06, p.z), q4, s3.set((2 - pop) * g1, pop, (2 - pop) * g1)));
-        this.snowman.setColorAt(sm++, this.scarf[i]);
-      }
+      if (cold) this.ice.put(views[i], i, s.outT - s.out, s.out);
       if (s.dizzy > 0) {
         starry(p, Math.min(1, s.dizzy * 3) * clear, views[i].spot ? 0.72 : d < 9 ? 0.8 : 1.1, 4.2);
         ring(p.x, p.y + 0.1, p.z, 2.3 + 0.2 * Math.sin(t * 7), TINT.violet, 0.8, root.quaternion);
@@ -493,7 +484,7 @@ export class ItemView {
     this.#set(this.ufo, uf);
     this.#set(this.light, li);
     this.light.geometry.attributes.aK.needsUpdate = true;
-    this.#set(this.snowman, sm, true);
+    this.ice.flush();
     this.#set(this.aim, am, true);
     this.#set(this.ring, rg, true);
     this.aim.geometry.attributes.aK.needsUpdate = this.ring.geometry.attributes.aK.needsUpdate = true;
@@ -505,6 +496,7 @@ export class ItemView {
     this.#set(this.star, st, true);
 
     n = 0;
+    let sh = 0;
     this.bits = this.bits.filter((b) => {
       b.t += dt;
       b.vy -= 13 * dt;
@@ -512,11 +504,18 @@ export class ItemView {
       b.y += b.vy * dt;
       b.z += b.vz * dt;
       if (b.t > 0.7) return false;
+      if (b.ice) {
+        // 碎冰邊飛邊轉
+        this.shard.setColorAt(sh, b.c);
+        this.shard.setMatrixAt(sh++, m4.compose(v3.set(b.x, b.y, b.z), q4.setFromEuler(eu.set(b.vx * 2 + b.t * 9, b.k * 9 + b.t * 7, b.vz * 2)), s3.setScalar(b.k * Math.min(1, (0.7 - b.t) * 4))));
+        return true;
+      }
       this.drop.setColorAt(n, b.c);
       this.drop.setMatrixAt(n++, m4.compose(v3.set(b.x, b.y, b.z), q4.identity(), s3.setScalar(b.k * (1 - b.t / 0.7))));
       return true;
     });
     this.#set(this.drop, n, true);
+    this.#set(this.shard, sh, true);
   }
 
   #set(m, n, col) {

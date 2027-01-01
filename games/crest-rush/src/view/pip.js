@@ -68,7 +68,7 @@ export class Pip {
       this.stop();
       return false;
     }
-    // 站在牠斜前方，慢慢靠過去一點點。雪人、飛碟、頭上的星星比較高，往後退才拍得完整
+    // 站在牠斜前方，慢慢靠過去一點點。冰塊、飛碟、頭上的星星比較高，往後退才拍得完整
     const p = o.view.root.position;
     const want = o.ski.out > 0 ? ({ snow: 2.6, bubble: 5.2 }[o.ski.outKind] ?? 0) : o.ski.dizzy > 0 ? 1 : 0;
     o.far = o.t < 0.1 ? want : lerp(o.far, want, 1 - Math.exp(-dt * 6));

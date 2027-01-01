@@ -549,6 +549,7 @@ export class Ski {
     if (this.beach > 0) drag += 1.6;
     if (this.rail > 0) drag += 0.1; // 貼著浮欄會慢一點
     if (this.slick > 0 && !out) drag += 0.1 * water; // 剛中過招，輪胎還在滑
+    if (out && this.outKind === 'snow' && !this.airborne) drag += 4.5; // 凍成冰塊：滑一小段就定住；人在半空中就先飛完
     fx -= v.x * drag * m;
     fz -= v.z * drag * m;
     if (down || this.surge > 0) {
@@ -571,7 +572,6 @@ export class Ski {
         this.surge -= dt;
       }
     }
-    if (out) drag += { bubble: 2.4, snow: 1.3 }[this.outKind] ?? 1.7; // 雪人在冰上，滑一段才停
     fx += this.pushX;
     fz += this.pushZ;
     if (this.outKind === 'bubble' && out) {
@@ -921,7 +921,7 @@ export class Ski {
       this.out -= dt;
       if (this.out <= 0) {
         this.out = 0;
-        this.mini = Math.max(this.mini, 0.8); // 醒來推一把，不會一直落後
+        this.mini = Math.max(this.mini, this.outKind === 'snow' ? 2.6 : 0.8); // 醒來推一把，不會一直落後；冰塊停得最久，裂開時衝得也最久
         this.sim.emit({ type: 'wake', ski: this });
       }
       return 0;

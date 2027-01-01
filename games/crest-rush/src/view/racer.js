@@ -12,6 +12,7 @@ const SINK = 0.44;
 let ghostMat;
 const v1 = new THREE.Vector3();
 const q0 = new THREE.Quaternion();
+const AHEAD = new THREE.Vector3(0, 0, 1);
 
 export function racerMaterials(env) {
   animalMaterials(env);
@@ -258,10 +259,14 @@ export class RacerView {
     r.scale.setScalar(this.grow * wob);
     r.position.y += -this.base * (this.grow - 1);
     const out = ski.out > 0 ? ski.out / ski.outT : 0;
+    // 凍在冰塊裡：前 0.2 秒嚇一跳，接著整台定格，連耳朵和輪子都不動。快裂開的時候跟冰塊一起抖
+    const cold = ski.out > 0 && ski.outKind === 'snow';
+    if (cold && ski.out < 0.9) r.quaternion.multiply(q0.setFromAxisAngle(AHEAD, Math.sin(t * 55) * 0.02 * (1 - ski.out / 0.9)));
     this.whirl = out && ski.outKind === 'spin' ? Math.PI * 4 * (1 - (1 - out) ** 0.6) : 0;
     this.tumble = out && ski.outKind === 'tumble' ? 1 - (1 - Math.min(1, (1 - out) * 1.35)) ** 1.8 : 0;
     this.sway = out && ski.outKind === 'bubble' ? Math.sin(t * 5) * 0.22 * Math.min(1, out * 4) : 0;
-    this.animate(
+    if (cold && this.flames) for (const f of this.flames) f.visible = false;
+    if (!cold || ski.outT - ski.out < 0.2) this.animate(
       { steer: ski.steer, drift: ski.drift, speed: ski.speed, fspeed: ski.fspeed, nitro: ski.nitroOn ? 1 : ski.mini > 0 ? 0.6 : 0, air: ski.airborne, vy: ski.v.y, dizzy: ski.dizzy > 0 || (ski.out > 0 && ski.outKind === 'spin'), stun: Math.max(ski.stun, out ? 1 : 0), finished: ski.finished, squash: ski.squash ?? 0, gaze: this.gaze },
       dt,
       t,

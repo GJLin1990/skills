@@ -29,7 +29,7 @@ const ORD = ['', '第 1 名', '第 2 名', '第 3 名', '第 4 名', '第 5 名'
 const LEVEL_NAME = { easy: '輕鬆', normal: '標準', hard: '硬派', item: '道具賽', trial: '計時賽' };
 const KIND = { banana: '香蕉皮', bubble: '外星飛碟', cloud: '下雪雲', giant: '巨大飯糰', flip: '方向相反', magnet: '磁鐵', fire: '魔王的火球' };
 const BY = { banana: 'banana', bubble: 'bubble', cloud: 'cloud', giant: 'onigiri', flip: 'flip', magnet: 'magnet' };
-const OUCH = { banana: ['踩到', '的香蕉皮，打滑了！'], bubble: ['被', '的飛碟吸上去了！'], cloud: ['被', '凍成雪人了！'], giant: ['被', '的巨大飯糰撞飛了！'], flip: ['被', '弄暈，左右顛倒了！'], magnet: ['被', '的磁鐵吸住了！'] };
+const OUCH = { banana: ['踩到', '的香蕉皮，打滑了！'], bubble: ['被', '的飛碟吸上去了！'], cloud: ['被', '凍成大冰塊了！'], giant: ['被', '的巨大飯糰撞飛了！'], flip: ['被', '弄暈，左右顛倒了！'], magnet: ['被', '的磁鐵吸住了！'] };
 const AIMED = { bubble: '飛碟來抓你了', cloud: '要下雪了', flip: '左右要顛倒了', magnet: '要被吸住了' };
 /** 身上的效果：[道具, 計時器, 滿格幾秒, 是不是壞事] */
 const ACTIVE = [['shield', 'shield', LAST.shield], ['onigiri', 'big', LAST.big], ['magnet', 'magnet', LAST.magnet], ['flip', 'dizzy', LAST.dizzy, true], ['banana', 'slick', LAST.slick, true]];
@@ -1368,7 +1368,7 @@ export class Game {
           if (e.ski.outKind === 'bubble') {
             say('putdown', 0.9);
           } else if (e.ski.outKind === 'snow') {
-            stage.items?.pop(e.ski.p.x, e.ski.p.y + 1.2, e.ski.p.z, 1.3, 46, 'snow');
+            stage.items?.pop(e.ski.p.x, e.ski.p.y + 0.9, e.ski.p.z, 1.5, 54, 'ice');
             say('thaw', 1);
           }
           break;

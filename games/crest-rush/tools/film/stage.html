@@ -1,0 +1,85 @@
+<!doctype html><meta charset="utf-8"><title>film</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas id="c"></canvas>
+<script type="module">
+// 宣傳片的電影鏡頭：?shot=名字。由 shoot.mjs 一格一格叫 window.step()
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { RaceSim, DT } from '/src/sim/race.js';
+import { MAPS } from '/src/sim/maps.js';
+import { CHARS } from '/src/sim/chars.js';
+import { frame } from '/src/ui/frame.js';
+import { Stage } from '/src/view/stage.js';
+import { RacerView } from '/src/view/racer.js';
+import { need } from '/src/packs.js';
+import { CINE } from './shots.js';
+import { rig } from './rig.js';
+const Q = new URLSearchParams(location.search);
+const S = CINE[Q.get('shot')];
+await RAPIER.init();
+const map = MAPS.find((m) => m.id === S.map);
+await need(map.id);
+const sim = new RaceSim(RAPIER, S.seed ?? 3, map);
+Object.assign(frame, { w: innerWidth, h: innerHeight, k: 1 });
+const stage = new Stage(document.getElementById('c'), sim, { tier: 2, time: S.time ?? 'day' });
+stage.q.dpr = +(Q.get('dpr') ?? 1);
+stage.resize();
+const ids = [...new Set([...(S.cars ?? []).map((c) => c[0]), ...CHARS.map((c) => c.id)])];
+sim.setup({ racers: ids.map((id) => ({ kind: 'ai', char: CHARS.find((c) => c.id === id) })), level: S.level ?? 'normal', laps: 3, seed: S.seed ?? 3, items: !!S.items });
+stage.setRiders(sim.list.map((s) => s.char), 'sans-serif', 0);
+RacerView.tags = false;
+if (S.items) stage.setItems(true);
+sim.start();
+if (S.raceT) sim.raceT = S.raceT;
+const L = sim.track.length;
+// [誰, 在主角前面幾公尺, 橫向, 時速]；沒列到的停到賽道另一頭
+const u0 = S.u * L;
+sim.list.forEach((s, i) => {
+  const c = S.cars?.[i];
+  const z = c ? u0 + c[1] : u0 + L / 2 + i * 9;
+  const a = sim.track.at(z, c ? c[2] : 0, {});
+  s.reset(a.x, a.z, a.yaw, c?.[3] ?? S.v ?? 26);
+  s.s = ((z % L) + L) % L;
+  s.dist = s.maxDist = s.s + (z >= L ? L : 0);
+  if (S.items) s.pilot.itemT = 99;
+});
+const hero = sim.list[0];
+const ctx = { sim, stage, hero, cars: Object.fromEntries(sim.list.map((s) => [s.char.id, s])), THREE, L, ev: [] };
+const cam = rig(ctx, S.cam);
+stage.chase.snap(hero);
+const real = stage.chase.update.bind(stage.chase);
+stage.chase.update = (ski, p, dt, hard) => (S.cam.chase ? real(ski, p, dt, hard) : cam(p, dt));
+const views = stage.views;
+if (!S.cam.chase) views.forEach((v) => { v.setFade(1); v.setFade = () => {}; v.setLod(0); });
+let t = -(S.warm ?? 1);
+ctx.t = () => t;
+const done = new Set();
+const tick = () => {
+  for (const [i, [at, fn]] of (S.acts ?? []).entries()) if (!done.has(i) && t >= at) { done.add(i); fn(ctx); }
+  S.each?.(ctx, t);
+  sim.step();
+  for (const e of sim.events) {
+    if (e.type === 'toy') stage.scenery.knock?.(e.q, e.v);
+    if (e.type === 'boom' || e.type === 'struck' || e.type === 'land' || e.type === 'nitro' || e.type === 'pad') ctx.ev.push([+t.toFixed(3), e.type, e.ski?.char.id ?? '']);
+  }
+  sim.events.length = 0;
+  ctx.k = Math.min(1, Math.max(0, t / S.len));
+  stage.update(DT, 1, hero, 1, null);
+  t += DT;
+};
+if (S.sky) for (let k = 0; k < S.sky; k += 0.1) stage.scenery.dress?.tick?.(sim.t + k, stage.camera.position);
+while (t < -1e-6) tick();
+// 第一格先畫幾次，材質都編譯好
+for (let i = 0; i < 2; i++) stage.render(DT);
+const c = stage.renderer.domElement;
+/** 往前 n 格；draw 才真的畫，回傳 jpeg */
+window.step = (n, draw) => {
+  for (let i = 0; i < n; i++) tick();
+  if (!draw) return null;
+  stage.render(DT * n);
+  return c.toDataURL('image/jpeg', 0.96);
+};
+window.info = () => ({ ev: ctx.ev, u: +(hero.s / L).toFixed(4), v: +hero.speed.toFixed(1), rank: sim.list.slice(0, S.cars?.length ?? 6).map((s) => `${s.char.id}:${(s.dist - hero.dist).toFixed(1)}/${(s.near.off ?? 0).toFixed(1)}`).join(' ') });
+window.ctx = ctx;
+window.done = true;
+</script>

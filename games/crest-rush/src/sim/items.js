@@ -10,7 +10,7 @@ export const ITEMS = {
   magnet: { name: '磁鐵', tip: '吸住離你最近的前車，超過牠再吸下一台，持續八秒' },
   flip: { name: '方向相反', tip: '前面兩台的左右全部顛倒，持續八秒' },
   shield: { name: '泡泡盾', tip: '十五秒內擋掉一次攻擊，破掉時再推你一把' },
-  cloud: { name: '下雪雲', tip: '前面每一台頭上都下雪，變成雪人凍住兩秒多' },
+  cloud: { name: '下雪雲', tip: '前面每一台頭上都下雪，凍成大冰塊，三秒多動不了' },
   onigiri: { name: '巨大飯糰', tip: '變成巨無霸十一秒，碰到誰誰就飛出去' },
 };
 export const ITEM_IDS = Object.keys(ITEMS);
@@ -18,7 +18,7 @@ export const ITEM_IDS = Object.keys(ITEMS);
 // 名次越後面，越容易拿到翻盤的道具　[領先, 中段, 最後]
 // 不管第幾名，十次大約有八次是攻擊或加速；領先時攻擊會改打後面的車
 const ODDS = {
-  snack: [2.6, 2.4, 2.4], onigiri: [1.4, 1.6, 2.8], magnet: [1.6, 2.2, 3], bubble: [2.6, 2.6, 2], flip: [1.8, 2, 2.2], cloud: [1.2, 1.6, 2.4], banana: [1.5, 1.1, 0], shield: [1.5, 1, 0.4],
+  snack: [2.6, 2.4, 2.4], onigiri: [1.4, 1.6, 2.8], magnet: [1.6, 2.2, 3], bubble: [2.6, 2.6, 2], flip: [1.8, 2, 2.2], cloud: [0.7, 0.9, 1.3], banana: [1.5, 1.1, 0], shield: [1.5, 1, 0.4],
 };
 /** 剛拿過的不會馬上再來：上一個、上上個、再上一個 */
 const AGAIN = [0.04, 0.25, 0.55];
@@ -26,7 +26,7 @@ const AGAIN = [0.04, 0.25, 0.55];
 export const WIND = { bubble: 1, magnet: 1.5, flip: 1.8, cloud: 1.8, onigiri: 0.8 };
 const SHOT = { over: 17, min: 44, max: 105, fly: 2.6, life: 9, hit: 3 };
 /** 效果持續幾秒。slick：轉完、被飛碟放下來之後，輪胎還會滑多久 */
-export const LAST = { snack: 8, shield: 15, big: 11, magnet: 8, snow: 2.4, dizzy: 8, spin: 1.5, bubble: 2.3, slick: 5 };
+export const LAST = { snack: 8, shield: 15, big: 11, magnet: 8, snow: 3.5, dizzy: 8, spin: 1.5, bubble: 2.3, slick: 5 };
 export const SLOTS = 2;
 export const CAN = 3; // 競速賽的一個氮氣衝幾秒
 const ROLL = 0.75; // 道具欄轉動多久才停
@@ -315,7 +315,7 @@ export class Items {
     } else {
       o.outKind = { bubble: 'bubble', cloud: 'snow' }[kind] ?? 'spin';
       o.out = o.outT = LAST[o.outKind];
-      o.slick = kind === 'cloud' ? 0 : o.out + LAST.slick; // 雪人融掉就好了，不會再打滑
+      o.slick = kind === 'cloud' ? 0 : o.out + LAST.slick; // 冰塊裂開就好了，不會再打滑
       o.safe = o.out + 3.5; // 醒來後一小段時間不會再中招
       o.snack = o.magnet = o.mini = 0;
       o.pull = null;
