@@ -528,7 +528,9 @@ export class Stage {
     const dt = clamp(t - (this.quakeT ?? t), 0, 0.1);
     this.quakeT = t;
     const hit = m.update(t, dt, who && { s: who.s - ((1 - alpha) * who.speed) / 60, speed: who.speed }, this.camera.position);
+    this.dread = mine ? m.dread : 0;
     if (m.cue) this.onMonster?.(m.cue, m.near, mine);
+    if (m.beat) this.onMonster?.('beat', m.dread, mine);
     if (!hit || !dt) return;
     if (mine) this.chase.jolt(hit);
     for (const v of this.views) if (v?.animal) v.animal.sq.v += 1.1 * hit;

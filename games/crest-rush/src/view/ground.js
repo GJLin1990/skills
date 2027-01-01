@@ -295,7 +295,7 @@ ROAD.ruins = /* glsl */ `
     float cr = abs(texture2D(uNoise, cp).r - 0.5), cw = 0.0035 + 0.011 * smoothstep(0.50, 0.70, n1);
     float crack = smoothstep(cw, cw * 0.35, cr) * smoothstep(75.0, 30.0, dist);
     c = mix(c, vec3(0.045, 0.042, 0.065), crack * 0.85);
-    vec3 weed = mix(vec3(0.120, 0.235, 0.055), vec3(0.330, 0.455, 0.120), n3);
+    vec3 weed = mix(vec3(0.085, 0.110, 0.060), vec3(0.215, 0.235, 0.120), n3);
     c = mix(c, weed * (0.5 + 1.0 * texture2D(uFine, vWPos.xz * 0.25, 0.5).r), smoothstep(cw * 2.3, cw * 0.8, cr) * smoothstep(0.53, 0.63, n1) * 0.8);
     gFine = (grit * 0.006 - crack * 0.012) * near;
     ro = mix(0.93, 0.80, pt);
@@ -346,7 +346,7 @@ ROAD.ruins = /* glsl */ `
     c = mix(c, tile, gl1 * 0.97); ro = mix(ro, 0.7, gl1); gFine *= 1.0 - gl1;
     gl += tile * gl1 * (0.05 + 0.16 * uNight);
     // 路肩：草慢慢蓋上來
-    vec3 side = MEADOW(vWPos.xz, n1, n2) * vec3(0.92, 0.95, 0.98);
+    vec3 side = MEADOW(vWPos.xz, n1, n2); side = mix(vec3(dot(side, vec3(0.3, 0.6, 0.1))), side, 0.34) * mix(vec3(0.98, 0.88, 0.62), vec3(0.66, 0.68, 0.56), n2);
     float sh = smoothstep(-0.05, 0.5, e + (n2 - 0.5) * 0.9) * (1.0 - step(0.5, vR.w)) * (1.0 - clamp(-vR.w * 4.0, 0.0, 1.0));
     c = mix(c, side, sh); ro = mix(ro, 0.95, sh);`;
 /** 花東的草地：一根一根的草葉，深淺成片，近看有小白花和枯草 */
@@ -866,7 +866,7 @@ TERRAIN.ruins = /* glsl */ `
     float dist = length(vWPos - cameraPosition), near = smoothstep(70.0, 10.0, dist);
     float n3 = texture2D(uNoise, vWPos.xz * 0.55).b, n4 = texture2D(uNoise, vWPos.xz * 0.0085 + 0.2).r, gs = texture2D(uFine, vWPos.xz * 0.25, 0.8).r;
     vec3 wn = vNormalW(); vec2 rq = wn.x > wn.z ? vWPos.zy : vWPos.xy;
-    vec3 grass = MEADOW(up < 0.66 ? rq * 1.2 : vWPos.xz, n1, n2) * vec3(0.90, 0.95, 1.0);
+    vec3 grass = MEADOW(up < 0.66 ? rq * 1.2 : vWPos.xz, n1, n2); grass = mix(vec3(dot(grass, vec3(0.3, 0.6, 0.1))), grass, 0.34) * mix(vec3(0.92, 0.86, 0.66), vec3(0.62, 0.66, 0.58), n2); // 枯掉的草
     // 石板：邊緣被草侵蝕，一塊一塊高低不同的亮度
     vec2 sp = vWPos.xz / 2.3 + (n1 - 0.5) * 0.35, sf = fract(sp); float id = hash(dot(floor(sp), vec2(1.0, 57.0)));
     float jn = min(min(sf.x, 1.0 - sf.x), min(sf.y, 1.0 - sf.y));

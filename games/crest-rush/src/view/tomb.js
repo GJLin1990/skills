@@ -466,7 +466,7 @@ export function tomb(d) {
   group.add(devils, wrapped);
   inner.add(beam);
   const spin = devils.userData.tick;
-  group.userData.tick = (t, cam) => (spin(t), wrapped.userData.tick(t, cam));
+  group.userData.tick = (t, cam, camera) => (spin(t), wrapped.userData.tick(t, cam, camera));
 
   /* 鏡頭在金字塔裡面多深：Stage 用它把天光收起來 */
   const road = {};

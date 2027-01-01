@@ -25,7 +25,7 @@ const THEME = {
   tale: { gate: 'gateTale', banner: [11.5, 1.9, 8.1, -0.9], ink: '#ffffff', back: '#ff6f9f', line: '#fff1a8', toys: ['gumdrop', 'gift', 'gumdrop'], toyK: [1.35, 1.0, 1.35], street: [0.42, 0.28, 0.42, 0.0], label: '童話' },
   huadong: { gate: 'gateFlower', gate2: 'gateBamboo', banner: [13.4, 1.75, 7.5, -0.75], banner2: [10.5, 1.3, 7.95, -0.5], ink: '#fff3d6', back: '#7a4a28', line: '#ffc24a', toys: ['sugarapple', 'hat', 'sheaf'], toyK: [1.25, 1.1, 1.2], street: [0.34, 0.22, 0.12, 0.0], label: '花東' },
   egypt: { gate: 'gateBazaar', gate2: 'gatePylon', banner: [12.6, 1.75, 7.45, -0.32], banner2: [10.5, 1.3, 8.1, -1.22], ink: '#fff3d6', back: '#1c5aa8', line: '#ffc843', toys: ['jar', 'rug', 'pouf'], toyK: [1.3, 1.15, 1.35], street: [0.34, 0.23, 0.12, 0.0], label: '埃及' },
-  ruins: { gate: 'gateSign', gate2: 'gateBridge', banner: [12.6, 1.75, 7.35, -0.42], banner2: [10.5, 1.15, 8.1, -1.98], ink: '#fff6d8', back: '#2f7d74', line: '#ffd05a', toys: ['canT', 'carton', 'cone'], toyK: [1.5, 1.1, 1.1], street: [0.34, 0.24, 0.14, 0.0], label: '廢墟' },
+  ruins: { gate: 'gateSign', gate2: 'gateBridge', banner: [12.6, 1.75, 7.35, -0.42], banner2: [10.5, 1.15, 8.1, -1.98], ink: '#d9cfb0', back: '#26383a', line: '#8f6a3a', toys: ['canT', 'carton', 'cone'], toyK: [1.5, 1.1, 1.1], street: [0.34, 0.24, 0.14, 0.0], label: '廢墟' },
 };
 const surf0 = { h: 0, nx: 0, ny: 1, nz: 0, vy: 0 };
 const RISE = { acorn: 0.44, stump: 0, shroomS: 0 };
@@ -413,6 +413,7 @@ export class LandView {
     }
     if (sim.map.pyramid) this.cave = this.piece.userData.depth(cam);
     this.scatter.update(camera);
+    this.dress.tick?.(t, cam);
     for (const b of this.big) {
       const d = b.m.position.distanceTo(cam);
       b.m.geometry = model(b.id, this.q.level && d < b.near ? 0 : d < b.mid ? 1 : 2).geo;
@@ -500,7 +501,7 @@ export class LandView {
         this.sky.instanceMatrix.needsUpdate = true;
       }
     }
-    this.piece.userData.tick?.(t, cam);
+    this.piece.userData.tick?.(t, cam, camera);
     this.moteCam?.value.copy(cam);
     this.rails.update(dt);
     this.cheer.value *= Math.exp(-dt * 0.35);

@@ -1,4 +1,4 @@
-// 廢墟城市的高架鐵軌：鏽掉的鋼梁、橋墩、長滿野花的兩側、斷掉的地方、月台，還有從斷口栽下去的電車。
+// 廢墟城市的高架鐵軌：鏽掉的鋼梁、橋墩、兩側的枯草、斷掉的地方、月台，還有從斷口栽下去的電車。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry } from '../sim/world.js';
@@ -22,7 +22,7 @@ export function railway(d) {
   const parts = [];
   const spans = [[0.2135 * L, b1 + 0.15], [b1 + 6.3, 0.3095 * L - 0.25], [0.3095 * L + 0.25, b2 + 0.15], [b2 + 6.3, 0.3535 * L]];
   const C = (h) => new THREE.Color(h);
-  const [con, steel, rust, dark] = ['#bdb7b2', '#5c8a87', '#8d5a40', '#3c3a4a'].map(C);
+  const [con, steel, rust, dark] = ['#8d8a88', '#465f60', '#6d4534', '#26242f'].map(C);
   for (const [s0, s1] of spans) {
     const n = Math.max(2, Math.round((s1 - s0) / 3));
     const pos = [];
@@ -59,7 +59,7 @@ export function railway(d) {
   frame.castShadow = frame.receiveShadow = true;
   group.add(frame);
 
-  // 鋼梁的加勁板、垂下來的藤、兩側的野花
+  // 鋼梁的加勁板、垂下來的藤、兩側的枯草和幾朵小花
   const holes = [[b1 - 1, b1 + 7.5], [b2 - 1, b2 + 7.5]];
   const gap = (m) => holes.some(([x, y]) => m > x && m < y);
   for (let m = 0.215 * L; m < 0.3525 * L; m += 3) {
@@ -73,14 +73,14 @@ export function railway(d) {
       if (rnd() < 0.34) s.add(high > 7 && rnd() < 0.5 ? 'vIvy2' : 'vIvy', p.x, p.y, p.z, p.yaw + (e > 0 ? Math.PI : 0), 0.8 + rnd() * 0.45, null, { tiny: 210, sy: Math.min(1, high / 7) });
     }
   }
-  const PETAL = ['#ff9cc4', '#ffffff', '#b9a2ff', '#ffd45e', '#ff8f7a', '#8fd0ff'].map(C);
+  const PETAL = ['#b59ab8', '#d6d2c6', '#8f86b4'].map(C);
   const dens = [2.6, 1.7, 1.25][d.q.level];
   for (let m = 0.213 * L; m < 0.3545 * L; m += dens * (0.6 + rnd() * 0.8)) {
     if (gap(m)) continue;
     for (const e of [-1, 1]) {
       const p = at(m, e * (at(m).w + 2.35 + rnd() * 0.45));
       const k = rnd();
-      if (k < 0.72) s.add('wild', p.x, p.y - 0.06, p.z, rnd() * 6.3, 0.72 + rnd() * 0.5, PETAL[((m / 9 + rnd() * 2) | 0) % 6], { tiny: 95 });
+      if (k < 0.3) s.add('wild', p.x, p.y - 0.06, p.z, rnd() * 6.3, 0.72 + rnd() * 0.5, PETAL[((m / 9 + rnd() * 2) | 0) % 3], { tiny: 95 });
       else s.add('reed', p.x, p.y - 0.06, p.z, rnd() * 6.3, 0.55 + rnd() * 0.35, null, { tiny: 85 });
     }
   }
@@ -103,17 +103,17 @@ export function railway(d) {
     const p = at(b1 + 6, at(b1).w + 8.2);
     const y = land.terrain(p.x, p.z);
     s.add('tram', p.x, y + 4.2, p.z, p.yaw - 0.12, 1.06, null, { rx: 0.74, rz: 0.1 });
-    d.lamp(p.x + p.tx * 7, y + 2, p.z + p.tz * 7, 15, '#ffdf9a');
+    d.lamp(p.x + p.tx * 7, y + 2, p.z + p.tz * 7, 15, '#ff8a5a');
   }
 
   // 月台
   const st = at(0.262 * L, -(at(0.262 * L).w + 5.75));
   s.add('station', st.x, st.y, st.z, st.yaw, 1);
-  for (const k of [-6, 0, 6]) d.lamp(st.x + st.tx * k, st.y + 3.4, st.z + st.tz * k, 15, '#ffd08a');
+  for (const k of [-6, 0, 6]) d.lamp(st.x + st.tx * k, st.y + 3.4, st.z + st.tz * k, 15, '#b4d08c');
 
   const men = mummies(d.zombies ?? [], d.q.level, 'zombie');
   const lune = moon(new THREE.Vector3(...map.moon).normalize());
   group.add(men, lune);
-  group.userData.tick = (tt, cam) => (men.userData.tick(tt, cam), lune.userData.tick(cam));
+  group.userData.tick = (tt, cam, camera) => (men.userData.tick(tt, cam, camera), lune.userData.tick(cam));
   return group;
 }

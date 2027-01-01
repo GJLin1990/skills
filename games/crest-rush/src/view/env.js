@@ -111,9 +111,9 @@ LAND.egypt = {
 };
 // 廢墟：藍綠帶紫的薄暮，遠處起霧；陰陰的，但路燈和月亮夠亮，看得清楚每個人的臉
 LAND.ruins = {
-  day: { label: '陰天', sun: dir(-40, 44), sunCol: c('#f1efdc'), sunI: 2.5, zenith: c('#5f8a9c'), mid: c('#9dbdbb'), horizon: c('#dce8d4'), glow: c('#fff4d0'), glowPow: 0.5, ground: c('#74806e'), hemi: 1.75, cloud: c('#e6ede4'), cloudShade: c('#859aa0'), fog: 0.003, mist: 0.011, cover: 0.84, night: 0.12, fill: c('#5a5658') },
-  dusk: { label: '起霧的月夜', sun: dir(-36, 34), sunCol: c('#d6e2f0'), sunI: 2.9, zenith: c('#26306f'), mid: c('#4d6b9c'), horizon: c('#93c0b0'), glow: c('#d4ecc8'), glowPow: 0.5, ground: c('#5a6478'), hemi: 2.1, cloud: c('#7f93b4'), cloudShade: c('#3a4580'), fog: 0.003, mist: 0.013, cover: 0.6, night: 0.72, fill: c('#9a9296') },
-  night: { label: '紫色深夜', sun: dir(-36, 40), sunCol: c('#cfc4ff'), sunI: 2.5, zenith: c('#1b1650'), mid: c('#4a3c8c'), horizon: c('#8c78b4'), glow: c('#e0c8f0'), glowPow: 0.4, ground: c('#564c78'), hemi: 2.4, cloud: c('#6a5ca0'), cloudShade: c('#2a2358'), fog: 0.0028, mist: 0.011, cover: 0.48, fill: c('#b8b0b8') },
+  day: { label: '大霧', sun: dir(-40, 44), sunCol: c('#dfe3d2'), sunI: 1.9, zenith: c('#5d6a6e'), mid: c('#8b9891'), horizon: c('#c3cbb8'), glow: c('#e6e6c8'), glowPow: 0.35, ground: c('#5c6058'), hemi: 1.6, cloud: c('#aab3aa'), cloudShade: c('#5d686a'), fog: 0.0048, mist: 0.026, cover: 0.95, night: 0.3, fill: c('#77736e') },
+  dusk: { label: '起霧的月夜', sun: dir(-36, 34), sunCol: c('#c4dccb'), sunI: 2.3, zenith: c('#0e1830'), mid: c('#274450'), horizon: c('#86ac8e'), glow: c('#dcecb0'), glowPow: 0.4, ground: c('#415247'), hemi: 1.95, cloud: c('#50685f'), cloudShade: c('#16232e'), fog: 0.0044, mist: 0.024, cover: 0.72, night: 0.85, fill: c('#b0a8a4') },
+  night: { label: '紅月亮', sun: dir(-36, 30), sunCol: c('#ffb49c'), sunI: 2.3, zenith: c('#1c0a1e'), mid: c('#4e1f34'), horizon: c('#a85348'), glow: c('#ff8a5c'), glowPow: 0.5, ground: c('#4a2c38'), hemi: 1.9, cloud: c('#6e3240'), cloudShade: c('#26101f'), fog: 0.0042, mist: 0.020, cover: 0.62, fill: c('#b8a8a8') },
 };
 const NONE = new THREE.Color(0, 0, 0);
 export const timeOf = (map, key) => ({ ...TIMES[key], ...LAND[map]?.[key] });
