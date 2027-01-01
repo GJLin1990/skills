@@ -17,8 +17,13 @@ const FILE = process.env.FILE; // 換一個打包檔來測（跟舊版比較用�
 const stop = [];
 let url = at;
 if (!url) {
-  const html = fs.readFileSync(FILE ?? path.resolve(import.meta.dirname, '../release/ZOOM.html'));
-  const srv = http.createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(html));
+  const web = process.env.WEB && path.resolve(import.meta.dirname, '../dist/web'); // WEB=1：測網站版，地圖分開下載
+  const html = fs.readFileSync(FILE ?? (web ? path.join(web, 'index.html') : path.resolve(import.meta.dirname, '../release/ZOOM.html')));
+  const srv = http.createServer((q, res) => {
+    const part = web && /^\/maps\/([\w-]+\.(bin|mp3|jpg))$/.exec(q.url);
+    if (part) return void res.writeHead(200).end(fs.readFileSync(path.join(web, 'maps', part[1])));
+    res.writeHead(200, { 'content-type': 'text/html' }).end(html);
+  });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   stop.push(() => (srv.closeAllConnections(), srv.close()));
   url = `http://127.0.0.1:${srv.address().port}/?qa`;
