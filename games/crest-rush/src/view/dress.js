@@ -13,6 +13,7 @@ import { grove, shafts } from './grove.js';
 import { huadong } from './huadong.js';
 import { egypt } from './egypt.js';
 import { ruins } from './ruins.js';
+import { pixel } from './pixel.js';
 import { snow } from './snow.js';
 import { matsuri } from './matsuri.js';
 
@@ -533,4 +534,4 @@ export function tale(d) {
   d.crowd(0.845, 0.875, 5, 1.6, 2);
 }
 
-export const DRESS = { forest, city: matsuri, tale, huadong, egypt, ruins, snow };
+export const DRESS = { forest, city: matsuri, tale, huadong, egypt, ruins, snow, pixel };

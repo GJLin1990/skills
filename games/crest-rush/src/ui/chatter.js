@@ -164,6 +164,9 @@ const BUD = ['我會飛了耶～～～！', '好高好高！我看到城堡了�
 // 被海上溫泉沖上天
 const SPA = ['哇～！屁屁好燙好燙！', '我會飛了耶～～～！', '好高！我看到太平洋了！', '是誰把溫泉開到最大的啦～～！'];
 const TUMBLE = ['哎喲喂呀～！我的屁屁！', '天旋地轉…剛剛那圈可以重來嗎？', '沒事沒事，我故意的！', '誰把地板移走了啦！'];
+// 魔王的火球把車炸飛；撞到放下來的閘門
+const FIRE = ['燙燙燙燙燙～～！', '我飛起來啦～～！', '魔王打輸就丟火球，好幼稚！', '我的屁屁有沒有焦掉？！', '嗚哇！天花板好近！'];
+const GATE = ['叩叩叩，有人在家嗎？', '好痛…這個門不會自動開喔？', '門門，讓我過一下嘛～', '原來要看箭頭啊…'];
 // 被漩渦捲進去、甩出來方向整個反了
 const WHIRL = ['咕嚕咕嚕咕嚕～～～！', '我不是衣服，不要洗我啦！', '轉轉轉…我要吐了～～', '誰把浴缸的塞子拔掉了！'];
 const WASHED = ['咦？終點怎麼在後面？', '大家怎麼都朝我開過來？！', '頭好暈…前面是哪一邊？'];
@@ -229,6 +232,8 @@ export class Chatter {
       else this.want(s, 'hit', mine ? 5 : 3, BY[e.kind]);
     } else if (e.type === 'block') {
       if (s === me || e.by === me) this.want(s, 'block', 4);
+    } else if (e.type === 'hit' && e.other === 'gate' && sim.castle) {
+      if (e.power > 0.3 && this.#near(s, 30)) this.want(s, 'bump', s === me ? 3.5 : 2, GATE);
     } else if (e.type === 'hit') {
       if (e.other === 'ski' && e.power > 0.25 && (s === me || e.otherSki === me)) this.want(s === me ? e.otherSki : s, 'bump', 2);
     } else if (e.type === 'land') {
@@ -238,7 +243,7 @@ export class Chatter {
     } else if (e.type === 'bud') {
       if (this.#near(s, 34) && Math.random() < (s === me ? 0.7 : 0.35)) this.want(s, 'bud', 3.5, sim.map.id === 'huadong' ? SPA : BUD);
     } else if (e.type === 'tumble') {
-      if (this.#near(s, 40)) this.want(s, 'tumble', 4.4, TUMBLE);
+      if (this.#near(s, 40)) this.want(s, 'tumble', 4.4, e.why === 'fire' ? FIRE : TUMBLE);
     } else if (e.type === 'whirl') {
       if (this.#near(s, 40)) this.want(s, 'whirl', 4.3, Math.random() < 0.6 ? WHIRL : WASHED);
     } else if (e.type === 'respawn') {

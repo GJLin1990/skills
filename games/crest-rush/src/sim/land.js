@@ -83,7 +83,7 @@ export class Land {
     const M = (this.bn = 86);
     this.bc = LAND_SIZE / (M - 1);
     this.base = new Float32Array(M * M);
-    const hill = { forest: 1, tale: 0.7, city: 0, huadong: 0.55, egypt: 0.42, ruins: 0.3, snow: 1.05 }[map.id] ?? 0.5;
+    const hill = { forest: 1, tale: 0.7, city: 0, huadong: 0.55, egypt: 0.42, ruins: 0.3, snow: 1.05, pixel: 0.9 }[map.id] ?? 0.5;
     const { coast } = map;
     for (let j = 0; j < M; j++)
       for (let i = 0; i < M; i++) {

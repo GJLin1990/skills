@@ -20,6 +20,7 @@ const FLAT = 'uniform float uTime; vec3 ride(vec2 p) { return vec3(0.0); }';
  *  gap 是一段顏色幾公尺：全速時一格畫面走半公尺，太短會像閃光燈一樣一直跳 */
 const LOOK = {
   sea: { a: '#eb3f22', b: '#f7f7f7', gap: 3, r: 0.52, y: 0.14, strip: [0.6, 1.8], g1: '#ff5d19', g2: '#ffcb70' },
+  pixel: { a: '#f0655c', b: '#fff4e0', post: '#c9a884', gap: 4, run: 0, r: 0.27, y: 0.66, box: true, lit: [0.30, 0.34], strip: [0.9, 1.45], g1: '#ffd24a', g2: '#fff6c8', veil: 0.12 },
   forest: { a: '#8a5a36', b: '#a87448', post: '#5f3c24', gap: 3, r: 0.3, y: 0.62, strip: [0.86, 1.6], g1: '#ff9a1f', g2: '#ffe08a' },
   city: { a: '#8e2415', b: '#7c1f13', post: '#241f28', gap: 4, run: 0, lit: [0.1, 0.16], r: 0.22, y: 0.70, strip: [0.90, 1.16], g1: '#ff9a3a', g2: '#ffd9a0', board: '#5a1710', veil: 0.10 },
   egypt: { a: '#1f7db4', b: '#f0d9a8', post: '#b8823e', gap: 4, run: 0.55, r: 0.26, y: 0.66, strip: [0.9, 1.55], g1: '#ffac2a', g2: '#fff0b8' },
@@ -36,14 +37,16 @@ export class Rails {
     this.hit = { value: new THREE.Vector4(0, 0, 0, 0) };
     const tr = sim.track;
     const L = tr.length;
-    const sides = q.level > 0 ? 9 : 6;
+    // 一圈的斷面 [cos, sin, 法線 x, 法線 y]；box 是方方正正的積木欄杆
+    const ring = LOOK[sim.map.id].box ? [[1, -1, 1, 0], [1, 1, 1, 0], [1, 1, 0, 1], [-1, 1, 0, 1], [-1, 1, -1, 0], [-1, -1, -1, 0], [-1, -1, 0, -1], [1, -1, 0, -1]] : Array.from({ length: (q.level > 0 ? 9 : 6) + 1 }, (_, k, n = q.level > 0 ? 9 : 6) => { const t = (k / n) * Math.PI * 2; return [Math.cos(t), Math.sin(t), Math.cos(t), Math.sin(t)]; });
+    const sides = ring.length - 1;
     const land = !!sim.land;
     const K = LOOK[sim.map.id];
     const V = land ? FLAT : seaVert();
     const tag = land ? 'L' : '';
     const uni = { uA: { value: new THREE.Color(K.a) }, uB: { value: new THREE.Color(K.b) }, uP: { value: new THREE.Color(K.post ?? K.a) }, uGap: { value: K.gap }, uLit: { value: new THREE.Vector2(...(K.lit ?? [0.1, 0.65])) } };
     this.boom = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.45 }), {
-      key: `boom${tag}${sim.map.fine ? 'f' : ''}`,
+      key: `boom${tag}${sim.map.fine && !K.box ? 'f' : ''}`,
       vertPars: `attribute vec2 aRoot; attribute float aS; varying float vS;\n${V}`,
       vert: 'vS = aS; transformed += ride(aRoot);',
       fragPars: 'varying float vS; uniform vec3 uA, uB, uP; uniform float uGap; uniform vec2 uLit;',
@@ -52,7 +55,7 @@ export class Rails {
         float sx = vS / (uGap * 2.0), fw = fwidth(sx);
         float stripe = mix(clamp((0.25 - abs(fract(sx - 0.25) - 0.5)) / max(fw, 1e-4) + 0.5, 0.0, 1.0), 0.5, smoothstep(0.3, 0.7, fw)); // 遠處細到分不出來就混成一色，才不會閃
         float seam = smoothstep(0.0, 0.035, abs(fract(vS / uGap) - 0.5) - 0.46) * ${land ? '0.35' : '1.0'};
-        diffuseColor.rgb = vS < -0.5 ? uP : mix(mix(uA, uB, stripe), vec3(0.02), seam);${sim.map.fine ? `
+        diffuseColor.rgb = vS < -0.5 ? uP : mix(mix(uA, uB, stripe), vec3(0.02), seam);${sim.map.fine && !K.box ? `
         { float l = texture2D(uFine, vec2(vWPos.y * 1.6, vS * 0.16)).b; diffuseColor.rgb *= 0.50 + 1.0 * l; }` : ''}`,
       emissive: 'totalEmissiveRadiance += diffuseColor.rgb * mix(uLit.x, uLit.y, uNight);',
       ...(sim.map.fine && { rough: 'roughnessFactor = 0.62;' }),
@@ -111,11 +114,9 @@ export class Rails {
           tr.at(s, o, a);
           const { x, z, y: h } = a; // 海上 h = 0，由著色器跟著浪走
           for (let k = 0; k <= sides; k++) {
-            const t = (k / sides) * Math.PI * 2;
-            const cx = Math.cos(t);
-            const cy = Math.sin(t);
+            const [cx, cy, nx, ny] = ring[k];
             B.pos.push(x - a.tz * cx * K.r, h + cy * K.r + K.y, z + a.tx * cx * K.r);
-            B.nor.push(-a.tz * cx, cy, a.tx * cx);
+            B.nor.push(-a.tz * nx, ny, a.tx * nx);
             B.root.push(x, z);
             B.s.push(sv);
           }

@@ -1,5 +1,6 @@
 // 陸地的地面：賽道路面、地形、橋、河與瀑布、跳台、加速帶。夜間路燈的光直接烘焙在頂點上。
 import * as THREE from 'three';
+import { PIXEL_GLSL } from './blockland.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAND_SIZE } from '../sim/land.js';
 import { clamp, lerp, noise2, smooth } from '../sim/world.js';
@@ -541,11 +542,34 @@ ROAD.snow = /* glsl */ `
     c = mix(c, side, sh); ro = mix(ro, 0.9, sh); gl *= 1.0 - sh; gFine = mix(gFine, f2, sh);`;
 const HASH = 'float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }';
 
+// 像素大冒險：草原是沙子路、迷宮是石板、城堡是石頭地板鋪紫地毯（紅色留給閘門和火球的警告）。路面很素，只有淡淡的一格一格；交界的地方像素一顆一顆換過去
+ROAD.pixel = /* glsl */ `
+    float u = vR.x / uLen, k = 0.5; vec2 p = vec2(vR.x, vR.y);
+    float f = pxf(p, k), v = mix(0.5, pxv(p, k), f), dz = mix(0.5, pxh(floor(p / k) + 5.0), f) - 0.5, du = u + dz * 0.010;
+    float fire = step(0.2845, du) * step(u, 0.6625), hall = step(0.6625, u) * step(u, 0.7156);
+    vec3 c = mix(vec3(0.480, 0.300, 0.140), vec3(0.565, 0.365, 0.180), v);
+    c = mix(c, mix(vec3(0.118, 0.102, 0.205), vec3(0.160, 0.138, 0.262), v), fire);
+    { vec2 t = p / 2.0, w = fwidth(t); float far = smoothstep(0.6, 0.15, max(w.x, w.y)), ck = mix(0.5, mod(floor(t.x) + floor(t.y), 2.0), far);
+      vec3 st = mix(vec3(0.330, 0.285, 0.480), vec3(0.420, 0.365, 0.580), ck); float aa = fwidth(vR.y);
+      float rug = smoothstep(4.3 + aa, 4.3 - aa, abs(vR.y)), trim = smoothstep(0.32 + aa, 0.32 - aa, abs(abs(vR.y) - 4.0));
+      st = mix(st, mix(vec3(0.118, 0.044, 0.285), vec3(0.146, 0.056, 0.335), v), rug); st = mix(st, vec3(0.90, 0.56, 0.13), trim); c = mix(c, st, hall); }
+    ro = mix(0.95, 0.72, hall);
+    if (vR.w > 0.5) { float b = p.x / 1.0, w = fwidth(b), gap = smoothstep(0.08 + w, 0.08 - w, abs(fract(b) - 0.5)) * smoothstep(0.6, 0.2, w); c = mix(vec3(0.300, 0.160, 0.085), vec3(0.420, 0.235, 0.125), mix(0.5, pxh(vec2(floor(b + 0.5), 3.0)), smoothstep(0.6, 0.2, w)) * 0.7 + 0.3 * v) * (1.0 - 0.45 * gap); }
+    // 路邊的線：一塊四公尺的積木，草原紅白、火山橘黑、城堡金白
+    { float aa = fwidth(e), ln = smoothstep(0.30 + aa, 0.30 - aa, abs(e + 0.42)), sx = vR.x / 8.0, w = fwidth(sx);
+      float st = mix(clamp((0.25 - abs(fract(sx) - 0.5)) / max(w, 1e-4) + 0.5, 0.0, 1.0), 0.5, smoothstep(0.3, 0.7, w));
+      vec3 A = mix(mix(vec3(0.90, 0.20, 0.16), vec3(1.0, 0.46, 0.10), fire), vec3(0.95, 0.62, 0.14), hall), B = mix(vec3(0.95, 0.92, 0.84), vec3(1.0, 0.86, 0.52), fire);
+      vec3 lc = mix(A, B, st); c = mix(c, lc, ln); gl += lc * ln * (0.10 + 0.16 * max(fire, hall)); }
+    // 路肩
+    { vec3 sh = mix(mix(vec3(0.085, 0.330, 0.060), vec3(0.185, 0.490, 0.085), v), mix(vec3(0.070, 0.058, 0.130), vec3(0.135, 0.112, 0.215), v) * 1.18, fire);
+      sh = mix(sh, mix(vec3(0.250, 0.215, 0.390), vec3(0.300, 0.255, 0.440), v), hall);
+      float aa = fwidth(e); c = mix(c, sh, smoothstep(-aa, aa, e - 0.02) * (1.0 - step(0.5, vR.w))); }`;
+
 export function road(sim, lamps) {
   const { track: t, map, waves: land } = sim;
   const L = t.length;
   const drain = map.id === 'city' ? span(sim) : null; // 下水道
-  const own = map.id === 'snow' ? `${ICE_GLSL} ${SNOW_GLSL}\n#define ICE_L0 ${map.lake.u[0].toFixed(5)}\n#define ICE_L1 ${map.lake.u[1].toFixed(5)}\n#define ICE_C0 ${map.chute[0].toFixed(5)}\n#define ICE_C1 ${map.chute[1].toFixed(5)}\n#define ICE_T0 ${map.tunnel[0].toFixed(5)}\n#define ICE_T1 ${map.tunnel[1].toFixed(5)}\n` : map.fine ? MEADOW : '';
+  const own = map.id === 'pixel' ? PIXEL_GLSL : map.id === 'snow' ? `${ICE_GLSL} ${SNOW_GLSL}\n#define ICE_L0 ${map.lake.u[0].toFixed(5)}\n#define ICE_L1 ${map.lake.u[1].toFixed(5)}\n#define ICE_C0 ${map.chute[0].toFixed(5)}\n#define ICE_C1 ${map.chute[1].toFixed(5)}\n#define ICE_T0 ${map.tunnel[0].toFixed(5)}\n#define ICE_T1 ${map.tunnel[1].toFixed(5)}\n` : map.fine ? MEADOW : '';
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.9 }), {
     key: `road-${map.id}`,
     uniforms: map.id === 'snow' && { uAurora: U.uAurora },
@@ -600,7 +624,7 @@ export function road(sim, lamps) {
         c = mix(c * 0.75, mix(stn * 0.52 + vec3(0.0, 0.02, 0.02), mix(stn, vec3(0.5, 0.9, 0.9), line), gap), deep);
         gl += deep * ((1.0 - gap) * vec3(0.04, 0.34, 0.34) * (0.04 + 0.20 * run) * step(e, 0.2) + line * vec3(0.10, 0.75, 0.80) * (0.35 + 0.65 * run));
         ro = mix(ro, 0.42, deep);
-      }` : map.id === 'snow' ? '' : 'c *= 1.0 - 0.4 * gIn;'}
+      }` : map.id === 'snow' || map.id === 'pixel' ? '' : 'c *= 1.0 - 0.4 * gIn;'}
       diffuseColor.rgb = c; gRo = ro; gGl = gl; }`,
     rough: 'roughnessFactor = gRo;',
     normal: map.fine && 'relief(gFine, 1.0)',
@@ -839,7 +863,17 @@ RAMP.snow = (g, w, h) => {
   g.fillStyle = '#e0404a';
   for (const y of [0.26, 0.74]) arrow(g, w / 2, h * y, w * 0.18);
 };
-const RAMP_SIDE = { snow: '#b9cdf0', ruins: '#e0a82e', egypt: '#c8923a', huadong: '#a97f3c', forest: '#7a4c2c', city: '#b3261a', tale: '#d8436c' };
+RAMP.pixel = (g, w, h) => {
+  const k = w / 16;
+  for (let y = 0; y * k < h; y++) for (let x = 0; x < 16; x++) {
+    const e = x < 1 || x > 14 || y < 1;
+    g.fillStyle = e ? '#fff0c8' : ['#ffb03a', '#f8a432', '#ffb84a'][(x * 7 + y * 13 + ((x * y) % 5)) % 3];
+    g.fillRect(x * k, y * k, k + 1, k + 1);
+  }
+  g.fillStyle = '#fff6dc';
+  for (const y0 of [5, 15]) for (let i = 0; i < 5; i++) for (const s of [-1, 1]) g.fillRect((7.5 + s * (i + 0.5) - 0.0) * k, (y0 + i) * k, k, k * 2); // 往前的箭頭
+};
+const RAMP_SIDE = { pixel: '#c9762e', snow: '#b9cdf0', ruins: '#e0a82e', egypt: '#c8923a', huadong: '#a97f3c', forest: '#7a4c2c', city: '#b3261a', tale: '#d8436c' };
 
 export function ramps(sim) {
   const { map, waves: land, track: t } = sim;
@@ -884,7 +918,7 @@ export function ramps(sim) {
 
 /** 加速帶：會往前跑的箭頭 */
 export function pads(sim) {
-  const col = { forest: ['#ffb52e', '#fff2a8'], city: ['#e23a18', '#ffbf58'], tale: ['#ff6fae', '#fff07a'], huadong: ['#ff8a2e', '#fff2a8'], egypt: ['#12b5c9', '#fff2a8'], ruins: ['#ffb02e', '#fff2a8'], snow: ['#ff7a2e', '#fff0b0'] }[sim.map.id];
+  const col = { pixel: ['#1f9fe8', '#a8e6ff'], forest: ['#ffb52e', '#fff2a8'], city: ['#e23a18', '#ffbf58'], tale: ['#ff6fae', '#fff07a'], huadong: ['#ff8a2e', '#fff2a8'], egypt: ['#12b5c9', '#fff2a8'], ruins: ['#ffb02e', '#fff2a8'], snow: ['#ff7a2e', '#fff0b0'] }[sim.map.id];
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -1365,6 +1399,7 @@ export function water(sim, ws) {
 
 /* ------------------------------------------------------------ 橋：側牆、底面、橋墩 */
 const DECK = {
+  pixel: { edge: '#8a5636', under: '#5f3a26', post: '#4a3f74', step: 14, r: 0.7 },
   forest: { edge: '#6d4427', under: '#4c2f1b', post: '#7d5131', step: 8, r: 0.42 },
   city: { edge: '#c8371f', under: '#6b3f28', post: '#c8371f', step: 13, r: 0.5 },
   tale: { edge: '#ecd9e0', under: '#d58fae', post: '#ecd0dc', step: 26, r: 1.2 },

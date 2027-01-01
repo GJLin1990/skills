@@ -186,6 +186,10 @@ const make = (more) =>
         float l = texture2D(uNoise, q * 0.85).b, m = texture2D(uNoise, q * 0.16 + 0.3).b, c = texture2D(uNoise, q * 2.4).g;
         diffuseColor.rgb *= (0.86 + 0.24 * m) * mix(1.0, (0.88 + 0.20 * l) * (1.0 - 0.10 * c), near);
         gFine = (l * 0.012 + c * 0.004) * near;
+      } else if (code > 21.5 && code < 22.5) { // 方塊模型：每一面再分成小格子，一格一格深淺不一；遠了就融成一色，才不會閃
+        vec3 pc = floor(vOP * 4.0 - vON * 0.5); float fw = max(length(fwidth(vOP)) * 4.0, 1e-4);
+        float h = h1(dot(pc, vec3(1.0, 57.0, 113.0)));
+        diffuseColor.rgb *= 1.0 + 0.15 * (h - 0.5) * smoothstep(0.9, 0.3, fw);
       } else if (code > 22.5) { // 刻在石頭上的圖畫文字；柱子上的那種還上了顏色
         float l = texture2D(uFine, q * 0.30).g, m = texture2D(uFine, q * 0.11 + 0.2).g;
         diffuseColor.rgb *= mix(1.0, (0.55 + 0.9 * l) * (0.76 + 0.48 * m), 0.4 + 0.6 * near);
@@ -233,6 +237,13 @@ export const model = (id, lod = 0) => {
       break;
     }
   return { meta: models[id], geo: (geos[k] ??= share(geometry(models[k]))) };
+};
+/** 執行時才疊出來的模型（voxel.js 的方塊），跟烘焙好的用同一套拿法 */
+export const register = (id, geo) => {
+  models ??= { ...unpack(bin), ...unpack(props) };
+  geos ??= {};
+  models[id] = { tris: (geo.index?.count ?? 0) / 3 };
+  geos[id] = share(geo);
 };
 /** 換地圖時不要釋放：整個遊戲共用 */
 const share = (g) => ((g.userData.shared = true), g);

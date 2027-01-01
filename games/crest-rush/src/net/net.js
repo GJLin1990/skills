@@ -377,7 +377,7 @@ export class Net {
       if (!s?.remote || s.finished) continue;
       if (e[1] === 'u' && IDS.includes(e[3])) sim.store.fire(s, e[3], { s: clamp(+e[4] || 0, 0, sim.track.length), off: clamp(+e[5] || 0, -20, 20), to: (Array.isArray(e[6]) ? e[6] : []).slice(0, SEATS).map(at).filter(Boolean) });
       else if (e[1] === 'm' && at(e[3])) sim.store.lock(s, at(e[3]));
-      else if ((e[1] === 'h' || e[1] === 'b') && HITS.includes(e[3])) {
+      else if ((e[1] === 'h' || e[1] === 'b') && (HITS.includes(e[3]) || (e[1] === 'b' && e[3] === 'fire'))) {
         if (e[3] === 'banana') sim.store.peel(s);
         sim.store[e[1] === 'h' ? 'hurt' : 'block'](s, e[3], at(e[4]));
       }

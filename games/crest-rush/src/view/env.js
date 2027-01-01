@@ -122,12 +122,31 @@ LAND.snow = {
   dusk: { label: '粉紅暮色', sun: dir(-44, 19), sunCol: c('#ffc4a8'), sunI: 2.9, zenith: c('#3f57b4'), mid: c('#b48ccc'), horizon: c('#ffc9c4'), glow: c('#ffb59a'), glowPow: 0.7, ground: c('#8d86b4'), hemi: 1.05, cloud: c('#ffd2d0'), cloudShade: c('#9a80b8'), fog: 0.0017, night: 0.4, cover: 0.4, fill: c('#5c565c'), cave: 0.75, aurora: 0.55 },
   night: { label: '極光夜', sun: dir(-32, 40), sunCol: c('#cfe0ff'), sunI: 2.2, zenith: c('#0a1440'), mid: c('#163a6c'), horizon: c('#4f8fa4'), glow: c('#a8e8d8'), glowPow: 0.3, ground: c('#5a6a9c'), hemi: 1.75, cloud: c('#3e5a8c'), cloudShade: c('#142048'), fog: 0.0015, cover: 0.2, fill: c('#a8a4aa'), exposure: 1.12, cave: 0.42, aurora: 1 },
 };
+// 像素大冒險：一路開到火山那一帶，天色慢慢換成 mood 裡的紅色，破關以後再回到藍天（stage.js）
+LAND.pixel = {
+  day: { label: '大晴天', sun: dir(-28, 46), sunCol: c('#fff2d2'), sunI: 3.3, zenith: c('#2f7fe0'), mid: c('#6fb8f4'), horizon: c('#d2efff'), glow: c('#fff0c0'), glowPow: 0.35, ground: c('#8fae62'), hemi: 1.3, cave: 0.95, cloud: c('#ffffff'), cloudShade: c('#c4d8f4'), fog: 0.0013, cover: -1, exposure: 0.94 },
+  dusk: { label: '夕陽', sun: dir(-34, 20), sunCol: c('#ffc890'), sunI: 3.2, zenith: c('#5a63c8'), mid: c('#e898a8'), horizon: c('#ffd3a0'), glow: c('#ffb868'), glowPow: 0.6, ground: c('#9a7a5a'), hemi: 1.25, cave: 0.95, cloud: c('#ffe0c8'), cloudShade: c('#b488b0'), fog: 0.0015, cover: -1, night: 0.35, fill: c('#5a5250') },
+  night: { label: '星星夜', sun: dir(-30, 44), sunCol: c('#c4d4ff'), sunI: 2.3, zenith: c('#141a58'), mid: c('#2f3f96'), horizon: c('#7480cc'), glow: c('#b8c4f4'), glowPow: 0.3, ground: c('#4c5a80'), hemi: 2.1, cave: 0.75, cloud: c('#6a78b8'), cloudShade: c('#2a3270'), fog: 0.0014, cover: -1, fill: c('#a8a6b4'), exposure: 1.1 },
+};
+const FIRE = { zenith: c('#241a4a'), mid: c('#5c3a7a'), horizon: c('#f08a6a'), glow: c('#ffa860'), sunCol: c('#ffe0c8'), ground: c('#8a6078'), sky: c('#b9a2c8') };
+/** 火山那一帶的天色：k = 0 原本的天空，1 全紅 */
+export function moodTime(t, k) {
+  U.uZenith.value.copy(t.zenith).lerp(FIRE.zenith, k);
+  U.uMid.value.copy(t.mid).lerp(FIRE.mid, k);
+  U.uHorizon.value.copy(t.horizon).lerp(FIRE.horizon, k);
+  U.uGlow.value.copy(t.glow).lerp(FIRE.glow, k);
+  U.uSunCol.value.copy(t.sunCol).lerp(FIRE.sunCol, k).multiplyScalar(t.sunI * (1 - 0.22 * k));
+  U.uMood.value = k;
+  U.uHemi.value.copy(U.uMid.value).lerp(U.uHorizon.value, 0.5).multiplyScalar(t.night > 0.5 ? 1.1 : t.hemi);
+  return FIRE;
+}
 const NONE = new THREE.Color(0, 0, 0);
 export const timeOf = (map, key) => ({ ...TIMES[key], ...LAND[map]?.[key] });
 
 /** 全域共用 uniform：水、天空、地形、摩托全部指向同一份 */
 export const U = {
   uTime: { value: 0 },
+  uMood: { value: 0 },
   uSun: { value: new THREE.Vector3(0, 1, 0) },
   uSunCol: { value: new THREE.Color() },
   uZenith: { value: new THREE.Color() },
@@ -151,6 +170,7 @@ export const U = {
 };
 
 export function applyTime(t) {
+  U.uMood.value = 0;
   U.uSun.value.copy(t.sun);
   U.uSunCol.value.copy(t.sunCol).multiplyScalar(t.sunI);
   U.uZenith.value.copy(t.zenith);
@@ -351,7 +371,7 @@ export class Sky {
             col += st * (0.6 + 0.4 * sin(uTime * 2.0 + r * 900.0)) * smoothstep(0.02, 0.3, d.y) * uNight * 1.6;
           }
           if (uAurora > 0.0) col += aurora(d);
-          if (d.y > 0.004) {
+          if (d.y > 0.004 && uCover >= 0.0) { // 負的 = 這張地圖有自己的雲
             vec2 p = d.xz / (d.y + 0.16) * 0.085 + uTime * vec2(0.00022, 0.0001);
             float c = dens(p);
             float edge = 1.0 - uCover * 0.62;
@@ -363,7 +383,7 @@ export class Sky {
             col = mix(col, cc, a * smoothstep(0.004, 0.16, d.y) * 0.92);
           }
           // 遠方海平線上堆起來的積雲：底平、頂蓬，受光面亮
-          if (d.y > 0.0 && d.y < 0.30) {
+          if (d.y > 0.0 && d.y < 0.30 && uCover >= 0.0) {
             float az = atan(d.x, d.z) * 0.1591549 + uTime * 0.00004; // 一圈 = 1，倍率用整數才沒有接縫
             float big = textureLod(uNoise, vec2(az * 3.0 + 0.13, 0.37), 2.0).r;
             float top = 0.015 + 0.24 * smoothstep(0.42, 0.70, big);

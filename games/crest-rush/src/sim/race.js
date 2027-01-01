@@ -23,6 +23,7 @@ import { MAPS } from './maps.js';
 import { Land } from './land.js';
 import { MOODS, Pilot } from './ai.js';
 import { Items, clearItems } from './items.js';
+import { Castle } from './castle.js';
 
 export const DT = 1 / 60;
 export const LAPS = 3;
@@ -110,7 +111,10 @@ export class RaceSim {
     this.buds = map.buds ? plant(track, map.buds, this.ground.gravity) : null;
     this.bounce = map.bounce.map(place).map((p, id) => ({ ...p, id, t: -99 }));
     this.pickups = [];
-    const busy = [...this.ramps, ...this.pads, ...this.bounce].map((r) => r.s);
+    // 魔王城堡的閘門：平常收在上面、碰不到，降下來才會擋住
+    const { R } = this;
+    this.castle = map.boss ? new Castle(this, (p, hw, yaw) => this.#static(R.ColliderDesc.cuboid(hw, 3, 0.45).setTranslation(p.x, p.y + 3, p.z).setRotation(eulerYXZ(yaw, 0, 0)), 'gate', 0.12, 0.05)) : null;
+    const busy = [...this.ramps, ...this.pads, ...this.bounce, ...(this.castle?.gates ?? [])].map((r) => r.s);
     const n = Math.round(L / 118);
     const drops = (map.drops ?? []).map((u) => u * L);
     for (let i = 0; i < n; i++) {
@@ -436,6 +440,7 @@ export class RaceSim {
     this.order = [...this.list]; // 名次先照起跑格；上一場的車比較多的時候，不能留著舊名單
     this.#park(true);
     this.store.reset();
+    this.castle?.reset();
   }
 
   /** 別台裝置的人離開了，或輪到這台裝置照顧電腦車：從現在的位置接手開下去 */
@@ -555,6 +560,7 @@ export class RaceSim {
       b.body.setNextKinematicRotation(b.quat);
     }
 
+    this.castle?.step(dt);
     if (this.racing) for (const p of this.pilots) p.update(dt);
     for (const s of this.cars) {
       this.#draft(s, dt);

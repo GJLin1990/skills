@@ -1,5 +1,6 @@
 /** 陸地上同一組粒子換成：揚起的煙塵（MIST）與彈起的小碎片（DROP） */
 const LAND_LOOK = {
+  pixel: { dust: '#ecd2a0', a: '#ffd24a', b: '#7cd06a', mud: '#c08a4a' },
   forest: { dust: '#c9a878', a: '#d9822e', b: '#7fa63c', mud: '#7a4a26' },
   city: { dust: '#d8c6a8', a: '#8a7458', b: '#d8c6a4', mud: '#7a5232' },
   snow: { dust: '#e6eefb', a: '#ffffff', b: '#bcd6f4', mud: '#c8daf2' },

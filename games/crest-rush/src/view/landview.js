@@ -15,6 +15,8 @@ import { tomb } from './tomb.js';
 import { railway } from './railway.js';
 import { Monster } from './monster.js';
 import { frost } from './ice.js';
+import { castle, pixelText } from './pixel.js';
+import { blockland } from './blockland.js';
 import { canvasTexture, mat4 } from './kit.js';
 import { CHEER, STREET, fanMaterial, model, openPack, paint, solidMaterial } from './solid.js';
 import { clamp, lerp, mulberry, smooth } from '../sim/world.js';
@@ -28,6 +30,7 @@ const THEME = {
   snow: { gate: 'gateIce', gate2: 'gateSnow', banner: [13.2, 1.8, 7.35, -0.42], banner2: [12.2, 1.35, 8.05, -0.42], ink: '#ffffff', back: '#b8323c', line: '#ffe6a8', street: [0.20, 0.17, 0.13, 0.0], label: '雪國' },
   ruins: { gate: 'gateSign', gate2: 'gateBridge', banner: [12.6, 1.75, 7.35, -0.42], banner2: [10.5, 1.15, 8.1, -1.98], ink: '#d9cfb0', back: '#26383a', line: '#8f6a3a', street: [0.34, 0.24, 0.14, 0.0], label: '廢墟' },
 };
+THEME.pixel = { gate: 'pxGate', gate2: 'pxGate2', banner: [15.6, 1.9, 8.1, -1.3], banner2: [15.6, 1.9, 8.1, -1.3], ink: '#fff6d8', back: '#1f1a38', line: '#ffcb3f', street: [0.24, 0.20, 0.14, 0.0], label: '像素', names: ['像素大冒險', '火山迷宮', '魔王城堡'] };
 const TOYC = ['#ff8fb0', '#8fd0ff', '#ffd84a', '#a8ecd0', '#c9b8ff'].map((c) => new THREE.Color(c));
 const HAPPI = ['#2f5fc0', '#d8382a', '#1f8f7a', '#f0a030', '#7a4fc0'].map((c) => new THREE.Color(c));
 const m4 = new THREE.Matrix4();
@@ -63,8 +66,8 @@ export class LandView {
     this.dress = d;
     this.scatter = d.s;
     const add = (...o) => this.group.add(...o);
-    this.piece = { forest: hollowTree, city: underCity, tale: coaster, huadong: pacific, egypt: tomb, ruins: railway, snow: frost }[sim.map.id](d);
-    add(road(sim, d.lamps), (this.soil = terrain(sim, ws, d.lamps, [6.8, 5, 4.25][q.level])), water(sim, ws), decks(sim), this.piece, pads(sim));
+    this.piece = { forest: hollowTree, city: underCity, tale: coaster, huadong: pacific, egypt: tomb, ruins: railway, snow: frost, pixel: castle }[sim.map.id](d);
+    add(road(sim, d.lamps), (this.soil = d.field ? blockland(sim, d.field) : terrain(sim, ws, d.lamps, [6.8, 5, 4.25][q.level])), water(sim, ws), decks(sim), this.piece, pads(sim));
     this.rampGroup = ramps(sim);
     this.#crowd(d.fans);
     add(this.rampGroup, d.s.build(d.facade), ...d.extra);
@@ -120,6 +123,14 @@ export class LandView {
       const { width: w, height: h } = c;
       g.fillStyle = T.back;
       g.fillRect(0, 0, w, h);
+      if (T.names) { // 像素字
+        const tw = pixelText(g, T.names[index], w / 2, h / 2, h * 0.84, T.ink, font);
+        g.fillStyle = T.line;
+        const k = h * 0.1;
+        for (const s of [-1, 1]) for (let i = 0; i < 3; i++) for (const [a, b] of [[0, -1], [1, 0], [0, 1]]) g.fillRect(w / 2 + s * (tw / 2 + k * (3 + i * 3 + a)) - k / 2, h / 2 + b * k - k / 2, k, k); // 兩邊的小箭頭
+        tex.needsUpdate = true;
+        continue;
+      }
       g.strokeStyle = T.line;
       g.lineWidth = h * 0.05;
       g.strokeRect(h * 0.09, h * 0.09, w - h * 0.18, h - h * 0.18);
@@ -149,10 +160,10 @@ export class LandView {
 
   /** 觀眾也走 Scatter：遠的用簡化版、畫面外不畫 */
   #crowd(list) {
-    const ids = ['fanRabbit', 'fanFrog', 'fanChick', 'fanPig'];
+    const ids = this.sim.map.id === 'pixel' ? ['pxRabbit', 'pxFrog', 'pxChick', 'pxPig'] : ['fanRabbit', 'fanFrog', 'fanChick', 'fanPig'];
     const mat = fanMaterial();
     const old = this.sim.map.id === 'ruins' ? new THREE.Color('#6d7a6c') : null; // 廢墟裡的是被丟下的舊玩偶，灰灰髒髒的
-    list.forEach(([x, y, z, yaw, k], i) => this.scatter.add(ids[i % 4], x, y, z, yaw, k * 1.15, old, { mat, tiny: 230 }));
+    list.forEach(([x, y, z, yaw, k], i) => this.scatter.add(ids[i % 4], x, y, z, yaw, k * (this.theme.names ? 0.92 : 1.15), old, { mat, tiny: 230 }));
     // 花東的觀眾頭上都戴著花環
     // 神社的觀眾穿法被、綁頭巾
     if (this.sim.map.id === 'city') list.forEach(([x, y, z, yaw, k], i) => this.scatter.add('happi', x, y, z, yaw, k * 1.15, HAPPI[i % HAPPI.length], { mat: fanMaterial(true), tiny: 120 }));
@@ -208,12 +219,12 @@ export class LandView {
       depthWrite: false,
       uniforms: { ...U, uCam: (this.moteCam = { value: new THREE.Vector3() }), uPx: (this.motePx = { value: 900 }) },
       vertexShader: /* glsl */ `
-        attribute float aS; uniform vec3 uCam; uniform float uTime, uNight, uPx; varying float vS, vG, vA; varying vec3 vC;
+        attribute float aS; uniform vec3 uCam; uniform float uTime, uNight, uPx, uMood; varying float vS, vG, vA; varying vec3 vC;
         void main() {
           vS = aS;
-          vG = step(aS, ${{ forest: 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))', huadong: '0.34 * smoothstep(0.1, 0.9, uNight)', egypt: '0.34 * smoothstep(0.1, 0.9, uNight)', city: '-1.0', ruins: '0.42 * smoothstep(0.1, 0.9, uNight)', snow: '-1.0' }[id] ?? '0.20'}); // 1 = 會發光的
+          vG = step(aS, ${{ forest: 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))', huadong: '0.34 * smoothstep(0.1, 0.9, uNight)', egypt: '0.34 * smoothstep(0.1, 0.9, uNight)', city: '-1.0', ruins: '0.42 * smoothstep(0.1, 0.9, uNight)', snow: '-1.0', pixel: '-1.0' }[id] ?? '0.20'}); // 1 = 會發光的
           vec3 box = vec3(76.0, 24.0, 76.0);
-          vec3 v = mix(vec3(0.9, -1.15, 0.5), vec3(0.25, 0.10, 0.2), vG);
+          vec3 v = mix(vec3(0.9, ${id === 'pixel' ? '0.55' : '-1.15'}, 0.5), vec3(0.25, 0.10, 0.2), vG);
           vec3 p = position * box + v * uTime + vec3(sin(uTime * (0.5 + aS) + aS * 40.0), 0.5 * sin(uTime * (0.7 + aS) + aS * 90.0), cos(uTime * (0.45 + aS) + aS * 60.0)) * 1.3;
           p = mod(p - uCam, box); p = p - vec3(box.x, 0.0, box.z) * 0.5 * vec3(1.0, 0.0, 1.0) + uCam; p.y -= 5.0;
           vec4 q = viewMatrix * vec4(p, 1.0);
@@ -224,19 +235,20 @@ export class LandView {
     ? 'vC = mix(mix(vec3(0.90, 0.42, 0.08), vec3(0.62, 0.72, 0.16), fract(aS * 7.0)), vec3(0.80, 1.0, 0.30), vG); vA *= mix(1.0, 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (1.2 + aS * 2.0) + aS * 70.0), 2.0), vG);'
     : id === 'egypt' ? 'vC = mix(mix(vec3(1.0, 0.72, 0.30), vec3(1.0, 0.90, 0.62), fract(aS * 7.0)), vec3(1.0, 0.74, 0.24), vG); vA *= mix(0.42, 0.9, vG);' // 被風吹起來的金沙
     : id === 'ruins' ? 'vC = mix(mix(vec3(0.86, 0.90, 0.92), vec3(0.98, 0.78, 0.88), fract(aS * 7.0)), mix(vec3(0.55, 1.0, 0.86), vec3(1.0, 0.86, 0.50), step(0.5, fract(aS * 13.0))), vG);' // 蒲公英的棉絮和小小的光點
+    : id === 'pixel' ? 'vC = mix(mix(vec3(1.0, 0.97, 0.80), vec3(1.0, 0.80, 0.86), step(0.6, fract(aS * 7.0))), vec3(1.0, 0.50, 0.14), uMood); vA *= mix(0.55 * step(0.72, aS), 0.9, uMood);' // 草原是零星的花瓣，火山是往上飄的火星
     : id === 'snow' ? 'vC = mix(vec3(0.94, 0.97, 1.0), vec3(1.15), fract(aS * 7.0));' // 雪花
     : id === 'city' ? 'vC = mix(mix(vec3(1.0, 0.60, 0.74), vec3(1.0, 0.80, 0.88), fract(aS * 7.0)) * mix(1.0, 0.85, uNight), vec3(1.0), vG);' // 櫻花瓣，零零星星的
     : id === 'huadong' ? 'vC = mix(mix(vec3(1.0, 0.50, 0.06), vec3(1.0, 0.82, 0.30), fract(aS * 7.0)), vec3(1.0, 0.86, 0.45), vG);' // 金針花和萬壽菊的花瓣
       : 'vC = mix(mix(vec3(1.0, 0.62, 0.76), vec3(1.0, 0.90, 0.95), fract(aS * 7.0)), mix(vec3(1.0, 0.92, 0.55), vec3(0.70, 0.92, 1.0), fract(aS * 13.0)), vG);'}
           gl_Position = projectionMatrix * q;
-          gl_PointSize = uPx * mix(${id === 'egypt' ? '0.055' : id === 'snow' ? '(0.07 + 0.07 * fract(aS * 31.0))' : '0.16'}, ${id === 'forest' ? '0.30' : id === 'egypt' ? '0.15' : '0.26'}, vG) / max(d, 0.5);
+          gl_PointSize = uPx * mix(${id === 'egypt' ? '0.055' : id === 'snow' ? '(0.07 + 0.07 * fract(aS * 31.0))' : id === 'pixel' ? '0.10' : '0.16'}, ${id === 'forest' ? '0.30' : id === 'egypt' ? '0.15' : '0.26'}, vG) / max(d, 0.5);
         }`,
       fragmentShader: /* glsl */ `
-        varying float vS, vG, vA; varying vec3 vC; uniform float uTime, uNight; uniform vec3 uHemi, uSunCol;
+        varying float vS, vG, vA; varying vec3 vC; uniform float uTime, uNight, uMood; uniform vec3 uHemi, uSunCol;
         void main() {
           vec2 p = gl_PointCoord * 2.0 - 1.0; float a; vec3 c;
           if (vG > 0.5) { float r = length(p); a = ${id === 'forest' ? 'pow(max(1.0 - r, 0.0), 2.2) + smoothstep(0.24, 0.10, r)' : 'pow(max(1.0 - r, 0.0), 1.8)'}; c = vC * ${id === 'forest' ? '1.9' : '1.0'}; }
-          ${id === 'snow' ? 'else if (true) { a = smoothstep(1.0, 0.35, length(p)) * 0.95; c = vC * (uHemi * 0.9 + uSunCol * 0.14); }' : ''}
+          ${id === 'pixel' ? 'else if (true) { a = 0.9; c = vC * mix(uHemi * 0.9 + uSunCol * 0.14, vec3(1.6), uMood); }' : id === 'snow' ? 'else if (true) { a = smoothstep(1.0, 0.35, length(p)) * 0.95; c = vC * (uHemi * 0.9 + uSunCol * 0.14); }' : ''}
           else { float t = uTime * ${id === 'forest' ? '(1.4 + vS * 2.0)' : '(0.5 + vS * 0.7)'} + vS * 30.0; p = mat2(cos(t), sin(t), -sin(t), cos(t)) * p; p.y /= 0.42 + 0.5 * abs(sin(t * 0.7)); ${id === 'forest' ? 'float w = 0.50 * (1.0 - pow(min(abs(p.x), 1.0), 1.8)); a = smoothstep(0.10, -0.06, abs(p.y) - w) * step(abs(p.x), 1.0) * (1.0 - 0.25 * smoothstep(0.10, 0.0, abs(p.y)));' : 'a = smoothstep(1.0, 0.86, length(p * vec2(1.0, 1.25)) + 0.25 * p.x * p.x);'} c = vC * (uHemi * 0.7 + uSunCol * 0.14${id === 'city' ? ' + vec3(0.34, 0.24, 0.20) * uNight' : ''}); }
           gl_FragColor = vec4(c, min(a, 1.0) * vA);
           #include <tonemapping_fragment>
@@ -316,7 +328,8 @@ export class LandView {
       this.soil.visible = !deep;
     }
     if (this.piece.userData.depth) this.cave = this.piece.userData.depth(cam);
-    if (sim.map.lake || sim.map.cliff) this.motes.visible = this.cave < 0.3; // 冰洞裡不會下雪，水道裡也不會飄花瓣
+    this.mood = this.piece.userData.mood?.(cam) ?? 0;
+    if (sim.map.lake || sim.map.cliff || sim.map.hall) this.motes.visible = this.cave < 0.3; // 冰洞裡不會下雪，水道裡也不會飄花瓣
     this.scatter.update(camera);
     this.dress.tick?.(t, cam);
     for (const b of this.big) {

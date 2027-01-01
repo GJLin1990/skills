@@ -2,7 +2,7 @@
 import { frame } from '../ui/frame.js';
 import * as THREE from 'three';
 import { TIERS, guessTier } from './quality.js';
-import { U, applyTime, timeOf, Sky } from './env.js';
+import { U, applyTime, moodTime, timeOf, Sky } from './env.js';
 import { makeNoiseTexture, makeSeaTexture } from './textures.js';
 import { Ocean, WakeField } from './ocean.js';
 import { Scenery } from './scenery.js';
@@ -140,6 +140,7 @@ export class Stage {
     this.time = t;
     this.timeKey = key;
     applyTime(t);
+    this.moodWas = 0;
     if (sim.land) U.uSea.value = this.flat;
     else {
       this.seaTex[key] ??= makeSeaTexture(sim.sea, [...sim.columns, ...sim.arch.filter((a) => a[3] < -5)], t.sun, seaStacks(sim));
@@ -482,6 +483,16 @@ export class Stage {
       const g = this.scenery.cave;
       this.hemi.intensity = this.time.hemi * 1.55 * lerp(1, this.time.cave ?? (this.time.night > 0.5 ? 0.3 : 0.42), g);
       U.uFog.value = this.time.fog * (1 - 0.92 * g);
+      const k = this.scenery.mood;
+      if (k !== undefined && Math.abs(k - (this.moodWas ?? 0)) > 0.002) {
+        this.moodWas = k;
+        const t = this.time;
+        const F = moodTime(t, k);
+        this.sun.color.copy(t.sunCol).lerp(F.sunCol, k);
+        this.sun.intensity = t.sunI * (1 - 0.22 * k);
+        this.hemi.color.copy(t.mid).lerp(t.horizon, 0.55).lerp(F.sky, k);
+        this.hemi.groundColor.copy(t.ground).lerp(F.ground, k);
+      }
     }
     if (ocean) this.scenery.lamps.forEach((l, i) => {
       ocean.uniforms.uLamp.value[i].copy(l);

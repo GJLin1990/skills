@@ -46,7 +46,8 @@ if (Q.u !== undefined && !run) {
 }
 stage.chase.view = Q.view === 'fp' ? 1 : 0;
 let steps = 0;
-for (let t = 0; t < run + 0.1; t += DT) { sim.step(DT); steps++; for (const e of sim.events) if (e.type === 'toy') stage.scenery.knock?.(e.q, e.v); sim.events.length = 0; }
+if (Q.rt) sim.raceT = N('rt', 0); // 比賽時間（城堡的閘門看這個）；go：擺好車以後再開幾秒
+for (let t = 0; t < run + N('go', 0) + 0.1; t += DT) { sim.step(DT); steps++; for (const e of sim.events) if (e.type === 'toy') stage.scenery.knock?.(e.q, e.v); sim.events.length = 0; }
 const fx = (Q.fx ?? '').split(',');
 const [h0, h1, h2] = sim.list;
 if (fx.includes('all')) { h1.big = 5; h2.rain = 5; sim.list[3].out = 1.6; sim.list[3].outT = 1.9; sim.list[3].outKind = 'bubble'; sim.list[4].shield = 9; }

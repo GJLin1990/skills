@@ -27,7 +27,7 @@ const T0 = 40; // 比賽開始時的海浪時刻固定，幻影與紀錄才公�
 const COUNT = 3;
 const ORD = ['', '第 1 名', '第 2 名', '第 3 名', '第 4 名', '第 5 名', '第 6 名'];
 const LEVEL_NAME = { easy: '輕鬆', normal: '標準', hard: '硬派', item: '道具賽', trial: '計時賽' };
-const KIND = { banana: '香蕉皮', bubble: '外星飛碟', cloud: '下雪雲', giant: '巨大飯糰', flip: '方向相反', magnet: '磁鐵' };
+const KIND = { banana: '香蕉皮', bubble: '外星飛碟', cloud: '下雪雲', giant: '巨大飯糰', flip: '方向相反', magnet: '磁鐵', fire: '魔王的火球' };
 const BY = { banana: 'banana', bubble: 'bubble', cloud: 'cloud', giant: 'onigiri', flip: 'flip', magnet: 'magnet' };
 const OUCH = { banana: ['踩到', '的香蕉皮，打滑了！'], bubble: ['被', '的飛碟吸上去了！'], cloud: ['被', '凍成雪人了！'], giant: ['被', '的巨大飯糰撞飛了！'], flip: ['被', '弄暈，左右顛倒了！'], magnet: ['被', '的磁鐵吸住了！'] };
 const AIMED = { bubble: '飛碟來抓你了', cloud: '要下雪了', flip: '左右要顛倒了', magnet: '要被吸住了' };
@@ -1270,6 +1270,25 @@ export class Game {
           if (mine && !quiet) {
             stage.chase.kick(0.16);
             this.#buzz(20);
+          }
+          break;
+        case 'spit':
+        case 'boom':
+        case 'clang': {
+          // 魔王城堡：離得越近越大聲；火球炸在旁邊，鏡頭也會震一下
+          const o = e.b ?? e;
+          const l = clamp(1 - v3.set(o.x, o.y, o.z).distanceTo(cam) / (e.type === 'spit' ? 130 : 75), 0, 1);
+          if (quiet || l <= 0) break;
+          this.sfx(e.type, { spit: 0.55, boom: 1.1, clang: 0.7 }[e.type] * l ** 1.5, 0.92 + Math.random() * 0.16);
+          if (e.type === 'boom') stage.chase.kick(0.4 * l ** 2);
+          break;
+        }
+        case 'tumble':
+          if (e.why === 'fire' && mine && !quiet) {
+            this.cried?.delete(me);
+            this.#cry(me, 0, 0);
+            stage.chase.kick(0.6);
+            this.#buzz(90);
           }
           break;
         case 'bounce':

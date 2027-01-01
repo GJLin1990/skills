@@ -510,7 +510,7 @@ export class Ski {
     if (this.mini > 0) acc = Math.max(acc, TUNE.miniThrust);
     if (this.nitroOn) acc = TUNE.nitroThrust * (this.sim.items ? (0.3 + 0.7 * clamp(c.throttle, 0, 1)) * (1 + 0.3 * this.behind) : 1); // 道具賽一次衝八秒，放掉油門就能收
     acc += this.draft * 1.4 * c.throttle; // 跟在別人車尾的氣流裡
-    if (this.sim.items || out) acc = this.#effects(dt, acc, c);
+    if (this.sim.items || out || this.safe > 0) acc = this.#effects(dt, acc, c);
     // 上坡不會軟腳、下坡越衝越快
     const slope = clamp(-(nx * hx + nz * hz) / Math.max(0.3, ny), -0.6, 0.6);
     if (c.throttle > 0) acc += G.gravity * c.throttle * (slope > 0 ? slope * G.up : Math.max(0, -slope - 0.08) * G.down);
@@ -863,12 +863,29 @@ export class Ski {
   }
 
   /** 沒飛好：整台車翻滾著彈回路上 */
-  tumble() {
+  tumble(why) {
     this.out = this.outT = 1.75;
     this.outKind = 'tumble';
     this.drift = 0;
     this.driftLevel = this.driftCharge = 0;
-    this.sim.emit({ type: 'tumble', ski: this });
+    this.sim.emit({ type: 'tumble', ski: this, why });
+  }
+
+  /** 被魔王的火球炸到：整台車往上飛，在空中翻兩圈再落地 */
+  blast(b) {
+    if (this.finished || this.ghost > 0 || this.safe > 0 || this.out > 0 || this.big > 0) return false;
+    if (this.shield > 0) {
+      this.sim.store.block(this, 'fire', null);
+      return false;
+    }
+    const a = this.sim.track.at(this.s, 0, {});
+    // 往兩旁推開一點點，不會直直落回火裡；速度留一半，馬上就能追
+    const side = clamp(((this.near.off ?? 0) - b.off) * 0.9, -2.4, 2.4);
+    const go = Math.max(7, (this.v.x * a.tx + this.v.z * a.tz) * 0.5);
+    this.body.setLinvel({ x: a.tx * go - a.tz * side, y: 13.5, z: a.tz * go + a.tx * side }, true);
+    this.tumble('fire');
+    this.safe = this.out + 2.5;
+    return true;
   }
 
   /** 斷崖：車子離開路面就開始直直往下掉，著地時被水流推出去 */
@@ -987,7 +1004,7 @@ export class Ski {
     const trying = this.controls.throttle > 0.3;
     // 看有沒有真的離開原地：卡在岩柱縫裡晃動也算卡住
     const an = (this.anchor ??= { x: p.x, z: p.z });
-    if (!trying || !this.sim.racing || this.out > 0 || Math.hypot(p.x - an.x, p.z - an.z) > 4) {
+    if (!trying || !this.sim.racing || this.out > 0 || this.sim.castle?.holds(this) || Math.hypot(p.x - an.x, p.z - an.z) > 4) {
       an.x = p.x;
       an.z = p.z;
       this.stuck = 0;

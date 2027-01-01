@@ -14,6 +14,7 @@ const DARK = { red: new THREE.Color('#4a1410'), green: new THREE.Color('#123a22'
 const v = new THREE.Vector3();
 const d = new THREE.Vector3();
 const SKIN = {
+  pixel: ['#ffb84a', '#fff6e0', '#7cd06a'],
   forest: ['#ffb42e', '#fff4d8', '#ff9d92'],
   city: ['#ffb42e', '#fff4d8', '#ff9d92'],
   egypt: ['#ffc23a', '#fff6e0', '#4cc4d0'],
