@@ -6,7 +6,7 @@ import { LAND_SIZE } from '../sim/land.js';
 import { lakeIn } from './ground.js';
 import { HOLES, cavern } from './ice.js';
 import { model, solidMaterial } from './solid.js';
-import { narwhal, yeti } from './yeti.js';
+import { yeti } from './yeti.js';
 
 const HALF = LAND_SIZE / 2;
 const C = (h) => new THREE.Color(h);
@@ -116,9 +116,7 @@ export function snow(d) {
     d.lamp(x, d.y(x, z) + 3, z, 20, '#ffb866');
   }
 
-  /* ---------------------------------------------------- 獨角鯨與湖 */
-  const whale = narwhal(HOLES[0], HOLES[1], q.level);
-  d.extra.push(whale);
+  /* ---------------------------------------------------- 結冰的湖 */
   for (const [x, z, r] of HOLES) d.zones.push([x, z, r + 1.2]);
   const onIce = (id, x, z, yw, k, r, o = {}) => {
     if (!d.free(x, z, r * 0.7, 3.4)) return;
@@ -127,7 +125,7 @@ export function snow(d) {
   };
   // 每個洞旁邊都有小海豹，臉朝賽道
   for (const [i, [hx, hz, hr]] of HOLES.entries()) {
-    const n = i < 2 ? 2 : 4;
+    const n = i === 1 ? 2 : 4;
     for (let j = 0; j < n; j++) {
       const a = (j / n) * 6.283 + i + rnd();
       const [x, z] = [hx + Math.cos(a) * (hr + 2.9), hz + Math.sin(a) * (hr + 2.9)];
@@ -291,7 +289,6 @@ export function snow(d) {
   d.tick = (t, cam) => {
     own?.(t, cam);
     him.userData.tick(t, cam);
-    whale.userData.tick(t);
     lift(t);
   };
 }

@@ -7,7 +7,7 @@ export const MARKUP = `
 <section class="screen title" data-screen="title">
   <div class="brand">
     <h1>${LOGO}</h1>
-    <p>六隻小動物，七張地圖。甩尾、撿電池、丟香蕉皮，第一個跑完三圈的人贏。</p>
+    <p>六隻小動物，八張地圖。甩尾、撿電池、丟香蕉皮，第一個跑完三圈的人贏。</p>
   </div>
   <nav class="menu">
     <button class="btn main" data-act="race">競速賽</button>
@@ -71,7 +71,7 @@ export const MARKUP = `
 
 <section class="screen modal" data-screen="board" hidden>
   <div class="panel">
-    <header><h2>排行榜</h2><div class="seg tabs" data-seg="boardMap" role="tablist" aria-label="地圖"><button data-v="forest">森林</button><button data-v="city">城市</button><button data-v="tale">童話</button><button data-v="huadong">花東</button><button data-v="egypt">埃及</button><button data-v="ruins">廢墟</button><button data-v="sea">海上</button></div><button class="btn small" data-act="back">返回</button></header>
+    <header><h2>排行榜</h2><div class="seg tabs" data-seg="boardMap" role="tablist" aria-label="地圖"><button data-v="forest">森林</button><button data-v="city">城市</button><button data-v="tale">童話</button><button data-v="huadong">花東</button><button data-v="egypt">埃及</button><button data-v="ruins">廢墟</button><button data-v="snow">雪國</button><button data-v="sea">海上</button></div><button class="btn small" data-act="back">返回</button></header>
     <div class="seg" data-seg="boardTab" role="tablist" aria-label="排行榜分類">
       <button data-v="easy">輕鬆</button><button data-v="normal">標準</button><button data-v="hard">硬派</button><button data-v="item">道具賽</button><button data-v="trial">計時賽</button></div>
     <ol class="table" data-id="boardList"></ol>
@@ -162,4 +162,4 @@ ${QUAD}
   <div class="t-steer"><div class="t-stick">${STICK}</div><div class="t-arrows">${arrow('left', '左轉')}${arrow('right', '右轉')}</div></div>
 </div>
 <div class="wait" data-id="wait" role="status" hidden></div>
-<div class="load" data-id="load" hidden role="status"><img alt=""><div><b></b><p></p></div></div>`;
+<div class="load" data-id="load" hidden role="status"><img alt=""><div><b></b><p></p><i hidden><u></u></i></div></div>`;

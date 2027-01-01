@@ -1,18 +1,10 @@
-// 配樂：八首錄好的歌，一個畫面一首。標題有人聲，七張地圖是純音樂。
-// 標題曲用 ACE-Step 1.5（MIT 授權）做的（tools/music/build.py）；七張地圖的旋律是自己寫的譜，用取樣樂器演奏（tools/music/compose.py）。
+// 配樂：九首錄好的歌，一個畫面一首。標題有人聲，八張地圖是純音樂。
+// 標題曲用 ACE-Step 1.5（MIT 授權）做的（tools/music/build.py）；八張地圖的旋律是自己寫的譜，用取樣樂器演奏（tools/music/compose.py）。
 // 每個檔案都是「前面多一點＋循環本體＋接回開頭的一小段」，所以從 end 跳回 start 聽不出接縫，
 // 也不怕各家瀏覽器解 MP3 時前面多出幾毫秒。
-import title from '../assets/music/title.mp3?inline';
-import forest from '../assets/music/forest.mp3?inline';
-import city from '../assets/music/city.mp3?inline';
-import tale from '../assets/music/tale.mp3?inline';
-import sea from '../assets/music/sea.mp3?inline';
-import huadong from '../assets/music/huadong.mp3?inline';
-import egypt from '../assets/music/egypt.mp3?inline';
-import ruins from '../assets/music/ruins.mp3?inline';
+import { bytes, songOf } from '../packs.js';
 import CUES from '../assets/music/cues.json';
 
-const FILES = { title, forest, city, tale, sea, huadong, egypt, ruins };
 /** 解碼後的取樣率：手機喇叭聽不出差別，記憶體省一半。地圖的歌長但音色柔，可以再低一點 */
 const RATE = { title: 32000, map: 24000 };
 
@@ -31,15 +23,11 @@ export class Music {
 
   /** 先把歌解碼好。標題那首一直留著，地圖的歌只留最近一首，手機記憶體才夠 */
   load(key) {
-    if (!FILES[key]) return Promise.resolve();
+    if (!CUES[key]) return Promise.resolve();
     const had = this.songs.get(key);
     if (had) return Promise.resolve(had);
     for (const k of this.songs.keys()) if (k !== 'title' && k !== this.key && key !== 'title') this.songs.delete(k);
-    const url = FILES[key];
-    const bin = atob(url.slice(url.indexOf(',') + 1));
-    const u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const job = new Promise((ok, no) => {
+    const job = bytes(songOf(key)).then((u8) => new Promise((ok, no) => {
       let dec = this.ctx;
       try {
         const C = window.OfflineAudioContext ?? window.webkitOfflineAudioContext;
@@ -48,8 +36,8 @@ export class Music {
         // 太舊的瀏覽器不支援這麼低，就用裝置自己的取樣率解
       }
       setTimeout(no, 9000, new Error('解碼逾時')); // 不讓一首歌卡住整個載入
-      dec.decodeAudioData(u8.buffer, ok, no);
-    })
+      dec.decodeAudioData(u8.slice().buffer, ok, no); // 解碼會把內容拿走，給它一份複本
+    }))
       .then((b) => {
         if (this.songs.get(key) === job) this.songs.set(key, b);
         return b;
@@ -64,7 +52,7 @@ export class Music {
 
   /** mode：title 標題、select 選角與嗆聲、race 比賽、final 最後一圈、result 結算、null 安靜 */
   play(mode, map = 'sea') {
-    const key = mode === 'title' ? 'title' : FILES[map] ? map : 'sea';
+    const key = mode === 'title' ? 'title' : CUES[map] ? map : 'sea';
     if (this.mode === mode && (!mode || this.key === key)) return;
     const was = this.mode;
     this.mode = mode;

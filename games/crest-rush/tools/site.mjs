@@ -1,12 +1,12 @@
 // 把打包好的遊戲放進工作室網站：node tools/site.mjs <cavisindiestudio.github.io 資料夾>
-// 遊戲內容不變，只在 <head> 補上分享預覽、圖示與加到主畫面的設定。圖片放在網站的 zoom/ 裡，不會被蓋掉。
+// 用的是 dist/web/（要玩哪張地圖才下載哪張）。只在 <head> 補上分享預覽、圖示與加到主畫面的設定。圖片放在網站的 zoom/ 裡，不會被蓋掉。
 import fs from 'node:fs';
 import path from 'node:path';
 const site = process.argv[2];
 if (!site || !fs.existsSync(path.join(site, 'xiaochibu'))) throw new Error('請給工作室網站的資料夾');
 const out = path.join(site, 'zoom');
 const url = 'https://cavisindiestudio.github.io/zoom/';
-const text = '六隻小動物開著自己的車，從森林、夜市、童話國、花東、埃及、廢墟怪獸街一路飆到海上。甩尾、丟香蕉皮，還能開房間，最多六個人一起比。手機和電腦打開就能玩，免費，不用註冊。';
+const text = '六隻小動物開著自己的車，從森林、夜市、童話國、花東、埃及、廢墟怪獸街、極光雪國一路飆到海上。甩尾、丟香蕉皮，還能開房間，最多六個人一起比。手機和電腦打開就能玩，免費，不用註冊。';
 const head = `
 <meta name="description" content="${text}">
 <link rel="canonical" href="${url}">
@@ -26,11 +26,21 @@ const head = `
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="ZOOM">`;
-const html = fs.readFileSync(path.resolve(import.meta.dirname, '../release/ZOOM.html'), 'utf8');
+const web = path.resolve(import.meta.dirname, '../dist/web');
+const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
 const mark = '<title>ZOOM</title>';
 if (html.split(mark).length !== 2) throw new Error('找不到標題的位置');
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'index.html'), html.replace(mark, () => mark + head));
+// 各張地圖的檔案。檔名帶內容的指紋，沒改的不會重複上傳；上一版用到的多留一版，正開著舊頁面的人才不會突然下載不到
+const maps = path.join(out, 'maps');
+const list = path.join(maps, 'files.json');
+fs.mkdirSync(maps, { recursive: true });
+const now = fs.readdirSync(path.join(web, 'maps'));
+const last = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')) : [];
+for (const f of fs.readdirSync(maps)) if (f !== 'files.json' && !now.includes(f) && !last.includes(f)) fs.rmSync(path.join(maps, f));
+for (const f of now) fs.copyFileSync(path.join(web, 'maps', f), path.join(maps, f));
+fs.writeFileSync(list, `${JSON.stringify(now, null, 1)}\n`);
 fs.copyFileSync(path.resolve(import.meta.dirname, '../THIRD_PARTY_NOTICES.txt'), path.join(out, 'THIRD_PARTY_NOTICES.txt'));
 fs.writeFileSync(
   path.join(out, 'manifest.webmanifest'),

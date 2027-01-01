@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/')('playwright');
 const DIR = path.resolve(import.meta.dirname, '../src/assets/music');
 const CUES = JSON.parse(fs.readFileSync(path.join(DIR, 'cues.json'), 'utf8'));
-const NAME = { title: '標題', forest: '森林', city: '城市', tale: '童話', sea: '海上', huadong: '花東', egypt: '埃及', ruins: '廢墟' };
+const NAME = { title: '標題', forest: '森林', city: '城市', tale: '童話', sea: '海上', huadong: '花東', egypt: '埃及', ruins: '廢墟', snow: '雪國' };
 const b = await chromium.launch();
 const out = await Promise.all(Object.keys(NAME).map(async (key) => {
   const p = await b.newPage();

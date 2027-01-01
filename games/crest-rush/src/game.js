@@ -39,6 +39,7 @@ import { banter } from './ui/lines.js';
 import { Chatter } from './ui/chatter.js';
 import { THUMBS } from './ui/thumbs.js';
 import { Loading } from './ui/loading.js';
+import { fetchAhead, need } from './packs.js';
 const LOST = {
   none: '這個頁面連不上房間。要先登入 Claude，而且作者有把遊戲分享給你，才能一起玩。',
   fail: '沒有連上，等一下再試一次。',
@@ -54,7 +55,7 @@ const v3 = new THREE.Vector3();
 const q4 = new THREE.Quaternion();
 
 export class Game {
-  constructor(R, canvas, root) {
+  constructor(R, canvas, root, map) {
     this.R = R;
     this.root = root;
     root.innerHTML = MARKUP;
@@ -65,7 +66,7 @@ export class Game {
     this.touchEl = root.querySelector('.touch');
     this.store = new Store();
     this.sims = {};
-    this.sim = this.#simOf(this.store.data.map);
+    this.sim = this.#simOf(map ?? this.store.data.map);
     this.hud = new Hud(root, this.el);
     this.chat = new Chatter((ski, text) => this.#chat(ski, text));
     this.tele = new Telemetry();
@@ -552,13 +553,23 @@ export class Game {
   async #enter(id) {
     this.busy = true;
     await this.loading.open(mapById(id));
+    const song = this.audio?.prepare(id); // 這張地圖自己的歌
+    try {
+      await need(id, (k) => this.loading.progress(k)); // 網站版：要玩哪張才下載哪張
+    } catch (e) {
+      console.warn(e);
+      this.loading.close();
+      this.busy = false;
+      return false;
+    }
     if (this.sim.map.id !== id) {
       this.sim = this.#simOf(id);
       this.stage.setWorld(this.sim, this.store.data.times[id]);
     }
-    await this.audio?.prepare(id); // 這張地圖自己的歌
+    await Promise.race([song, new Promise((r) => setTimeout(r, 4000))]); // 網路慢就不等歌，好了自己會接上
     await this.loading.wait();
     this.busy = false;
+    return true;
   }
 
   #loaded() {
@@ -582,7 +593,10 @@ export class Game {
     this.sfx('ok', 0.7);
     this.store.data.map = id;
     this.store.save();
-    await this.#enter(id);
+    if (!(await this.#enter(id))) {
+      this.el.mapsNote.textContent = '這張地圖沒有下載完。網路穩一點的時候，再點一次。';
+      return;
+    }
     this.toSelect();
     this.#loaded();
   }
@@ -792,6 +806,11 @@ export class Game {
     const key = JSON.stringify([l.map((p) => [p.id, p.name, p.char, p.r, !!p.h]), c.map, c.mode, c.level, c.bots, c.time, net.isHost]);
     if (key === this.lobbyKey) return;
     this.lobbyKey = key;
+    if (c.map !== this.sim.map.id && c.map !== this.ahead) { // 等人的時候先下載房主選的地圖，開始時大家才會一起好
+      this.ahead = c.map;
+      clearTimeout(this.aheadT);
+      this.aheadT = setTimeout(() => fetchAhead(c.map), 900);
+    }
     const seats = l.slice(0, SEATS).map((p, i) => {
       const li = document.createElement('li');
       if (p.me) li.className = 'me';
@@ -901,7 +920,10 @@ export class Game {
     this.mode = cfg.mode;
     this.store.data.map = cfg.map;
     const fresh = this.sim.map.id !== cfg.map;
-    if (fresh) await this.#enter(cfg.map); // 同一張地圖再比一場就直接上場
+    if (fresh && !(await this.#enter(cfg.map))) { // 同一張地圖再比一場就直接上場
+      this.#leave();
+      return this.#toDoor('fail');
+    }
     if (!this.net) return void (fresh && this.#loaded());
     this.root.dataset.map = cfg.map;
     this.stage.setTime(cfg.time);
@@ -1074,7 +1096,7 @@ export class Game {
       const p = this.sim.player;
       const on = run && p && ['count', 'race', 'finish'].includes(this.state);
       const s = on
-          ? { land: this.sim.land, eerie: this.sim.map.id === 'ruins', speed: p.speed, throttle: this.state === 'count' ? (this.input.wantGo ? 0.9 : 0.15) : p.controls.throttle, air: p.airborne, nitro: p.nitroOn ? 1 : p.mini > 0 ? 0.55 : 0, slip: Math.min(1, Math.abs(p.slip) * 1.6), drift: !!p.drift }
+          ? { land: this.sim.land, eerie: this.sim.map.id === 'ruins', ice: p.ice ?? 0, speed: p.speed, throttle: this.state === 'count' ? (this.input.wantGo ? 0.9 : 0.15) : p.controls.throttle, air: p.airborne, nitro: p.nitroOn ? 1 : p.mini > 0 ? 0.55 : 0, slip: Math.min(1, Math.abs(p.slip) * 1.6), drift: !!p.drift }
           : null;
       this.audio.drive(s, dt);
       this.audio.tickMusic(s);

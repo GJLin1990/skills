@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node tools/release.mjs",
+    "build": "vite build && vite build --mode web && node tools/release.mjs",
     "preview": "vite preview",
     "sim": "node tools/sim.mjs",
     "playtest": "node tools/playtest.mjs"

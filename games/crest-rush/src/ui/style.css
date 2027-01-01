@@ -11,6 +11,7 @@
 #ui[data-map=huadong]{--hot:#d96a1c;--hot-d:#a84c0e}
 #ui[data-map=egypt]{--hot:#1b7fa6;--hot-d:#0f5876}
 #ui[data-map=ruins]{--hot:#6b4bb3;--hot-d:#4a3187}
+#ui[data-map=snow]{--hot:#c2374a;--hot-d:#8c1f33}
 #ui[data-map=sea]{--hot:#e2511f;--hot-d:#b03a10}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:#fff;font:500 16px/1.55 var(--body);-webkit-text-size-adjust:100%;overscroll-behavior:none}
@@ -326,6 +327,9 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 .load p{display:grid;margin-top:.35em;font:500 clamp(15px,4.3cqh,24px)/1.5 var(--body);color:#ffeed2}
 .load span{grid-area:1/1;opacity:0;animation:say calc(var(--h)*3) linear infinite both;will-change:opacity}
 .load span:nth-child(2){animation-delay:var(--h)}.load span:nth-child(3){animation-delay:calc(var(--h)*2)}
+.load i{display:block;width:min(46cqw,420px);height:5px;margin-top:1.1em;border-radius:9px;overflow:hidden;background:rgba(255,255,255,.22)}
+.load i[hidden]{display:none}
+.load u{display:block;height:100%;border-radius:inherit;background:#ffe2a6;transform-origin:0 50%;transform:scaleX(0);transition:transform .25s ease-out}
 @keyframes drift{from{transform:scale(1.02)}to{transform:scale(1.13)}}
 @keyframes say{0%{opacity:0}4%,30%{opacity:1}34%,100%{opacity:0}}
 .strip{position:absolute;left:50%;bottom:calc(var(--sb) - 2px);width:clamp(200px,54cqh,380px);aspect-ratio:1024/290;transform:translateX(-50%);box-sizing:border-box;border-radius:18px;background:rgba(12,16,22,.4)}

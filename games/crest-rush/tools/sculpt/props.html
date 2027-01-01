@@ -2,9 +2,11 @@
 <script type="module">
 // 道具合照：?ids=a,b,c（每件自動縮放到同樣大小）
 import * as THREE from 'three';
-import { model, solidMaterial } from '/src/view/solid.js';
+import { model, openPack, solidMaterial } from '/src/view/solid.js';
+import { PACKED, need } from '/src/packs.js';
 import { TIMES, U, applyTime, Sky } from '/src/view/env.js';
 import { makeNoiseTexture } from '/src/view/textures.js';
+for (const k of PACKED) (await need(k), openPack(k)); // 排隊看模型：每一包都打開
 const P = new URLSearchParams(location.search);
 const W = +P.get('w') || 1600, H = +P.get('h') || 900;
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });

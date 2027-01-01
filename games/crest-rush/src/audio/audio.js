@@ -367,16 +367,17 @@ export class GameAudio {
     const air = s?.air ? 1 : 0;
     const nitro = s?.nitro ?? 0;
     const land = s?.land ? 1 : 0;
+    const ice = s?.ice ?? 0; // 冰上輪胎不咬地：滾動聲變小，側滑變成細細的刮冰聲
     const rev = (land ? 1.22 : 1) * (0.75 + sp * 1.25 + thr * 0.28 + air * 0.42 + nitro * 0.3 + (s?.drift ? 0.12 : 0));
     set(L.eng.rate, rev);
     set(L.buzz.rate, rev);
     set(L.eng.freq, 480 + sp * 1300 + thr * 500 + nitro * 900);
     set(L.eng.gain, on * (0.13 + thr * 0.11 + sp * 0.05));
     set(L.buzz.gain, on * (0.015 + thr * 0.035 + nitro * 0.03));
-    set(L.road.gain, land * on * (1 - air) * sp * 0.3);
-    set(L.road.rate, 0.5 + sp * 0.5);
-    set(L.skid.gain, land * on * (1 - air) * Math.min(1, sp * 1.6) * Math.max(0, (s?.slip ?? 0) - 0.12) * (s?.drift ? 0.62 : 0.4), 0.04);
-    set(L.skid.rate, 1.1 + sp * 0.35);
+    set(L.road.gain, land * on * (1 - air) * sp * 0.3 * (1 - 0.55 * ice));
+    set(L.road.rate, 0.5 + sp * 0.5 + ice * 0.5);
+    set(L.skid.gain, land * on * (1 - air) * Math.min(1, sp * 1.6) * Math.max(0, (s?.slip ?? 0) - 0.12) * (s?.drift ? 0.62 : 0.4) * (1 - 0.35 * ice), 0.04);
+    set(L.skid.rate, (1.1 + sp * 0.35) * (1 + 0.9 * ice));
     set(L.water.gain, (1 - land) * on * (1 - air) * sp * (0.12 + (s?.slip ?? 0) * 0.34));
     set(L.water.rate, 0.75 + sp * 0.4);
     set(L.wind.gain, on * sp * sp * 0.17);

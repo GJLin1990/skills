@@ -1,5 +1,4 @@
 // 雪怪：坐在山谷裡的大毛球，圍著紅圍巾。車子過來就轉頭看、舉手揮一揮，偶爾眨眼。
-// 還有從冰洞跳過賽道的獨角鯨（只是畫面，飛得很高，不會撞到人）。
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../sim/world.js';
 import { model, solidMaterial } from './solid.js';
@@ -51,56 +50,6 @@ export function yeti(at, level) {
       g.userData.lv = lv;
       for (const [m, id] of [[body, 'yetBody'], [head, 'yetHead'], [eyes, 'yetEyes'], [L, 'yetArm'], [R, 'yetArm']]) m.geometry = model(id, lv).geo;
     }
-  };
-  return g;
-}
-
-/** 獨角鯨：每九秒從 a 洞跳出來，越過賽道，鑽進 b 洞。a、b：[x, z, 洞的半徑] */
-export function narwhal(a, b, level) {
-  const g = new THREE.Group();
-  const k = 1.5;
-  const EVERY = 9;
-  const LAST = 2.7;
-  const TOP = 15;
-  const m = mesh('narwhal', level ? 0 : 1);
-  m.scale.setScalar(k);
-  m.rotation.order = 'YXZ';
-  const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]);
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  // 水花：一圈往外噴的水珠
-  const N = level ? 54 : 30;
-  const drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: '#dff4ff', roughness: 0.15, emissive: '#3f9fc8', emissiveIntensity: 0.35 }), N);
-  drops.frustumCulled = false;
-  drops.count = 0;
-  g.add(m, drops);
-  const M = new THREE.Matrix4();
-  const R = (i, j) => { const q = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return q - Math.floor(q); };
-  g.userData.tick = (t) => {
-    const s = (((t + 4) % EVERY) + EVERY) % EVERY;
-    const u = s / LAST;
-    m.visible = u < 1.06;
-    if (m.visible) {
-      const y = (v) => 4 * TOP * v * (1 - v) - 2.5;
-      m.position.set(lerp(a[0], b[0], u), y(u), lerp(a[1], b[1], u));
-      m.rotation.set(-Math.atan2(y(u + 0.01) - y(u - 0.01), len * 0.02), yaw, 0.35 * Math.sin(u * 3.1));
-    }
-    let n = 0;
-    for (const [hole, from] of [[a, 0.02], [b, LAST * 0.97]]) {
-      const e = s - from;
-      if (e < 0 || e > 1.5) continue;
-      for (let i = 0; i < N; i++) {
-        const an = R(i, 1) * 6.2832;
-        const out = (1.2 + 3.2 * R(i, 2)) * e + 1.3;
-        const up = (5 + 8.5 * R(i, 3)) * e - 8.5 * e * e - 0.2;
-        if (up < -0.2) continue;
-        const r = (0.09 + 0.2 * R(i, 4)) * (1 - e / 1.6);
-        M.makeScale(r, r * 1.25, r).setPosition(hole[0] + Math.cos(an) * out, up, hole[1] + Math.sin(an) * out);
-        if (n < N) drops.setMatrixAt(n++, M);
-      }
-    }
-    drops.count = n;
-    drops.visible = n > 0;
-    drops.instanceMatrix.needsUpdate = true;
   };
   return g;
 }

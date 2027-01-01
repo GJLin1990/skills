@@ -2,16 +2,12 @@
 import * as THREE from 'three';
 import bin from '../assets/cars.bin?inline';
 import props from '../assets/props.bin?inline';
-import huadong from '../assets/huadong.bin?inline';
-import egypt from '../assets/egypt.bin?inline';
-import ruins from '../assets/ruins.bin?inline';
-import snow from '../assets/snow.bin?inline';
+import { packOf, usedPack } from '../packs.js';
 import { unpack, geometry } from './models.js';
 import { patchMaterial } from './env.js';
 
 /** 街燈打在牆上的顏色與隨高度衰減 */
 export const STREET = { value: new THREE.Vector4(0, 0, 0, 0.1) };
-const PACKS = { huadong, egypt, ruins, snow }; // 花東、埃及、廢墟的模型很多，第一次用到才解開，不玩的人不用等、也不佔記憶體
 let models;
 let geos;
 let mat;
@@ -160,17 +156,18 @@ const make = (more) =>
     ...more,
   });
 
-const open = (k) => {
-  if (!PACKS[k]) return;
-  Object.assign(models, unpack(PACKS[k]));
-  delete PACKS[k];
+/** 進地圖時把那張地圖自己的模型打開（packs.js 的 need 已經先拿好）。第一次用到才解開，不玩的人不用等、也不佔記憶體 */
+export const openPack = (k) => {
+  models ??= { ...unpack(bin), ...unpack(props) };
+  const u = packOf(k);
+  if (!u) return;
+  Object.assign(models, unpack(u));
+  usedPack(k);
 };
-/** 進地圖時先把那張地圖自己的模型打開，免得一包一包找過去 */
-export const openPack = (k) => ((models ??= { ...unpack(bin), ...unpack(props) }), open(k));
 /** lod：0 近看、1 對手與中景、2 遠景（沒有那一級就往精緻的找） */
 export const model = (id, lod = 0) => {
   models ??= { ...unpack(bin), ...unpack(props) };
-  for (const k in PACKS) if (!models[id]) open(k);
+  if (!models[id]) throw new Error(`沒有這個模型：${id}`);
   geos ??= {};
   let k = id;
   for (let l = lod; l > 0; l--)

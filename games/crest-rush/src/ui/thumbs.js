@@ -5,6 +5,7 @@ import tale from '../assets/map-tale.jpg';
 import huadong from '../assets/map-huadong.jpg';
 import egypt from '../assets/map-egypt.jpg';
 import ruins from '../assets/map-ruins.jpg';
+import snow from '../assets/map-snow.jpg';
 import sea from '../assets/map-sea.jpg';
 
-export const THUMBS = { forest, city, tale, huadong, egypt, ruins, sea };
+export const THUMBS = { forest, city, tale, huadong, egypt, ruins, snow, sea };

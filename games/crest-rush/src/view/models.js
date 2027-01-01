@@ -19,10 +19,14 @@ function restore(u, at, n, Type, st) {
   return a;
 }
 
-export function unpack(dataUri) {
-  const s = atob(dataUri.slice(dataUri.indexOf(',') + 1));
-  const z = new Uint8Array(s.length);
-  for (let i = 0; i < z.length; i++) z[i] = s.charCodeAt(i);
+/** src：包在程式裡的 data URI，或下載好的內容 */
+export function unpack(src) {
+  let z = src;
+  if (typeof src === 'string') {
+    const s = atob(src.slice(src.indexOf(',') + 1));
+    z = new Uint8Array(s.length);
+    for (let i = 0; i < z.length; i++) z[i] = s.charCodeAt(i);
+  }
   const u = gunzipSync(z);
   const len = new DataView(u.buffer).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(u.subarray(4, 4 + len)));

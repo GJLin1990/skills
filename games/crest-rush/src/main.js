@@ -4,13 +4,16 @@ import './ui/style.css';
 import { layout } from './ui/frame.js';
 import { Game } from './game.js';
 import { GameAudio } from './audio/audio.js';
+import { Store } from './store.js';
+import { need } from './packs.js';
 
 const splash = () => window.CavisSplash;
 
 async function boot() {
   layout(document.getElementById('app'));
-  await R.init();
-  const game = new Game(R, document.getElementById('gl'), document.getElementById('ui'));
+  const last = new Store().data.map; // 標題背景是上次玩的那張；下載不到就先用森林
+  const [map] = await Promise.all([need(last).then(() => last, () => 'forest'), R.init()]);
+  const game = new Game(R, document.getElementById('gl'), document.getElementById('ui'), map);
   try {
     game.audio = new GameAudio();
     game.applyOpts();
@@ -26,27 +29,27 @@ async function boot() {
   // 暖機：先把著色器編譯完、每種材質都畫過，再交給開場動畫
   for (let i = 0; i < 4; i++) game.frame(1 / 60);
 
-  await tune;
+  await Promise.race([tune, new Promise((r) => setTimeout(r, 6000))]);
 
-  let last = 0;
+  let prev = 0;
   let live = false;
   const loop = (now) => {
     if (!live) return;
-    const dt = last ? (now - last) / 1000 : 1 / 60;
-    last = now;
+    const dt = prev ? (now - prev) / 1000 : 1 / 60;
+    prev = now;
     game.frame(dt);
     requestAnimationFrame(loop);
   };
   const go = () => {
     live = true;
-    last = 0;
+    prev = 0;
     game.opening();
     requestAnimationFrame(loop);
   };
   if (new URLSearchParams(location.search).has('qa')) {
     window.__game = game;
     game.stopLoop = () => (live = false);
-    game.startLoop = () => !live && ((live = true), (last = 0), requestAnimationFrame(loop));
+    game.startLoop = () => !live && ((live = true), (prev = 0), requestAnimationFrame(loop));
   }
   if (splash()) await splash().play();
   go();
