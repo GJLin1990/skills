@@ -43,7 +43,7 @@ for (const name of names.split(',')) {
     const g = window.__game;
     g.stopLoop();
     g.autoQ = false;
-    g.autopilot = true;
+    g.autopilot = g.canTip = true; // 新手提示不要入鏡
     g.muted = true;
     g.frame(1 / 60);
   });

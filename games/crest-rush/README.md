@@ -98,6 +98,7 @@ python3 -I tools/voices/build.py <FSD50K 音檔資料夾>   # 動物叫聲
 
 - `src/sim/`：物理、賽道、道具、AI，不碰 DOM，可以在 Node 裡測。`land.js` 是陸地地形與路面，`waves.js` 是海浪，`maps.js` 是八張地圖的設定。
 - `src/view/`：Three.js 場景與後製。`animal.js` 是蒙皮身體加毛層，`racer.js` 是車與懸吊，`dress.js`、`landview.js` 佈置陸地景物，`ocean.js`、`life.js` 是海上。
+- `tools/film/`：宣傳片。`shoot.mjs`（電影鏡頭）、`play.mjs`（真正的操作畫面）、`lobby.mjs`（房間）、`splash.mjs`（工作室開場動畫）、`faces.mjs`（大頭照）一格一格拍，`edl.js` 是剪接表，`cut.mjs` 合成，`mix.py` 混音
 - `src/net/`：多人連線。`net.js` 是房間、同步開賽、位置與中招（不碰 DOM）；`link.js` 是兩種連法：在 Claude 的頁面裡用平台的房間，單獨打開檔案時用 Trystero 點對點。
 - `src/audio/`：`audio.js` 音效與動物叫聲；`music.js` 配樂：標題是一首英文流行歌；八張地圖是八首原創小曲，森林是搖擺的木琴與直笛、神社是三味線、笛子與太鼓、童話是音樂盒圓舞曲、像素世界是自己合成的 8 位元小喇叭、埃及是揚琴與排笛、廢墟是走音的音樂盒與心跳、雪國是鐵片琴與雪橇鈴鐺、海上是鋼鼓卡利普索。騰空時悶住、開氮氣時打開、最後一圈加速。
 - `src/ui/`：介面、輸入、儀表。`lines.js` 是開賽前的嗆聲，`chatter.js` 是比賽途中的台詞和節奏。

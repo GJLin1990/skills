@@ -42,8 +42,8 @@ export const CINE = {
     cam: { ring: { turn: [12, -8], dist: [10, 9], up: [2, 1.6], aim: 1.3 }, fov: 38 } },
 
   // 八張地圖：每張一小節，拍最有特色的那個地方
-  m_forest: { map: 'forest', time: 'night', u: 0.372, warm: 1, len: 1.9, v: 26, cars: PACK,
-    cam: { free: (ctx, p, k) => { const H = ctx.sim.map.helix; const a = Math.atan2(p.x - H.x, p.z - H.z) + 0.35 - k * 0.25; const r = H.r + 24; return [H.x + Math.sin(a) * r, p.y + 10.5, H.z + Math.cos(a) * r, H.x + (p.x - H.x) * 0.8, p.y - 1.5, H.z + (p.z - H.z) * 0.8]; }, fov: 62 } },
+  m_forest: { map: 'forest', time: 'night', u: 0.387, warm: 1, len: 1.9, v: 26, cars: PACK,
+    cam: { free: (ctx, p, k) => { const H = ctx.sim.map.helix; const a = Math.atan2(p.x - H.x, p.z - H.z) + 0.25 - k * 0.2; const r = H.r + 24; return [H.x + Math.sin(a) * r, p.y + 10.5, H.z + Math.cos(a) * r, H.x + (p.x - H.x) * 0.8, p.y - 1.5, H.z + (p.z - H.z) * 0.8]; }, fov: 62 } },
   m_forest2: { map: 'forest', time: 'night', u: 0.40, warm: 1, len: 1.9, v: 26, cars: PACK, cam: { ring: { turn: [196, 206], dist: 11, up: 4.2, aim: -0.4, low: true }, fov: 64 } },
   m_tale: { map: 'tale', time: 'day', u: 0.552, warm: 1, len: 1.9, v: 27, cars: PACK, cam: { ring: { turn: [186, 176], dist: [12, 10], up: [4, 3.2], aim: 2.4 }, fov: 62 } },
   m_pixel: { map: 'pixel', time: 'day', u: 0.655, warm: 1.2, len: 1.9, v: 25, raceT: 0, cars: PACK, cam: { ring: { turn: [180, 172], dist: [9.5, 8], up: 3, aim: 3 }, fov: 60 } },
@@ -61,7 +61,7 @@ export const CINE = {
 export const PLAY = {
   // 競速：甩尾甩出火花、氮氣條跑滿，再一口氣衝出去
   p_drift: { mode: 'race', map: 'pixel', time: 'day', level: 'hard', u: 0.507, warm: 1, len: 1.9, v: 28, cars: [['sparrow', 12, 3], ['cat', 22, -2], ['elephant', -12, 2]] },
-  p_nitro: { mode: 'race', map: 'egypt', time: 'day', u: 0.03, warm: 1, len: 1.9, v: 30, cars: [['bear', 12, 3], ['cavy', 22, -3], ['sparrow', 34, 1]],
+  p_nitro: { mode: 'race', map: 'egypt', time: 'day', level: 'easy', u: 0.03, warm: 0.7, len: 1.9, v: 32, cars: [['bear', 15, 3.2, 16], ['cavy', 23, -3.4, 16], ['sparrow', 32, 2.8, 17], ['elephant', -12, 2], ['cat', -18, -2]],
     pre: ({ me }) => { me.items.splice(0, 9, { id: 'snack', wait: 0, slot: 0 }, { id: 'snack', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > 0.1 && t < 0.12) sim.store.use(me, 0); } },
   // 道具：下雪雲凍住前面兩台，小視窗看得到牠們，還會吐槽（line：從遊戲裡真的台詞挑一句）
   p_cloud: { mode: 'item', big: true, map: 'forest', time: 'night', u: 0.022, warm: 2, len: 3.75, v: 27, off: -1, line: '救命～我變成冰塊了啦！', cars: [['cat', 42, 2.4], ['elephant', 49, -2.6], ['sparrow', 110, 0]],
