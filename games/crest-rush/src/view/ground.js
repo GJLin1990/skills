@@ -184,9 +184,9 @@ ROAD.huadong = /* glsl */ `
       float id = floor(vR.x / 1.5); vec2 sp = vec2(vR.x / 1.5, vR.y / 2.2 + 0.5 * mod(id, 2.0)), sf = fract(sp);
       float jn = smoothstep(0.0, 0.07, min(min(sf.x, 1.0 - sf.x) * 1.5, min(sf.y, 1.0 - sf.y) * 2.2) + (n3 - 0.5) * 0.03);
       float rk = texture2D(uFine, vWPos.xz * 0.19 + hash(id + floor(sp.y) * 7.0)).g;
-      c = mix(vec3(0.290, 0.255, 0.225), vec3(0.385, 0.342, 0.300), hash(id + 31.0 * floor(sp.y))) * (0.60 + 0.80 * rk);
+      c = mix(vec3(0.290, 0.255, 0.225), vec3(0.385, 0.342, 0.300), hash(id + 31.0 * floor(sp.y))) * (0.74 + 0.52 * rk);
       c *= mix(1.0, 0.58 + 0.42 * jn, near);
-      gFine = (rk * 0.03 + jn * 0.02) * near;
+      gFine = (rk * 0.006 + jn * 0.012) * near;
       ro = 0.8;
     }
     float worn = 0.72 + 0.28 * smoothstep(0.24, 0.44, n3 * 0.6 + ag.y * 0.4);

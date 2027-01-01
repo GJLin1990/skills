@@ -159,6 +159,7 @@ vec3 skyBase(vec3 d) {
   return col;
 }
 vec3 aerial(vec3 col, vec3 toFrag, float dist) {
+  col = min(max(vec3(0.0), col), vec3(10.0)); // 三角形只蓋到半格時，插值會跑出範圍：變成負的、或亮到一百多，光暈會把那一格放大成一閃
   float f = 1.0 - exp(-pow(dist * uFog, 1.35));
   vec3 d = normalize(vec3(toFrag.x, max(toFrag.y, 0.0) + 0.035, toFrag.z));
   return mix(col, skyBase(d), f);

@@ -31,6 +31,7 @@ PLAY = -12.4
 # 樂器：GM 編號
 CELESTA, GLOCK, BOX, VIBES, MARIMBA, EPIANO, NYLON, UPRIGHT, FINGER = 8, 9, 10, 11, 12, 4, 24, 32, 33
 PIZZ, HARP, STRINGS, CLARINET, FLUTE, RECORDER, WHISTLE, OCARINA, STEEL, KALIMBA = 45, 46, 48, 71, 73, 74, 78, 79, 114, 108
+STEELGTR, HARMONICA, CELLO = 25, 22, 42
 
 SONGS = {
     # 小蘑菇散步：搖擺八分音符，一蹦一蹦的
@@ -101,7 +102,7 @@ SONGS = {
         form=[("A", [STEEL], 0), ("A", [STEEL, OCARINA], 1), ("B", [OCARINA], 1), ("A", [MARIMBA, STEEL], 2), ("C", [MARIMBA], 0), ("B", [FLUTE, STEEL], 2)],
         harmony=MARIMBA, comp=NYLON, bass=UPRIGHT, spark=KALIMBA,
     ),
-    # 沿著海邊回家：八六拍，木吉他一路撥著走，陶笛在上面唱。旋律是原創的，沒有引用任何部落的歌
+    # 沿著海邊回家：八六拍，木吉他一路撥著走，口琴在上面唱，像民歌。旋律是原創的，沒有引用任何部落的歌
     "huadong": dict(
         bpm=132, bar=6, swing=0.5, up=-1,
         A=("F|F|Bb|F|Dm|Am|Bb|C|F|F|Bb|F|Gm7|C7|F|F",
@@ -113,8 +114,8 @@ SONGS = {
         C=("Dm|Bb|F|C|Dm|Bb|F|C|Bb|Am|Gm7|F|Bb|C7|F|C7",  # 峽谷裡的回音
            "D5 F5 A5 D6:3|D6 C6 Bb5 F5:3|C5 F5 A5 C6:3|C6 Bb5 G5 E5:3|D5 F5 A5 F6:3|F6 E6 D6 Bb5:3|C6 A5 F5 A5:3|G5:4 R:2|"
            "F6:2 D6 Bb5:2 D6|E6:2 C6 A5:2 C6|D6:2 Bb5 G5:2 Bb5|C6:2 A5 F5:3|D5 F5 Bb5 D6:2 Bb5|E6 D6 C6 Bb5:2 G5|A5:2 G5 F5:3|R:3 G5 A5 Bb5"),
-        form=[("A", [OCARINA], 0), ("A", [RECORDER, MARIMBA], 1), ("B", [OCARINA], 1), ("C", [HARP, KALIMBA], 0), ("B", [WHISTLE, OCARINA], 2)],
-        harmony=CLARINET, comp=NYLON, bass=UPRIGHT, spark=MARIMBA,
+        form=[("A", [STEELGTR], 0), ("A", [HARMONICA], 1), ("B", [HARMONICA, FLUTE], 1), ("C", [HARP], 0), ("B", [FLUTE, HARMONICA], 2)],
+        harmony=CELLO, comp=STEELGTR, bass=UPRIGHT, spark=CELESTA,
     ),
 }
 
@@ -272,14 +273,13 @@ def arrange(name):
                 for t, x in enumerate([v0[0], v0[1], v0[2], v0[-1] + (12 if v0[-1] < 62 else 0), v0[2], v0[1]]):
                     add(co, b + t, 2.2, x + up, (66, 50, 54, 62, 50, 48)[t])
                 if sec != "C":
-                    for t in range(6):
-                        add(pr, b + t, 0.4, 70, 44 if t % 3 == 0 else 30)
-                    add(pr, b + 3, 0.5, 77, 50)  # 木頭輕輕敲
-                    if rich and i % 2:
-                        add(pr, b + 5, 0.5, 76, 42)
+                    add(pr, b, 0.5, 36, 46)  # 手掌拍箱子
+                    add(pr, b + 3, 0.5, 37, 44)
+                    if rich:
+                        for t in (2, 5):
+                            add(pr, b + t, 0.4, 69, 30)
                 if rich == 2:
-                    add(pr, b, 0.5, 64, 50)
-                    add(pr, b + 4, 0.5, 63, 36)
+                    add(pr, b + 4, 0.4, 69, 24)
             else:
                 add(ba, b, 2.6, low(c0["bass"]), 82)
                 add(ba, b + 3, 2.6, low(c0["fifth"]), 72)
