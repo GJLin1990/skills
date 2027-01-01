@@ -239,7 +239,7 @@ export class LandView {
     }
   }
 
-  /** 空氣裡的小東西：森林的落葉與螢火蟲、童話的花瓣與閃粉 */
+  /** 空氣裡的小東西：森林的落葉與螢火蟲；童話白天只有慢慢飄的花瓣，晚上多一點柔柔的小光球（一直亮著，不閃） */
   #motes() {
     const id = this.sim.map.id;
     const n = [140, 320, 620][this.q.level];
@@ -256,7 +256,7 @@ export class LandView {
         attribute float aS; uniform vec3 uCam; uniform float uTime, uNight, uPx; varying float vS, vG, vA; varying vec3 vC;
         void main() {
           vS = aS;
-          vG = step(aS, ${id === 'forest' ? 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))' : 'mix(0.45, 0.80, uNight)'}); // 1 = 會發光的
+          vG = step(aS, ${id === 'forest' ? 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))' : '0.20'}); // 1 = 會發光的
           vec3 box = vec3(76.0, 24.0, 76.0);
           vec3 v = mix(vec3(0.9, -1.15, 0.5), vec3(0.25, 0.10, 0.2), vG);
           vec3 p = position * box + v * uTime + vec3(sin(uTime * (0.5 + aS) + aS * 40.0), 0.5 * sin(uTime * (0.7 + aS) + aS * 90.0), cos(uTime * (0.45 + aS) + aS * 60.0)) * 1.3;
@@ -264,10 +264,10 @@ export class LandView {
           vec4 q = viewMatrix * vec4(p, 1.0);
           float d = -q.z;
           float far = length(p.xz - uCam.xz);
-          vA = smoothstep(37.0, 28.0, far) * smoothstep(1.5, 4.5, d);
+          vA = smoothstep(37.0, 28.0, far) * ${id === 'forest' ? 'smoothstep(1.5, 4.5, d)' : 'smoothstep(3.0, 9.0, d) * mix(step(0.45, aS), 0.5 * uNight, vG)'};
           ${id === 'forest'
     ? 'vC = mix(mix(vec3(0.90, 0.42, 0.08), vec3(0.62, 0.72, 0.16), fract(aS * 7.0)), vec3(0.80, 1.0, 0.30), vG); vA *= mix(1.0, 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (1.2 + aS * 2.0) + aS * 70.0), 2.0), vG);'
-    : 'vC = mix(mix(vec3(1.0, 0.62, 0.76), vec3(1.0, 0.90, 0.95), fract(aS * 7.0)), mix(vec3(1.0, 0.92, 0.55), vec3(0.70, 0.92, 1.0), fract(aS * 13.0)), vG); vA *= mix(1.0, pow(0.5 + 0.5 * sin(uTime * (2.0 + aS * 3.0) + aS * 70.0), 3.0), vG);'}
+    : 'vC = mix(mix(vec3(1.0, 0.62, 0.76), vec3(1.0, 0.90, 0.95), fract(aS * 7.0)), mix(vec3(1.0, 0.92, 0.55), vec3(0.70, 0.92, 1.0), fract(aS * 13.0)), vG);'}
           gl_Position = projectionMatrix * q;
           gl_PointSize = uPx * mix(0.16, ${id === 'forest' ? '0.30' : '0.26'}, vG) / max(d, 0.5);
         }`,
@@ -275,8 +275,8 @@ export class LandView {
         varying float vS, vG, vA; varying vec3 vC; uniform float uTime, uNight; uniform vec3 uHemi, uSunCol;
         void main() {
           vec2 p = gl_PointCoord * 2.0 - 1.0; float a; vec3 c;
-          if (vG > 0.5) { float r = length(p); a = ${id === 'forest' ? 'pow(max(1.0 - r, 0.0), 2.2) + smoothstep(0.24, 0.10, r)' : 'max(0.0, 1.0 - r) * (smoothstep(0.16, 0.0, abs(p.x * p.y) * 3.0) + 0.2)'}; c = vC * 1.9; }
-          else { float t = uTime * (1.4 + vS * 2.0) + vS * 30.0; p = mat2(cos(t), sin(t), -sin(t), cos(t)) * p; p.y /= 0.42 + 0.5 * abs(sin(t * 0.7)); a = smoothstep(1.0, 0.86, length(p * vec2(1.0, 1.25)) + 0.25 * p.x * p.x); c = vC * (uHemi * 0.7 + uSunCol * 0.14); }
+          if (vG > 0.5) { float r = length(p); a = ${id === 'forest' ? 'pow(max(1.0 - r, 0.0), 2.2) + smoothstep(0.24, 0.10, r)' : 'pow(max(1.0 - r, 0.0), 1.8)'}; c = vC * ${id === 'forest' ? '1.9' : '1.0'}; }
+          else { float t = uTime * ${id === 'forest' ? '(1.4 + vS * 2.0)' : '(0.5 + vS * 0.7)'} + vS * 30.0; p = mat2(cos(t), sin(t), -sin(t), cos(t)) * p; p.y /= 0.42 + 0.5 * abs(sin(t * 0.7)); a = smoothstep(1.0, 0.86, length(p * vec2(1.0, 1.25)) + 0.25 * p.x * p.x); c = vC * (uHemi * 0.7 + uSunCol * 0.14); }
           gl_FragColor = vec4(c, min(a, 1.0) * vA);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

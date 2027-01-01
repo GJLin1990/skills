@@ -15,12 +15,13 @@ ${wavesGLSL()}
 vec3 ride(vec2 p) { vec3 d, s; gerstner(p, uTime, seaMap(p).r, vec2(1.0), d, s); return d; }`;
 const FLAT = 'uniform float uTime; vec3 ride(vec2 p) { return vec3(0.0); }';
 
-/** 每張地圖的護欄長相：條紋兩色、柱子、流光兩色；r 粗細、y 高度、strip 流光帶上下緣 */
+/** 每張地圖的護欄長相：條紋兩色、柱子、流光兩色；r 粗細、y 高度、strip 流光帶上下緣；run 流光裡往前跑的箭頭多明顯；lit 白天、晚上自己亮多少
+ *  gap 是一段顏色幾公尺：全速時一格畫面走半公尺，太短會像閃光燈一樣一直跳 */
 const LOOK = {
   sea: { a: '#eb3f22', b: '#f7f7f7', gap: 3, r: 0.52, y: 0.14, strip: [0.6, 1.8], g1: '#ff5d19', g2: '#ffcb70' },
   forest: { a: '#8a5a36', b: '#a87448', post: '#5f3c24', gap: 3, r: 0.3, y: 0.62, strip: [0.86, 1.6], g1: '#ff9a1f', g2: '#ffe08a' },
   city: { a: '#e2382a', b: '#f4f4f2', post: '#8c96a3', gap: 1.5, r: 0.27, y: 0.66, strip: [0.9, 1.6], g1: '#14c8ff', g2: '#ff5fc0' },
-  tale: { a: '#d8557f', b: '#efdcd8', post: '#e0ab48', gap: 1, r: 0.32, y: 0.6, strip: [0.88, 1.6], g1: '#ff6fb0', g2: '#fff0a0' },
+  tale: { a: '#ec93b0', b: '#f6e3e2', post: '#e0ab48', gap: 4, run: 0, lit: [0.3, 0.42], r: 0.32, y: 0.6, strip: [0.88, 1.6], g1: '#ff6fb0', g2: '#fff0a0' },
 };
 
 export class Rails {
@@ -33,24 +34,25 @@ export class Rails {
     const K = LOOK[sim.map.id];
     const V = land ? FLAT : seaVert();
     const tag = land ? 'L' : '';
-    const uni = { uA: { value: new THREE.Color(K.a) }, uB: { value: new THREE.Color(K.b) }, uP: { value: new THREE.Color(K.post ?? K.a) }, uGap: { value: K.gap } };
+    const uni = { uA: { value: new THREE.Color(K.a) }, uB: { value: new THREE.Color(K.b) }, uP: { value: new THREE.Color(K.post ?? K.a) }, uGap: { value: K.gap }, uLit: { value: new THREE.Vector2(...(K.lit ?? [0.1, 0.65])) } };
     this.boom = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.45 }), {
       key: `boom${tag}`,
       vertPars: `attribute vec2 aRoot; attribute float aS; varying float vS;\n${V}`,
       vert: 'vS = aS; transformed += ride(aRoot);',
-      fragPars: 'varying float vS; uniform vec3 uA, uB, uP; uniform float uGap;',
+      fragPars: 'varying float vS; uniform vec3 uA, uB, uP; uniform float uGap; uniform vec2 uLit;',
       uniforms: uni,
       color: /* glsl */ `
-        float stripe = step(0.5, fract(vS / (uGap * 2.0)));
+        float sx = vS / (uGap * 2.0), fw = fwidth(sx);
+        float stripe = mix(clamp((0.25 - abs(fract(sx - 0.25) - 0.5)) / max(fw, 1e-4) + 0.5, 0.0, 1.0), 0.5, smoothstep(0.3, 0.7, fw)); // 遠處細到分不出來就混成一色，才不會閃
         float seam = smoothstep(0.0, 0.035, abs(fract(vS / uGap) - 0.5) - 0.46) * ${land ? '0.35' : '1.0'};
         diffuseColor.rgb = vS < -0.5 ? uP : mix(mix(uA, uB, stripe), vec3(0.02), seam);`,
-      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.55 * uNight);',
+      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * mix(uLit.x, uLit.y, uNight);',
     });
     this.glow = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      uniforms: { ...U, uHit: this.hit, uG1: { value: new THREE.Color(K.g1) }, uG2: { value: new THREE.Color(K.g2) } },
+      uniforms: { ...U, uHit: this.hit, uG1: { value: new THREE.Color(K.g1) }, uG2: { value: new THREE.Color(K.g2) }, uRun: { value: K.run ?? 1 } },
       vertexShader: /* glsl */ `
         attribute vec2 aRoot; attribute vec2 aSV;
         varying vec2 vSV; varying vec3 vW;
@@ -62,14 +64,14 @@ export class Rails {
         }`,
       fragmentShader: /* glsl */ `
         varying vec2 vSV; varying vec3 vW;
-        uniform vec4 uHit; uniform vec3 uG1, uG2;
+        uniform vec4 uHit; uniform vec3 uG1, uG2; uniform float uRun;
         ${SKY_GLSL}
         void main() {
           float v = vSV.y;
           float d = length(vW - cameraPosition);
           // 往前跑的箭頭
           float x = fract((vSV.x - abs(v - 0.5) * 2.4) / 8.0 - uTime * 1.5);
-          float chev = smoothstep(0.0, 0.05, x) * smoothstep(0.34, 0.26, x);
+          float chev = smoothstep(0.0, 0.05, x) * smoothstep(0.34, 0.26, x) * uRun;
           float top = smoothstep(0.86, 0.9, v);
           float hit = uHit.z * smoothstep(9.0, 0.0, length(vW.xz - uHit.xy));
           float a = 0.34 * (1.0 - v * 0.7) + chev * 0.6 * (0.5 + 0.5 * (1.0 - v)) + top * 0.95;
