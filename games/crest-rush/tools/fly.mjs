@@ -8,7 +8,7 @@ const [, , id = 'forest', a = 0, b = 1, gap = 6] = process.argv;
 const map = mapById(id);
 const sim = new RaceSim(R, 1, map);
 const L = sim.track.length;
-sim.setup({ racers: CHARS.map((c) => ({ kind: 'ai', char: c })), level: process.env.LEVEL ?? 'normal', seed: 1 });
+sim.setup({ lay: +(process.env.LAY ?? 1), racers: CHARS.map((c) => ({ kind: 'ai', char: c })), level: process.env.LEVEL ?? 'normal', seed: 1 });
 for (let i = 0; i < 120; i++) sim.step();
 sim.start();
 const me = sim.list[+(process.env.WHO ?? 0)];

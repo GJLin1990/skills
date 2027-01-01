@@ -10,7 +10,7 @@ const sim = new RaceSim(R, 1, map);
 const levels = process.argv[3] ? [process.argv[3]] : ['easy', 'normal', 'hard'];
 for (const level of levels) {
   for (const seed of (process.argv[4] ?? '1,2').split(',').map(Number)) {
-    sim.setup({ racers: CHARS.map((c) => ({ kind: 'ai', char: c })), level, seed, items: process.argv[5] === 'items' });
+    sim.setup({ lay: +(process.env.LAY ?? seed), racers: CHARS.map((c) => ({ kind: 'ai', char: c })), level, seed, items: process.argv[5] === 'items' });
     for (let i = 0; i < 120; i++) sim.step();
     sim.start();
     const ev = {};

@@ -14,7 +14,7 @@ const AFTER = 20;
 function race(seed, id) {
   const l = [...CHARS.slice(seed % 6), ...CHARS.slice(0, seed % 6)];
   sim.t = 40;
-  sim.setup({ racers: l.map((c) => ({ kind: 'ai', char: c })), level: 'normal', seed, items: true });
+  sim.setup({ lay: +(process.env.LAY ?? 1), racers: l.map((c) => ({ kind: 'ai', char: c })), level: 'normal', seed, items: true });
   sim.store.boxes.forEach((b) => (b.taken = 1e9)); // 沒有別的道具來攪局
   for (let i = 0; i < 120; i++) sim.step();
   sim.start();

@@ -15,7 +15,7 @@ let n = 0;
 let slow = [];
 const run = (b, off, v0, nitro, useBlock = true) => {
   sim.t = 60 + off * 3 + v0;
-  sim.setup({ racers: [{ kind: 'player', char: CHARS[0] }], level: 'normal', seed: 1 });
+  sim.setup({ lay: +(process.env.LAY ?? 1), racers: [{ kind: 'player', char: CHARS[0] }], level: 'normal', seed: 1 });
   sim.start();
   const m = sim.player;
   const at = (b.now ?? b.off) + off;

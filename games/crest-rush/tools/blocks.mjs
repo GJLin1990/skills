@@ -1,10 +1,11 @@
-// 列出每張地圖的障礙位置，檢查間距、彎度和兩側空隙：node tools/blocks.mjs [地圖]
+// 列出每張地圖的障礙位置，檢查間距、彎度和兩側空隙：node tools/blocks.mjs [地圖]（LAY=3 換一種排法）
 import RAPIER from '@dimforge/rapier3d-compat';
 import { RaceSim } from '../src/sim/race.js';
 import { MAPS } from '../src/sim/maps.js';
 await RAPIER.init();
 for (const map of MAPS.filter((m) => m.type === 'land' && (!process.argv[2] || m.id === process.argv[2]))) {
   const sim = new RaceSim(RAPIER, 1, map);
+  sim.setup({ racers: [], lay: +(process.env.LAY ?? 1) });
   const t = sim.track;
   console.log(`\n${map.name}　${t.length.toFixed(0)} m　要 ${map.blocks.length} 組`);
   for (const b of sim.blocks) {

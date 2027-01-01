@@ -63,12 +63,15 @@ export function takeOff(sim, ski, b, lat) {
 
 const P0 = {};
 const P1 = {};
+const FAR = 17; // 離路中線最多飄多遠
 /** 飛行中的一小步：回傳這一刻該有的速度 */
 export function glide(h, steer, p, dt, out) {
   const { B, H } = h;
   // 花苞把車彈歪的那股力，一開始就給完；之後全靠方向盤
   h.v += (steer * STEER - h.v * EASE + h.lean * EASE * 0.62) * dt;
   h.v = clamp(h.v, -13, 13);
+  const far = h.base + h.o;
+  if (Math.abs(far) > FAR && far * h.v > 0) h.v *= Math.exp(-dt * 5); // 再怎麼亂飛也不會飛到海裡去
   const at = (t, o, q) => {
     along(H, Math.min(1, t / B.T), q);
     const over = Math.max(0, t - B.T); // 超過預定時間還沒落地，就沿著路繼續飛

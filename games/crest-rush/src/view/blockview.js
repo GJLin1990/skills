@@ -19,7 +19,9 @@ const m4 = new THREE.Matrix4();
 const VERT = 'varying vec2 vU; varying vec3 vW; void main() { vU = uv * 2.0 - 1.0; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }';
 
 export class BlockView {
-  constructor(group, sim, q) {
+  constructor(parent, sim, q) {
+    const group = (this.group = new THREE.Group());
+    parent.add(group);
     this.sim = sim;
     this.q = q;
     const look = (this.look = LOOK[sim.map.id]);
@@ -150,6 +152,17 @@ export class BlockView {
     this.beacon.frustumCulled = false;
     this.beacon.renderOrder = 7;
     group.add(this.beacon);
+  }
+
+  /** 這一場的障礙換位置了，舊的整組收掉 */
+  dispose() {
+    this.group.removeFromParent();
+    this.group.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.isInstancedMesh) o.dispose();
+      if (!o.geometry.userData.shared) o.geometry.dispose();
+      if (o.material !== solidMaterial()) o.material.dispose();
+    });
   }
 
   /** 有車壓過水窪：盪出一圈波紋 */

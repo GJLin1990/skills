@@ -360,7 +360,7 @@ export class Gorge {
       const w = wide(i / n);
       // 瀑布底下一片白
       let churn = 0;
-      for (const [u, sd] of FALLS) if (sd < 0) { const p = this.spot(u * this.L, -1, GORGE.shelf + this.sim.map.gorge.river - 0.5, {}); churn = Math.max(churn, smooth(8.5, 1, Math.hypot(p.x - c.x, p.z - c.z))); }
+      for (const [u, sd] of FALLS) if (sd < 0) { const p = this.spot(u * this.L, -1, GORGE.shelf + this.sim.map.gorge.river - 0.5, {}); churn = Math.max(churn, smooth(5.5, 1, Math.hypot(p.x - c.x, p.z - c.z))); }
       for (const k of K) {
         pos.push(c.x + (-t.z / l) * w * k, c.y, c.z + (t.x / l) * w * k);
         aW.push((1 - Math.abs(k)) * w, (i / n) * len, churn, smooth(1, 0.86, i / n));
@@ -414,22 +414,21 @@ export class Gorge {
       const bot = sd < 0 ? Math.max(0.3, road - brook(u)) : road - 0.9;
       const H = top - bot;
       if (H < 4) continue;
-      const nv = 18;
-      const nu = 6;
+      const nv = 24;
+      const nu = 8;
       const v0 = pos.length / 3;
+      const out = new Array(nu + 1).fill(99); // 水只會越拋越外面，不會跟著石頭凹回去
       for (let j = 0; j <= nv; j++)
         for (let i = 0; i <= nu; i++) {
           const v = j / nv;
           const x = (i / nu - 0.5) * 2;
           const y = top - H * v;
-          const ss = s + x * w * (0.72 + 0.34 * v + 0.1 * noise2(v * 3 + u * 90, 1));
-          const f = clamp((y - p.lo) / (p.hi - p.lo), 0, 1);
-          const k = this.wall(ss, sd, f, {});
-          // 離石壁一點點，越往下拋得越開
-          const e = Math.min(k.e, p.e) - 0.45 - (sd < 0 ? 1.5 : 0.5) * Math.sqrt(v) - 0.25 * Math.cos(x * 5);
-          const P = this.spot(ss, sd, e, {});
+          const ss = s + w * (x * (0.74 + 0.42 * v) + 0.16 * noise2(v * 1.1 + u * 90, x * 0.3));
+          const k = this.wall(ss, sd, clamp((y - p.lo) / (p.hi - p.lo), 0, 1), {});
+          out[i] = Math.min(out[i], k.e, p.e) - (sd < 0 ? 0.05 : 0.015);
+          const P = this.spot(ss, sd, out[i] - 0.35 - 0.3 * Math.cos(x * 1.5) * (0.5 + v), {});
           pos.push(P.x, y, P.z);
-          aW.push((i / nu) * w * 2, v * H, x, Math.min(1, v * 9) * (v > 0.93 ? 1 - (v - 0.93) * 6 : 1));
+          aW.push((i / nu) * w * 2 + u * 700, v * H, x, Math.min(1, v * 14) * smooth(1, 0.9, v));
           if (i < nu && j < nv) { const a = v0 + j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
         }
       const q = this.spot(s, sd, this.wall(s, sd, 0.1, {}).e - (sd < 0 ? 2 : 0.9), {});
@@ -446,11 +445,17 @@ export class Gorge {
         ${SKY_GLSL}
         void main() {
           vec3 toF = vW - cameraPosition; float dist = length(toF); vec3 d = toF / dist;
-          float s = texture2D(uNoise, vec2(vQ.x * 0.10, vQ.y * 0.016 - uTime * 0.30)).b * 0.55 + texture2D(uNoise, vec2(vQ.x * 0.24 + 0.4, vQ.y * 0.030 - uTime * 0.52)).r * 0.55;
+          // 一股一股的細水絲：橫的很密、直的拉得很長，越往下掉得越快
+          float y = sqrt(vQ.y + 0.6) * 4.2;
+          float big = texture2D(uNoise, vec2(vQ.x * 0.11, y * 0.020 - uTime * 0.16)).b;
+          float mid = texture2D(uNoise, vec2(vQ.x * 0.42 + 0.4, y * 0.034 - uTime * 0.34)).r;
+          float fine = texture2D(uNoise, vec2(vQ.x * 1.30 + 0.7, y * 0.045 - uTime * 0.50)).b;
+          float s = big * 0.34 + mid * 0.38 + mix(0.5, fine, smoothstep(70.0, 25.0, dist)) * 0.28;
           vec3 lit = uSunCol * 0.17 + uHemi * 0.72;
-          vec3 col = lit * mix(vec3(0.60, 0.84, 0.90), vec3(1.05), smoothstep(0.38, 0.72, s));
-          float edge = 1.0 - abs(vQ.z);
-          float a = smoothstep(0.0, 0.5, edge + (s - 0.55) * 0.9) * (0.62 + 0.38 * smoothstep(0.35, 0.7, s)) * vQ.w;
+          vec3 col = lit * mix(vec3(0.50, 0.76, 0.84), vec3(1.06), smoothstep(0.40, 0.62, s));
+          float edge = 1.0 - vQ.z * vQ.z;
+          float a = smoothstep(0.30, 0.62, s + edge * 0.42 - 0.20) * (0.45 + 0.55 * smoothstep(0.40, 0.60, s)) * vQ.w;
+          a *= smoothstep(0.0, 0.25, edge);
           gl_FragColor = vec4(aerial(col, d, dist), a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

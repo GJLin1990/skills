@@ -494,9 +494,10 @@ export class Game {
   }
 
   /* ------------------------------------------------------------ 場景切換 */
-  #field(list, player, level, laps = LAPS, items = false) {
+  #field(list, player, level, laps = LAPS, items = false, lay) {
     this.sim.t = T0 - COUNT - SWOOP;
-    this.sim.setup({ racers: list, level, laps, seed: (Math.random() * 1e6) | 0, items });
+    this.sim.setup({ racers: list, level, laps, seed: (Math.random() * 1e6) | 0, items, lay });
+    this.stage.relay();
     this.stage.setItems(items);
     this.stage.setRiders(list.map((r) => r.char), this.font ?? 'sans-serif', player);
     this.stage.spray.clear();
@@ -643,12 +644,12 @@ export class Game {
     this.#toGrid(list, d.level);
   }
 
-  /** 排好起跑格，開始嗆聲 */
-  #toGrid(list, level) {
+  /** 排好起跑格，開始嗆聲。lay：障礙怎麼排，每場重新洗牌；計時賽固定同一份，紀錄才公平 */
+  #toGrid(list, level, lay = this.trial ? 1 : 2 + ((Math.random() * 9973) | 0)) {
     this.paused = false;
     this.stack.length = 0;
     const { map } = this.sim;
-    this.#field(list, list.findIndex((r) => r.kind === 'player'), level, LAPS, this.mode === 'item');
+    this.#field(list, list.findIndex((r) => r.kind === 'player'), level, LAPS, this.mode === 'item', lay);
     this.boardKey = `${map.id}.${this.board}`;
     this.root.toggleAttribute('data-items', this.mode === 'item');
     this.pb = this.store.bestLap(this.boardKey);
@@ -905,7 +906,7 @@ export class Game {
     this.stage.setTime(cfg.time);
     this.board = 'net';
     this.hold = true;
-    this.#toGrid(Net.racers(cfg, this.net.id), cfg.level);
+    this.#toGrid(Net.racers(cfg, this.net.id), cfg.level, 2 + (cfg.seed % 9973)); // 大家同一個種子，障礙才會在同樣的地方
     this.net.attach(this.sim, cfg);
     if (fresh) this.#loaded();
   }
@@ -1260,8 +1261,11 @@ export class Game {
           }
           break;
         case 'bud':
-          say('bud', 0.95, 0.96 + Math.random() * 0.08);
-          if (d < 90) fx?.petals(e.b.x, e.b.y + 0.6, e.b.z, Math.round(46 * spray * (mine ? 1 : 0.5)), 9, 5);
+          if (sim.map.id === 'huadong') {
+            say('splashBig', 0.8, 1.05 + Math.random() * 0.15);
+            if (d < 90) fx?.douse(e.ski, 0.6 * spray);
+          } else say('bud', 0.95, 0.96 + Math.random() * 0.08);
+          if (d < 90 && sim.map.id !== 'huadong') fx?.petals(e.b.x, e.b.y + 0.6, e.b.z, Math.round(46 * spray * (mine ? 1 : 0.5)), 9, 5);
           if (d < 60) this.#cry(e.ski, d, pan, 0.12);
           if (mine && !quiet) {
             stage.chase.kick(0.3);

@@ -202,16 +202,16 @@ ROAD.huadong = /* glsl */ `
     vec3 side = mix(MEADOW(vWPos.xz, n1, n2), mix(vec3(0.66, 0.54, 0.36), vec3(0.80, 0.69, 0.49), n2) * (0.80 + 0.4 * n3), sandy);
     float sh = smoothstep(-0.12, 0.35, e + (n2 - 0.5) * 0.9 + (gs - 0.4) * 0.5) * step(vR.w, 0.5);
     c = mix(c, side, sh);
-    gFine = mix(gFine, gs * 0.035 * near, sh);
+    gFine = mix(gFine, gs * 0.007 * near, sh);
     ro = mix(ro, 0.95, step(0.2, e));`;
 /** 花東的草地：一根一根的草葉，深淺成片，近看有小白花和枯草 */
 const MEADOW = /* glsl */ `
   vec3 MEADOW(vec2 p, float n1, float n2) {
-    float g1 = texture2D(uFine, p * 0.43).r, g2 = texture2D(uFine, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.145).r, n4 = texture2D(uNoise, p * 0.047 + 0.2).r;
+    float g1 = texture2D(uFine, p * 0.25, 0.5).r, g2 = texture2D(uFine, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.145).r, n4 = texture2D(uNoise, p * 0.047 + 0.2).r;
     float near = smoothstep(95.0, 18.0, length(vWPos - cameraPosition));
     vec3 c = mix(vec3(0.120, 0.255, 0.052), vec3(0.355, 0.500, 0.128), clamp(n1 * 0.75 + n2 * 0.45 - 0.05, 0.0, 1.0));
     c = mix(c, c * vec3(1.34, 1.06, 0.72), smoothstep(0.42, 0.62, n4) * 0.75);
-    c *= mix(1.0, 0.34 + 1.62 * g1, 0.22 + 0.72 * near) * (0.64 + 0.88 * g2);
+    c *= mix(1.0, 0.42 + 1.42 * g1, 0.22 + 0.72 * near) * (0.64 + 0.88 * g2);
     c = mix(c, vec3(0.62, 0.56, 0.26) * (0.5 + 1.1 * g1), smoothstep(0.60, 0.78, n2 * 0.7 + n4 * 0.4) * 0.5);
     vec2 k = p / 0.46, ki = floor(k); float r = fract(sin(dot(ki, vec2(12.9898, 78.233))) * 43758.5453);
     vec2 kf = fract(k) - 0.5 - 0.5 * (vec2(fract(r * 57.0), fract(r * 113.0)) - 0.5);
@@ -587,12 +587,12 @@ const TERRAIN = {
 TERRAIN.huadong = /* glsl */ `
     float h = vWPos.y;
     float near = smoothstep(80.0, 14.0, length(vWPos - cameraPosition));
-    float n3 = texture2D(uNoise, vWPos.xz * 0.55).b, gs = texture2D(uFine, vWPos.xz * 0.43).r;
+    float n3 = texture2D(uNoise, vWPos.xz * 0.55).b, gs = texture2D(uFine, vWPos.xz * 0.25, 0.8).r;
     // 太陡的坡改用側面的座標貼草，才不會被拉成一條一條
     vec3 wn = vNormalW(); vec2 rq = wn.x > wn.z ? vWPos.zy : vWPos.xy;
     vec2 gp = up < 0.66 ? rq * 1.2 : vWPos.xz;
     vec3 c = MEADOW(gp, n1, n2);
-    gFine = gs * 0.05 * near * step(0.66, up);
+    gFine = gs * 0.010 * near * step(0.66, up);
     // 田：田埂是土色，長著短短的草；田裡是濕潤的深土，一塊一塊的土塊
     float clod = texture2D(uNoise, vWPos.xz * 0.34).g;
     vec3 soil = mix(vec3(0.235, 0.160, 0.085), vec3(0.440, 0.318, 0.180), n2) * (0.62 + 0.62 * n3) * (1.0 - 0.45 * clod);

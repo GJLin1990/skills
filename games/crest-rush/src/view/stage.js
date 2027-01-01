@@ -226,6 +226,11 @@ export class Stage {
   }
 
   /** 道具賽的東西只在道具賽時存在 */
+  /** 這一場的障礙位置換了：模型跟著換，烘好的影子也重畫一次 */
+  relay() {
+    if (this.sim.land && this.scenery.relay()) this.shadowDue = true;
+  }
+
   setItems(on) {
     this.items?.dispose();
     this.items = on ? new ItemView(this.sim, this.q, this.badges) : null;

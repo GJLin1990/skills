@@ -22,7 +22,7 @@ await R.init();
 const sim = new RaceSim(R, 1, mapById(map));
 const run = (level, chars, seed, items) => {
   sim.t = 40;
-  sim.setup({ racers: chars.map((c) => ({ kind: 'ai', char: c })), level, seed, items });
+  sim.setup({ racers: chars.map((c) => ({ kind: 'ai', char: c })), level, seed, items, lay: chars.length > 1 ? seed : 1 }); // 計時賽的障礙是固定的，比賽每場不同
   for (let i = 0; i < 180; i++) sim.step();
   sim.start();
   for (let i = 0; i < 60 * 60 * 6 && sim.finishOrder.length < chars.length; i++) {
@@ -38,7 +38,7 @@ for (const b of boards.split(',')) {
     if (!best.has(r.c) || best.get(r.c).t > r.t) best.set(r.c, r);
   };
   // 計時賽的榜單排成階梯：兩隻硬派、兩隻標準、兩隻輕鬆，新手也有名次可以追；每張地圖輪到不同的動物
-  const turn = ['forest', 'city', 'tale', 'sea'].indexOf(map);
+  const turn = ['forest', 'city', 'tale', 'sea', 'huadong'].indexOf(map);
   if (b === 'trial') CHARS.forEach((c, i) => run(['hard', 'normal', 'easy'][(i + turn) % 3], [c], i + 1).forEach(add));
   else for (const seed of [1, 2, 3]) run(b === 'item' ? 'normal' : b, [...CHARS.slice(seed), ...CHARS.slice(0, seed)], seed, b === 'item').forEach(add);
   const list = [...best.values()].sort((x, y) => x.t - y.t);

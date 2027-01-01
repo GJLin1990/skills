@@ -2,6 +2,7 @@
 import forest from '../assets/map-forest.jpg';
 import city from '../assets/map-city.jpg';
 import tale from '../assets/map-tale.jpg';
+import huadong from '../assets/map-huadong.jpg';
 import sea from '../assets/map-sea.jpg';
 
-export const THUMBS = { forest, city, tale, sea };
+export const THUMBS = { forest, city, tale, huadong, sea };

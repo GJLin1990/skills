@@ -1,4 +1,4 @@
-"""四張地圖的配樂：譜寫在這裡，用取樣樂器演奏，輸出無縫循環的 MP3。
+"""五張地圖的配樂：譜寫在這裡，用取樣樂器演奏，輸出無縫循環的 MP3。
 
 用法：python tools/music/compose.py [歌名…]　　加 --check 只檢查譜，不演奏
 需要 numpy、scipy、soundfile、pyloudnorm、mido、ffmpeg、fluidsynth，
@@ -100,6 +100,21 @@ SONGS = {
            "R C6 A5 C6 E6:2 D6 C6|R B5 G5 B5 E6:2 B5:2|C6 B5 A5 G5 E5 G5 C6:2|D6:1.5 C6:1.5 A5 F#5 A5 D5:2"),
         form=[("A", [STEEL], 0), ("A", [STEEL, OCARINA], 1), ("B", [OCARINA], 1), ("A", [MARIMBA, STEEL], 2), ("C", [MARIMBA], 0), ("B", [FLUTE, STEEL], 2)],
         harmony=MARIMBA, comp=NYLON, bass=UPRIGHT, spark=KALIMBA,
+    ),
+    # 沿著海邊回家：八六拍，木吉他一路撥著走，陶笛在上面唱。旋律是原創的，沒有引用任何部落的歌
+    "huadong": dict(
+        bpm=132, bar=6, swing=0.5, up=-1,
+        A=("F|F|Bb|F|Dm|Am|Bb|C|F|F|Bb|F|Gm7|C7|F|F",
+           "C5 F5 A5:2 G5 F5|C6:3 A5:2 R|D6:2 C6 Bb5:2 D6|C6:3 A5:3|A5 D6 F6:2 E6 D6|C6:2 A5 E5:2 A5|Bb5 A5 Bb5 D6:2 Bb5|G5:3 C5:2 R|"
+           "C5 F5 A5:2 G5 F5|C6:3 F6:2 C6|D6 F6 D6 Bb5:2 D6|C6:2 A5 F5:3|G5 A5 Bb5 D6:2 Bb5|Bb5:2 G5 E5:2 G5|F5:3 A5:2 G5|F5:4 R:2"),
+        B=("Bb|C|Am|Dm|Bb|C|F|F7|Bb|C|Am|Dm|Gm7|C7|F|C7",  # 轉過山頭，看見太平洋
+           "D6:3 F6:2 D6|E6:2 D6 C6:2 G5|C6:3 E6:2 C6|D6:2 E6 F6:3|Bb5 D6 F6:2 E6 D6|E6:2 C6 G5:3|A5:2 Bb5 C6:2 A5|Eb6:2 C6 A5:3|"
+           "D6:3 F6:2 D6|E6:2 F6 G6:2 E6|C6 E6 C6 A5:2 C6|D6:2 F6 D6:3|Bb5 A5 G5 Bb5:2 D6|C6 Bb5 G5 E5:2 G5|A5:3 F5:3|G5:2 A5 Bb5:2 C6"),
+        C=("Dm|Bb|F|C|Dm|Bb|F|C|Bb|Am|Gm7|F|Bb|C7|F|C7",  # 峽谷裡的回音
+           "D5 F5 A5 D6:3|D6 C6 Bb5 F5:3|C5 F5 A5 C6:3|C6 Bb5 G5 E5:3|D5 F5 A5 F6:3|F6 E6 D6 Bb5:3|C6 A5 F5 A5:3|G5:4 R:2|"
+           "F6:2 D6 Bb5:2 D6|E6:2 C6 A5:2 C6|D6:2 Bb5 G5:2 Bb5|C6:2 A5 F5:3|D5 F5 Bb5 D6:2 Bb5|E6 D6 C6 Bb5:2 G5|A5:2 G5 F5:3|R:3 G5 A5 Bb5"),
+        form=[("A", [OCARINA], 0), ("A", [RECORDER, MARIMBA], 1), ("B", [OCARINA], 1), ("C", [HARP, KALIMBA], 0), ("B", [WHISTLE, OCARINA], 2)],
+        harmony=CLARINET, comp=NYLON, bass=UPRIGHT, spark=MARIMBA,
     ),
 }
 
@@ -248,6 +263,23 @@ def arrange(name):
                 if rich:
                     for x in v0[:3]:
                         add(("pad", STRINGS, 0), b, n * 0.98, x + up, 50)
+            elif name == "huadong":
+                add(ba, b, 2.6, low(c0["bass"]), 80)
+                add(ba, b + 3, 1.7, low(c0["fifth"]), 68)
+                if last:
+                    add(ba, b + 5, 0.9, low(nxt["bass"]) + (2 if low(nxt["bass"]) < 46 else -2), 60)
+                # 吉他：拇指、食指、中指輪流撥
+                for t, x in enumerate([v0[0], v0[1], v0[2], v0[-1] + (12 if v0[-1] < 62 else 0), v0[2], v0[1]]):
+                    add(co, b + t, 2.2, x + up, (66, 50, 54, 62, 50, 48)[t])
+                if sec != "C":
+                    for t in range(6):
+                        add(pr, b + t, 0.4, 70, 44 if t % 3 == 0 else 30)
+                    add(pr, b + 3, 0.5, 77, 50)  # 木頭輕輕敲
+                    if rich and i % 2:
+                        add(pr, b + 5, 0.5, 76, 42)
+                if rich == 2:
+                    add(pr, b, 0.5, 64, 50)
+                    add(pr, b + 4, 0.5, 63, 36)
             else:
                 add(ba, b, 2.6, low(c0["bass"]), 82)
                 add(ba, b + 3, 2.6, low(c0["fifth"]), 72)
@@ -353,7 +385,7 @@ def main():
 
 
 def check():
-    """譜面檢查：長音有沒有撞和弦、音域、四首的旋律有沒有重複"""
+    """譜面檢查：長音有沒有撞和弦、音域、幾首的旋律有沒有重複"""
     grams = {}
     for name, s in SONGS.items():
         clash, long, lo, hi = [], 0, 127, 0
@@ -374,7 +406,7 @@ def check():
         _, total = arrange(name)
         print(f"{name}：{total / 2 * 60 / s['bpm']:.1f} 秒　音域 {lo + s['up']}～{hi + s['up']}　長音 {long} 個，不在和弦裡的 {len(clash)} 個 {' '.join(clash)}")
     ks = list(grams)
-    print("四首之間相同的五音片段：", {f"{a}・{b}": len(grams[a] & grams[b]) for i, a in enumerate(ks) for b in ks[i + 1 :]})
+    print("每兩首之間相同的五音片段：", {f"{a}・{b}": len(grams[a] & grams[b]) for i, a in enumerate(ks) for b in ks[i + 1 :]})
 
 
 if __name__ == "__main__":

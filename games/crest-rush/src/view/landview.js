@@ -20,8 +20,9 @@ const THEME = {
   forest: { gate: 'gateForest', banner: [15, 2.1, 7.6, -0.75], ink: '#fff3d0', back: '#6b4226', line: '#ffcf5a', toys: ['shroomS', 'acorn', 'stump'], toyK: [1.5, 0.9, 0.7], street: [0.30, 0.20, 0.10, 0.0], label: '森林' },
   city: { gate: 'gateCity', banner: [19, 1.75, 7.72, -0.42], ink: '#fff3d0', back: '#a81d18', line: '#ffc843', toys: ['cone', 'carton', 'cone'], toyK: [1.15, 1.1, 1.15], street: [0.30, 0.16, 0.10, 0.16], label: '城市' },
   tale: { gate: 'gateTale', banner: [11.5, 1.9, 8.1, -0.9], ink: '#ffffff', back: '#ff6f9f', line: '#fff1a8', toys: ['gumdrop', 'gift', 'gumdrop'], toyK: [1.35, 1.0, 1.35], street: [0.42, 0.28, 0.42, 0.0], label: '童話' },
-  huadong: { gate: 'gateFlower', gate2: 'gateBamboo', banner: [13.4, 1.75, 7.5, -0.75], banner2: [10.5, 1.3, 7.95, -0.5], ink: '#fff3d6', back: '#7a4a28', line: '#ffc24a', toys: ['sugarapple', 'hat', 'basketf'], toyK: [1.25, 1.1, 1.15], street: [0.34, 0.22, 0.12, 0.0], label: '花東' },
+  huadong: { gate: 'gateFlower', gate2: 'gateBamboo', banner: [13.4, 1.75, 7.5, -0.75], banner2: [10.5, 1.3, 7.95, -0.5], ink: '#fff3d6', back: '#7a4a28', line: '#ffc24a', toys: ['sugarapple', 'hat', 'sheaf'], toyK: [1.25, 1.1, 1.2], street: [0.34, 0.22, 0.12, 0.0], label: '花東' },
 };
+const surf0 = { h: 0, nx: 0, ny: 1, nz: 0, vy: 0 };
 const RISE = { acorn: 0.44, stump: 0, shroomS: 0 };
 const TOYC = ['#ff8fb0', '#8fd0ff', '#ffd84a', '#a8ecd0', '#c9b8ff'].map((c) => new THREE.Color(c));
 const m4 = new THREE.Matrix4();
@@ -74,6 +75,7 @@ export class LandView {
     this.#bounce();
     if (sim.buds) this.buds = new (sim.map.id === 'huadong' ? Geyser : Buds)(this.group, sim);
     this.blocks = new BlockView(this.group, sim, q);
+    this.lay = sim.lay;
     this.#moving(d);
     this.#motes();
     this.#blobs();
@@ -150,6 +152,17 @@ export class LandView {
     if (this.sim.map.id === 'huadong') list.forEach(([x, y, z, yaw, k]) => this.scatter.add('crownF', x, y, z, yaw, k * 1.15, null, { mat, tiny: 90 }));
   }
 
+  /** 障礙和路上的小東西重新排過：只換這兩組模型 */
+  relay() {
+    if (this.lay === this.sim.lay) return false;
+    this.lay = this.sim.lay;
+    this.blocks.dispose();
+    for (const m of this.toyMesh) (m.removeFromParent(), m.dispose());
+    this.#toys();
+    this.blocks = new BlockView(this.group, this.sim, this.q);
+    return true;
+  }
+
   #toys() {
     const T = this.theme;
     this.toyMesh = T.toys.map((id, k) => {
@@ -168,6 +181,31 @@ export class LandView {
       return m;
     });
     this.flying = [];
+    // 腳邊的影子：沒有影子看起來會像飄在半空的道具
+    this.dots ??= this.#dots();
+    for (const t of this.sim.toys) {
+      this.sim.waves.surface(t.x, t.z, 0, surf0, t.s);
+      q4.setFromUnitVectors(UP, v3.set(surf0.nx, surf0.ny, surf0.nz));
+      const r = 1.5 * t.view.k;
+      t.view.S = new THREE.Matrix4().compose(v3.set(t.x, surf0.h + 0.035, t.z), q4, s3.set(r, 1, r));
+    }
+  }
+
+  #dots() {
+    const m = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+        vertexShader: 'varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'varying vec2 vU; void main() { gl_FragColor = vec4(0.015, 0.015, 0.035, 0.62 * smoothstep(1.0, 0.25, length(vU))); }',
+      }),
+      64,
+    );
+    m.count = 0;
+    m.frustumCulled = false;
+    m.renderOrder = 2;
+    this.group.add(m);
+    return m;
   }
 
   #rest(t, grow = 1) {
@@ -400,17 +438,22 @@ export class LandView {
       T.view.M.compose(v3.set(f.x, f.y, f.z), q4.setFromEuler(eu.set(f.rx, T.yaw, f.rz)), s3.setScalar(T.view.k * shrink + 1e-4));
       return true;
     });
+    let dot = 0;
     for (const m of this.toyMesh) {
       let n = 0;
       for (const q of m.userData.list) {
         if ((q.x - cam.x) ** 2 + (q.z - cam.z) ** 2 > 14000) continue;
         m.setMatrixAt(n, q.view.M);
         m.setColorAt(n++, q.view.c);
+        const e = q.view.M.elements;
+        if (dot < 64 && Math.abs(e[12] - q.x) + Math.abs(e[14] - q.z) < 0.05) this.dots.setMatrixAt(dot++, q.view.S); // 飛出去的就沒有
       }
       m.count = n;
       m.visible = n > 0;
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
     }
+    this.dots.count = dot;
+    this.dots.instanceMatrix.needsUpdate = true;
     this.shrooms.forEach((m, i) => {
       const a = sim.t - sim.bounce[i].t;
       const w = a >= 0 && a < 1.4 ? Math.exp(-a * 4.2) * Math.cos(a * 17) : 0;

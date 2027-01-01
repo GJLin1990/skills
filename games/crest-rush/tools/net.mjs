@@ -86,7 +86,7 @@ for (let f = 0; f < 60 * 420; f++) {
       d.log.push(`${((clock - t0) / 1000).toFixed(1)}s ${e.type}${e.id ?? e.name ?? ''}`);
       if (e.type === 'start') {
         d.sim.t = 40 - 3;
-        d.sim.setup({ racers: Net.racers(e.cfg, d.id), level: e.cfg.level, seed: e.cfg.seed, items: e.cfg.mode === 'item' });
+        d.sim.setup({ lay: 2 + (e.cfg.seed % 9973), racers: Net.racers(e.cfg, d.id), level: e.cfg.level, seed: e.cfg.seed, items: e.cfg.mode === 'item' });
         d.net.attach(d.sim, e.cfg);
         d.load = 60 + d.i * 50;
       }

@@ -6,7 +6,7 @@ import { mapById } from '../src/sim/maps.js';
 await R.init();
 const [m = 'city', level = 'normal', seed = 1, lim = 5.5] = process.argv.slice(2);
 const sim = new RaceSim(R, 1, mapById(m));
-sim.setup({ racers: CHARS.map((c) => ({ kind: 'ai', char: c })), level, seed: +seed, items: process.argv[6] === 'items' });
+sim.setup({ lay: +(process.env.LAY ?? 1), racers: CHARS.map((c) => ({ kind: 'ai', char: c })), level, seed: +seed, items: process.argv[6] === 'items' });
 for (let i = 0; i < 120; i++) sim.step();
 sim.start();
 const L = sim.track.length;

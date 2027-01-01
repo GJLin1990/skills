@@ -1,5 +1,5 @@
-// 配樂：五首錄好的歌，一個畫面一首。標題有人聲，四張地圖是純音樂。
-// 標題曲用 ACE-Step 1.5（MIT 授權）做的（tools/music/build.py）；四張地圖的旋律是自己寫的譜，用取樣樂器演奏（tools/music/compose.py）。
+// 配樂：六首錄好的歌，一個畫面一首。標題有人聲，五張地圖是純音樂。
+// 標題曲用 ACE-Step 1.5（MIT 授權）做的（tools/music/build.py）；五張地圖的旋律是自己寫的譜，用取樣樂器演奏（tools/music/compose.py）。
 // 每個檔案都是「前面多一點＋循環本體＋接回開頭的一小段」，所以從 end 跳回 start 聽不出接縫，
 // 也不怕各家瀏覽器解 MP3 時前面多出幾毫秒。
 import title from '../assets/music/title.mp3?inline';
@@ -7,9 +7,10 @@ import forest from '../assets/music/forest.mp3?inline';
 import city from '../assets/music/city.mp3?inline';
 import tale from '../assets/music/tale.mp3?inline';
 import sea from '../assets/music/sea.mp3?inline';
+import huadong from '../assets/music/huadong.mp3?inline';
 import CUES from '../assets/music/cues.json';
 
-const FILES = { title, forest, city, tale, sea };
+const FILES = { title, forest, city, tale, sea, huadong };
 /** 解碼後的取樣率：手機喇叭聽不出差別，記憶體省一半。地圖的歌長但音色柔，可以再低一點 */
 const RATE = { title: 32000, map: 24000 };
 
