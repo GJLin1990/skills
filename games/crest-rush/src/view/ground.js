@@ -240,10 +240,10 @@ ROAD.city = /* glsl */ `
     ro = mix(0.66 - 0.16 * uNight * smoothstep(0.45, 0.62, n2), 0.95, soft);
     gl += c * vec3(0.060, 0.056, 0.085) * uNight; // 沒有燈的地方也看得到路
     if (vR.w > 0.5) { // 木頭地板
-      float pid = floor(vR.x / 0.74), pf = fract(vR.x / 0.74);
+      float pid = floor(vR.x / 0.74), pf = fract(vR.x / 0.74), pk = smoothstep(0.34, 0.07, fwidth(vR.x)); // 遠處一塊板子剩不到幾個像素，縫就淡掉
       float gr = texture2D(uFine, vec2(vR.x * 0.8 + hash(pid) * 3.0, vR.y * 0.11)).b;
-      c = mix(vec3(0.215, 0.118, 0.066), vec3(0.330, 0.198, 0.114), hash(pid * 3.1) * 0.5 + 0.5 * n2) * (0.60 + 0.76 * gr);
-      c *= mix(1.0, 0.52 + 0.48 * smoothstep(0.0, 0.09, min(pf, 1.0 - pf)), near) * (1.0 - 0.08 * lane);
+      c = mix(vec3(0.215, 0.118, 0.066), vec3(0.330, 0.198, 0.114), mix(0.5, hash(pid * 3.1), pk) * 0.5 + 0.5 * n2) * (0.60 + 0.76 * gr);
+      c *= mix(0.94, 0.52 + 0.48 * smoothstep(0.0, 0.09, min(pf, 1.0 - pf)), pk) * (1.0 - 0.08 * lane);
       gFine = gr * 0.008 * near; ro = 0.62; gl += c * vec3(0.10, 0.085, 0.09) * uNight;
     }
     // 兩側的朱紅邊
@@ -261,13 +261,14 @@ ROAD.city = /* glsl */ `
     if (vR.w > 0.5 && e > -0.1) { c *= 0.86; }
     // 落在路上的櫻花瓣：路邊積得多，車輪常經過的地方少
     float ps = (0.10 + 0.34 * smoothstep(-3.4, -0.3, e) + 0.16 * smoothstep(0.45, 0.7, n1)) * (1.0 - 0.45 * lane) * (1.0 - smoothstep(0.0, 0.2, -vR.w));
+    float pw = length(fwidth(vWPos.xz)) * 1.6, pv = smoothstep(0.34, 0.10, pw); // 一片花瓣小於一個像素就暈開，遠處才不會閃
     for (int k = 0; k < 2; k++) {
       vec2 pq = vWPos.xz / (0.46 + 0.17 * float(k)) + float(k) * 7.3, pc = floor(pq); float h0 = hash(dot(pc, vec2(1.0, 113.0)) + float(k) * 3.0), h9 = hash(h0 * 91.7 + 2.0);
       vec2 pf = fract(pq) - 0.5 - 0.30 * (vec2(h9, hash(h0 * 37.0)) - 0.5); float pa = h9 * 6.28; pf = mat2(cos(pa), sin(pa), -sin(pa), cos(pa)) * pf;
-      float pt = smoothstep(0.150, 0.110, length(pf * vec2(1.0, 1.55)) + 0.10 * max(0.0, pf.x) * step(abs(pf.y), 0.02)) * step(h0, ps) * smoothstep(0.0, 0.5, near);
+      float pt = smoothstep(0.145 + pw * 0.35, 0.115 - pw * 0.35, length(pf * vec2(1.0, 1.55)) + 0.10 * max(0.0, pf.x) * step(abs(pf.y), 0.02)) * step(h0, ps) * pv;
       c = mix(c, mix(vec3(0.90, 0.46, 0.60), vec3(0.98, 0.74, 0.82), h9), pt * 0.92); gl = mix(gl, vec3(0.20, 0.10, 0.14) * uNight, pt); ro = mix(ro, 0.9, pt);
     }
-    c = mix(c, vec3(0.90, 0.56, 0.68), ps * 0.10 * (1.0 - near));`;
+    c = mix(c, vec3(0.90, 0.56, 0.68), ps * 0.13 * (1.0 - pv));`;
 ROAD.egypt = /* glsl */ `
     // 一段一段不一樣的路：小鎮的石板、沙漠裡壓實的紅土、神道和石坡的大石板、河上的木棧橋。
     // 花紋不規則、對比不高，高速開過去才不會閃；兩邊固定一道藍綠色琉璃磚，遠遠就看得到路在哪裡
