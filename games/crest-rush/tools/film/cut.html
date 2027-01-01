@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>cut</title><link rel="stylesheet" href="/game/ui/fonts.css">
 <style>body{margin:0;background:#222}canvas{display:block}</style><canvas id="c"></canvas>
 <script type="module">
-import { EDL, FPS, BEAT, TOTAL } from '/film/edl.js';
+import { EDL, FPS, BEAT, TOTAL, INTRO } from '/film/edl.js';
 import { LOGO } from '/game/ui/logo.js';
 import { BYLINE } from '/game/ui/byline.js';
 const W = 1920, H = 1080;
@@ -79,8 +79,8 @@ function panel(e, t, I) {
   if (I) {
     if (e.lobby) {
       // 房間畫面往左上靠近：房號和名字要看得清楚。每進來一個人就輕輕彈一下
-      const k = (t / BEAT) % 1; const z = 1.36 + 0.03 * (t / (e.n * BEAT)) + 0.022 * Math.exp(-k * 7);
-      x.drawImage(I, px - w * 0.02 * z, py - h * 0.095 * z, w * z, h * z);
+      const k = (t / BEAT) % 1; const z = 1.1 + 0.03 * (t / (e.n * BEAT)) + 0.016 * Math.exp(-k * 7);
+      x.drawImage(I, px - w * 0.02 * z, py - h * 0.03 * z, w * z, h * z);
     } else x.drawImage(I, px, py, w, h);
   }
   x.restore();
@@ -101,19 +101,27 @@ function endcard(t) {
 }
 const startF = (e) => Math.round(e.b * BEAT * FPS);
 const PRE = 6, POST = 4; // 換段落的斜切：拍子前 6 格開始，拍子後 4 格蓋滿
+/** 斜切：留下還沒被蓋掉的右半邊 */
+const wipe = (k) => { const A = (k + PRE + 1) / (PRE + POST + 1), q = 1 - (1 - A) ** 2, sl = 190, edge = -sl + q * (W + sl * 2); x.beginPath(); x.moveTo(edge + sl, 0); x.lineTo(W + 9, 0); x.lineTo(W + 9, H); x.lineTo(edge - sl, H); x.closePath(); x.clip(); };
 const wipes = (a, b) => a && (a.mode !== b.mode || (!a.map) !== (!b.map) || a.logo || b.logo) && b.b !== 4 && b.b !== 6;
 window.seek = async (f) => {
+  f -= INTRO;
+  if (f < POST) { // 工作室開場動畫；第一拍斜切進遊戲
+    const I = await pic(`/clips/splash/${pad(Math.min(f + INTRO, INTRO - 1))}.jpg`);
+    if (f < -PRE) { x.fillStyle = '#fbf6ef'; x.fillRect(0, 0, W, H); if (I) x.drawImage(I, 0, 0, W, H); return 'splash'; }
+    await scene(EDL[0], Math.max(0, f));
+    x.save(); wipe(f); if (I) x.drawImage(I, 0, 0, W, H); x.restore();
+    return 'splash';
+  }
   let i = EDL.findLastIndex((e) => startF(e) <= f); let e = EDL[i]; let p = null; let nx = EDL[i + 1];
   if (nx && wipes(e, nx) && f >= startF(nx) - PRE) { p = [e, nx, f - startF(nx)]; } else if (i && wipes(EDL[i - 1], e) && f < startF(e) + POST) p = [EDL[i - 1], e, f - startF(e)];
   if (!p) await scene(e, f - startF(e));
   else {
     const [a, b, k] = p;
     await scene(a, f - startF(a));
-    const A = (k + PRE + 1) / (PRE + POST + 1); const q = 1 - (1 - A) ** 2;
-    const sl = 190, edge = -sl + q * (W + sl * 2);
     const keep = await createImageBitmap(cv);
     await scene(b, Math.max(0, k));
-    x.save(); x.beginPath(); x.moveTo(edge + sl, 0); x.lineTo(W + 9, 0); x.lineTo(W + 9, H); x.lineTo(edge - sl, H); x.closePath(); x.clip(); x.drawImage(keep, 0, 0); x.restore(); keep.close();
+    x.save(); wipe(k); x.drawImage(keep, 0, 0); x.restore(); keep.close();
   }
   return e.c;
 };

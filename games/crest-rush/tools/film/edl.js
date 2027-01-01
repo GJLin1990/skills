@@ -3,7 +3,8 @@ export const FPS = 60;
 export const BEAT = 60 / 128;
 export const BEATS = 96;
 export const TAIL = 1.35; // 最後一拍之後再停一下
-export const TOTAL = Math.round((BEATS * BEAT + TAIL) * FPS);
+export const INTRO = 252; // 最前面的工作室開場動畫（splash.mjs 拍的），播完第一拍才進遊戲畫面
+export const TOTAL = INTRO + Math.round((BEATS * BEAT + TAIL) * FPS);
 export const sec = (b) => b * BEAT;
 
 const MODE = {

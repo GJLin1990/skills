@@ -1,5 +1,5 @@
 """宣傳片混音：主題曲整支放到底，疊一點遊戲自己的音效和動物叫聲，最後調到 -14 LUFS、-1 dBTP。
-用法：python mix.py <主題曲.mp3> <音效資料夾> <動物叫聲.mp3> <提示表.json> <總秒數> <輸出.wav>
+用法：python mix.py <主題曲.mp3> <音效資料夾> <動物叫聲.mp3> <提示表.json> <總秒數> <輸出.wav> [開場動畫.wav 秒數]
 提示表：[[第幾拍, 名稱, 音量, 左右 -1～1], ...]；名稱是音效檔名，或 v:動物:第幾聲"""
 import json, subprocess, sys
 import numpy as np
@@ -8,6 +8,7 @@ from scipy.signal import fftconvolve
 SR = 48000
 BEAT = 60 / 128
 song, sfxd, voices, hits, total, out = sys.argv[1:7]
+splash, T0 = (sys.argv[7], float(sys.argv[8])) if len(sys.argv) > 8 else (None, 0)  # 最前面的工作室開場動畫：聲音檔、幾秒
 total = float(total)
 N = int(total * SR)
 
@@ -28,8 +29,9 @@ up = np.sin(np.linspace(0, np.pi / 2, x))[:, None]
 a[-x:] *= up[::-1]  # 接點 12 毫秒互相淡入淡出
 b[:x] *= up
 mus = np.zeros((N + SR * 3, 2))
-mus[: len(a)] += a
-j = at(loop)
+j0 = at(T0)
+mus[j0: j0 + len(a)] += a
+j = at(T0 + loop)
 mus[j: j + len(b)] += b
 # 結尾：最後那聲 Hey! 之後留一點殘響，不要突然斷掉
 end = j + at(15)
@@ -69,7 +71,7 @@ for h in json.load(open(hits)):
     beat, n, g = h[:3]
     pan = h[3] if len(h) > 3 else 0
     c = clip(n) * g * np.array([np.sqrt((1 - pan) / 2), np.sqrt((1 + pan) / 2)]) * 1.3
-    i = at(beat * BEAT)
+    i = at(T0 + beat * BEAT)
     e = min(len(fx), i + len(c))
     fx[i:e] += c[: e - i]
     if n.startswith('v:') or g >= 0.5:  # 動物開口、大聲響的時候音樂讓一點點
@@ -82,6 +84,9 @@ for h in json.load(open(hits)):
         duck[i: i + m] = np.minimum(duck[i: i + m], k[:m])
 mus *= 0.8 / np.abs(mus).max()
 y = (mus * duck[:, None] + fx * 0.8)[:N]
+if splash:  # 開場動畫的鈴聲比歌小聲一點，尾音繼續留在第一個鏡頭底下
+    c = load(splash) * 1.35
+    y[: len(c)] += c
 fo = at(0.35)
 y[-fo:] *= (np.cos(np.linspace(0, np.pi, fo)) / 2 + 0.5)[:, None]
 
