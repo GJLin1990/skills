@@ -7,7 +7,7 @@ import { ITEMS, LAST } from './sim/items.js';
 import { makeBadges } from './view/badge.js';
 import { clamp, lerp, smooth, wrapAngle } from './sim/world.js';
 import { assist } from './sim/assist.js';
-import { fixSlider, frame, layout, lockLandscape, lockZoom } from './ui/frame.js';
+import { fixSlider, frame, layout, lockLandscape, lockZoom, watch } from './ui/frame.js';
 import { RacerView } from './view/racer.js';
 import { Stage } from './view/stage.js';
 import { guessTier } from './view/quality.js';
@@ -50,6 +50,8 @@ const LOST = {
 };
 /** 這個畫面看得到的主要按鈕 */
 const mainBtn = (s) => [...s.querySelectorAll('.btn.main'), ...s.querySelectorAll('.btn')].find((b) => b.offsetParent && !b.disabled);
+/** 標題畫面的四種拍法：從哪個方向、多遠、多高、廣角 */
+const SHOTS = [[2.7, 8.5, 2.5, 50], [-0.5, 9.5, 2.0, 46], [-2.6, 12, 4.1, 48], [0.6, 7.6, 1.8, 50]];
 const SWOOP = LEAD - COUNT; // 嗆完聲，鏡頭繞到車後幾秒
 const v3 = new THREE.Vector3();
 const q4 = new THREE.Quaternion();
@@ -218,12 +220,15 @@ export class Game {
       e.preventDefault();
       this.#submitScore();
     });
-    const fit = () => layout(this.root.parentElement) && this.stage.resize();
-    addEventListener('resize', fit);
-    lockZoom(() => ['intro', 'count', 'race'].includes(this.state) && !this.paused && !this.talk && !this.current, () => {
-      const { w, h } = frame;
-      if (layout(this.root.parentElement) && (w !== frame.w || h !== frame.h)) this.stage.resize();
-    });
+    let dots = devicePixelRatio;
+    const fit = () => {
+      const { w, h, k } = frame;
+      if (!layout(this.root.parentElement) || (w === frame.w && h === frame.h && k === frame.k && dots === devicePixelRatio)) return;
+      dots = devicePixelRatio;
+      this.stage.resize();
+    };
+    watch(fit);
+    lockZoom(() => ['intro', 'count', 'race'].includes(this.state) && !this.paused && !this.talk && !this.current);
     this.root.addEventListener('focusout', () => setTimeout(fit, 60));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -1274,12 +1279,13 @@ export class Game {
           break;
         case 'spit':
         case 'boom': {
-          // 魔王城堡：離得越近越大聲；火球炸在旁邊，鏡頭也會震一下
+          // 魔王城堡：離得越近越大聲。火球一直在炸，鏡頭只有炸在車子旁邊才輕輕動一下，不然整段路都在抖
           const o = e.b ?? e;
-          const l = clamp(1 - v3.set(o.x, o.y, o.z).distanceTo(cam) / (e.type === 'spit' ? 130 : 75), 0, 1);
+          const d = v3.set(o.x, o.y, o.z).distanceTo(cam);
+          const l = clamp(1 - d / (e.type === 'spit' ? 130 : 75), 0, 1);
           if (quiet || l <= 0) break;
           this.sfx(e.type, { spit: 0.42, boom: 0.9 }[e.type] * l ** 1.5, 0.92 + Math.random() * 0.16);
-          if (e.type === 'boom') stage.chase.kick(0.4 * l ** 2);
+          if (e.type === 'boom') stage.chase.kick(0.24 * clamp(1 - d / 15, 0, 1));
           break;
         }
         case 'tumble':
@@ -1790,34 +1796,36 @@ export class Game {
   }
 
   /** 標題背景：在幾種航拍角度間切換 */
-  #cinema(dt, tries = 3) {
+  #cinema(dt) {
     const { stage, sim } = this;
     const c = this.cine;
     c.t += dt;
-    if (c.t > 8.5) {
-      c.t = 0;
-      c.k++;
-    }
     const order = sim.order ?? sim.list;
-    const s = order[[0, 2, 1, 3][c.k % 4]];
-    stage.center = s;
+    const who = (k) => order[[0, 2, 1, 3][k % 4]];
+    if (c.t > 8.5 || !sim.list.includes(c.who)) {
+      // 換鏡頭之前先看接下來這段路：挑一個一路都拍得到車的，才不會一直切來切去
+      const k = c.t > 8.5 ? c.k + 1 : c.k;
+      const fit = [0, 1, 2, 3].map((i) => {
+        const s = who(k + i);
+        const [a, d, h] = SHOTS[(k + i) % 4];
+        return stage.chase.scout(s.s, a, d, h, 0.9, s.speed * 8.5) - i * 0.04;
+      });
+      c.k = k + fit.indexOf(Math.max(...fit));
+      c.t = 0;
+      c.y = c.h = undefined;
+      c.who = who(c.k); // 名次換了也繼續拍同一台
+    }
+    const s = (stage.center = c.who);
     const p = stage.views[sim.list.indexOf(s)].root.position;
-    if (c.t === 0 || !c.y) c.y = p.y;
-    c.y = lerp(c.y, p.y, 1 - Math.exp(-dt * 2.5));
+    const cut = c.y === undefined;
+    c.y = lerp(c.y ?? p.y, p.y, 1 - Math.exp(-dt * 2.5));
     const head = Math.atan2(s.v.x, s.v.z);
-    if (c.t <= dt * 1.5 || c.h === undefined) c.h = head;
+    c.h ??= head;
     c.h += wrapAngle(head - c.h) * (1 - Math.exp(-dt * 1.6));
-    const [a, d, h, f] = [
-      [2.7, 8.5, 2.5, 50],
-      [-0.5, 9.5, 2.0, 46],
-      [-2.6, 12, 4.1, 48],
-      [0.6, 7.6, 1.8, 50],
-    ][c.k % 4];
-    const seen = stage.chase.film(v3.set(p.x, c.y, p.z), s.s, c.h + a + c.t * 0.035, d, h, 0.9, f, -2.1, c.t <= dt * 1.5 ? 1e9 : dt);
-    // 看不到車（掉下斷崖、被坡頂擋住）：換拍別台
+    const [a, d, h, f] = SHOTS[c.k % 4];
+    const seen = stage.chase.film(v3.set(p.x, c.y, p.z), s.s, c.h + a + c.t * 0.035, d, h, 0.9, f, -2.1, cut ? 1e9 : dt);
+    // 好一陣子看不到車（掉下斷崖、被坡頂擋住）：換拍別台
     c.lost = seen ? 0 : (c.lost ?? 0) + dt;
-    if (seen || !tries || (c.t > dt * 1.5 && c.lost < 0.3)) return;
-    c.t = 9;
-    this.#cinema(0, tries - 1);
+    if (c.lost > 0.9 && c.t > 2.5) c.t = 9;
   }
 }

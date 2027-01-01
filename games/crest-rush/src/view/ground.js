@@ -127,6 +127,9 @@ const ROAD = {
     float clod = texture2D(uNoise, vWPos.xz * 2.9 + 0.1).b, strk = texture2D(uNoise, vec2(vR.y * 0.34, vR.x * 0.016)).b;
     vec3 c = mix(vec3(0.215, 0.128, 0.066), vec3(0.455, 0.300, 0.165), clamp(0.02 + n1 * 0.42 + big * 0.50 + 0.16 * n2, 0.0, 1.0));
     c *= mix(1.0, 0.76 + 0.48 * soil, near) * (0.80 + 0.38 * n3) * mix(1.0, 0.84 + 0.32 * clod, near) * (0.86 + 0.28 * strk);
+    // 月光偏藍，會把泥土和木板照成水泥灰：夜裡顏色調暖一點，看起來還是咖啡色的路
+    vec3 warm = mix(vec3(1.0), vec3(1.62, 0.98, 0.55), smoothstep(0.35, 1.0, uNight) * (1.0 - smoothstep(0.03, 0.45, vL.r))); // 火把照得到的地方本來就暖
+    c *= warm;
     // 車痕：被輪胎壓得比較平、比較深
     float wob = (texture2D(uNoise, vec2(vR.x * 0.004, 0.3)).r - 0.5) * 1.6, ly = vR.y + wob;
     float lane = max(smoothstep(0.66, 0.16, abs(abs(ly) - 0.95)), 0.75 * smoothstep(0.66, 0.16, abs(abs(ly - sign(ly) * 3.3) - 0.95)));
@@ -166,12 +169,15 @@ const ROAD = {
     if (vR.w > 0.5) { // 橋和螺旋坡的木板：木紋、釘子、縫，邊邊長一點青苔
       float bx = vR.x / 0.62, id = floor(bx), bf = abs(fract(bx) - 0.5), fw = fwidth(bx), far = smoothstep(0.05, 0.16, fw); // 縫比一個像素細就淡掉，開過去才不會閃
       float fib = texture2D(uFine, vec2(bx * 0.34 + hash(id) * 3.0, vR.y * 0.10)).b, fib2 = texture2D(uNoise, vec2(vR.y * 0.045, id * 0.37)).r;
-      vec3 w = mix(vec3(0.285, 0.155, 0.075), vec3(0.560, 0.345, 0.175), mix(hash(id), 0.5, far) * 0.72 + 0.28 * fib2) * (0.52 + 0.92 * mix(0.55, fib, 0.4 + 0.6 * near));
+      vec3 w = mix(vec3(0.285, 0.155, 0.075), vec3(0.560, 0.345, 0.175), mix(hash(id), 0.5, far) * 0.72 + 0.28 * fib2) * (0.70 + 0.60 * mix(0.55, fib, 0.3 + 0.7 * near));
       float gap = smoothstep(0.50, 0.445, bf); w *= mix(0.58 + 0.42 * gap, 0.95, far);
       float nail = smoothstep(0.055, 0.030, length(vec2(bf - 0.22, abs(abs(e) - 0.62)) * vec2(0.62, 1.0))) * (1.0 - far); w = mix(w, vec3(0.16, 0.14, 0.13), nail * 0.8);
       float ms = smoothstep(-1.2, -0.1, e + (n2 - 0.5) * 2.0) * 0.45; w = mix(w, mix(vec3(0.11, 0.20, 0.045), vec3(0.30, 0.44, 0.12), fib), ms * (0.45 + 0.55 * mix(gap, 1.0, far)));
+      float sm = (vR.w - 0.5) * fwidth(vR.x) / max(fwidth(vR.w), 1e-5); // 離橋頭幾公尺
+      w = mix(w, vec3(0.235, 0.125, 0.060) * (0.75 + 0.5 * fib), smoothstep(0.85, 0.75, sm) * 0.9); // 收邊的橫木
       w = mix(w, vec3(0.93, 0.86, 0.70) * (0.72 + 0.4 * fib), smoothstep(0.17, 0.13, abs(e + 0.42)));
-      c = w; ro = 0.72; gFine = (fib * 0.008 + gap * 0.020 * (1.0 - far)) * near;
+      w *= mix(warm, vec3(1.0), smoothstep(0.24, 0.17, abs(e + 0.42))); // 兩邊的白線不用調
+      c = w; ro = 0.82; gFine = (fib * 0.005 + gap * 0.020 * (1.0 - far)) * near;
     }`,
   tale: /* glsl */ `
     // 素面深紫：一個顏色，只有很淡、很大片的深淺，眼睛才不會累；夠霧才不會被太陽照成灰的

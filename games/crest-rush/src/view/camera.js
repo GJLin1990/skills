@@ -24,6 +24,7 @@ export class ChaseCamera {
     this.yaw = 0;
     this.y = 0;
     this.fov = 60;
+    this.glide = { on: false, p: new THREE.Vector3(), v: new THREE.Vector3() };
     this.shake = 0;
     this.roll = 0;
     this.back = false;
@@ -53,6 +54,7 @@ export class ChaseCamera {
     const V = VIEWS[this.view];
     const cam = this.cam;
     this.t += dt;
+    this.glide.on = false;
     const sp = ski.speed;
     const f = clamp(sp / 34, 0, 1.35);
     const head = Math.atan2(ski.fwd.x, ski.fwd.z);
@@ -141,12 +143,17 @@ export class ChaseCamera {
   film(target, s, angle, dist, high, lookY, fov, shiftX, dt) {
     const { cam, sim } = this;
     const tr = sim.track;
-    let x = target.x + Math.sin(angle) * dist;
-    let z = target.z + Math.cos(angle) * dist;
-    const n = tr.nearest(x, z, s, dist + 14, near);
+    // 順著賽道擺鏡頭：沿著路退多遠、往旁邊多少。用的都是連續的量，鏡頭才會滑順；拿「離鏡頭最近的路」來算會一格一格跳
+    const s0 = this.#along(target, s);
+    const r = tr.at(s0, 0, spot);
+    const side = Math.cos(angle) * r.tx - Math.sin(angle) * r.tz;
+    const sc = s0 + (Math.sin(angle) * r.tx + Math.cos(angle) * r.tz) * dist;
+    const o0 = (target.z - r.z) * r.tx - (target.x - r.x) * r.tz;
+    const n = tr.at(sc, 0, near);
+    n.s = ((sc % tr.length) + tr.length) % tr.length;
     const lim = n.w + RAIL.at - 1.2;
-    const off = clamp(n.off, -lim, lim);
-    if (off !== n.off) ({ x, z } = tr.at(n.s, off, spot));
+    n.off = clamp(o0 + side * dist, -lim, lim);
+    const { x, z } = tr.at(sc, n.off, spot);
     const ground = sim.waves.height(x, z, sim.t, n.s);
     // 前面有電池或花苞就先升高，從上面飛過去
     let hop = 0;
@@ -157,11 +164,26 @@ export class ChaseCamera {
         if (d > 18 || h.taken || h.whirl || (h.y ?? ground) > ground + 4) continue;
         const o = h.off ?? tr.nearest(h.x, h.z, h.s, 8, spot).off;
         const r = h.r ?? 1;
-        hop = Math.max(hop, (1 - smooth(5, 18, d)) * (1 - smooth(r + 1, r + 3.4, Math.abs(o - off))));
+        hop = Math.max(hop, (1 - smooth(5, 18, d)) * (1 - smooth(r + 1, r + 3.4, Math.abs(o - n.off))));
       }
     this.hop = damp(this.hop ?? 0, hop, 7, dt);
     const close = Math.max(0, Math.min(dist, 5.5) - Math.hypot(x - target.x, z - target.z)); // 被護欄擠得太近就抬高、拉廣角
     cam.position.set(x, Math.max(target.y + high + close * 0.6, ground + lerp(Math.max(1.1, high * 0.8), 3, this.hop)), z);
+    // 賽道是一小段一小段接起來的，鏡頭離得遠，接縫會被放大成細細的抖。把鏡頭和車子的相對位置磨順；連變化的速度一起跟，轉彎才不會落後
+    const g = this.glide;
+    v.copy(cam.position).sub(target);
+    if (!g.on || dt > 0.2 || v.distanceTo(g.p) > 8) {
+      g.p.copy(v);
+      g.v.set(0, 0, 0);
+    } else if (dt > 0) {
+      const e = Math.exp(-dt / 0.13);
+      g.p.addScaledVector(g.v, dt);
+      v.sub(g.p);
+      g.p.addScaledVector(v, 1 - e * e);
+      g.v.addScaledVector(v, (1 - e) ** 2 / dt);
+    }
+    g.on = true;
+    cam.position.copy(target).add(g.p);
     cam.up.set(0, 1, 0);
     cam.lookAt(v.set(target.x, target.y + lookY, target.z));
     cam.fov = fov + close * 8 * (1 - 0.6 * Math.min(1, Math.abs(shiftX) / 6));
@@ -169,17 +191,43 @@ export class ChaseCamera {
     cam.quaternion.premultiply(turn.setFromAxisAngle(cam.up, Math.atan((-shiftX / dist) * (Math.tan(cam.fov * 0.00873) / Math.tan(fov * 0.00873)))));
     cam.updateProjectionMatrix();
     // 車正要掉下斷崖、或被坡頂擋住，就是看不到
-    let ds = n.s - s;
-    ds -= Math.round(ds / tr.length) * tr.length;
-    const c = cam.position;
-    const y0 = tr.at(s, 0, near).y;
-    if (Math.abs(tr.at(n.s, 0, near).y - y0) > 6) return false;
-    for (const u of [0.25, 0.5, 0.75]) if (tr.at(s + ds * u, 0, near).y > lerp(target.y + lookY, c.y, u) - 0.15) return false;
+    return this.#sees(s0, sc, target.y + lookY, cam.position.y);
+  }
+
+  /** 點在賽道的第幾公尺，連續的（nearest 是挑最近的取樣點，會一格一格跳） */
+  #along(p, s) {
+    const tr = this.sim.track;
+    for (let i = 0; i < 4; i++) {
+      const c = tr.at(s, 0, spot);
+      s += clamp((p.x - c.x) * c.tx + (p.z - c.z) * c.tz, -3, 3);
+    }
+    return s;
+  }
+
+  #sees(s, sc, y, cy) {
+    const tr = this.sim.track;
+    if (Math.abs(tr.at(sc, 0, near).y - tr.at(s, 0, spot).y) > 6) return false;
+    for (const u of [0.25, 0.5, 0.75]) if (tr.at(lerp(s, sc, u), 0, near).y > lerp(y, cy, u) - 0.15) return false;
     return true;
+  }
+
+  /** 這樣拍，接下來這段路有幾成看得到車。turn 是鏡頭跟車頭的夾角，go 是往前看幾公尺 */
+  scout(s, turn, dist, high, lookY, go) {
+    const tr = this.sim.track;
+    let ok = 0;
+    for (let i = 0; i < 12; i++) {
+      const a = s + (go * i) / 11;
+      const b = a + Math.cos(turn) * dist;
+      const y = tr.at(a, 0, near).y;
+      const cy = Math.max(y + high, tr.at(b, 0, near).y + Math.max(1.1, high * 0.8));
+      ok += this.#sees(a, b, y + lookY, cy);
+    }
+    return ok / 12;
   }
 
   /** 選角：繞著車拍 */
   orbit(target, angle, dist, high, lookY, fov, shiftX = 0, shiftY = 0) {
+    this.glide.on = false;
     const cam = this.cam;
     const d = dist;
     cam.position.set(target.x + Math.sin(angle) * d, target.y + high, target.z + Math.cos(angle) * d);

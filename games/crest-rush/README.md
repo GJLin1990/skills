@@ -69,6 +69,8 @@ node tools/sound.mjs                         # 48k／44.1k／24k 取樣率的裝
 node tools/net.mjs forest item 3 80 [leave|host|sleep]   # 連線：2～3 台裝置、會延遲的假網路，跑完整場比名次與中招
 node tools/greenlight.mjs tale               # 綠燈前有沒有車偷跑（連線版：HITCH=450 node tools/online.mjs p2p，讓其中一台一直卡頓）
 node tools/zoom.mjs                          # 比賽中網頁被兩指放大，按鈕還在不在、搖桿準不準
+node tools/rotate.mjs                        # 手機轉橫時瀏覽器報錯尺寸、一直跳，畫面還是鋪滿、不會抖
+node tools/steady.mjs forest title 60        # 標題和比賽的鏡頭有沒有忽左忽右、換得太快
 node tools/fair.mjs wait tale 4              # 朋友落後時，電腦有沒有對領先的人放水（same：房主和客人誰比較快）
 SLOW=150 QUICK=1 node tools/online.mjs p2p   # 手機跑不順的人，車子有沒有跟著變慢
 node tools/ram.mjs city                      # 撞「自己算的車」和「別台裝置傳來的車」，受到的力道一不一樣（房主有沒有佔便宜）
