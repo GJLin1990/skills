@@ -6,7 +6,7 @@ import { model } from './solid.js';
 
 const hash = (n, k) => { const s = Math.sin(n * 91.7 + k * 47.3 + 3.1) * 43758.5453; return s - Math.floor(s); };
 const AIM = 0.32; // 仰頭吸一口氣要多久，火球才從嘴巴出來
-const N = 4; // 同時最多幾顆在天上
+const N = 6; // 同時最多幾顆在天上（一口兩顆）
 const BITS = 24;
 const TRAIL = 6;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);

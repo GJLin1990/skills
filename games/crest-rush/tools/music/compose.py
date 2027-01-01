@@ -2,7 +2,7 @@
 
 用法：python tools/music/compose.py [歌名…]　　加 --check 只檢查譜，不演奏
 需要 numpy、scipy、soundfile、pyloudnorm、mido、ffmpeg、fluidsynth，
-以及 MuseScore General 音色庫（Ubuntu 套件 musescore-general-soundfont，MIT／CC0）。
+以及 MuseScore General 音色庫（Ubuntu 套件 musescore-general-soundfont，MIT／CC0）。像素大冒險那首是自己合成的波形。
 
 譜的寫法：一小節用 | 隔開，音名:長度，長度以八分音符為單位，省略就是 1，R 是休止。
 """
@@ -35,6 +35,7 @@ STEELGTR, HARMONICA, CELLO = 25, 22, 42
 DULCIMER, PANPIPE, OBOE = 15, 75, 68
 BASSOON, OOHS, TUBULAR = 70, 53, 14
 SHAMISEN, KOTO, TAIKO = 106, 107, 116
+THIN, ROUND, TRI = 201, 202, 203  # 像素大冒險自己合成的波形：細的方波、胖的方波、三角波
 OCTAVE = {BASSOON: -24}  # 低音樂器吹同一段旋律時往下移
 
 SONGS = {
@@ -108,20 +109,27 @@ SONGS = {
         form=[("A", [STEEL], 0), ("A", [STEEL, OCARINA], 1), ("B", [OCARINA], 1), ("A", [MARIMBA, STEEL], 2), ("C", [MARIMBA], 0), ("B", [FLUTE, STEEL], 2)],
         harmony=MARIMBA, comp=NYLON, bass=UPRIGHT, spark=KALIMBA,
     ),
-    # 沿著海邊回家：八六拍，木吉他一路撥著走，口琴在上面唱，像民歌。旋律是原創的，沒有引用任何部落的歌
-    "huadong": dict(
-        bpm=132, bar=6, swing=0.5, up=-1,
-        A=("F|F|Bb|F|Dm|Am|Bb|C|F|F|Bb|F|Gm7|C7|F|F",
-           "C5 F5 A5:2 G5 F5|C6:3 A5:2 R|D6:2 C6 Bb5:2 D6|C6:3 A5:3|A5 D6 F6:2 E6 D6|C6:2 A5 E5:2 A5|Bb5 A5 Bb5 D6:2 Bb5|G5:3 C5:2 R|"
-           "C5 F5 A5:2 G5 F5|C6:3 F6:2 C6|D6 F6 D6 Bb5:2 D6|C6:2 A5 F5:3|G5 A5 Bb5 D6:2 Bb5|Bb5:2 G5 E5:2 G5|F5:3 A5:2 G5|F5:4 R:2"),
-        B=("Bb|C|Am|Dm|Bb|C|F|F7|Bb|C|Am|Dm|Gm7|C7|F|C7",  # 轉過山頭，看見太平洋
-           "D6:3 F6:2 D6|E6:2 D6 C6:2 G5|C6:3 E6:2 C6|D6:2 E6 F6:3|Bb5 D6 F6:2 E6 D6|E6:2 C6 G5:3|A5:2 Bb5 C6:2 A5|Eb6:2 C6 A5:3|"
-           "D6:3 F6:2 D6|E6:2 F6 G6:2 E6|C6 E6 C6 A5:2 C6|D6:2 F6 D6:3|Bb5 A5 G5 Bb5:2 D6|C6 Bb5 G5 E5:2 G5|A5:3 F5:3|G5:2 A5 Bb5:2 C6"),
-        C=("Dm|Bb|F|C|Dm|Bb|F|C|Bb|Am|Gm7|F|Bb|C7|F|C7",  # 峽谷裡的回音
-           "D5 F5 A5 D6:3|D6 C6 Bb5 F5:3|C5 F5 A5 C6:3|C6 Bb5 G5 E5:3|D5 F5 A5 F6:3|F6 E6 D6 Bb5:3|C6 A5 F5 A5:3|G5:4 R:2|"
-           "F6:2 D6 Bb5:2 D6|E6:2 C6 A5:2 C6|D6:2 Bb5 G5:2 Bb5|C6:2 A5 F5:3|D5 F5 Bb5 D6:2 Bb5|E6 D6 C6 Bb5:2 G5|A5:2 G5 F5:3|R:3 G5 A5 Bb5"),
-        form=[("A", [STEELGTR], 0), ("A", [HARMONICA], 1), ("B", [HARMONICA, FLUTE], 1), ("C", [HARP], 0), ("B", [FLUTE, HARMONICA], 2)],
-        harmony=CELLO, comp=STEELGTR, bass=UPRIGHT, spark=CELESTA,
+    # 一格一格往前跳：自己合成的方波、三角波和雜訊，像老遊戲機的小喇叭。草原蹦蹦跳 → 火山 → 魔王躡手躡腳 → 破關。旋律是原創的
+    "pixel": dict(
+        bpm=138, bar=8, swing=0.5, up=-2, chip=True,
+        A=("C|F|G|C|Am|F|Dm G|C",
+           "G5 E5 G5 C6 B5:.5 C6:.5 G5 E5:2|A5 F5 A5 D6 C6:2 A5:2|B5 G5 B5 D6 E6:.5 D6:.5 B5 G5:2|E6:1.5 D6:.5 C6 G5 C6:2 R:2|"
+           "E6 C6 A5 C6 E6:.5 F6:.5 E6 C6:2|F6 C6 A5 C6 F6:2 A5:2|D6 F6 D6 A5 B5 D6 G6:2|E6 D6 C6 D6 C6:2 R:2"),
+        A2=("C|F|G|C|Am|F|F G|C",
+            "G5 E5 G5 C6 B5:.5 C6:.5 G5 E5:2|A5 F5 A5 D6 C6:2 A5:2|B5 G5 B5 D6 E6:.5 D6:.5 B5 G5:2|E6:1.5 D6:.5 C6 G5 C6:2 R:2|"
+            "E6 C6 A5 C6 E6:.5 F6:.5 E6 C6:2|F6 C6 A5 C6 F6:2 A5:2|C6 A5 F5 A5 B5 D6 F6 D6|E6 G6 E6 D6 C6:2 R:2"),
+        B=("Am|Am|F|G|Am|Em|F|E7",  # 火山迷宮：一直轉彎
+           "A5:1.5 C6:1.5 E6 D6:.5 C6:.5 B5 C6:2|E6:1.5 C6:1.5 A5 B5:.5 C6:.5 B5 A5:2|A5:1.5 C6:1.5 F6 E6:.5 D6:.5 C6 A5:2|D6:1.5 B5:1.5 G5 A5:.5 B5:.5 A5 G5:2|"
+           "E6:1.5 A6:1.5 E6 D6:.5 C6:.5 B5 C6:2|B5:1.5 E6:1.5 G6 F#6:.5 E6:.5 D6 B5:2|C6:1.5 F6:1.5 A6 G6:.5 F6:.5 E6 C6:2|E6 D6 B5 G#5 B5 D6 E6:2"),
+        C=("Dm|Dm|Am|E7|Bb|F|G|G7",  # 躡手躡腳走過魔王面前
+           "D6:.6 R:.4 F6:.6 R:.4 E6:.6 R:.4 D6:.6 R:.4 A5:2 R:2|D6:.6 R:.4 F6:.6 R:.4 G6:.6 R:.4 F6:.6 R:.4 D6:2 R:2|"
+           "C6:.6 R:.4 E6:.6 R:.4 D6:.6 R:.4 C6:.6 R:.4 A5:2 R:2|B5:.6 R:.4 D6:.6 R:.4 C6:.6 R:.4 B5:.6 R:.4 G#5:2 R:2|"
+           "Bb5 D6 F6 D6 Bb5:2 F5:2|A5 C6 F6 C6 A5:2 C6:2|B5 D6 G6 F6 E6 D6 B5:2|G5 A5 B5 C6 D6 E6 F6 D6"),
+        B2=("F|G|Em|Am|F|G|C|C",  # 破關！
+            "C6:2 A5 C6 F6:3 E6|D6:2 B5 D6 G6:3 F6|E6:2 B5 E6 G6:2 E6:2|C6 D6 E6 C6 A5:2 R:2|"
+            "C6:2 A5 C6 F6:3 A6|G6:2 F6 D6 B5:2 D6:2|E6 F6 E6 D6 C6:2 G5:2|C6:.6 R:.4 G5:.6 R:.4 C6:2 R:4"),
+        form=[("A", [THIN], 0), ("A2", [THIN, ROUND], 1), ("B", [ROUND], 1), ("C", [THIN], 0), ("B2", [ROUND, THIN], 2), ("A2", [ROUND, THIN], 2)],
+        harmony=ROUND, comp=THIN, bass=TRI, spark=ROUND,
     ),
     # 小駱駝逛市集：第二個音降半音的異國調式，揚琴一顛一顛地走，排笛順著河飄。旋律是原創的
     "egypt": dict(
@@ -337,22 +345,27 @@ def arrange(name):
                 if rich:
                     for x in v0[:3]:
                         add(("pad", STRINGS, 0), b, n * 0.98, x + up, 50)
-            elif name == "huadong":
-                add(ba, b, 2.6, low(c0["bass"]), 80)
-                add(ba, b + 3, 1.7, low(c0["fifth"]), 68)
-                if last:
-                    add(ba, b + 5, 0.9, low(nxt["bass"]) + (2 if low(nxt["bass"]) < 46 else -2), 60)
-                # 吉他：拇指、食指、中指輪流撥
-                for t, x in enumerate([v0[0], v0[1], v0[2], v0[-1] + (12 if v0[-1] < 62 else 0), v0[2], v0[1]]):
-                    add(co, b + t, 2.2, x + up, (66, 50, 54, 62, 50, 48)[t])
+            elif name == "pixel":
+                # 低音一上一下跳八度，和弦拆成一顆一顆輪流響（老遊戲機只有幾個聲道，都是這樣騙耳朵的）
+                for t, c, e in ((0, c0, 82), (2, c0, 70), (4, c1, 78), (6, c1, 68)):
+                    add(ba, b + t, 0.8, low(c["bass"]), e)
+                    if rich and sec != "C":
+                        add(ba, b + t + 1, 0.7, low(c["bass"]) + 12, e - 20)
+                for t in range(16 if rich else 8):
+                    k, v = (t * 0.5, v0 if t < 8 else v1) if rich else (t, v0 if t < 4 else v1)
+                    if sec == "C" and t % 2 == 0:
+                        continue
+                    add(co, b + k, 0.45 if rich else 0.8, v[(0, 1, 2, 1)[t % 4]] + 12 + up, 56 if t % 4 == 0 else 46)
+                for t in (0, 4):
+                    add(pr, b + t, 0.5, 36, 62)
                 if sec != "C":
-                    add(pr, b, 0.5, 36, 46)  # 手掌拍箱子
-                    add(pr, b + 3, 0.5, 37, 44)
-                    if rich:
-                        for t in (2, 5):
-                            add(pr, b + t, 0.4, 69, 30)
-                if rich == 2:
-                    add(pr, b + 4, 0.4, 69, 24)
+                    for t in (2, 6):
+                        add(pr, b + t, 0.5, 38, 44 if rich else 34)
+                for t in ((1, 3, 5, 7) if rich else (2, 6)):
+                    add(pr, b + t, 0.3, 42, 30)
+                if last:
+                    for t in (6.5, 7, 7.5):
+                        add(pr, b + t, 0.3, 38, 34 + int((t - 6) * 8))
             elif name == "egypt":
                 add(ba, b, 1.5, low(c0["bass"]), 80)
                 add(ba, b + 3, 0.8, low(c0["bass"]), 58)
@@ -439,6 +452,41 @@ LEVEL = dict(lead=0, harmony=-12, comp=-9, bass=-6, perc=-13, spark=-11, pad=-14
 PAN = dict(lead=0, harmony=-0.35, comp=0.3, bass=0, perc=-0.15, spark=0.45, pad=0, toll=-0.5, taiko=0)
 
 
+def chip(role, prog, notes, n, step):
+    """老遊戲機的小喇叭：方波、三角波、雜訊。只疊到 7 kHz，頭尾收圓，久聽不刺。n：總長（取樣數），step：一個八分音符幾個取樣"""
+    out = np.zeros(n)
+    rng = np.random.default_rng(11)
+    for t, l, p, v in notes:
+        a = int(t * step)
+        m = int(l * step) + int(0.05 * SR)
+        x = np.arange(m) / SR
+        if role == "perc":
+            if p == 36:  # 咚
+                y = np.sin(2 * np.pi * np.cumsum(52 + 120 * np.exp(-x * 42)) / SR) * np.exp(-x * 17) * 1.5
+            else:  # 沙、答：雜訊一格一格的
+                hold = 3 if p == 42 else 9
+                y = np.repeat(rng.uniform(-1, 1, m // hold + 1), hold)[:m] * np.exp(-x * (70 if p == 42 else 26)) * 0.6
+        else:
+            f = 440 * 2 ** ((p - 69) / 12)
+            wob = 1 + 0.006 * np.sin(2 * np.pi * 5.6 * x) * np.clip((x - 0.16) / 0.12, 0, 1) * (role == "lead")
+            ph = np.cumsum(f * wob) / SR
+            y = np.zeros(m)
+            duty = 0.25 if prog == THIN else 0.5
+            for k in range(1, max(2, int(7000 / f)) + 1):
+                if prog == TRI:
+                    w = (8 / np.pi**2) / k**2 * (1 if k % 4 == 1 else -1) if k % 2 else 0
+                else:
+                    w = 2 / (k * np.pi) * np.sin(np.pi * k * duty) / (1 + (k * f / 3600) ** 2)
+                if w:
+                    y += w * np.cos(2 * np.pi * k * (ph - duty / 2)) if prog != TRI else w * np.sin(2 * np.pi * k * ph)
+            y *= 0.62 + 0.38 * np.exp(-x * 9)
+        end = int(l * step)
+        env = np.minimum(1, x / 0.004) * np.where(np.arange(m) < end, 1, np.exp(-(np.arange(m) - end) / SR * 90))
+        y = y * env * (v / 100) ** 1.6
+        out[a : a + m] += y[: max(0, n - a)]
+    return out
+
+
 def play(name, d):
     s = SONGS[name]
     parts, total = arrange(name)
@@ -456,6 +504,18 @@ def play(name, d):
 
     def one(item):
         (role, prog, idx), notes = item
+        if s.get("chip"):
+            step = length / total
+            y = chip(role, prog, [(t + lap * total, l, p, v) for lap in range(3) for t, l, p, v in notes], 3 * length, step)
+            echo = np.zeros_like(y)
+            if role in ("lead", "spark"):  # 隔三個八分音符小聲地回一次
+                k = int(step * 1.5)
+                echo[k:] = y[:-k] * 0.26
+            lv = pyloudnorm.Meter(SR).integrated_loudness(np.column_stack([y, y])[length : 2 * length])
+            g = 10 ** ((LEVEL[role] - {"comp": 5, "perc": 2}.get(role, 0) - (7 if role == "lead" and idx else 0) - lv) / 20)
+            pan = PAN[role] + (0.25 if role == "lead" and idx else 0)
+            lr = [np.cos((pan + 1) * np.pi / 4) * 1.414, np.sin((pan + 1) * np.pi / 4) * 1.414]
+            return np.column_stack([(y + echo * 0.5) * lr[0], (y + echo * 1.3) * lr[1]]) * g
         f = Path(d) / f"{name}_{role}_{prog}_{idx}"
         mf = mido.MidiFile(ticks_per_beat=PPQ)
         tr = mido.MidiTrack()

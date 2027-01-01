@@ -1,4 +1,4 @@
-// 魔王城堡：大魔王看到有人開進來就吐火球，一顆瞄準人、一顆往路邊丟，輪流來。
+// 魔王城堡：大魔王看到有人開進來就吐火球，一口兩顆：一顆瞄準人、一顆往路邊丟。
 // 每台裝置照自己看到的車子瞄準，也只判定自己的車；落地前地上先亮紅圈，看到就閃得掉。
 import { clamp } from './world.js';
 
@@ -22,33 +22,37 @@ export class Castle {
     this.n = 0;
   }
 
-  /** 吐一顆：挑最久沒被盯上的那一台，丟在他照現在這樣開會開到的地方。沒有人在裡面就不吐 */
+  /** 一口吐兩顆：挑最久沒被盯上的那一台，一顆丟在他照現在這樣開會開到的地方，一顆同時往路邊丟。沒有人在裡面就不吐 */
   #aim(T) {
     const f = this.fire;
     const { sim } = this;
     const L = sim.track.length;
-    const edge = this.n % 2 === 1; // 一顆瞄準人、一顆往路邊丟
     let who = null;
     for (const c of sim.cars) {
-      if (c.finished || c.ghost > 0 || c.speed < 3) continue;
+      if (c.finished || c.ghost > 0 || c.out > 0 || c.speed < 3) continue;
       const s = c.s + c.speed * f.fly;
-      if (s < f.s0 || s > f.s1 || (c.out > 0 && !edge)) continue;
+      if (s < f.s0 || s > f.s1) continue;
       if (!who || (this.last.get(c) ?? -1) < (this.last.get(who) ?? -1)) who = c;
     }
     if (!who) return;
-    if (!edge) this.last.set(who, T);
-    const n = this.n++;
-    const s = (who.s + who.speed * f.fly + (edge ? hash(n, 4) * 7 - 2.5 : 0)) % L;
-    const a = sim.track.at(s, 0, {});
+    this.last.set(who, T);
+    const s = who.s + who.speed * f.fly;
     const cur = who.near.off ?? 0;
-    // 路邊那顆：人在左邊就丟右邊、人在右邊就丟左邊，在中間就隨便挑一邊，永遠留一條路能走
-    const side = Math.abs(cur) > 2.4 ? -Math.sign(cur) : hash(n, 5) < 0.5 ? -1 : 1;
-    const off = edge ? side * (a.w - 1.2 - hash(n, 3) * 1.4) : clamp(cur + (hash(n, 3) - 0.5) * 2.6, -a.w + 1, a.w - 1);
-    const p = sim.track.at(s, off, {});
-    const b = { n, s, off, x: p.x, y: a.y, z: p.z, t0: T, t1: T + f.fly };
-    this.shots.push(b);
-    this.spat = b;
-    sim.emit({ type: 'spit', b });
+    const w = sim.track.at(s, 0, {}).w;
+    const k = this.n;
+    const a = clamp(cur + (hash(k, 3) - 0.5) * 2.6, -w + 1, w - 1);
+    // 第二顆丟到離第一顆比較遠的那一邊，中間或另一邊永遠留一條路能走
+    const side = Math.abs(a) > 1.2 ? -Math.sign(a) : hash(k, 5) < 0.5 ? -1 : 1;
+    const pair = [this.#ball(T, s, a), this.#ball(T, s + hash(k, 4) * 7 - 2.5, side * (w - 0.9 - hash(k, 6) * 1.2))];
+    this.shots.push(...pair);
+    this.spat = pair[0];
+    sim.emit({ type: 'spit', b: pair[0] });
+  }
+
+  #ball(T, s, off) {
+    s %= this.sim.track.length;
+    const p = this.sim.track.at(s, off, {});
+    return { n: this.n++, s, off, x: p.x, y: p.y, z: p.z, t0: T, t1: T + this.fire.fly };
   }
 
   step() {
@@ -72,7 +76,7 @@ export class Castle {
   #boom(b) {
     const { sim } = this;
     this.booms.push(b);
-    if (this.booms.length > 3) this.booms.shift();
+    if (this.booms.length > 4) this.booms.shift();
     sim.emit({ type: 'boom', x: b.x, y: b.y, z: b.z, n: b.n });
     for (const c of sim.cars) {
       const d = Math.hypot(c.p.x - b.x, c.p.z - b.z);

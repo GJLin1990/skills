@@ -72,7 +72,7 @@ for (const how of ['stay', 'dodge', 'shield']) {
       me.controls.steer = Math.max(-1, Math.min(1, -Math.atan2(Math.sin(e), Math.cos(e)) * 2.4));
       me.controls.throttle = 1;
       sim.step();
-      for (const v of sim.events) { if (v.type === 'spit') { r.shot++; r.edge += Math.abs(v.b.off) > 5 ? 1 : 0; gaps(); } if (v.type === 'tumble' && v.why === 'fire') r.hit++; if (v.type === 'block') r.block++; if (v.type === 'respawn') r.off++; }
+      for (const v of sim.events) { if (v.type === 'spit') { r.shot += 2; r.edge += Math.abs(C.shots.at(-1).off) > 5 ? 1 : 0; gaps(); } if (v.type === 'tumble' && v.why === 'fire') r.hit++; if (v.type === 'block') r.block++; if (v.type === 'respawn') r.off++; }
     }
   }
   console.log(how, r);
