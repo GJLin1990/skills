@@ -70,6 +70,7 @@ function draw(g, L, E, mode, id) {
       g.moveTo(x + s * rx * 0.9, y + ry * 0.75);
       g.lineTo(x - s * rx * 0.75, y + ry * 0.02);
       g.lineTo(x + s * rx * 0.9, y - ry * 0.7);
+      g.lineWidth = 0.021; // >< 畫粗一點，遠遠就看得出來暈了
       g.stroke();
       continue;
     }

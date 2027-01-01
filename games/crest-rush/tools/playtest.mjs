@@ -1,4 +1,4 @@
-// 打包後的整合測試：開正式檔、走完開場→選地圖→選角→嗆聲→起跑→四顆按鈕→暫停，檢查 console、是否鎖定橫版、畫面外按鈕與每幀成本
+// 打包後的整合測試：開正式檔、走完開場→選地圖→選角→嗆聲→起跑→煞車與兩個道具框→暫停，檢查 console、是否鎖定橫版、畫面外按鈕與每幀成本
 // 需要 Playwright（未列入相依）：PLAYWRIGHT_DIR=/path/to/node_modules/ node tools/playtest.mjs
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -45,14 +45,20 @@ async function run(name, w, h, touch) {
     return { 版面: `${app.offsetWidth}x${app.offsetHeight}`, 橫版: app.offsetWidth > app.offsetHeight && g.stage.camera.aspect >= 1.3, state: g.state, speed: Math.round(g.sim.player.speed * 3.6), logicMs: +ms[600].toFixed(2), p95: +ms[1140].toFixed(2), calls: g.stage.renderer.info.render.calls };
   });
   outside.push(...(await off()));
-  // 四顆按鈕一樣大；存著氮氣時按衝刺真的會衝
-  const quad = await page.evaluate(() => { const g = window.__game; g.autopilot = false; const m = g.sim.player; m.items = [{ id: 'snack', wait: 0 }]; m.snack = 0; return [...document.querySelectorAll('#ui>.quad button,#ui>.quad .slot')].map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }); });
-  await page.locator('button.p-boost').dispatchEvent('pointerdown', { pointerId: 1 });
-  const boost = await page.evaluate(() => { const g = window.__game; g.frame(1 / 60); g.frame(1 / 60); return g.sim.player.nitroOn && !g.sim.player.items.length; });
+  // 右下一排三個：煞車比較小、兩個道具框一樣大。點哪一框就用哪一框，另一框留在原位
+  const quad = await page.evaluate(() => { const g = window.__game; g.autopilot = false; const m = g.sim.player; m.items = [{ id: 'snack', wait: 0 }]; m.snack = 0; return [...document.querySelectorAll('#ui>.quad button,#ui>.quad .slot')].map((b) => { const r = b.getBoundingClientRect(); const rot = document.getElementById('app').hasAttribute('data-rot'); return (rot ? [r.top, r.height, r.width, r.left + r.width / 2] : [r.left, r.width, r.height, r.top + r.height / 2]).map(Math.round); }); }); // 直拿時整個畫面轉了 90 度
+  const [brake, left, right] = quad;
+  const row = quad.length === 3 && brake[0] < left[0] && left[0] < right[0] && brake[1] < left[1] && left[1] === right[1] && left[2] === right[2] && Math.abs(brake[3] - left[3]) < 12;
+  const boost = [];
+  for (const i of [0, 1]) {
+    await page.evaluate(() => { const m = window.__game.sim.player; m.items = [{ id: 'snack', wait: 0, slot: 0 }, { id: 'snack', wait: 0, slot: 1 }]; m.snack = 0; });
+    for (const type of ['pointerdown', 'pointerup']) await page.locator(`#ui>.quad .slot.s${i}`).dispatchEvent(type, { pointerId: 1 });
+    boost.push(await page.evaluate((i) => { const g = window.__game; g.frame(1 / 60); g.frame(1 / 60); const m = g.sim.player; return m.nitroOn && m.items.length === 1 && m.items[0].slot === 1 - i; }, i));
+  }
   await hit('[data-act=pause]');
   outside.push(...(await off()));
-  const ok = res.橫版 && res.state === 'race' && res.speed > 40 && boost && quad.length === 4 && new Set(quad).size === 1 && !bad.length && !outside.length;
-  console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify({ ...res, 四顆按鈕: quad[0], 按衝刺會衝: boost, 畫面外按鈕: outside, 錯誤: bad }));
+  const ok = res.橫版 && res.state === 'race' && res.speed > 40 && row && boost.every(Boolean) && !bad.length && !outside.length;
+  console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify({ ...res, 一排三個: row, 道具框: `${left?.[1]}x${left?.[2]}`, 煞車: brake?.[1], 左右框都能衝: boost, 畫面外按鈕: outside, 錯誤: bad }));
   await ctx.close();
   return ok;
 }

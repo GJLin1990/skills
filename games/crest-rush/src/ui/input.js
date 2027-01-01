@@ -9,20 +9,24 @@ const KEYS = {
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
   Space: 'drift',
-  ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyJ: 'nitro', KeyE: 'nitro',
+  KeyQ: 'box0', ShiftLeft: 'box0', KeyJ: 'box0', Digit1: 'box0',
+  KeyE: 'box1', ShiftRight: 'box1', KeyK: 'box1', Digit2: 'box1',
   KeyV: 'look',
 };
+/** 道具框：第 0 格是 1、第 1 格是 2 */
+const BOX = { box0: 1, box1: 2 };
 const ACTIONS = { KeyR: 'reset', Escape: 'pause', KeyP: 'pause', KeyM: 'mute' };
 
 export class Input {
   constructor(root, onAction) {
     this.down = {};
     this.onAction = onAction;
-    this.touch = { steer: 0, gas: 0, back: 0, nitro: false, brake: false, on: matchMedia('(pointer: coarse)').matches, used: false };
+    this.touch = { steer: 0, gas: 0, back: 0, box0: false, box1: false, brake: false, on: matchMedia('(pointer: coarse)').matches, used: false };
     this.enabled = false;
     this.pad = {};
     this.key = { v: 0 };
     this.pressed = 0;
+    this.tap = 0; // 剛點了哪幾格道具。先記下來，畫面再卡也不會漏掉
     addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement) return;
       const a = ACTIONS[e.code];
@@ -30,7 +34,10 @@ export class Input {
       const k = KEYS[e.code];
       if (!k || !this.enabled) return;
       e.preventDefault();
-      if (!this.down[k]) this.pressed = performance.now();
+      if (!this.down[k]) {
+        this.pressed = performance.now();
+        this.tap |= BOX[k] ?? 0;
+      }
       this.down[k] = true;
       this.touch.used = false;
     });
@@ -44,7 +51,8 @@ export class Input {
 
   release() {
     this.down = {};
-    Object.assign(this.touch, { steer: 0, gas: 0, back: 0, nitro: false, brake: false });
+    this.tap = 0;
+    Object.assign(this.touch, { steer: 0, gas: 0, back: 0, box0: false, box1: false, brake: false });
     this.stickId = null;
     if (this.stick) {
       this.ts.up();
@@ -120,6 +128,7 @@ export class Input {
         } else this.touch[k] = v;
         b.classList.toggle('on', v);
         if (v) {
+          this.tap |= BOX[k] ?? 0;
           this.pressed = performance.now();
           this.touch.used = touch;
         }
@@ -141,7 +150,7 @@ export class Input {
 
   #gamepad() {
     const p = [...(navigator.getGamepads?.() ?? [])].find((g) => g && g.connected);
-    const o = { steer: 0, throttle: 0, brake: 0, drift: false, nitro: false };
+    const o = { steer: 0, throttle: 0, brake: 0, drift: false };
     if (!p) return o;
     const ax = p.axes[0] ?? 0;
     const b = (i) => p.buttons[i]?.value ?? 0;
@@ -149,7 +158,9 @@ export class Input {
     o.throttle = b(7);
     o.brake = b(6);
     o.drift = b(0) > 0.5 || b(5) > 0.5;
-    o.nitro = b(2) > 0.5 || b(1) > 0.5;
+    const box = (b(2) > 0.5 ? 1 : 0) | (b(1) > 0.5 ? 2 : 0);
+    this.tap |= box & ~(this.padBox ?? 0);
+    this.padBox = box;
     const edge = (i, a) => {
       const v = b(i) > 0.5;
       if (v && !this.pad[i]) this.onAction(a);
@@ -157,8 +168,9 @@ export class Input {
     };
     edge(9, 'pause');
     edge(8, 'reset');
-    if ((o.throttle > 0.5 || o.nitro) && !this.padDown) this.pressed = performance.now();
-    this.padDown = o.throttle > 0.5 || o.nitro;
+    const go = o.throttle > 0.5 || box > 0;
+    if (go && !this.padDown) this.pressed = performance.now();
+    this.padDown = go;
     return o;
   }
 
@@ -196,13 +208,15 @@ export class Input {
     out.brake = Math.max(d.down ? 1 : 0, g.brake, t.back);
     out.drift = !!(d.drift || g.drift);
     if (t.brake) brakePedal(out, ski, arrows);
-    out.nitro = !!(d.nitro || t.nitro || g.nitro);
+    out.use |= this.tap; // 車子用掉之後會自己清掉
+    this.tap = 0;
     out.pitch = 0;
     this.lookBack = !!d.look;
     return out;
   }
 
   get wantGo() {
-    return !!(this.down.up || this.down.nitro || this.touch.nitro || this.touch.gas > 0.5 || this.padDown);
+    const { down: d, touch: t } = this;
+    return !!(d.up || d.box0 || d.box1 || t.box0 || t.box1 || t.gas > 0.5 || this.padDown);
   }
 }

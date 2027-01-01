@@ -12,7 +12,7 @@ function run(name, at, plan, useAssist) {
   const out = []; let wetLow = 0, n = 0; const st = { v: 0 }; const m = start(at, 20 + at * 50);
   let h0, c1, log = [];
   const T = 3.2;
-  for (let i = 0; i < (1.2 + T) / DT; i++) { const t = i * DT - 1.2; const pl = t < 0 ? 0 : plan(t); const key = pl.length ? pl[0] : pl; const k = m.controls; k.throttle = 1; k.drift = !!pl[1]; k.nitro = false; k.steer = keySteer(st, key, DT); if (useAssist) assist(m, tr, 'normal'); sim.step(); sim.events.length = 0; const hd = Math.atan2(m.fwd.x, m.fwd.z), cs = Math.atan2(m.v.x, m.v.z); if (t >= 0) { h0 ??= hd; c1 ??= cs; n++; if (m.imm * 1.9 < 0.35) wetLow++; log.push([t, -wrap(hd - h0) * D, -wrap(cs - c1) * D, -m.w.y * D, m.controls.steer, m.steer, Math.asin(m.fwd.y) * D, Math.asin(m.left.y) * D, m.speed * 3.6]); } }
+  for (let i = 0; i < (1.2 + T) / DT; i++) { const t = i * DT - 1.2; const pl = t < 0 ? 0 : plan(t); const key = pl.length ? pl[0] : pl; const k = m.controls; k.throttle = 1; k.drift = !!pl[1]; k.use = 0; k.steer = keySteer(st, key, DT); if (useAssist) assist(m, tr, 'normal'); sim.step(); sim.events.length = 0; const hd = Math.atan2(m.fwd.x, m.fwd.z), cs = Math.atan2(m.v.x, m.v.z); if (t >= 0) { h0 ??= hd; c1 ??= cs; n++; if (m.imm * 1.9 < 0.35) wetLow++; log.push([t, -wrap(hd - h0) * D, -wrap(cs - c1) * D, -m.w.y * D, m.controls.steer, m.steer, Math.asin(m.fwd.y) * D, Math.asin(m.left.y) * D, m.speed * 3.6]); } }
   return { log, wet: wetLow / n, v: m.speed * 3.6, bad: m.respawns + m.hits };
 }
 // 挑四段最直、最寬的地方，避免彎道和岸邊干擾

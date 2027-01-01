@@ -13,7 +13,7 @@ const fire = (p, x, z, tx, tz, v, sec = 2.2) => {
   p.reset(x, z, yaw, v); p.setGhost(0); p.snack = 9;
   let maxV = 0, hits = 0, nan = false, minD = 1e9, yAt = 0, resp = 0;
   for (let i = 0; i < sec * 60; i++) {
-    Object.assign(p.controls, { throttle: 1, steer: 0, brake: 0, drift: false, nitro: true });
+    Object.assign(p.controls, { throttle: 1, steer: 0, brake: 0, drift: false, use: 1 });
     sim.step();
     for (const e of sim.events) { if (e.type === 'hit') hits++; if (e.type === 'respawn') resp++; }
     sim.events.length = 0;

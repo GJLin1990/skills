@@ -41,8 +41,8 @@ function run(kind, side, ang = 0, tape = null) {
   for (let i = 0; i < N; i++) {
     out.push(snap(foe));
     if (kind === 'net') Object.assign(foe.remote, tape[i]);
-    else if (foe.enabled) Object.assign(foe.controls, { throttle: foe.speed < 24 ? 0.8 : 0, brake: 0, steer: steer(foe, 0), drift: false, nitro: false });
-    if (me.enabled) Object.assign(me.controls, { throttle: 1, brake: 0, steer: steer(me, side), drift: false, nitro: false });
+    else if (foe.enabled) Object.assign(foe.controls, { throttle: foe.speed < 24 ? 0.8 : 0, brake: 0, steer: steer(foe, 0), drift: false, use: 0 });
+    if (me.enabled) Object.assign(me.controls, { throttle: 1, brake: 0, steer: steer(me, side), drift: false, use: 0 });
     const n = me.hits + foe.hits;
     sim.step();
     if (me.hits + foe.hits > n) r.hit++;

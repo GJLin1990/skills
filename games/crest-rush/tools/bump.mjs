@@ -34,7 +34,7 @@ const run = (b, off, v0, nitro, useBlock = true) => {
   let low = 99;
   while (t < 9 && m.dist < b.s + 14) {
     m.controls.throttle = 1;
-    m.controls.nitro = nitro;
+    m.controls.use = nitro ? 1 : 0;
     m.controls.steer = 0;
     sim.events.length = 0;
     sim.step();

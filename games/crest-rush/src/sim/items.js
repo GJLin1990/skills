@@ -1,16 +1,16 @@
 // 道具賽：道具箱、七種道具加氮氣、前搖、飛行物與中招的效果。跟畫面無關，可以在 Node 裡快轉測試。
-// 格子是排隊的：先拿到的先用，按衝刺就用掉最前面那一個，不能跳著挑。
+// 兩個格子各放各的：想先用哪一個就用哪一個，用掉之前不會換位置。
 // 會影響別人的道具都有「前搖」：先鎖定、大家都看得到，過一下才生效，被鎖定的人來得及開盾。
 import { clamp, lerp } from './world.js';
 
 export const ITEMS = {
   snack: { name: '氮氣', tip: '整條加滿，猛衝八秒' },
   banana: { name: '香蕉皮', tip: '往車後丟一整排，踩到就打轉，站穩後還會再滑五秒' },
-  bubble: { name: '泡泡彈', tip: '追著前車飛，多遠都追得到，包起來浮在半空' },
+  bubble: { name: '外星飛碟', tip: '追著前車飛，多遠都追得到，用光把牠吸到半空中' },
   magnet: { name: '磁鐵', tip: '吸住離你最近的前車，超過牠再吸下一台，持續八秒' },
   flip: { name: '方向相反', tip: '前面兩台的左右全部顛倒，持續八秒' },
   shield: { name: '泡泡盾', tip: '十五秒內擋掉一次攻擊，破掉時再推你一把' },
-  cloud: { name: '瞌睡雲', tip: '前面每一台頭上都下雨，慢將近九秒' },
+  cloud: { name: '下雪雲', tip: '前面每一台頭上都下雪，變成雪人凍住兩秒多' },
   onigiri: { name: '巨大飯糰', tip: '變成巨無霸十一秒，碰到誰誰就飛出去' },
 };
 export const ITEM_IDS = Object.keys(ITEMS);
@@ -25,8 +25,8 @@ const AGAIN = [0.04, 0.25, 0.55];
 /** 前搖幾秒：鎖定之後過多久才真的生效 */
 export const WIND = { bubble: 1, magnet: 1.5, flip: 1.8, cloud: 1.8, onigiri: 0.8 };
 const SHOT = { over: 17, min: 44, max: 105, fly: 2.6, life: 9, hit: 3 };
-/** 效果持續幾秒。slick：轉完、泡泡破掉之後，輪胎還會滑多久 */
-export const LAST = { snack: 8, shield: 15, big: 11, magnet: 8, rain: 8.6, dizzy: 8, spin: 1.5, bubble: 2.3, slick: 5 };
+/** 效果持續幾秒。slick：轉完、被飛碟放下來之後，輪胎還會滑多久 */
+export const LAST = { snack: 8, shield: 15, big: 11, magnet: 8, snow: 2.4, dizzy: 8, spin: 1.5, bubble: 2.3, slick: 5 };
 export const SLOTS = 2;
 export const CAN = 3; // 競速賽的一個氮氣衝幾秒
 const ROLL = 0.75; // 道具欄轉動多久才停
@@ -111,7 +111,7 @@ export class Items {
       if (b.taken > 0 || (b.x - s.p.x) ** 2 + (b.z - s.p.z) ** 2 > r * r || Math.abs(b.y - s.p.y) > 2.6) continue;
       b.taken = 5;
       if (s.remote) return; // 抽到什麼由牠自己那台裝置決定
-      s.items.push({ id: this.pick(s), wait: ROLL });
+      this.give(s, this.pick(s), ROLL);
       this.sim.emit({ type: 'box', ski: s, p: b });
       return;
     }
@@ -160,11 +160,27 @@ export class Items {
     return d;
   }
 
-  /** 按下衝刺：用掉排在最前面的那一個 */
-  use(s) {
-    const it = s.items[0];
+  /** 放進空的那一格 */
+  give(s, id, wait = 0) {
+    s.items.push({ id, wait, slot: free(s) });
+  }
+
+  /** 第 i 格裡的東西，沒有就是 undefined */
+  at(s, i) {
+    for (const x of s.items) x.slot ??= free(s);
+    return s.items.find((x) => x.slot === i);
+  }
+
+  /** 按第 i 格會用到哪一個。競速賽兩格都是氮氣，按到空的那格也算數 */
+  reach(s, i) {
+    return this.at(s, i) ?? (this.sim.items ? undefined : s.items[0]);
+  }
+
+  /** 用掉第 i 格；沒有指定就用最早拿到的那一個 */
+  use(s, i) {
+    const it = i === undefined ? s.items[0] : this.reach(s, i);
     if (!it || it.wait > 0 || s.out > 0 || s.finished || !this.sim.racing) return false;
-    s.items.shift();
+    s.items.splice(s.items.indexOf(it), 1);
     this.fire(s, it.id);
     return true;
   }
@@ -292,15 +308,14 @@ export class Items {
   }
 
   hurt(o, kind, by) {
-    if (kind === 'cloud') o.rain = LAST.rain;
-    else if (kind === 'flip') o.dizzy = LAST.dizzy;
+    if (kind === 'flip') o.dizzy = LAST.dizzy;
     else if (kind === 'magnet') {
       o.tug = Math.max(0.6, by?.magnet ?? 0);
       o.tugBy = by;
     } else {
-      o.outKind = kind === 'bubble' ? 'bubble' : 'spin';
-      o.out = o.outT = kind === 'bubble' ? LAST.bubble : LAST.spin;
-      o.slick = o.out + LAST.slick;
+      o.outKind = { bubble: 'bubble', cloud: 'snow' }[kind] ?? 'spin';
+      o.out = o.outT = LAST[o.outKind];
+      o.slick = kind === 'cloud' ? 0 : o.out + LAST.slick; // 雪人融掉就好了，不會再打滑
       o.safe = o.out + 3.5; // 醒來後一小段時間不會再中招
       o.snack = o.magnet = o.mini = 0;
       o.pull = null;
@@ -310,7 +325,7 @@ export class Items {
       o.struck = (o.struck ?? 0) + 1;
     }
     if (by && by !== o) by.landed = (by.landed ?? 0) + 1;
-    this.sim.emit({ type: 'struck', ski: o, by, kind, last: { cloud: o.rain, flip: o.dizzy, magnet: Math.min(o.tug, 2.5) }[kind] ?? o.out });
+    this.sim.emit({ type: 'struck', ski: o, by, kind, last: { flip: o.dizzy, magnet: Math.min(o.tug, 2.5) }[kind] ?? o.out });
   }
 
   /** 別台裝置回報踩到香蕉皮：把那一片收掉 */
@@ -372,7 +387,7 @@ export class Items {
         if (d < b.v * 1.6) b.off += clamp((o.near.off ?? b.off) - b.off, -16 * dt, 16 * dt);
         b.near = d;
         b.v = Math.max(b.v, o.speed + 14); // 對方衝刺也追得上
-        // 靠近就黏上去，不會衝過頭；前搖的時候自己先超過對方了，泡泡會回頭
+        // 靠近就黏上去，不會衝過頭；前搖的時候自己先超過對方了，飛碟會回頭
         b.u = b.back && d < -4 ? o.speed - clamp(-d / 1.1, 22, SHOT.max) : d > 4 ? b.v : o.speed + clamp(d * 6, -16, 16);
       }
       const a = sim.track.at(b.s, b.off, (b.at ??= {}));
@@ -383,12 +398,11 @@ export class Items {
       for (const s of sim.cars) {
         if (s === b.by || s.ghost > 0 || s.finished || (s !== b.target && (s.safe > 0 || s.out > 0))) continue;
         if ((s.p.x - b.x) ** 2 + (s.p.z - b.z) ** 2 > SHOT.hit ** 2 || Math.abs(s.p.y - b.y) > 3.4) continue;
-        this.strike(s, 'bubble', b.by);
-        sim.emit({ type: 'pop', x: b.x, y: b.y, z: b.z });
+        if (!this.strike(s, 'bubble', b.by)) sim.emit({ type: 'miss', x: b.x, y: b.y, z: b.z }); // 被盾彈開，自己飛走
         return false;
       }
       if (b.t > SHOT.life || (o?.ghost > 0 && Math.abs(d) < 5)) {
-        sim.emit({ type: 'pop', x: b.x, y: b.y, z: b.z });
+        sim.emit({ type: 'miss', x: b.x, y: b.y, z: b.z });
         return false;
       }
       return true;
@@ -409,43 +423,55 @@ export class Items {
   /* ------------------------------------------------ 電腦怎麼用道具 */
   think(pilot, dt) {
     const { ski: s, L } = pilot;
-    const it = s.items[0];
-    if (!it || it.id === 'snack' || it.wait > 0 || s.out > 0) {
+    const have = s.items.filter((x) => x.id !== 'snack' && !(x.wait > 0));
+    if (!have.length || s.out > 0) {
       pilot.itemT = L.think * (0.5 + this.sim.rnd());
       return;
     }
     pilot.itemT -= dt;
-    pilot.holdT = pilot.held === it ? pilot.holdT + dt : 0;
-    pilot.held = it;
+    for (const x of have) x.held = (x.held ?? 0) + dt;
     // 被瞄準時要不要開盾：每一次只想一次，反應快慢看難度
     const T = this.threat(s);
-    if (it.id === 'shield' && T) {
+    const guard = have.find((x) => x.id === 'shield');
+    if (guard && T) {
       const key = `${T.kind}${T.by.index}`;
       if (pilot.duty !== key) {
         pilot.duty = key;
         pilot.dutyT = this.sim.rnd() < L.sharp ? 0.35 + this.sim.rnd() * 0.5 : Infinity;
       }
-      if ((pilot.dutyT -= dt) <= 0) return void this.use(s);
+      if ((pilot.dutyT -= dt) <= 0) return void this.use(s, guard.slot);
     } else pilot.duty = '';
     if (pilot.itemT > 0) return;
     // 剛被瞄過的真人，電腦先放過一陣子，不會大家輪流打同一個人
     const foe = this.prey(s).find((o) => !(o.human && o.aimed > 0));
-    let go = pilot.holdT > 9; // 拿太久就用掉
-    if (it.id === 'banana') go ||= this.sim.cars.some((o) => o !== s && this.gap(s, o) < -3 && this.gap(s, o) > -26);
-    else if (it.id === 'bubble') go ||= !!foe && Math.abs(foe.dist - s.dist) < 160;
-    else if (it.id === 'magnet') go ||= !!foe && (foe.dist > s.dist ? foe.dist - s.dist > 8 : s.dist - foe.dist < 30);
-    else if (it.id === 'flip') go ||= !!foe && Math.abs(foe.dist - s.dist) < 160;
-    else if (it.id === 'shield') go ||= pilot.holdT > 4;
-    else if (it.id === 'cloud') go ||= s.rank > 1 || !!foe;
-    else if (it.id === 'onigiri') go ||= !!this.ahead(s, 24) || pilot.holdT > 4;
-    if (go) this.use(s);
+    const go = have.find((x) => this.#ripe(s, x, foe));
+    if (!go) return;
+    this.use(s, go.slot);
+    pilot.itemT = L.think * (0.5 + this.sim.rnd());
   }
+
+  /** 電腦：現在是不是用這一個的好時機 */
+  #ripe(s, { id, held }, foe) {
+    if (held > 9) return true; // 拿太久就用掉
+    const far = foe ? Math.abs(foe.dist - s.dist) : Infinity;
+    if (id === 'banana') return this.sim.cars.some((o) => o !== s && this.gap(s, o) < -3 && this.gap(s, o) > -26);
+    if (id === 'bubble' || id === 'flip') return far < 160;
+    if (id === 'magnet') return !!foe && (foe.dist > s.dist ? far > 8 : far < 30);
+    if (id === 'shield') return held > 4;
+    if (id === 'cloud') return s.rank > 1 || !!foe;
+    return !!this.ahead(s, 24) || held > 4; // 巨大飯糰
+  }
+}
+
+/** 還空著的第一格 */
+function free(s) {
+  for (let i = 0; i < SLOTS; i++) if (!s.items.some((x) => x.slot === i)) return i;
+  return 0;
 }
 
 function clear(s) {
   s.items = [];
   s.drawn = [];
-  s.nitroHeld = false;
-  Object.assign(s, { snack: 0, snackT: CAN, shield: 0, big: 0, magnet: 0, pull: null, push: false, rain: 0, dizzy: 0, slick: 0, out: 0, outT: 1, outKind: '', safe: 0, tug: 0, tugBy: null, aimed: 0, behind: 0, struck: 0, landed: 0 });
+  Object.assign(s, { snack: 0, snackT: CAN, shield: 0, big: 0, magnet: 0, pull: null, push: false, dizzy: 0, slick: 0, out: 0, outT: 1, outKind: '', safe: 0, tug: 0, tugBy: null, aimed: 0, behind: 0, struck: 0, landed: 0 });
 }
 export const clearItems = clear;

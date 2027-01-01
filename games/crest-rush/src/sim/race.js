@@ -492,7 +492,7 @@ export class RaceSim {
       ski.human = r.kind === 'player' || !!r.human;
       if (r.kind === 'player') this.player = ski;
       else if (r.kind === 'ai') this.pilots.push(pilot);
-      Object.assign(ski.controls, { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 });
+      Object.assign(ski.controls, { throttle: 0, brake: 0, steer: 0, drift: false, use: 0, pitch: 0 });
     });
     this.items = items ? this.store : null;
     for (const p of this.pickups) p.taken = items && this.store.owns(p) ? Infinity : 0;

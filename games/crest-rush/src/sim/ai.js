@@ -72,7 +72,8 @@ export class Pilot {
     c.steer = clamp((this.aim - landing(h)) * 0.45, -1, 1);
     c.throttle = 1;
     c.brake = c.pitch = 0;
-    c.drift = c.nitro = false;
+    c.drift = false;
+    c.use = 0;
   }
 
   update(dt) {
@@ -217,7 +218,8 @@ export class Pilot {
 
     // 氮氣：存好了，等直線再用。nitro 是每秒會不會想到要按的機率
     const straight = Math.abs(kmax) < 0.0085 && Math.abs(err) < 0.22;
-    c.nitro = straight && ski.items[0]?.id === 'snack' && ski.snack <= 0 && this.rnd() < dt * this.L.nitro * (0.5 + this.persona.nitro);
+    const can = ski.snack <= 0 && ski.items.find((x) => x.id === 'snack');
+    if (straight && can && this.rnd() < dt * this.L.nitro * (0.5 + this.persona.nitro)) c.use = 1 << can.slot;
     c.pitch = 0;
     if (ski.dizzy > 0) c.steer = c.steer * 0.4 + Math.sin(sim.t * 3.3 + ski.index) * 0.55; // 左右顛倒：電腦也會開得東倒西歪
     if (sim.items) sim.items.think(this, dt);

@@ -231,7 +231,7 @@ export class Animal {
     this.moodT -= dt;
     this.blinkT -= dt;
     if (this.blinkT < -0.13) this.blinkT = 1.6 + Math.random() * 3.4;
-    const base = s.finished ? FACE.happy : s.stun > 0.35 ? FACE.hurt : s.air ? FACE.wow : s.nitro > 0.5 || s.drift ? FACE.focus : this.blinkT < 0 ? FACE.blink : FACE.open;
+    const base = s.finished ? FACE.happy : s.dizzy || s.stun > 0.35 ? FACE.hurt : s.air ? FACE.wow : s.nitro > 0.5 || s.drift ? FACE.focus : this.blinkT < 0 ? FACE.blink : FACE.open;
     this.set(this.moodT > 0 ? this.hold : base);
     // 上下震動 → 整隻壓扁、拉長
     const q = clamp(this.sq.step(clamp(-(s.ay ?? 0) * 0.0065 - (s.air ? -0.05 : 0), -0.16, 0.16), dt), -0.2, 0.2);
@@ -240,11 +240,12 @@ export class Animal {
     this.look = lerp(this.look, -s.steer * 0.42 - s.drift * 0.32 + (s.gaze ?? 0), k(8));
     this.lean = lerp(this.lean, (s.steer * 0.16 + s.drift * 0.14) * Math.min(1, sp * 1.5 + 0.15), k(7));
     this.nod = lerp(this.nod, s.nitro > 0.5 ? 0.2 : s.air ? -0.16 : 0.05 * sp, k(8));
+    const woozy = (this.woozy = lerp(this.woozy ?? 0, s.dizzy ? 1 : 0, k(5))); // 頭暈：頭慢慢畫圈
     const cheer = (this.cheer = lerp(this.cheer ?? 0, s.finished ? 1 : 0, k(4)));
     const hop = cheer * Math.abs(Math.sin(T * 7.5)) * 0.05;
     B.body.position.set(-this.lean * 0.12, hop, 0);
     B.body.rotation.set(this.nod * 0.5, this.look * 0.12, this.lean * 0.8);
-    B.head.rotation.set(-this.nod * 0.2 + Math.sin(T * 2.4 - 0.6) * 0.016 + s.stun * 0.12 * Math.sin(T * 38) - cheer * 0.12, this.look, this.lean * 0.55 + (s.tilt ?? 0) + s.stun * 0.14 * Math.sin(T * 31) + cheer * Math.sin(T * 7.5) * 0.1);
+    B.head.rotation.set(-this.nod * 0.2 + Math.sin(T * 2.4 - 0.6) * 0.016 + s.stun * 0.12 * Math.sin(T * 38) - cheer * 0.12 + woozy * 0.13 * Math.cos(T * 5.5), this.look, this.lean * 0.55 + (s.tilt ?? 0) + s.stun * 0.14 * Math.sin(T * 31) + woozy * 0.2 * Math.sin(T * 5.5) + cheer * Math.sin(T * 7.5) * 0.1);
     // 手跟著方向盤轉
     // 往下的那隻手少轉一點，才不會壓進車身
     const turn = (v) => (v > 0 ? v * 0.3 : v) - 0.05;

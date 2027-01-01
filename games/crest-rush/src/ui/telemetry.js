@@ -26,7 +26,6 @@ export class Telemetry {
     this.speed = kmh;
     // 吃到的補給還在飛向儀表時先不加上去，光點到了數字才跳
     this.nitro = clamp((me.nitro - this.hold) / TUNE.nitroMax, 0, 1);
-    this.next = me.items[0]?.wait <= 0 ? me.items[0].id : '';
     this.tank = clamp(me.snack / me.snackT, 0, 1);
     this.nitroOn = me.nitroOn;
     this.mini = me.mini;

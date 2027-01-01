@@ -48,7 +48,7 @@ export class Pip {
   start(view, ski, sec) {
     const fresh = !this.on;
     if (this.on) this.on.view.spot = false;
-    this.on = { view, ski, t: 0, T: sec, side: (ski.near.off ?? 0) > 0 ? -1 : 1 };
+    this.on = { view, ski, t: 0, far: 0, T: sec, side: (ski.near.off ?? 0) > 0 ? -1 : 1 };
     view.spot = true;
     this.flip = 0;
     return fresh;
@@ -68,15 +68,17 @@ export class Pip {
       this.stop();
       return false;
     }
-    // 站在牠斜前方，慢慢靠過去一點點
+    // 站在牠斜前方，慢慢靠過去一點點。雪人、飛碟、頭上的星星比較高，往後退才拍得完整
     const p = o.view.root.position;
+    const want = o.ski.out > 0 ? ({ snow: 2.6, bubble: 5.2 }[o.ski.outKind] ?? 0) : o.ski.dizzy > 0 ? 1 : 0;
+    o.far = o.t < 0.1 ? want : lerp(o.far, want, 1 - Math.exp(-dt * 6));
     // 一定站在路面上：隧道、樹洞裡也不會跑到牆外或山坡上面
     const { track, land } = o.ski.sim;
-    const a = track.at(o.ski.s + 5.4, 0, at);
+    const a = track.at(o.ski.s + 5.4 + o.far, 0, at);
     const off = clamp((o.ski.near.off ?? 0) + o.side * lerp(4.4, 2.2, clamp(o.t / o.T, 0, 1)), 1 - a.w, a.w - 1);
-    track.at(o.ski.s + 5.4, off, at);
+    track.at(o.ski.s + 5.4 + o.far, off, at);
     this.cam.position.set(at.x, Math.max(p.y + 1.9, land ? at.y + 1.2 : ground(at.x, at.z) + 0.7), at.z);
-    this.cam.lookAt(v.set(p.x, p.y + 0.75, p.z));
+    this.cam.lookAt(v.set(p.x, p.y + 0.75 + Math.min(o.far, 2.6) * 0.3, p.z));
     this.cam.updateMatrixWorld();
     this.mat.uniforms.uFlash.value = Math.max(0, 1 - o.t * 7) * 0.8;
     return true;

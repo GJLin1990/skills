@@ -32,7 +32,7 @@ for (const id of ids.split(',')) {
       const S = sim.store;
       Object.assign(S, { shots: [], casts: [], drops: [] });
       const T = sim.track.length;
-      sim.list.forEach((s) => { Object.assign(s, { snack: 0, shield: 0, big: 0, magnet: 0, pull: null, rain: 0, dizzy: 0, slick: 0, out: 0, safe: 0, tug: 0, items: [], ghost: 0 }); });
+      sim.list.forEach((s) => { Object.assign(s, { snack: 0, shield: 0, big: 0, magnet: 0, pull: null, dizzy: 0, slick: 0, out: 0, safe: 0, tug: 0, items: [], ghost: 0 }); });
       const o = sim.list.filter((s) => s !== me);
       const at = (s, d, off) => { const a = sim.track.at((me.s + d + T) % T, off, {}); const y = at0 ? a.y + 0.3 : me.p.y; s.dist = me.dist + d; s.s = (me.s + d + T) % T; s.body.setTranslation({ x: a.x, y: y + 0.3, z: a.z }, true); s.body.setLinvel({ x: me.v.x, y: 0, z: me.v.z }, true); };
       if (who === 'me') { at(o[0], 13, -3); at(o[1], 22, 3); at(o[2], 30, 0); }

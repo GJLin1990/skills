@@ -76,6 +76,9 @@ function dashBase(ch) {
   return c;
 }
 
+/** 氮氣條的中心在儀表板上的哪裡（比例） */
+export const NITRO_AT = [0.873, 0.428];
+
 /** 每次更新 */
 export function paintDash(g, S, ch) {
   const base = (paintDash.cache ??= new Map());
@@ -128,7 +131,7 @@ export function paintDash(g, S, ch) {
   } else if (S.delta !== null) text(g, `${S.delta < 0 ? '−' : '+'}${Math.abs(S.delta).toFixed(2)}`, 84, 262, num(84), S.delta < 0 ? '#25e583' : '#ff6a55');
   // 氮氣
   text(g, '氮氣', 694, 142, zh(48), '#eef4f7');
-  const n = sw || S.nitro;
+  const n = sw || (S.nitroOn ? S.tank : S.nitro); // 衝的時候看這一個還剩多少，平常看集到哪裡了
   for (let i = 0; i < 8; i++) {
     const x = 806 + i * 23;
     const on = i < Math.ceil(n * 8 - 0.02);

@@ -39,7 +39,7 @@ while (!m.finished && sim.raceT < 400) {
   const c = m.controls;
   c.throttle = 1; c.brake = 0;
   c.drift = driftHold > 0.15;
-  c.nitro = nit && Math.abs(u) < 0.35;
+  c.use = (nit && Math.abs(u) < 0.35) ? 1 : 0;
   let intent;
   if (mode === 'keys') {
     const key = Math.abs(u) > 0.2 ? Math.sign(u) : 0;

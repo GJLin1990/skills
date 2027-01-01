@@ -55,9 +55,9 @@ export const G_NONE = groups(GROUP.FAR, 0);
 export const G_GHOST = groups(GROUP.SKI, GROUP.STATIC);
 export const G_BUOY = groups(GROUP.BUOY, GROUP.STATIC | GROUP.SKI | GROUP.BUOY | GROUP.FAR);
 
-const OFF = { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 };
+const OFF = { throttle: 0, brake: 0, steer: 0, drift: false, use: 0, pitch: 0 };
 /** 往下掉的時候方向盤沒有用，只能尖叫 */
-const DOWN = { throttle: 1, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 };
+const DOWN = { throttle: 1, brake: 0, steer: 0, drift: false, use: 0, pitch: 0 };
 
 const HOP = { x: 0, y: 0, z: 0 };
 const EDDY = { x: 0, z: 0 };
@@ -89,7 +89,8 @@ export class Ski {
       this.body,
     );
     sim.colliderOwner.set(this.collider.handle, { type: 'ski', ref: this });
-    this.controls = { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false, pitch: 0 };
+    // use：這一刻按了哪幾格（第 0 格是 1、第 1 格是 2），用過就清掉
+    this.controls = { throttle: 0, brake: 0, steer: 0, drift: false, use: 0, pitch: 0 };
     this.p = { x: 0, y: 0, z: 0 };
     this.q = { x: 0, y: 0, z: 0, w: 1 };
     this.v = { x: 0, y: 0, z: 0 };
@@ -155,7 +156,7 @@ export class Ski {
     this.washed = 0; // 剛被漩渦甩出來
     this.keep = 0; // 被捲住時還沒噴完的氮氣
     this.hop = null; // 被花苞彈簧彈上天
-    this.later = false; // 空中按了衝刺，等落地
+    this.later = 0; // 飛在空中就按了哪幾格氮氣，等落地
     this.lastHit = -9;
   }
 
@@ -183,7 +184,7 @@ export class Ski {
     this.rank = 0;
   }
 
-  /** held：被泡泡包住，暫時不跟別人相撞，但不算重生保護 */
+  /** held：被飛碟吸在半空，暫時不跟別人相撞，但不算重生保護 */
   setGhost(sec, held = false) {
     if (this.remote) return;
     if (held) {
@@ -334,7 +335,7 @@ export class Ski {
     const hop = this.#hop(dt);
     const eddy = this.#swirl(dt);
     if (eddy && !out) c = OFF;
-    if (down && !out) c = Object.assign(DOWN, { nitro: c.nitro });
+    if (down && !out) c = DOWN;
     const t = this.sim.t;
     const { m } = this;
     const G = this.sim.ground;
@@ -402,7 +403,7 @@ export class Ski {
       this.air += dt;
       if (this.air > 0.22) {
         this.airborne = true;
-        // 飛在空中就一直存氮氣；被泡泡包起來飄著的不算
+        // 飛在空中就一直存氮氣；被飛碟吸上去的不算
         if (!out && !this.finished) {
           this.airGain += TUNE.airCharge * dt;
           this.addNitro(TUNE.airCharge * dt);
@@ -466,15 +467,16 @@ export class Ski {
     }
 
     // --- 氮氣 ---
-    // 氮氣條跑滿就得到一個氮氣，放進格子；按衝刺用掉排最前面的那一格
+    // 氮氣條跑滿就得到一個氮氣，放進空的格子；點哪一格就用哪一格
     this.snack = Math.max(0, this.snack - dt);
-    // 飛在空中按衝刺：先記著，一落地就噴出去，不會白白浪費
-    const wait = (hop || down) && this.items[0]?.id === 'snack';
-    if ((c.nitro && !this.nitroHeld) || (this.later && !wait)) {
-      this.later = wait;
-      if (!wait) this.sim.store.use(this);
+    const tap = c === OFF ? 0 : this.controls.use | this.later;
+    this.controls.use = this.later = 0;
+    for (let i = 0; i < SLOTS; i++) {
+      if (!(tap & (1 << i))) continue;
+      // 飛在空中點氮氣：先記著，一落地就噴出去，不會白白浪費
+      if ((hop || down) && this.sim.store.reach(this, i)?.id === 'snack') this.later |= 1 << i;
+      else this.sim.store.use(this, i);
     }
-    this.nitroHeld = c.nitro;
     this.#can();
     const want = this.snack > 0 && !this.finished;
     if (want && !this.nitroOn) this.sim.emit({ type: 'nitro', ski: this });
@@ -548,12 +550,12 @@ export class Ski {
         this.surge -= dt;
       }
     }
-    if (out) drag += this.outKind === 'bubble' ? 2.4 : 1.7;
+    if (out) drag += { bubble: 2.4, snow: 1.3 }[this.outKind] ?? 1.7; // 雪人在冰上，滑一段才停
     fx += this.pushX;
     fz += this.pushZ;
     if (this.outKind === 'bubble' && out) {
-      // 包在泡泡裡飄起來
-      const want = this.surf[0].h + 2.3 - p.y;
+      // 被飛碟的光吸上去，飄在半空
+      const want = this.surf[0].h + 2.6 - p.y;
       fy = m * (G.gravity + clamp(want * 26, -14, 30) - v.y * 7);
     }
     if (c.brake > 0 && fs < 6) {
@@ -884,7 +886,7 @@ export class Ski {
       this.fall = dt;
       this.drift = 0;
       this.driftLevel = this.driftCharge = 0;
-      if (this.out > 0 && this.outKind === 'bubble') this.out = 1e-3; // 泡泡撐不住，破了
+      if (this.out > 0 && this.outKind === 'bubble') this.out = 1e-3; // 飛碟沒抓好，掉下去了
       this.sim.emit({ type: 'plunge', ski: this });
     }
     return this.fall > 0;
@@ -892,7 +894,7 @@ export class Ski {
 
   /** 道具賽：各種效果的倒數與推力 */
   #effects(dt, acc, c) {
-    for (const k of ['shield', 'big', 'magnet', 'rain', 'dizzy', 'slick', 'safe', 'tug', 'aimed']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['shield', 'big', 'magnet', 'dizzy', 'slick', 'safe', 'tug', 'aimed']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
     this.pushX = this.pushZ = 0;
     if (this.out > 0) {
       this.out -= dt;
@@ -906,7 +908,6 @@ export class Ski {
     // 衝刺類的力道：落後越多越強，放掉油門就收
     const rush = (0.3 + 0.7 * clamp(c.throttle, 0, 1)) * (1 + 0.3 * this.behind);
     if (this.big > 0) acc = Math.max(acc, TUNE.thrust * 1.32 * rush);
-    if (this.rain > 0) acc *= 0.6;
     if (this.tug > 0) acc *= 0.62;
     const o = this.pull;
     if (this.magnet > 0 && o && !this.push) {
@@ -933,7 +934,7 @@ export class Ski {
     const room = this.items.length < SLOTS && !(this.sim.items && this.items.some((i) => i.id === 'snack'));
     if (this.nitro >= TUNE.nitroMax && room) {
       this.nitro -= TUNE.nitroMax;
-      this.items.push({ id: 'snack', wait: 0 });
+      this.sim.store.give(this, 'snack');
       this.sim.emit({ type: 'can', ski: this });
     }
     this.nitro = clamp(this.nitro, 0, TUNE.nitroMax);

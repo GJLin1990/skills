@@ -30,29 +30,33 @@ if (what === 'rules') {
     store.casts = [];
     store.shots = [];
     store.drops = [];
-    for (const s of sim.list) Object.assign(s, { items: [], shield: 0, big: 0, magnet: 0, pull: null, rain: 0, dizzy: 0, slick: 0, out: 0, safe: 0, tug: 0, snack: 0, mini: 0, ghost: 0 });
+    for (const s of sim.list) Object.assign(s, { items: [], shield: 0, big: 0, magnet: 0, pull: null, dizzy: 0, slick: 0, out: 0, safe: 0, tug: 0, snack: 0, mini: 0, ghost: 0 });
   };
-  const hurtBy = { bubble: (o) => o.out > 0, magnet: (o) => o.tug > 0.35, flip: (o) => o.dizzy > 0, cloud: (o) => o.rain > 0 };
+  const hurtBy = { bubble: (o) => o.out > 0, magnet: (o) => o.tug > 0.35, flip: (o) => o.dizzy > 0, cloud: (o) => o.out > 0 && o.outKind === 'snow' };
   for (const id of ['bubble', 'magnet', 'flip', 'cloud']) {
     for (const plan of ['沒放盾', '盾在第一格', '盾在第二格']) {
       wipe();
       const by = sim.list.find((s) => s.rank === 6);
       const o = store.prey(by)[0];
       by.items.push({ id, wait: 0 });
-      if (id === 'bubble') for (const s of sim.list) if (s !== o) s.safe = 9; // 別台不要跑來擋泡泡
+      if (id === 'bubble') for (const s of sim.list) if (s !== o) s.safe = 9; // 別台不要跑來擋飛碟
       if (plan === '盾在第一格') o.items.push({ id: 'shield', wait: 0 });
-      if (plan === '盾在第二格') o.items.push({ id: 'banana', wait: 0 }, { id: 'shield', wait: 0 });
+      if (plan === '盾在第二格') o.items.push({ id: 'banana', wait: 0, slot: 0 }, { id: 'shield', wait: 0, slot: 1 });
       store.use(by);
       let seen = 0;
       let hit = 0;
       let blocked = false;
-      let press = 0.7; // 看到警告 0.7 秒後才按，第二下隔 0.35 秒
+      const press = 0.7; // 看到警告 0.7 秒後才按
+      let kept = true; // 直接點第二格的盾，第一格的香蕉皮要留在原位
       sim.events.length = 0;
       for (let t = 0; t < 7; t += 1 / 60) {
         if (store.threat(o)) seen += 1 / 60;
         if (plan !== '沒放盾' && o.items.length && seen >= press) {
-          store.use(o);
-          press += 0.35;
+          if (plan === '盾在第一格') store.use(o, 0);
+          else if (o.items.some((i) => i.slot === 1)) {
+            store.use(o, 1);
+            kept = o.items.length === 1 && o.items[0].id === 'banana' && o.items[0].slot === 0;
+          }
         }
         sim.step();
         if (process.env.DBG === `${id}${plan}` && Math.round(t * 60) % 6 === 0) for (const b of store.shots) console.log(t.toFixed(2), 'd', b.near?.toFixed(1), '側', b.off.toFixed(1), o.near.off.toFixed(1), '高', b.y.toFixed(1), o.p.y.toFixed(1), 'v', b.v.toFixed(0), o.speed.toFixed(0), 'ghost', o.ghost.toFixed(1), 'safe', o.safe.toFixed(1), b.target === o);
@@ -61,7 +65,7 @@ if (what === 'rules') {
         if (!hit && hurtBy[id](o)) hit = t;
       }
       if (plan === '沒放盾') check(`${id} 沒放盾會中`, hit > 0 && seen >= WIND[id] - 0.05, `警告 ${seen.toFixed(1)} 秒，${hit.toFixed(1)} 秒後中招`);
-      else check(`${id} ${plan}`, blocked && !hit, `警告 ${seen.toFixed(1)} 秒　擋到 ${blocked}　中招 ${hit.toFixed(1)}　剩盾 ${o.shield.toFixed(1)}　名次 ${o.rank} 飛彈 ${store.shots.length}`);
+      else check(`${id} ${plan}`, blocked && !hit && kept, `警告 ${seen.toFixed(1)} 秒　擋到 ${blocked}　中招 ${hit.toFixed(1)}　剩盾 ${o.shield.toFixed(1)}　名次 ${o.rank} 飛彈 ${store.shots.length}`);
     }
   }
   // 自己領先的時候，攻擊要打得到後面那台
@@ -122,7 +126,7 @@ if (what === 'rules') {
   }
 } else {
   const N = 2;
-  const tot = { out: 0, slick: 0, dizzy: 0, rain: 0, tug: 0, snack: 0 };
+  const tot = { out: 0, slick: 0, dizzy: 0, tug: 0, snack: 0 };
   let T = 0;
   let hits = 0;
   let block = 0;
@@ -146,6 +150,6 @@ if (what === 'rules') {
     }
     T += 150 * 6;
   }
-  console.log(`${map}：每人每分鐘中招 ${((hits / T) * 60).toFixed(1)} 次、擋掉 ${((block / T) * 60).toFixed(1)} 次；失控 ${((tot.out / T) * 100).toFixed(0)}%、打滑 ${((tot.slick / T) * 100).toFixed(0)}%、左右顛倒 ${((tot.dizzy / T) * 100).toFixed(0)}%、淋雨 ${((tot.rain / T) * 100).toFixed(0)}%、被吸 ${((tot.tug / T) * 100).toFixed(0)}%、氮氣中 ${((tot.snack / T) * 100).toFixed(0)}% 的時間；名次每分鐘變動 ${((swap / T) * 60 * 6).toFixed(0)} 次`);
+  console.log(`${map}：每人每分鐘中招 ${((hits / T) * 60).toFixed(1)} 次、擋掉 ${((block / T) * 60).toFixed(1)} 次；失控 ${((tot.out / T) * 100).toFixed(0)}%、打滑 ${((tot.slick / T) * 100).toFixed(0)}%、左右顛倒 ${((tot.dizzy / T) * 100).toFixed(0)}%、被吸 ${((tot.tug / T) * 100).toFixed(0)}%、氮氣中 ${((tot.snack / T) * 100).toFixed(0)}% 的時間；名次每分鐘變動 ${((swap / T) * 60 * 6).toFixed(0)} 次`);
 }
 process.exit(bad ? 1 : 0);

@@ -28,7 +28,7 @@ if (process.argv[2] === 'wild') {
   for (let i = 0; i < 75 / DT; i++) {
     if (i % 24 === 0) { st = rnd() * 2.6 - 1.3; dr = rnd() < 0.3; ni = rnd() < 0.5; }
     if (!me.items.length) me.items.push({ id: 'snack', wait: 0 });
-    Object.assign(me.controls, { steer: clamp(st, -1, 1), throttle: 1, brake: 0, drift: dr, nitro: ni });
+    Object.assign(me.controls, { steer: clamp(st, -1, 1), throttle: 1, brake: 0, drift: dr, use: ni ? 1 : 0 });
     sim.step();
     for (const e of sim.events) {
       if (e.type === 'rail' && e.ski === me) rails++;
@@ -51,7 +51,7 @@ if (process.argv[2] === 'drift') {
     let lo = 99;
     const show = log && log[0] === s && log[1] === side && log[2] === hold;
     for (let i = 0; i < 180; i++) {
-      Object.assign(m.controls, { steer: i < hold * 60 ? side * 0.91 : 0, throttle: 1, brake: 0, drift: false, nitro: false });
+      Object.assign(m.controls, { steer: i < hold * 60 ? side * 0.91 : 0, throttle: 1, brake: 0, drift: false, use: 0 });
       if (i < hold * 60) brakePedal(m.controls, m);
       assist(m, sim.track, 'normal');
       sim.step(); sim.events.length = 0;
@@ -69,7 +69,7 @@ for (const st of [-1, -0.5, 0, 0.5, 1]) {
   const hit = {};
   let over = -99, slow = 0, n = 0;
   while (m.dist < L && sim.raceT < 200) {
-    Object.assign(m.controls, { steer: sim.raceT > 2.5 ? st : 0, throttle: 1, brake: 0, drift: false, nitro: false });
+    Object.assign(m.controls, { steer: sim.raceT > 2.5 ? st : 0, throttle: 1, brake: 0, drift: false, use: 0 });
     if (process.env.ASSIST) assist(m, sim.track, 'normal');
     sim.step();
     for (const e of sim.events) if (e.type === 'hit' || e.type === 'respawn') { const k = `${e.other ?? '重置' + e.why}@${Math.round(m.s / 20) * 20}`; hit[k] = (hit[k] ?? 0) + 1; }
@@ -88,7 +88,7 @@ for (let s = 20; s < L; s += 30) for (const ang of [-90, -45, 45, 90]) {
   const a = sim.track.at(s, 0, {});
   m.reset(a.x, a.z, a.yaw - ang / 57.3, 40); m.s = s; m.respawns = 0; m.stuck = 0; m.anchor = null;
   let lo = 99, back = 0;
-  for (let i = 0; i < 150; i++) { Object.assign(m.controls, { steer: 0, throttle: 1, brake: 0, drift: false, nitro: false }); sim.step(); sim.events.length = 0; worst = Math.max(worst, Math.abs(m.near.off) - m.near.w); if (i > 20) lo = Math.min(lo, m.speed); }
+  for (let i = 0; i < 150; i++) { Object.assign(m.controls, { steer: 0, throttle: 1, brake: 0, drift: false, use: 0 }); sim.step(); sim.events.length = 0; worst = Math.max(worst, Math.abs(m.near.off) - m.near.w); if (i > 20) lo = Math.min(lo, m.speed); }
   if (lo < 8) low.push(`${s}/${ang}`);
   resp += m.respawns; minV = Math.min(minV, lo); cnt++;
 }

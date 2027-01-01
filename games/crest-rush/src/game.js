@@ -22,19 +22,19 @@ import { GhostRecorder, GhostPlayer } from './ghost.js';
 import { Net, SEATS, LEAD, nick } from './net/net.js';
 import { connect, board, inClaude } from './net/link.js';
 
-const SOFT = ['cloud', 'flip', 'magnet']; // 不會失控，只是變難開的
+const SOFT = ['flip', 'magnet']; // 不會失控，只是變難開的
 const T0 = 40; // 比賽開始時的海浪時刻固定，幻影與紀錄才公平
 const COUNT = 3;
 const ORD = ['', '第 1 名', '第 2 名', '第 3 名', '第 4 名', '第 5 名', '第 6 名'];
 const LEVEL_NAME = { easy: '輕鬆', normal: '標準', hard: '硬派', item: '道具賽', trial: '計時賽' };
-const KIND = { banana: '香蕉皮', bubble: '泡泡彈', cloud: '瞌睡雲', giant: '巨大飯糰', flip: '方向相反', magnet: '磁鐵' };
+const KIND = { banana: '香蕉皮', bubble: '外星飛碟', cloud: '下雪雲', giant: '巨大飯糰', flip: '方向相反', magnet: '磁鐵' };
 const BY = { banana: 'banana', bubble: 'bubble', cloud: 'cloud', giant: 'onigiri', flip: 'flip', magnet: 'magnet' };
-const OUCH = { banana: ['踩到', '的香蕉皮，打滑了！'], bubble: ['被', '的泡泡彈包住了！'], cloud: ['被', '的瞌睡雲淋濕，變慢了！'], giant: ['被', '的巨大飯糰撞飛了！'], flip: ['被', '弄暈，左右顛倒了！'], magnet: ['被', '的磁鐵吸住了！'] };
-const AIMED = { bubble: '泡泡彈來了', cloud: '要下雨了', flip: '左右要顛倒了', magnet: '要被吸住了' };
+const OUCH = { banana: ['踩到', '的香蕉皮，打滑了！'], bubble: ['被', '的飛碟吸上去了！'], cloud: ['被', '凍成雪人了！'], giant: ['被', '的巨大飯糰撞飛了！'], flip: ['被', '弄暈，左右顛倒了！'], magnet: ['被', '的磁鐵吸住了！'] };
+const AIMED = { bubble: '飛碟來抓你了', cloud: '要下雪了', flip: '左右要顛倒了', magnet: '要被吸住了' };
 /** 身上的效果：[道具, 計時器, 滿格幾秒, 是不是壞事] */
-const ACTIVE = [['shield', 'shield', LAST.shield], ['onigiri', 'big', LAST.big], ['magnet', 'magnet', LAST.magnet], ['cloud', 'rain', LAST.rain, true], ['flip', 'dizzy', LAST.dizzy, true], ['banana', 'slick', LAST.slick, true]];
-const ICONS = [['banana', '#b7a1f4'], ['icoBubble', '#cdeeff'], ['magnet', '#ffd6d0'], ['icoShield', '#c9f5e6'], ['icoCloud', '#d5dcf2'], ['onigiri', '#ffe3c2'], ['flip', '#e6dcff']];
-const ICON_OF = { snack: 'nitro', banana: 'banana', bubble: 'icoBubble', magnet: 'magnet', shield: 'icoShield', cloud: 'icoCloud', onigiri: 'onigiri', flip: 'flip' };
+const ACTIVE = [['shield', 'shield', LAST.shield], ['onigiri', 'big', LAST.big], ['magnet', 'magnet', LAST.magnet], ['flip', 'dizzy', LAST.dizzy, true], ['banana', 'slick', LAST.slick, true]];
+const ICONS = [['banana', '#b7a1f4'], ['icoUfo', '#6a4fd0'], ['magnet', '#ffd6d0'], ['icoShield', '#c9f5e6'], ['icoCloud', '#4f86e8'], ['onigiri', '#ffe3c2'], ['icoDizzy', '#7f63ee']];
+const ICON_OF = { snack: 'nitro', banana: 'banana', bubble: 'icoUfo', magnet: 'magnet', shield: 'icoShield', cloud: 'icoCloud', onigiri: 'onigiri', flip: 'icoDizzy' };
 import { banter } from './ui/lines.js';
 import { Chatter } from './ui/chatter.js';
 import { THUMBS } from './ui/thumbs.js';
@@ -1090,7 +1090,7 @@ export class Game {
       else p.cushion = 0;
       this.stage.chase.back = this.input.lookBack;
     } else if (this.state === 'count') this.input.read((this.dummy ??= {}), DT, false);
-    else if (this.state === 'select') Object.assign(p.controls, { throttle: 0, brake: 0, steer: 0, drift: false, nitro: false });
+    else if (this.state === 'select') Object.assign(p.controls, { throttle: 0, brake: 0, steer: 0, drift: false, use: 0 });
   }
 
   #afterStep() {
@@ -1109,7 +1109,7 @@ export class Game {
         this.lastCount = n;
         this.stage.light.set(COUNT + 1 - n);
         this.sfx('beep');
-        if (n === COUNT) this.hud.toast(this.touchMode ? (this.opts.steerMode === 'arrows' || this.opts.autoGas ? '第三顆紅燈亮起再按衝刺，起步會衝' : '第三顆紅燈亮起再往前推，起步會衝') : '第三顆紅燈亮起再催油門，起步會衝');
+        if (n === COUNT) this.hud.toast(this.touchMode ? (this.opts.steerMode === 'arrows' || this.opts.autoGas ? '第三顆紅燈亮起，再按住道具框，起步會衝' : '第三顆紅燈亮起再往前推，起步會衝') : '第三顆紅燈亮起再催油門，起步會衝');
       }
       if (this.countT <= 0) {
         this.state = 'race';
@@ -1322,7 +1322,7 @@ export class Game {
           if (mine && !quiet) {
             this.sfx('got', 0.7);
             this.#buzz(25);
-            if (!this.canTip) this.hud.toast(this.touchMode ? '得到一個氮氣，按衝刺就加速' : '得到一個氮氣，按 Shift 就加速');
+            if (!this.canTip) this.hud.toast(this.touchMode ? '得到一個氮氣，點右下角的氮氣就加速' : '得到一個氮氣，按 Q 或 E 就加速');
             this.canTip = true;
           }
           break;
@@ -1341,7 +1341,7 @@ export class Game {
           }
           break;
         case 'cast': // 前搖結束，正式生效
-          say({ bubble: 'shoot', magnet: 'magnet', flip: 'flip', cloud: 'rain', onigiri: 'grow' }[e.kind], 0.9);
+          say({ bubble: 'shoot', magnet: 'magnet', flip: 'flip', cloud: 'freeze', onigiri: 'grow' }[e.kind], 0.9);
           stage.items?.shock(e.ski.p.x, e.ski.p.y, e.ski.p.z, e.kind, 5);
           if (mine && !quiet) stage.chase.kick(e.kind === 'onigiri' ? 0.4 : 0.2);
           break;
@@ -1357,7 +1357,7 @@ export class Game {
           }
           if (!mine) stage.items?.badge(i, BY[e.kind], true);
           if (!quiet) this.#feed(e);
-          say({ bubble: 'trap', cloud: 'rain', flip: 'flip', magnet: 'magnet' }[e.kind] ?? 'slip', 0.9);
+          say({ bubble: 'trap', cloud: 'freeze', flip: 'flip', magnet: 'magnet' }[e.kind] ?? 'slip', 0.9);
           if (mine && !quiet) {
             this.cried?.delete(me);
             this.#cry(me, 0, 0);
@@ -1378,14 +1378,16 @@ export class Game {
           break;
         case 'wake':
           if (e.ski.outKind === 'bubble') {
-            stage.items?.pop(e.ski.p.x, e.ski.p.y + 0.4, e.ski.p.z, 1.9, 34);
-            say('pop', 0.9);
+            say('putdown', 0.9);
+          } else if (e.ski.outKind === 'snow') {
+            stage.items?.pop(e.ski.p.x, e.ski.p.y + 1.2, e.ski.p.z, 1.3, 46, 'snow');
+            say('thaw', 1);
           }
           break;
-        case 'pop': {
-          stage.items?.pop(e.x, e.y, e.z);
+        case 'miss': {
+          stage.items?.leave(e.x, e.y + 2.3, e.z);
           const l = clamp(1 - v3.set(e.x, e.y, e.z).distanceTo(cam) / 70, 0, 1) ** 2;
-          if (!quiet) this.sfx('pop', 0.8 * l);
+          if (!quiet) this.sfx('zip', 0.7 * l);
           break;
         }
         case 'squash':
@@ -1718,21 +1720,27 @@ export class Game {
     if (i >= 0) this.landIn = i;
   }
 
-  /** 道具欄與「後面有泡泡彈」的警告 */
+  /** 道具欄與「有人瞄準你」的警告 */
   #items(me) {
     const it = this.sim.items;
-    const nx = me.items[0];
-    this.hud.controls.next(it && nx && nx.wait <= 0 && nx.id !== 'snack' ? this.icons[ICON_OF[nx.id]] : '');
-    const view = me.items.map((x) => ({ icon: this.icons[ICON_OF[x.id]], name: ITEMS[x.id].name, wait: x.wait > 0 }));
+    const view = [0, 1].map((i) => {
+      const x = this.sim.store.at(me, i);
+      return x ? { icon: this.icons[ICON_OF[x.id]], name: ITEMS[x.id].name, wait: x.wait > 0 } : null;
+    });
     this.hud.items(view, Object.values(this.icons), this.sim.t);
     if (!it) return;
     this.hud.effects(ACTIVE.filter(([, k]) => me[k] > 0.05 && !(k === 'slick' && me.out > 0)).map(([id, k, T, bad]) => ({ id, icon: this.icons[ICON_OF[id]], k: me[k] / T, bad: !!bad })));
     const T = it.threat(me);
-    if (!T || T.t > 3) return void this.hud.alert('');
+    if (!T || T.t > 3) {
+      this.hud.guard(-1);
+      return void this.hud.alert('');
+    }
     const { t } = T;
-    const at = me.shield > 0 ? 0 : me.items.findIndex((x) => x.id === 'shield'); // 盾在第幾格
-    const tell = me.shield > 0 ? '泡泡盾會擋掉' : at === 0 ? '快放盾！' : at > 0 ? '按兩下放盾！' : AIMED[T.kind];
-    this.hud.alert(this.icons[ICON_OF[BY[T.kind]]], this.faces[T.by.char.id], tell, t / T.T, at >= 0);
+    const on = me.shield > 0;
+    const at = on ? -1 : (me.items.find((x) => x.id === 'shield' && !(x.wait > 0))?.slot ?? -1); // 盾在第幾格
+    const tell = on ? '泡泡盾會擋掉' : at < 0 ? AIMED[T.kind] : this.touchMode ? '快點泡泡盾！' : `按 ${'QE'[at]} 開盾！`;
+    this.hud.alert(this.icons[ICON_OF[BY[T.kind]]], this.faces[T.by.char.id], tell, t / T.T, on || at >= 0);
+    this.hud.guard(at);
     if (this.sim.t - (this.beepT ?? 0) > clamp(t * 0.22, 0.09, 0.4)) {
       this.beepT = this.sim.t;
       this.sfx('warn', 0.5);

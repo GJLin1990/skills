@@ -42,9 +42,9 @@ while (!m.finished && sim.raceT < 400) {
   const k = m.controls;
   k.throttle = 1;
   k.steer = keySteer(st, key, DT);
-  k.nitro = nit;
+  k.use = nit ? 1 : 0;
   k.drift = false;
-  if (process.env.HANDS) k.steer = 0, k.nitro = false;
+  if (process.env.HANDS) k.steer = 0, k.use = 0;
   if (!process.env.OFF) assist(m, tr, level);
   sim.step();
   n++;

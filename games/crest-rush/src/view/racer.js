@@ -251,7 +251,7 @@ export class RacerView {
     if (ski.gone) return void (r.visible = false);
     r.position.set(lerp(ski.pp.x, ski.p.x, alpha), lerp(ski.pp.y, ski.p.y, alpha), lerp(ski.pp.z, ski.p.z, alpha));
     r.quaternion.copy(ski.pq).slerp(q0.copy(ski.q), alpha);
-    // 道具賽：變大、打轉、包在泡泡裡搖晃
+    // 道具賽：變大、打轉、被飛碟吸在半空搖晃
     const big = ski.big > 0.25 ? 2.05 : 1;
     this.grow = (this.grow ?? 1) + (big - (this.grow ?? 1)) * (1 - Math.exp(-dt * 9));
     const wob = Math.abs(big - this.grow) > 0.02 ? 1 + Math.sin(t * 38) * 0.05 : 1;
@@ -262,7 +262,7 @@ export class RacerView {
     this.tumble = out && ski.outKind === 'tumble' ? 1 - (1 - Math.min(1, (1 - out) * 1.35)) ** 1.8 : 0;
     this.sway = out && ski.outKind === 'bubble' ? Math.sin(t * 5) * 0.22 * Math.min(1, out * 4) : 0;
     this.animate(
-      { steer: ski.steer, drift: ski.drift, speed: ski.speed, fspeed: ski.fspeed, nitro: ski.nitroOn ? 1 : ski.mini > 0 ? 0.6 : 0, air: ski.airborne, vy: ski.v.y, stun: Math.max(ski.stun, out ? 1 : 0), finished: ski.finished, squash: ski.squash ?? 0, gaze: this.gaze },
+      { steer: ski.steer, drift: ski.drift, speed: ski.speed, fspeed: ski.fspeed, nitro: ski.nitroOn ? 1 : ski.mini > 0 ? 0.6 : 0, air: ski.airborne, vy: ski.v.y, dizzy: ski.dizzy > 0 || (ski.out > 0 && ski.outKind === 'spin'), stun: Math.max(ski.stun, out ? 1 : 0), finished: ski.finished, squash: ski.squash ?? 0, gaze: this.gaze },
       dt,
       t,
     );
@@ -313,7 +313,7 @@ export class RacerView {
     }
     this.steerMesh.rotation.z = lerp(this.steerMesh.rotation.z, s.steer * 0.62, k(16));
     if (this.prop) this.prop.rotation.z += dt * (5 + sp * 34 + s.nitro * 20);
-    this.animal.animate({ steer: s.steer, drift: s.drift, speed: sp, nitro: s.nitro, air: s.air, vy: s.vy, ay, stun: s.stun, finished: s.finished, gaze: s.gaze, idle: s.idle, stand: s.stand }, dt, t);
+    this.animal.animate({ steer: s.steer, drift: s.drift, speed: sp, nitro: s.nitro, air: s.air, vy: s.vy, ay, stun: s.stun, finished: s.finished, gaze: s.gaze, idle: s.idle, stand: s.stand, dizzy: s.dizzy }, dt, t);
     if (this.flames) {
       this.flame = lerp(this.flame, s.nitro, k(16));
       const on = this.flame > 0.03;

@@ -1,7 +1,7 @@
 // 比賽中的介面更新。只在數值真的變了才動 DOM。
 import 'number-flow';
 import { fmt } from '../store.js';
-import { paintDash } from './cluster.js';
+import { paintDash, NITRO_AT } from './cluster.js';
 import { Controls } from './controls.js';
 
 export class Hud {
@@ -37,7 +37,7 @@ export class Hud {
     this.slotKey = '';
     for (const d of this.el.slots.children) this.#slot(d, '', '');
     this.alert('');
-    this.controls.next('');
+    this.guard(-1);
     this.el.feed.replaceChildren();
     this.el.chat.hidden = true;
     this.chatT = 0;
@@ -49,16 +49,15 @@ export class Hud {
   }
 
   /**
-   * 光點從 (x, y) 飛進衝刺鈕，到了才呼叫 land。座標是畫面比例 0～1。
+   * 光點從 (x, y) 飛進儀表板的氮氣條，到了才呼叫 land。座標是畫面比例 0～1。
    */
   orb(x, y, n, land) {
     const hud = this.el.orbs;
     const W = hud.offsetWidth;
     const H = hud.offsetHeight;
     if (!W) return land(); // 介面沒顯示時不必演
-    const b = this.controls.boost;
-    const q = b.offsetParent;
-    const to = { x: (q.offsetLeft + b.offsetLeft + b.offsetWidth / 2) / W, y: (q.offsetTop + b.offsetTop + b.offsetHeight / 2) / H };
+    const b = this.el.strip;
+    const to = { x: (b.offsetLeft + b.offsetWidth * (NITRO_AT[0] - 0.5)) / W, y: (b.offsetTop + b.offsetHeight * NITRO_AT[1]) / H };
     const token = (this.orbRun ??= 0);
     const done = () => {
       if (token !== this.orbRun) return;
@@ -68,7 +67,7 @@ export class Hud {
       r.addEventListener('animationend', () => r.remove());
       const p = document.createElement('em');
       p.textContent = `+${n}`;
-      p.style.translate = `${to.x * W - b.offsetWidth}px ${to.y * H}px`; // 數字放在鈕的左邊，不會被道具格蓋住
+      p.style.translate = `${to.x * W}px ${to.y * H}px`;
       p.addEventListener('animationend', () => p.remove());
       hud.append(r, p);
       land();
@@ -115,10 +114,17 @@ export class Hud {
     t.append(d);
   }
 
-  /** 道具格：抽道具時圖示快速輪轉，決定後彈一下 */
+  /** 有人瞄準你，而第 i 格剛好是盾：那一格亮起來催你點。沒有就給 -1 */
+  guard(i) {
+    if (this.last.guard === i) return;
+    this.last.guard = i;
+    [...this.el.slots.children].forEach((d, k) => d.toggleAttribute('data-save', k === i));
+  }
+
+  /** 道具格：抽道具時圖示快速輪轉，決定後彈一下。list 依格子排，空的那格是 null */
   items(list, reel, t) {
     const spin = Math.floor(t * 14);
-    const key = list.map((x) => (x.wait ? `w${spin}` : x.name)).join();
+    const key = list.map((x) => (!x ? '' : x.wait ? `w${spin}` : x.name)).join();
     if (key === this.slotKey) return;
     this.slotKey = key;
     [...this.el.slots.children].forEach((d, i) => {
@@ -183,7 +189,7 @@ export class Hud {
   /** 自己中招：整個畫面有反應，上面說清楚是誰、用什麼打的 */
   ouch(kind, icon, face, text, sec) {
     const { hurt, ouch } = this.el;
-    hurt.dataset.kind = kind;
+    hurt.dataset.kind = ouch.dataset.kind = kind;
     hurt.hidden = ouch.hidden = true;
     void hurt.offsetWidth;
     hurt.hidden = ouch.hidden = false;
