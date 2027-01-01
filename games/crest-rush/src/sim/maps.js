@@ -179,7 +179,7 @@ export const MAPS = [
     pads: [{ at: 0.1175, off: 0 }, { at: 0.2545, off: 0 }, { at: 0.336, off: 0 }, { at: 0.4135, off: 0 }, { at: 0.4845, off: 0 }, { at: 0.5655, off: 0 }, { at: 0.742, off: 0 }, { at: 0.905, off: 0 }, { at: 0.986, off: 0 }],
     bounce: [],
     marks: [mark('彩虹市集', 0.003), mark('棕櫚綠洲', 0.085), mark('貓咪獅身像', 0.2), mark('大金字塔', 0.258), mark('寶藏廳', 0.294), mark('金沙丘', 0.37), mark('白沙漠', 0.583), mark('尼羅河', 0.7455), mark('紙莎草神殿', 0.815), mark('尼羅河石橋', 0.916)],
-    blocks: ['cross', 'one', 'mud', 'pair', 'one', 'cross', 'mid'],
+    blocks: ['cross', 'one', 'mud', 'one', 'cross', 'mid'],
     strew: [92, 60, 2.2],
     space: 90,
     calm: [[0.2445, 0.5985], [0.726, 0.818]],

@@ -2,7 +2,8 @@
 // 從北面半空中的洞口出來，走過石台，再順著長長的石坡滑進沙丘。旁邊還有幾座小一點的金字塔，和尼羅河上的石拱橋。
 import * as THREE from 'three';
 import { lerp, mulberry, smooth } from '../sim/world.js';
-import { patchMaterial } from './env.js';
+import { SKY_GLSL, U, patchMaterial } from './env.js';
+import { mummies } from './mummy.js';
 import { lightAt } from './ground.js';
 import { canvasTexture } from './kit.js';
 
@@ -35,7 +36,7 @@ class Stone {
     const [cs, sn] = [Math.cos(yaw), Math.sin(yaw)];
     const p = (i, j, k) => [x + cs * i * (w / 2) + sn * k * (d / 2), y + j * h, z - sn * i * (w / 2) + cs * k * (d / 2)];
     const sides = [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]];
-    sides.forEach(([a, b, c, e], i) => this.quad(p(a, 0, b), p(c, 0, e), p(c, 1, e), p(a, 1, b), mat, { u0: i * 7.3, v0: o.v ?? 0, c0: o.c0 ?? 0.8, c1: 1 }));
+    sides.forEach(([a, b, c, e], i) => this.quad(p(a, 0, b), p(c, 0, e), p(c, 1, e), p(a, 1, b), mat, { u0: i * 7.3, v0: o.v ?? 0, c0: o.c0 ?? 0.8, c1: o.c1 ?? 1 }));
     return this.quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1), o.top ?? mat);
   }
 
@@ -159,8 +160,9 @@ function stoneMaterial() {
         c = mix(vec3(0.018, 0.055, 0.205), vec3(0.035, 0.100, 0.330), n1 * 0.6 + n2 * 0.4) * (0.75 + 0.5 * k2);
         vec2 g = vU / 1.9; g.x += 0.5 * mod(floor(g.y), 2.0);
         vec2 p = fract(g) - 0.5; float a = atan(p.x, p.y) + 0.35 * (h1(floor(g.x) + floor(g.y) * 31.0) - 0.5), r = length(p);
-        float s = cos(mod(a + 0.6283, 1.2566) - 0.6283), w = max(fwidth(g.x), fwidth(g.y));
-        float d = (r - mix(0.07, 0.27, pow(max(0.0, (s - 0.809) / 0.191), 1.5))) * 0.8;
+        float w = max(fwidth(g.x), fwidth(g.y)), b = mod(a + 0.6283, 1.2566) - 0.6283;
+        vec2 k = r * vec2(cos(b), abs(sin(b))), t = vec2(0.30, 0.0), m = 0.088 * vec2(0.809, 0.588), e = m - t; // 折成半個星角，量到斜邊的距離
+        float d = max(((k.y - t.y) * -e.x + (k.x - t.x) * e.y) / length(e), k.x - 0.30);
         float st = smoothstep(w + 0.01, -w - 0.01, d) * smoothstep(0.6, 0.25, w);
         c = mix(c, vec3(0.98, 0.70, 0.16), st);
         gGl = vec3(0.95, 0.62, 0.16) * st * 0.34 + vec3(0.010, 0.030, 0.100) * 0.5;
@@ -425,7 +427,7 @@ export function tomb(d) {
       if (len > 16) continue;
       const yaw = Math.atan2(B[0] - A[0], B[2] - A[2]);
       const [x, z, y] = [(A[0] + B[0]) / 2, (A[2] + B[2]) / 2, Math.min(A[1], B[1])];
-      Ex.box(x, y, z, A[3], A[4] + Math.abs(A[1] - B[1]), len + 0.9, yaw, MAT.smooth, { c0: 0.9 });
+      Ex.box(x, y, z, A[3], A[4] + Math.abs(A[1] - B[1]), len + 0.9, yaw, MAT.smooth, { c0: 1.1, c1: 1.3 });
       Ex.quad(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [x + Math.cos(yaw) * p * A[3] / 2 + Math.sin(yaw) * q * len / 2, y, z - Math.sin(yaw) * p * A[3] / 2 + Math.cos(yaw) * q * len / 2]), MAT.smooth, { c0: 0.62 });
     }
 
@@ -459,6 +461,13 @@ export function tomb(d) {
     g.add(m);
   }
 
+  const [devils, beam] = [whirls(land), ray(-133.5, 29.6, -86, roof.y)];
+  const wrapped = mummies(d.mummies ?? [], d.q.level);
+  group.add(devils, wrapped);
+  inner.add(beam);
+  const spin = devils.userData.tick;
+  group.userData.tick = (t, cam) => (spin(t), wrapped.userData.tick(t, cam));
+
   /* 鏡頭在金字塔裡面多深：Stage 用它把天光收起來 */
   const road = {};
   group.userData.inner = inner;
@@ -472,6 +481,70 @@ export function tomb(d) {
   };
   return group;
 }
+/* ------------------------------------------------------------ 遠方沙丘上慢慢走的小旋風：兩層捲起來的薄紗，只在路外面 */
+const VEIL = (frag, color) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U },
+  vertexShader: /* glsl */ `varying vec2 vQ; varying vec3 vW, vN; uniform float uTime;
+    void main() {
+      vQ = uv; vec3 p = position;
+      #ifdef USE_INSTANCING
+        float ph = instanceMatrix[3].x; // 越高越會搖
+        p.xz += uv.y * uv.y * vec2(sin(uTime * 0.9 + uv.y * 3.0 + ph), cos(uTime * 0.7 + uv.y * 2.4 + ph)) * 2.2;
+        vec4 w = instanceMatrix * vec4(p, 1.0); vN = mat3(instanceMatrix) * normal;
+      #else
+        vec4 w = vec4(p, 1.0); vN = normal;
+      #endif
+      vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: /* glsl */ `varying vec2 vQ; varying vec3 vW, vN; uniform sampler2D uNoise; uniform vec3 uHemi;
+    ${SKY_GLSL}
+    void main() {
+      vec3 toF = vW - cameraPosition; float dist = length(toF); vec3 d = toF / max(dist, 0.001);
+      float rim = abs(dot(normalize(vN + vec3(1e-4)), d)); float a; vec3 col = ${color};
+      ${frag}
+      if (a < 0.004) discard;
+      gl_FragColor = vec4(aerial(col, d, dist), a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+function whirls(land) {
+  const tube = (k) => new THREE.LatheGeometry(Array.from({ length: 15 }, (_, i) => new THREE.Vector2(k * (0.7 + 4.2 * (i / 14) ** 1.7 + 1.5 * Math.exp(-i * 0.9)), i * 1.55)), 20);
+  const mat = VEIL(/* glsl */ `
+      float n = texture2D(uNoise, vec2(vQ.x * 1.0 + uTime * 0.30 + vQ.y * 1.1, vQ.y * 1.5 - uTime * 0.14)).b * 0.6 + texture2D(uNoise, vec2(vQ.x * 2.0 + uTime * 0.55 + vQ.y * 2.0, vQ.y * 0.9 - uTime * 0.1)).r * 0.5;
+      a = smoothstep(0.44, 0.64, n) * smoothstep(1.0, 0.35, vQ.y) * smoothstep(0.0, 0.05, vQ.y) * smoothstep(0.02, 0.5, rim) * 0.80 * smoothstep(8.0, 26.0, dist);
+      col *= 0.66 + 0.5 * n;`, 'vec3(0.74, 0.50, 0.25) * (uSunCol * 0.17 + uHemi * 0.55)');
+  const at = [[-104, -246, 0.9], [72, -218, 0.7], [170, -272, 1.1], [-200, -300, 1], [-62, -334, 1.2], [44, -312, 0.8]];
+  const o = {};
+  const g = new THREE.Group();
+  const meshes = [1, 0.62].map((k) => new THREE.InstancedMesh(tube(k), mat, at.length));
+  const M = new THREE.Matrix4();
+  for (const m of meshes) { m.frustumCulled = false; m.renderOrder = 4; g.add(m); }
+  g.userData.tick = (t) => {
+    at.forEach(([x0, z0, k], i) => {
+      // 繞著自己的小圈圈慢慢逛，離路太近就縮回去
+      const b = t * (0.05 + i * 0.006) + i * 2;
+      const [x, z] = [x0 + Math.cos(b) * 9, z0 + Math.sin(b * 1.3) * 9];
+      const e = land.road(x, z, o).dist - o.w;
+      const s = k * (0.9 + 0.1 * Math.sin(t * 0.6 + i)) * smooth(9, 18, e);
+      M.makeRotationY(t * (1.2 + i * 0.1)).scale({ x: s, y: s, z: s }).setPosition(x, land.terrain(x, z) - 0.4, z);
+      for (const m of meshes) m.setMatrixAt(i, M);
+    });
+    for (const m of meshes) m.instanceMatrix.needsUpdate = true;
+  };
+  g.userData.tick(0);
+  return g;
+}
+
+/** 從天花板斜斜照下來的一道柔光 */
+function ray(x, y, z, top) {
+  const g = new THREE.CylinderGeometry(1.5, 4.6, top - y, 22, 1, true);
+  g.translate(x, (top + y) / 2, z);
+  const m = new THREE.Mesh(g, VEIL('a = smoothstep(0.0, 0.5, vQ.y) * smoothstep(0.05, 0.9, rim) * (0.13 + 0.05 * texture2D(uNoise, vec2(vQ.x * 2.0, vQ.y * 0.3 - uTime * 0.015)).b);', 'vec3(1.0, 0.86, 0.56) * 1.15'));
+  m.renderOrder = 4;
+  m.matrixAutoUpdate = false;
+  return m;
+}
+
 /** 火把、寶藏廳的燈：要比路面和牆先放好，才烤得到光 */
 export function tombLamps(d) {
   const { map, track: t, L, s } = d;

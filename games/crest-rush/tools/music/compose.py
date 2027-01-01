@@ -32,6 +32,7 @@ PLAY = -12.4
 CELESTA, GLOCK, BOX, VIBES, MARIMBA, EPIANO, NYLON, UPRIGHT, FINGER = 8, 9, 10, 11, 12, 4, 24, 32, 33
 PIZZ, HARP, STRINGS, CLARINET, FLUTE, RECORDER, WHISTLE, OCARINA, STEEL, KALIMBA = 45, 46, 48, 71, 73, 74, 78, 79, 114, 108
 STEELGTR, HARMONICA, CELLO = 25, 22, 42
+DULCIMER, PANPIPE, OBOE = 15, 75, 68
 
 SONGS = {
     # 小蘑菇散步：搖擺八分音符，一蹦一蹦的
@@ -116,6 +117,26 @@ SONGS = {
            "F6:2 D6 Bb5:2 D6|E6:2 C6 A5:2 C6|D6:2 Bb5 G5:2 Bb5|C6:2 A5 F5:3|D5 F5 Bb5 D6:2 Bb5|E6 D6 C6 Bb5:2 G5|A5:2 G5 F5:3|R:3 G5 A5 Bb5"),
         form=[("A", [STEELGTR], 0), ("A", [HARMONICA], 1), ("B", [HARMONICA, FLUTE], 1), ("C", [HARP], 0), ("B", [FLUTE, HARMONICA], 2)],
         harmony=CELLO, comp=STEELGTR, bass=UPRIGHT, spark=CELESTA,
+    ),
+    # 小駱駝逛市集：第二個音降半音的異國調式，揚琴一顛一顛地走，排笛順著河飄。旋律是原創的
+    "egypt": dict(
+        bpm=124, bar=8, swing=0.54, up=-2,
+        A=("D|D|Eb|D|Gm|Cm|Eb D|D",
+           "D5 F#5 A5:1.5 Bb5:.5 A5 F#5 A5:2|G5:.5 A5:.5 G5 F#5 Eb5 D5:2 R:2|Eb5 G5 Bb5:1.5 C6:.5 Bb5 G5 Bb5:2|A5:.5 Bb5:.5 A5 G5 F#5 D5:2 R:2|"
+           "G5 Bb5 D6:1.5 Eb6:.5 D6 Bb5 D6:2|C6:.5 D6:.5 C6 Bb5 A5 G5:2 Eb5:2|G5 Bb5 A5 G5 F#5 A5 G5 F#5|F#5 Eb5 F#5 Eb5 D5:2 R:2"),
+        A2=("D|D|Eb|D|Gm|Cm|Eb D|Gm",
+            "D5 F#5 A5:1.5 Bb5:.5 A5 F#5 A5:2|G5:.5 A5:.5 G5 F#5 Eb5 D5:2 R:2|Eb5 G5 Bb5:1.5 C6:.5 Bb5 G5 Bb5:2|A5:.5 Bb5:.5 A5 G5 F#5 D5:2 R:2|"
+            "D6 Bb5 G5:1.5 A5:.5 Bb5 D6 G6:2|F6:.5 G6:.5 F6 Eb6 D6 C6:2 G5:2|Bb5 G5 Bb5 C6 A5 F#5 G5 A5|Bb5 A5 F#5 A5 G5:2 R:2"),
+        B=("Bb|F|Gm|D|Eb|Bb|Cm|D7",  # 坐上三角帆船
+           "F5 Bb5 D6:2 F6:2 D6:2|Eb6 D6 C6:2 A5:3 R|G5 Bb5 D6:2 G6:2 D6:2|Eb6 D6 C6 Bb5 A5:3 R|"
+           "G5 Bb5 Eb6:2 G6:2 Eb6:2|F6 Eb6 D6 C6 D6:2 Bb5:2|C6:1.5 D6:.5 Eb6 D6 C6:2 G5:2|F#5 A5 C6 Eb6 D6:2 R:2"),
+        C=("Gm|Gm|Cm|D|Gm|Eb|Cm|D",  # 在金字塔裡踮著腳尖走
+           "G5:.7 R:1.3 D5:.7 R:.3 G5:.7 R:.3 Bb5:.7 R:1.3 D6:.7 R:1.3|Bb5:.7 R:1.3 G5:.7 R:.3 Bb5:.7 R:.3 D6:2 R:2|"
+           "C6:.7 R:1.3 G5:.7 R:.3 C6:.7 R:.3 Eb6:.7 R:1.3 C6:.7 R:1.3|C6 Bb5 A5 G5 F#5:2 R:2|"
+           "Bb5:.7 R:1.3 G5:.7 R:.3 Bb5:.7 R:.3 D6:.7 R:1.3 G6:.7 R:1.3|G6:.7 R:1.3 Eb6:.7 R:.3 G6:.7 R:.3 Bb5:2 R:2|"
+           "D6 C6 Bb5 C6 Eb6 D6 C6 Bb5|A5 Bb5 A5 F#5 D5:2 R:2"),
+        form=[("A", [DULCIMER], 0), ("A2", [DULCIMER, PANPIPE], 1), ("B", [PANPIPE], 1), ("A2", [OBOE, DULCIMER], 2), ("C", [MARIMBA], 0), ("B", [PANPIPE, DULCIMER], 2)],
+        harmony=CLARINET, comp=NYLON, bass=UPRIGHT, spark=GLOCK,
     ),
 }
 
@@ -280,6 +301,26 @@ def arrange(name):
                             add(pr, b + t, 0.4, 69, 30)
                 if rich == 2:
                     add(pr, b + 4, 0.4, 69, 24)
+            elif name == "egypt":
+                add(ba, b, 1.5, low(c0["bass"]), 80)
+                add(ba, b + 3, 0.8, low(c0["bass"]), 58)
+                add(ba, b + 4, 1.7, low(c1["bass"] if c1["root"] != c0["root"] else c0["fifth"]), 72)
+                if last:
+                    add(ba, b + 7, 0.8, low(nxt["bass"]) + 1, 58)  # 從上面半音滑下去，調式的味道就在這裡
+                # 撥弦：一前一後兩聲一組，像駱駝的腳步
+                for t, v, e in ((1, v0, 48), (2, v0, 58), (3, v0, 46), (5, v1, 48), (6, v1, 58), (7, v1, 44)):
+                    for x in (v[:1] if t % 2 else v[1:3]):
+                        add(co, b + t, 0.9, x + up, e)
+                # 手鼓：咚 噠・噠 咚・噠・
+                add(pr, b, 0.5, 64, 50)
+                add(pr, b + 4, 0.5, 64, 44)
+                for t, e in ((1, 30), (3, 38), (6, 40)) if sec != "C" else ((6, 30),):
+                    add(pr, b + t, 0.5, 60, e)
+                if rich:
+                    for t in (2, 6):
+                        add(pr, b + t, 0.4, 54, 24)
+                if rich == 2 and i % 4 == 0:
+                    add(pr, b, 0.5, 81, 30)
             else:
                 add(ba, b, 2.6, low(c0["bass"]), 82)
                 add(ba, b + 3, 2.6, low(c0["fifth"]), 72)

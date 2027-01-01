@@ -32,7 +32,7 @@ const r = await p.evaluate(async () => {
     }
     return m;
   };
-  for (const map of ['forest', 'city', 'tale', 'sea', 'huadong', 'forest', 'city']) {
+  for (const map of ['forest', 'city', 'tale', 'sea', 'huadong', 'egypt', 'forest', 'city']) {
     await A.prepare(map);
     for (const [mode, key] of [['title', 'title'], ['select', map], ['race', map], ['final', map], ['result', map]]) {
       const had = !!M.songs.get(key)?.length;

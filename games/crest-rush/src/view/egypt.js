@@ -106,6 +106,14 @@ export function egypt(d) {
     d.zones.push([p.x, p.z + 3.5, 5]);
     for (const k of [-4.6, 4.6]) { s.add('brazier', p.x + k, p.y - 0.1, p.z + 8.2, 0, 1.35); d.lamp(p.x + k, p.y + 4, p.z + 8.2, 17, '#ffad55'); }
   }
+  // 大木乃伊：大道旁邊、寶藏廳裡、從沙丘裡冒出來的那隻最大
+  const men = (d.mummies = []);
+  for (const [x, z, yaw, k, o] of [[-121, 34, -0.75, 3.7, {}], [-174.5, -106, 0.62, 2.7, { y: 29.6, far: 120 }], [7, -195, -2.5, 5.6, { sink: 1.25 }]]) {
+    const y = o.y ?? d.y(x, z);
+    men.push({ x, y: y - (o.sink ?? 0.06) * k, z, yaw, k, ...(o.far && { far: o.far }) });
+    d.zones.push([x, z, 1.25 * k]);
+    d.lamp(x + Math.sin(yaw) * 2.1 * k, y + 2.2 * k, z + Math.cos(yaw) * 2.1 * k, 9 + 5.5 * k, '#ffc98a');
+  }
   // 趴在起點旁邊沙地上的大貓獅身像
   {
     const [x, z] = [-62, 132];
@@ -119,9 +127,9 @@ export function egypt(d) {
     const spots = [];
     const clear = (x, z, e) => d.land.road(x, z, d.o).dist - d.o.w > e && x > HALL.x0 + 2.5 && x < HALL.x1 - 2.5 && z > HALL.z0 + 2.5 && z < HALL.z1 - 2.5;
     for (let x = HALL.x0 + 5.5; x < HALL.x1; x += 10.2)
-      for (let z = HALL.z0 + 7; z < HALL.z1; z += 10.2) if (clear(x, z, 5.4)) { s.add('colTomb', x, 29.55, z, 0, 2.05); spots.push([x, z]); }
+      for (let z = HALL.z0 + 7; z < HALL.z1; z += 10.2) if (clear(x, z, 5.4)) { s.add('colTomb', x, 29.55, z, 0, 2.05, null, { tiny: 130 }); spots.push([x, z]); }
     const cat = [[-133.5, -86, -0.75, 1.5], [-176.5, -116, 2.3, 0]];
-    s.add('catking', cat[0][0], 29.5, cat[0][1], cat[0][2], 1.4, C('#ffc233'));
+    s.add('catking', cat[0][0], 29.5, cat[0][1], cat[0][2], 1.4, C('#ffc233'), { tiny: 130 });
     spots.push([cat[0][0], cat[0][1], 5]);
     for (const [x, z, r = 2.6] of spots) d.zones.push([x, z, r]);
     for (let i = 0; i < 260; i++) {
@@ -129,11 +137,11 @@ export function egypt(d) {
       const big = i < 130;
       const r = big ? 2.9 : 1.3;
       if (!clear(x, z, big ? 4.4 : 3.6) || !d.zones.every(([a, b, c]) => (a - x) ** 2 + (b - z) ** 2 > (c + r) ** 2)) continue;
-      s.add(big ? 'treasure' : i % 2 ? 'chest' : 'jar', x, 29.75, z, rnd() * 6.3, big ? 1.15 + rnd() * 0.5 : i % 2 ? 1.15 : 1.9);
+      s.add(big ? 'treasure' : i % 2 ? 'chest' : 'jar', x, 29.75, z, rnd() * 6.3, big ? 1.15 + rnd() * 0.5 : i % 2 ? 1.15 : 1.9, null, { tiny: 130 });
       d.zones.push([x, z, r]);
       if (big) d.lamp(x, 32.6, z, 15, '#ffc468');
     }
-    for (const u of [0.2885, 0.294, 0.3, 0.3055, 0.311, 0.3165]) for (const sd of [-1, 1]) { const p = at(u, sd * (at(u).w + 3.7)); s.add('brazier', p.x, p.y - 0.35, p.z, 0, 1.15); d.lamp(p.x, p.y + 3.6, p.z, 21, '#ffbc78'); }
+    for (const u of [0.2885, 0.294, 0.3, 0.3055, 0.311, 0.3165]) for (const sd of [-1, 1]) { const p = at(u, sd * (at(u).w + 3.7)); s.add('brazier', p.x, p.y - 0.35, p.z, 0, 1.15, null, { tiny: 130 }); d.lamp(p.x, p.y + 3.6, p.z, 21, '#ffbc78'); }
     for (const [x, z] of [[-172, -95], [-152, -70], [-131, -104], [-152, -92], [-131, -75], [-172, -74], [-172, -117], [-148, -120]]) d.lamp(x, 41, z, 30, '#ffd09a');
   }
   // 出口石台上的火盆

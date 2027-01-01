@@ -6,7 +6,7 @@ import RECORDS from './records.json';
 
 const KEY = 'crest-rush';
 const VERSION = 2;
-const TIMES = { forest: 'day', city: 'night', tale: 'day', huadong: 'day', sea: 'day' };
+const TIMES = { forest: 'day', city: 'night', tale: 'day', huadong: 'day', egypt: 'day', sea: 'day' };
 const DEFAULTS = {
   v: VERSION,
   name: '',

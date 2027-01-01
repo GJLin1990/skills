@@ -6,7 +6,7 @@ const site = process.argv[2];
 if (!site || !fs.existsSync(path.join(site, 'xiaochibu'))) throw new Error('請給工作室網站的資料夾');
 const out = path.join(site, 'zoom');
 const url = 'https://cavisindiestudio.github.io/zoom/';
-const text = '六隻小動物開著自己的車，從森林、夜市、童話國、花東一路飆到海上。甩尾、丟香蕉皮，還能開房間，最多六個人一起比。手機和電腦打開就能玩，免費，不用註冊。';
+const text = '六隻小動物開著自己的車，從森林、夜市、童話國、花東、埃及一路飆到海上。甩尾、丟香蕉皮，還能開房間，最多六個人一起比。手機和電腦打開就能玩，免費，不用註冊。';
 const head = `
 <meta name="description" content="${text}">
 <link rel="canonical" href="${url}">

@@ -318,11 +318,11 @@ export class LandView {
           vA = smoothstep(37.0, 28.0, far) * ${id === 'forest' ? 'smoothstep(1.5, 4.5, d)' : 'smoothstep(3.0, 9.0, d) * mix(step(0.45, aS), 0.5 * uNight, vG)'};
           ${id === 'forest'
     ? 'vC = mix(mix(vec3(0.90, 0.42, 0.08), vec3(0.62, 0.72, 0.16), fract(aS * 7.0)), vec3(0.80, 1.0, 0.30), vG); vA *= mix(1.0, 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (1.2 + aS * 2.0) + aS * 70.0), 2.0), vG);'
-    : id === 'egypt' ? 'vC = mix(mix(vec3(1.0, 0.72, 0.30), vec3(1.0, 0.90, 0.62), fract(aS * 7.0)), vec3(1.0, 0.84, 0.42), vG); vA *= mix(0.42, 1.0, vG);' // 被風吹起來的金沙
+    : id === 'egypt' ? 'vC = mix(mix(vec3(1.0, 0.72, 0.30), vec3(1.0, 0.90, 0.62), fract(aS * 7.0)), vec3(1.0, 0.74, 0.24), vG); vA *= mix(0.42, 0.9, vG);' // 被風吹起來的金沙
     : id === 'huadong' ? 'vC = mix(mix(vec3(1.0, 0.50, 0.06), vec3(1.0, 0.82, 0.30), fract(aS * 7.0)), vec3(1.0, 0.86, 0.45), vG);' // 金針花和萬壽菊的花瓣
       : 'vC = mix(mix(vec3(1.0, 0.62, 0.76), vec3(1.0, 0.90, 0.95), fract(aS * 7.0)), mix(vec3(1.0, 0.92, 0.55), vec3(0.70, 0.92, 1.0), fract(aS * 13.0)), vG);'}
           gl_Position = projectionMatrix * q;
-          gl_PointSize = uPx * mix(${id === 'egypt' ? '0.055' : '0.16'}, ${id === 'forest' ? '0.30' : '0.26'}, vG) / max(d, 0.5);
+          gl_PointSize = uPx * mix(${id === 'egypt' ? '0.055' : '0.16'}, ${id === 'forest' ? '0.30' : id === 'egypt' ? '0.15' : '0.26'}, vG) / max(d, 0.5);
         }`,
       fragmentShader: /* glsl */ `
         varying float vS, vG, vA; varying vec3 vC; uniform float uTime, uNight; uniform vec3 uHemi, uSunCol;

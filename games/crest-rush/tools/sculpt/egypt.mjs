@@ -456,6 +456,71 @@ const animals = {
   ] },
 };
 
+/* ------------------------------------------------------------ 大木乃伊：身體、頭、眼睛、手、飄帶分開，遊戲裡才能晃、轉頭、眨眼 */
+const GAUZE = ['#fff3d8', '#f0deb6', '#faeaca'];
+/** 從中心朝某個方向走到表面的距離 */
+const reach = (F, [cx, cy, cz], d) => { let [a, b] = [0, 2.4]; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; F(cx + d[0] * m, cy + d[1] * m, cz + d[2] * m) < 0 ? (a = m) : (b = m); } return a; };
+const aim = (F, c, az, el, out = 0) => { const d = [sin(az) * cos(el), sin(el), cos(az) * cos(el)]; const q = reach(F, c, d) + out; return [c[0] + d[0] * q, c[1] + d[1] * q, c[2] + d[2] * q]; };
+/** 一圈一圈的繃帶：貼著身體繞，每圈斜度不同、邊緣壓著上一圈。[仰角, 半寬, 斜度, 方向, 浮起來多少] */
+const gauze = (F, c, list, seg = 40) => [0, 1, 2].slice(0, list.length).map((k) => ({
+  g: join(...list.filter((_, i) => i % 3 === k).map(([el, hw, tilt, ph, up = 0.05]) => sheet((u, v) => {
+    const a = u * 2 * PI + ph;
+    return aim(F, c, a, max(-1.5, min(1.5, el + tilt * sin(a - ph) + (v - 0.5) * 2 * hw)), up * (1 - abs(2 * v - 1) ** 6) - 0.014);
+  }, seg, 6, 0, 1))), rough: 0.95, grain: 'plaster', c: H(GAUZE[k]),
+}));
+/** 手腳上的繃帶圈：沿著 [x, z] 往下一圈一圈，[高度, 半徑] */
+const cuffs = (rows, h = 0.12) => [0, 1, 2].map((k) => ({ g: join(...rows.filter((_, i) => i % 3 === k).map(([x, y, z, r], i) => T(lathe([[r * 0.7, -h], [r * 0.97, -h * 0.84], [r * 1.03, 0], [r * 0.97, h * 0.84], [r * 0.7, h]], 18, 0.6), x, y, z, 0.15 * sin((i + k) * 2.1 + y * 5), 0, 0.15 * cos((i + k) * 1.7 + y * 3)))), rough: 0.95, grain: 'plaster', c: H(GAUZE[k]) }));
+const mumC = [0, 1.42, 0];
+const mumF = combine([{ f: ell(0, 1.42, 0, 0.7, 0.78, 0.56), k: 0.1 }, { f: ell(0, 1.75, 0, 0.72, 0.4, 0.46), k: 0.2 }]);
+const legsF = combine([-1, 1].flatMap((q) => [{ f: cap([q * 0.34, 0.95, 0], [q * 0.36, 0.25, 0.02], 0.31, 0.27), k: 0.06 }, { f: ell(q * 0.37, 0.16, 0.16, 0.28, 0.19, 0.42), k: 0.1 }]));
+const headC = [0, 0.82, 0.05];
+const headF = combine([{ f: ell(0, 0.86, 0.05, 0.96, 0.9, 0.9), k: 0.1 }, { f: ell(0, 0.55, 0.1, 0.84, 0.56, 0.78), k: 0.2 }]);
+const armF = combine([{ f: cap([0, 0, 0], [0, -0.98, 0], 0.25, 0.21), k: 0.1 }, { f: ell(0, -1.16, 0.02, 0.27, 0.29, 0.22), k: 0.1 }, { f: ell(0.0, -1.06, 0.22, 0.1, 0.12, 0.13), k: 0.08 }]);
+const shade = { rough: 0.95, c: H('#c9ad7c') };
+/** 貼在頭上的一塊：方位、仰角都是以臉的正中間為 0 */
+const onHead = (w, h, el, up, n = 3) => sheet((u, v) => { const b = v * 2 - 1; const a = (u * 2 - 1) * w * (1 - abs(b) ** n) ** (1 / n); return aim(headF, headC, a, el + b * h, up); }, 18, 10, 0, 1);
+const mummy = {
+  mumBody: { lod: true, err: 0.02, parts: [
+    { f: (x, y, z) => min(mumF(x, y, z), legsF(x, y, z)), lo: [-0.9, -0.08, -0.7], hi: [0.9, 2.3, 0.75], cell: 0.07, tris: 1500, ...shade },
+    ...gauze(mumF, mumC, [[-1.12, 0.2, 0.06, 1], [-0.78, 0.17, 0.1, 0.4], [-0.5, 0.16, 0.12, 2.4], [-0.24, 0.16, 0.1, 4.6], [0.03, 0.15, 0.13, 1.2], [0.28, 0.15, 0.1, 3.6], [0.55, 0.16, 0.12, 5.6], [0.84, 0.16, 0.08, 2], [1.14, 0.17, 0.05, 4], [0.02, 0.09, 0.5, 0.7, 0.085]]),
+    ...cuffs([-1, 1].flatMap((q) => [0.84, 0.64, 0.44, 0.27].map((y, i) => [q * (0.345 + i * 0.006), y, 0.01, 0.335 - i * 0.012]))),
+    { g: join(...[-1, 1].flatMap((q) => [0.14, 0.36].map((z, i) => T(torus(0.235 - i * 0.03, 0.07, 18, 6), q * 0.37, 0.15, z, PI / 2 - 0.15, 0, 0, 1.12, 0.72, 1.7)))), rough: 0.95, grain: 'plaster', c: H(GAUZE[2]) },
+  ] },
+  mumHead: { lod: true, err: 0.02, parts: [
+    { f: (x, y, z) => headF(x, y, z), lo: [-1.15, -0.2, -1.05], hi: [1.15, 1.9, 1.1], cell: 0.08, tris: 1100, ...shade },
+    ...gauze(headF, headC, [[-0.9, 0.17, 0.06, 1], [-0.62, 0.15, 0.1, 3], [-0.35, 0.14, 0.07, 5.2], [0.0, 0.15, 0.05, 2.6, 0.03], [0.42, 0.14, 0.08, 0.6], [0.66, 0.15, 0.12, 4], [0.9, 0.15, 0.1, 2.2], [1.16, 0.16, 0.08, 5]], 48),
+    { g: onHead(0.66, 0.23, 0.02, 0.05, 2.6), ...P('#2c1f28', 0.9) },
+    // 眼睛上下各壓一條，像從繃帶縫裡往外看
+    { g: join(...[[0.29, 0.12, 0.1], [-0.25, 0.12, -0.07]].map(([e, h, t]) => sheet((u, v) => { const a = (u * 2 - 1) * 1.5; return aim(headF, headC, a, e + t * sin(a) + (v - 0.5) * 2 * h, 0.095 * (1 - abs(2 * v - 1) ** 6) * (1 - abs(2 * u - 1) ** 8) - 0.01); }, 34, 6, 0, 1))), rough: 0.95, grain: 'plaster', c: H(GAUZE[0]) },
+  ] },
+  // 中心在兩眼之間，壓扁就是眨眼
+  mumEyes: { lod: false, parts: [-1, 1].flatMap((q) => {
+    const at = (o, da = 0, de = 0) => { const p = aim(headF, headC, q * 0.31 + da, 0.02 + de, o); return [p[0], p[1] - 0.84, p[2]]; };
+    return [
+      { g: T(ball(0.165, 18, 12), ...at(0.05), 0, q * 0.31, 0, 1, 1, 0.4), ...P('#ffe07a', 0.3, { glow: 0.8 }) },
+      { g: T(ball(0.085, 14, 10), ...at(0.1, q * -0.03), 0, q * 0.31, 0, 1, 1, 0.36), ...P(INK, 0.08) },
+    ];
+  }) },
+  // 肩膀在原點，手往下垂
+  mumArm: { lod: true, err: 0.02, parts: [
+    { f: (x, y, z) => armF(x, y, z), lo: [-0.45, -1.55, -0.4], hi: [0.45, 0.35, 0.45], cell: 0.06, tris: 500, ...shade },
+    ...cuffs(many(6, (i) => [0, 0.03 - i * 0.19, 0, 0.285 - i * 0.008])),
+    // 手掌：從手背包過指尖繞到手心，斜斜兩條，再用一圈綁住手腕
+    ...[[0.34, 0.3, 0.3, 0.03], [-0.3, 0.34, -0.34, 0.045]].map(([el, hw, lean, up], k) => ({ g: sheet((u, v) => {
+      const a = (u * 2 - 1) * 1.75;
+      const b = el + lean * sin(a) + (v - 0.5) * 2 * hw;
+      const d = [sin(b), -cos(a) * cos(b), sin(a) * cos(b)];
+      const q = reach(armF, [0, -1.14, 0.02], d) + up * (1 - abs(2 * v - 1) ** 6) - 0.01;
+      return [d[0] * q, -1.14 + d[1] * q, 0.02 + d[2] * q];
+    }, 20, 6, 0, -1), rough: 0.95, grain: 'plaster', c: H(GAUZE[k * 2]) })),
+    ...gauze(armF, [0, -1.1, 0.02], [[0.3, 0.26, 0.22, 5, 0.05]], 22),
+  ] },
+  // 鬆掉的一截：從上面那一頭掛著
+  mumTail: { lod: false, parts: [
+    { g: sheet((u, v) => [(u - 0.5) * 0.22, -1.2 * v, 0.09 * sin(v * 7)], 3, 16, 0.025), rough: 0.95, grain: 'plaster', c: H(GAUZE[2]), keep: true },
+  ] },
+};
+
 /* ------------------------------------------------------------ 路上的小東西與障礙 */
 const YARN = (x, y, z) => mix(H('#d62a4a'), H('#ff6a78'), 0.5 + 0.5 * sin(atan2(y, x) * 2 + z * 21 + 2 * sin(atan2(y, x) * 3)));
 const wrapY = (R, r, n, seed) => join(...many(n, (i) => T(torus(R, r, 26, 4), 0, 0, 0, rnd(i, seed) * PI, rnd(i, seed + 1) * PI, 0)));
@@ -518,4 +583,4 @@ const hoard = {
     { g: join(...many(3, (i) => T(lathe([[0, -0.18], [0.16, 0.02], [0.1, 0.1], [0, 0.1]], 6, 0.3), -0.5 + i * 0.5, 1.2, 0.1 * (i - 1)))), c: (x) => H(GEM[clamp(floor((x + 0.75) / 0.5), 0, 2)]), rough: 0.08, glow: 1.0 },
   ] },
 };
-export default { ...statues, ...temple, ...gates, ...town, ...market, ...nile, ...animals, ...things, ...hoard, balloonE: east.hotair };
+export default { ...statues, ...temple, ...gates, ...town, ...market, ...nile, ...animals, ...mummy, ...things, ...hoard, balloonE: east.hotair };
