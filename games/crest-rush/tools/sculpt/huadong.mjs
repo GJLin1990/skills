@@ -309,7 +309,16 @@ const roadside = {
     { g: join(...many(14, (i) => T(blade(i * 2.4, 0.26 + rnd(i, 21) * 0.2, 0.06, 0.5 + rnd(i, 22) * 0.5), cos(i * 2.4) * 0.2, 0.8, sin(i * 2.4) * 0.2))), rough: 0.9, c: (x, y) => mix(H('#d9b258'), H('#fbe9ae'), smooth(0.85, 1.15, y)) },
     { g: T(torus(0.18, 0.034, 18, 6), 0, 0.4, 0, PI / 2), ...P('#d8433f', 0.7) },
   ] },
-  /* 障礙：大釋迦、躺在路上睡午覺的小水牛、滾來滾去的稻草捲 */
+  /* 障礙：大釋迦、大西瓜、滾來滾去的稻草捲。水牛在田邊睡午覺 */
+  blkMelon: { lod: true, err: 0.02, parts: [
+    // 一條一條鋸齒狀的深綠花紋，遠遠就認得出來
+    { g: lathe(many(25, (i) => [1.12 * sin((i / 24) * PI), 1.0 - 1.04 * cos((i / 24) * PI)]), 108), rough: 0.34, c: (x, y, z) => {
+      const a = atan2(z, x), h = (y - 1.0) / 1.04, w = 0.34 * sin(y * 15 + sin(a * 7) * 2) + 0.2 * sin(y * 31 + a * 9);
+      return mix(mix(H('#8fd45a'), H('#b9ec7c'), smooth(-0.6, 0.9, h)), H('#1f7a3a'), smooth(0.05, 0.4, sin(a * 9 + w) - 0.12) * smooth(1.0, 0.86, abs(h)));
+    } },
+    { g: tube([[0, 1.98, 0], [0.03, 2.2, 0.02], [0.16, 2.34, 0.05], [0.3, 2.3, 0.06]], (t) => 0.085 - 0.03 * t, 12, 8), ...P('#5d8a3a', 0.7) },
+    ...face(1.0, 1.13, 1.5, { cheek: 0.12, turn: 0.45 }),
+  ] },
   blkSugar: { lod: true, err: 0.02, parts: [...annona(1.06, { tris: 4200 }), ...face(0.98, 1.1, 1.5, { cheek: 0.12, turn: 0.45 }), { g: join(...[[-0.35, 0.5], [0.45, -0.4]].map(([x, r]) => T(sheet((u, v) => { const w = 0.17 * sin(PI * (0.05 + 0.9 * v)); return [(u - 0.5) * 2 * w, 0.1 * sin(v * PI), v * 0.75]; }, 3, 6, 0.02), 0, 2.12, 0, -0.2, r * 2 + x))), ...P('#5fa648', 0.6) }] },
   blkBuffalo: { lod: true, err: 0.02, parts: [
     { f: combine([
