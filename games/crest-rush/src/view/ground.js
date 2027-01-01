@@ -166,12 +166,12 @@ const ROAD = {
       stone = mix(stone, vec3(0.30, 0.42, 0.14), smoothstep(0.60, 0.76, n2 * 0.7 + si * 0.35) * 0.42);
       c = mix(c * (1.0 - 0.35 * smoothstep(0.14, 0.0, sd) * (1.0 - far)), stone, st); ro = mix(ro, 0.75, st); gFine = mix(gFine, dome * 0.05 * near, st * (1.0 - far)); }
     if (vR.w > 0.5) { // 橋和螺旋坡的木板：木紋、釘子、縫，邊邊長一點青苔
-      float bx = vR.x / 0.62, id = floor(bx), bf = abs(fract(bx) - 0.5), fw = fwidth(bx), far = smoothstep(0.22, 0.60, fw);
+      float bx = vR.x / 0.62, id = floor(bx), bf = abs(fract(bx) - 0.5), fw = fwidth(bx), far = smoothstep(0.05, 0.16, fw); // 縫比一個像素細就淡掉，開過去才不會閃
       float fib = texture2D(uFine, vec2(bx * 0.34 + hash(id) * 3.0, vR.y * 0.10)).b, fib2 = texture2D(uNoise, vec2(vR.y * 0.045, id * 0.37)).r;
       vec3 w = mix(vec3(0.285, 0.155, 0.075), vec3(0.560, 0.345, 0.175), mix(hash(id), 0.5, far) * 0.72 + 0.28 * fib2) * (0.52 + 0.92 * mix(0.55, fib, 0.4 + 0.6 * near));
-      float gap = smoothstep(0.50, 0.445, bf); w *= mix(0.26 + 0.74 * gap, 0.90, far);
+      float gap = smoothstep(0.50, 0.445, bf); w *= mix(0.58 + 0.42 * gap, 0.95, far);
       float nail = smoothstep(0.055, 0.030, length(vec2(bf - 0.22, abs(abs(e) - 0.62)) * vec2(0.62, 1.0))) * (1.0 - far); w = mix(w, vec3(0.16, 0.14, 0.13), nail * 0.8);
-      float ms = smoothstep(-1.5, -0.1, e + (n2 - 0.5) * 2.4) * 0.75; w = mix(w, mix(vec3(0.11, 0.20, 0.045), vec3(0.30, 0.44, 0.12), fib), ms * (0.45 + 0.55 * mix(gap, 1.0, far)));
+      float ms = smoothstep(-1.2, -0.1, e + (n2 - 0.5) * 2.0) * 0.45; w = mix(w, mix(vec3(0.11, 0.20, 0.045), vec3(0.30, 0.44, 0.12), fib), ms * (0.45 + 0.55 * mix(gap, 1.0, far)));
       w = mix(w, vec3(0.93, 0.86, 0.70) * (0.72 + 0.4 * fib), smoothstep(0.17, 0.13, abs(e + 0.42)));
       c = w; ro = 0.72; gFine = (fib * 0.008 + gap * 0.020 * (1.0 - far)) * near;
     }`,
@@ -588,7 +588,7 @@ export function road(sim, lamps) {
         gl += gIn * (c * vec3(0.55, 1.25, 1.35) * 0.85 + vec3(0.15, 0.46, 0.48) * cw * (0.20 + 0.28 * exp(-vR.y * vR.y * 0.03))) * mix(0.8, 0.24, uNight);
       }` : map.under ? /* glsl */ `
       if (gIn > 0.0) {
-        // 地底的路：深色石板，縫裡長著會發光的苔，光一波一波往前跑
+        // 地底的路：深色石板，縫裡的苔只有一點點微光，看路靠兩邊的線
         float ts = vR.x - ${(map.under[0] * L).toFixed(2)};
         float deep = smoothstep(14.0, 34.0, ts) * smoothstep(${((map.under[1] - map.under[0]) * L - 34).toFixed(1)}, ${((map.under[1] - map.under[0]) * L - 62).toFixed(1)}, ts);
         vec2 sp = vec2(vR.x / 1.9, vR.y / 1.7 + 0.5 * mod(floor(vR.x / 1.9), 2.0)); vec2 sf = fract(sp);
@@ -597,8 +597,8 @@ export function road(sim, lamps) {
         vec3 stn = mix(vec3(0.085, 0.092, 0.165), vec3(0.200, 0.190, 0.320), sid * 0.6 + n1 * 0.4) * (0.8 + 0.4 * n2);
         float run = pow(0.5 + 0.5 * sin(vR.x * 0.13 - uTime * 3.0), 4.0);
         float line = step(abs(e + 0.42), 0.13);
-        c = mix(c * 0.75, mix(vec3(0.02, 0.10, 0.10), mix(stn, vec3(0.5, 0.9, 0.9), line), gap), deep);
-        gl += deep * ((1.0 - gap) * vec3(0.04, 0.50, 0.46) * (0.16 + 0.75 * run) * step(e, 0.2) + line * vec3(0.10, 0.75, 0.80) * (0.35 + 0.65 * run));
+        c = mix(c * 0.75, mix(stn * 0.52 + vec3(0.0, 0.02, 0.02), mix(stn, vec3(0.5, 0.9, 0.9), line), gap), deep);
+        gl += deep * ((1.0 - gap) * vec3(0.04, 0.34, 0.34) * (0.04 + 0.20 * run) * step(e, 0.2) + line * vec3(0.10, 0.75, 0.80) * (0.35 + 0.65 * run));
         ro = mix(ro, 0.42, deep);
       }` : map.id === 'snow' ? '' : 'c *= 1.0 - 0.4 * gIn;'}
       diffuseColor.rgb = c; gRo = ro; gGl = gl; }`,

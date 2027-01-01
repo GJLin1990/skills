@@ -1,10 +1,13 @@
 // 螢火森林的佈置：樹屋村和吊橋、樹根拱門、夜光巨菇、蘑菇屋、鈴蘭燈、小動物，還有樹縫間照下來的光。
 import * as THREE from 'three';
-import { model, solidMaterial } from './solid.js';
+import { litMaterial, model, solidMaterial } from './solid.js';
 import { U } from './env.js';
 
 const C = (h) => new THREE.Color(h);
 const CAPS = [['#b79bff', '#a98cff'], ['#7fe0d0', '#5fd8c8'], ['#ffb48c', '#ffab7a'], ['#ff9fc4', '#ff90b8']].map(([a, b]) => [C(a), b]);
+
+// 巨菇夜裡最頂端亮著一圈柔柔的白光，像頂著一顆月亮
+const MOONCAP = `float m = smoothstep(0.62, 0.97, vON.y) * step(2.2, vOP.y), lit = m * m * 9.0; vec3 hue = mix(vec3(1.0), vec3(0.86, 0.95, 0.90) / max(diffuseColor.rgb, vec3(0.25)), 0.8);`;
 
 /** 一整張模型橫跨賽道，左右照寬度縮放；遠近換精細度交給 landview 的 big */
 function span(d, id, x, y, z, yaw, sx, tilt = 0, near = 34, mid = 90) {
@@ -83,7 +86,7 @@ export function grove(d) {
       if (!d.free(p.x, p.z, 1.6, 5.4)) continue;
       const [c, lit] = CAPS[(i * 3 + (u0 > 0.8 ? 1 : 0)) % 4];
       const k = 0.95 + rnd() * 0.45;
-      s.add('glowcap', p.x, p.y - 0.1, p.z, rnd() * 6.3, k, c);
+      s.add('glowcap', p.x, p.y - 0.1, p.z, rnd() * 6.3, k, c, { mat: litMaterial('mooncap', MOONCAP) });
       d.lamp(p.x, p.y + 5 * k, p.z, 19, lit);
       room(p, 3.6);
     }

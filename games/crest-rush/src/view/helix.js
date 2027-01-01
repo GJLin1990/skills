@@ -57,7 +57,7 @@ export function spiralTree(d) {
   const foot = d.y(H.x, H.z) - 1.5;
   const top = H.y0 + 19;
   const tall = top - foot;
-  const [bark, bark2, moss] = ['#a87247', '#5f3a22', '#6d9a3e'].map((h) => new THREE.Color(h));
+  const [bark, bark2, moss] = ['#6e4329', '#3a2216', '#5c7a3c'].map((h) => new THREE.Color(h));
   const rows = 40;
   const segs = [48, 72, 96][q.level];
   const radius = (g, y) => {
@@ -70,7 +70,7 @@ export function spiralTree(d) {
     const y = (i / rows) * tall;
     const groove = 0.5 + 0.5 * Math.sin(g * 44 + Math.sin(y * 0.22) * 1.6 + noise2(g * 6, y * 0.08) * 5);
     const r = radius(g, y) + groove * 0.28;
-    c.copy(bark2).lerp(bark, 0.2 + 0.8 * groove).lerp(moss, 0.7 * smooth(0.52, 0.74, noise2(g * 4 + 3, y * 0.1)));
+    c.copy(bark2).lerp(bark, 0.2 + 0.8 * groove).lerp(moss, 0.28 * smooth(0.52, 0.74, noise2(g * 4 + 3, y * 0.1)));
     return { p: [H.x + Math.cos(g) * r, foot + y, H.z + Math.sin(g) * r], c };
   }, true);
   wood.push(paint(skin.build(), null, { rough: 0.95 }));
