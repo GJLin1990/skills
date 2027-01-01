@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { kartMaterial, model, solidMaterial } from './solid.js';
 import { Animal, animalMaterials } from './animal.js';
 import { canvasTexture } from './kit.js';
-import { U, patchMaterial } from './env.js';
+import { U, fadeTwin, patchMaterial } from './env.js';
 import { clamp, lerp } from '../sim/world.js';
 
 export const DROP = 0.35;
@@ -142,7 +142,7 @@ export class RacerView {
         g.textBaseline = 'middle';
         g.fillText(ch.plate ?? ch.no, W / 2, H / 2 + 4);
       });
-      this.plate = mesh(new THREE.PlaneGeometry(w, h), patchMaterial(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), { key: 'plate', emissive: 'totalEmissiveRadiance += diffuseColor.rgb * uFill * 0.8;' }), this.body);
+      this.plate = mesh(new THREE.PlaneGeometry(w, h), patchMaterial(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), { key: 'plate', fade: true, emissive: 'totalEmissiveRadiance += diffuseColor.rgb * uFill * 0.8;' }), this.body);
       this.plate.position.set(x, y, z);
       this.plate.rotation.y = Math.PI;
     }
@@ -219,6 +219,27 @@ export class RacerView {
     if (this.animal.fur) this.animal.fur.visible = l < 2;
   }
 
+  /** 整台車的濃度（1 完整、0 看不見）與微光。平常用共用的材質，需要的時候才換成自己那一份 */
+  setFade(k, lift = 0) {
+    const on = k < 0.995 || lift > 0.004;
+    if (on !== !!this.soft) {
+      this.soft = on;
+      this.twins ??= new Map();
+      this.fadeU ??= { value: new THREE.Vector2(1, 0) };
+      this.root.traverse((o) => {
+        if (!o.isMesh) return;
+        if (!on) return void (o.userData.solid && (o.material = o.userData.solid));
+        const m = (o.userData.solid = o.material);
+        if (!m.userData.fade) return;
+        if (!this.twins.has(m)) this.twins.set(m, fadeTwin(m, this.fadeU));
+        const w = (o.material = this.twins.get(m));
+        w.envMap = m.envMap; // 換時段會換環境光
+        w.envMapIntensity = m.envMapIntensity;
+      });
+    }
+    if (on) this.fadeU.value.set(k, lift);
+  }
+
   setPose(p, q) {
     this.root.position.copy(p);
     this.root.quaternion.copy(q);
@@ -253,8 +274,9 @@ export class RacerView {
       const k = clamp(d / 26, 0.62, 2.1);
       this.tag.scale.set(1.7 * k, 0.48 * k, 1);
     }
-    // 重置後的無敵時間：閃爍
-    r.visible = ski.ghost > 0 ? Math.sin(t * 34) > -0.25 : true;
+    // 重置後的無敵時間：整台柔柔地亮著，不要一明一滅
+    this.lift = ski.ghost > 0 ? (0.07 + 0.05 * Math.sin(t * 7)) * Math.min(1, ski.ghost * 3) : 0;
+    r.visible = true;
   }
 
   animate(s, dt, t) {
@@ -305,6 +327,7 @@ export class RacerView {
     this.root.removeFromParent();
     this.animal.dispose();
     this.flameMat?.dispose();
+    for (const m of this.twins?.values() ?? []) m.dispose();
     if (this.plate) {
       this.plate.material.map.dispose();
       this.plate.material.dispose();

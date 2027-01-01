@@ -21,7 +21,7 @@ const LOOK = {
   sea: { a: '#eb3f22', b: '#f7f7f7', gap: 3, r: 0.52, y: 0.14, strip: [0.6, 1.8], g1: '#ff5d19', g2: '#ffcb70' },
   forest: { a: '#8a5a36', b: '#a87448', post: '#5f3c24', gap: 3, r: 0.3, y: 0.62, strip: [0.86, 1.6], g1: '#ff9a1f', g2: '#ffe08a' },
   city: { a: '#e2382a', b: '#f4f4f2', post: '#8c96a3', gap: 1.5, r: 0.27, y: 0.66, strip: [0.9, 1.6], g1: '#14c8ff', g2: '#ff5fc0' },
-  tale: { a: '#ec93b0', b: '#f6e3e2', post: '#e0ab48', gap: 4, run: 0, lit: [0.3, 0.42], r: 0.32, y: 0.6, strip: [0.88, 1.6], g1: '#ff6fb0', g2: '#fff0a0' },
+  tale: { a: '#ec93b0', b: '#f6e3e2', post: '#f3dfda', gap: 4, run: 0, lit: [0.3, 0.42], r: 0.32, y: 0.6, strip: [0.92, 1.6], g1: '#ffc4da', g2: '#fff3d6' },
 };
 
 export class Rails {
@@ -29,7 +29,7 @@ export class Rails {
     this.hit = { value: new THREE.Vector4(0, 0, 0, 0) };
     const tr = sim.track;
     const L = tr.length;
-    const sides = q.level > 0 ? 7 : 5;
+    const sides = q.level > 0 ? 9 : 6;
     const land = !!sim.land;
     const K = LOOK[sim.map.id];
     const V = land ? FLAT : seaVert();

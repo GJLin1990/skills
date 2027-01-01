@@ -706,8 +706,8 @@ export function coaster(d) {
     const R = a.w + 5.4;
     im.setMatrixAt(i, M.compose(new THREE.Vector3(a.x, a.y - 1.2, a.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a.yaw, 0)), new THREE.Vector3(R, R * 1.02, R)));
   });
-  im.castShadow = true;
   im.frustumCulled = false;
+  // 拱門不投影：一條條細影子橫在橋上，全速開過去會像閃光燈
   group.add(im);
 
   // 入口招牌

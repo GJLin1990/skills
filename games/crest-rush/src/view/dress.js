@@ -115,6 +115,8 @@ export class Scatter {
     if (!!spot !== this.had) full = true;
     this.had = !!spot;
     if (!this.last || p.distanceToSquared(this.last) > 100 || cam.quaternion.dot(this.lq) < 0.985) full = true;
+    // 四幀才輪到一次：轉彎時要照轉的速度多備一點，不然畫面邊緣的東西會突然冒出來
+    const spin = full ? 0 : Math.min(0.2, 2 * Math.acos(Math.min(1, Math.abs(cam.quaternion.dot(this.lq)))) * 6);
     (this.last ??= new THREE.Vector3()).copy(p);
     (this.lq ??= new THREE.Quaternion()).copy(cam.quaternion);
     this.turn = (this.turn + 1) % 4;
@@ -135,7 +137,7 @@ export class Scatter {
         if (at < 40 && at < d) d = at + 6;
         if (d - r > S.far || d > r * 260 + 40) continue;
         let out = false;
-        for (let q = 0; q < 4 && !out; q++) out = pl[q].normal.x * x + pl[q].normal.y * y + pl[q].normal.z * z + pl[q].constant < -(r + 3.5);
+        for (let q = 0; q < 4 && !out; q++) out = pl[q].normal.x * x + pl[q].normal.y * y + pl[q].normal.z * z + pl[q].constant < -(r + 3.5 + Math.min(d, 220) * spin);
         if (out && at > 40) continue;
         const e = (d - r) / near;
         let l = lod[3] && d > boxAt ? 3 : e < 6 + 2.4 * r ? 0 : e < 15 + 3.6 * r ? 1 : 2;

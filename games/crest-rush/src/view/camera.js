@@ -1,7 +1,6 @@
 // 第三人稱跟隨鏡頭：位置與注視點各自平滑，不直接綁在顛簸的車身上。震動是疊加層。
 import * as THREE from 'three';
 import { clamp, lerp, wrapAngle } from '../sim/world.js';
-import { U } from './env.js';
 
 const v = new THREE.Vector3();
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
@@ -41,7 +40,6 @@ export class ChaseCamera {
   }
 
   update(ski, p, dt, hard = false) {
-    U.uNear.value = 1;
     const V = VIEWS[this.view];
     const cam = this.cam;
     this.t += dt;
@@ -123,7 +121,6 @@ export class ChaseCamera {
 
   /** 選角與標題：繞著車拍 */
   orbit(target, angle, dist, high, lookY, fov, shiftX = 0, shiftY = 0) {
-    U.uNear.value = 0;
     const cam = this.cam;
     const d = dist;
     cam.position.set(target.x + Math.sin(angle) * d, target.y + high, target.z + Math.cos(angle) * d);

@@ -34,7 +34,7 @@ export class Stage {
     renderer.info.autoReset = false;
     renderer.shadowMap.enabled = false;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(60, 1, 0.12, 4200);
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.26, 4200);
     this.camera.layers.enable(BADGE_LAYER);
     this.chase = new ChaseCamera(this.camera, sim);
 
@@ -195,7 +195,7 @@ export class Stage {
     const t = (this.tiny ??= new THREE.WebGLRenderTarget(4, 4));
     r.setRenderTarget(t);
     const far = this.camera.far;
-    this.camera.far = 0.2; // 只要陰影，不要真的畫場景
+    this.camera.far = this.camera.near * 1.5; // 只要陰影，不要真的畫場景
     this.camera.updateProjectionMatrix();
     r.render(this.scene, this.camera);
     this.camera.far = far;
@@ -556,7 +556,7 @@ export class Stage {
     this.light.update(dt, this.camera, this.chase.reduced);
     this.renderer.info.reset();
     this.mirror?.render();
-    const shy = this.#tooClose();
+    const shy = this.#tooClose(dt);
     const { popper } = this;
     const warm = popper && !popper.warm; // 第一格先偷偷畫一次（什麼都看不到），衝線那一刻才不用等著色器編譯
     if (warm) popper.warm = popper.group.visible = true;
@@ -566,6 +566,7 @@ export class Stage {
     for (const v of shy) v.root.visible = true;
     const { pip } = this;
     if (!pip) return;
+    for (const v of this.views) if (v.soft) v.setFade(1, v.lift); // 小視窗是另一支鏡頭，那裡不用淡出
     if (pip.on && !this.pipBox) pip.stop();
     if (pip.update(dt, this.ground)) pip.render(this.scene, this.pipBox, false, this.views, this.items?.box);
     else {
@@ -581,16 +582,29 @@ export class Stage {
     }
   }
 
-  /** 緊跟在後面的車會剛好塞在鏡頭前，這一格先不畫牠，不然擋住半個畫面 */
-  #tooClose() {
-    if (!this.focus) return [];
+  /** 緊跟在後面的車會剛好塞在鏡頭前、擋住半個畫面：整台一起淡出，離開了再淡回來。從旁邊經過的車不用，完整畫出來最自然 */
+  #tooClose(dt) {
+    if (!this.focus) {
+      for (const v of this.views) v.setFade(1, v.lift);
+      return [];
+    }
     this.camera.updateMatrixWorld();
     const m = this.camera.matrixWorldInverse;
+    const me = this.views[this.sim.list.indexOf(this.focus)];
+    const far = me ? Math.max(3.5, -d3.copy(me.root.position).applyMatrix4(m).z - 2) : 3.5; // 氮氣時鏡頭會拉遠，夾在中間的都算
     return this.views.filter((v, i) => {
-      if (this.sim.list[i] === this.focus || !v.root.visible) return false;
-      d3.copy(v.root.position).applyMatrix4(m);
-      const k = v.grow ?? 1;
-      if (d3.z < -2.7 * k || d3.z > 3 || Math.abs(d3.x) > 2.3 * k) return false;
+      if (!v.root.visible) return false;
+      let block = false;
+      if (this.sim.list[i] !== this.focus) {
+        d3.copy(v.root.position).applyMatrix4(m);
+        const k = v.grow ?? 1;
+        const e = v.block ? 1.15 : 1; // 進去和出來的界線錯開，才不會在邊緣來回跳
+        block = d3.z > -Math.max(far, 3.5 * k) * e && d3.z < 2.6 * k && Math.abs(d3.x) < 1.45 * k * e;
+      }
+      v.block = block;
+      v.dim = clamp((v.dim ?? 1) + (block ? -dt : dt) / 0.1, 0, 1);
+      v.setFade(v.dim, v.lift);
+      if (v.dim > 0.02) return false;
       v.root.visible = false;
       return true;
     });

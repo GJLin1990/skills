@@ -117,7 +117,6 @@ export const U = {
   uCloudShade: { value: new THREE.Color() },
   uCover: { value: 0.5 },
   uHemi: { value: new THREE.Color() },
-  uNear: { value: 0 }, // 1 = 太靠近鏡頭的車變成半透明，不擋視線
   uFill: { value: new THREE.Color(0) }, // 夜裡打在車手身上的補光
 };
 
@@ -166,16 +165,26 @@ float sunShade(vec3 w) {
 }
 `;
 
-// 其他車貼到鏡頭前面時用網點淡出
-const NEAR = /* glsl */ `if (uNear > 0.5) {
-  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  if (length(vWPos - cameraPosition) < mix(2.2, 3.7, grain)) discard;
-}`;
+// 車子擋在鏡頭正前方時整台一起淡出。一定要整台同一個濃度：照距離一點一點挖掉，會看到模型裡面是空的，像破圖
+// uFade：x 濃度（1 完整）、y 整台微微發亮
+const FADE = { value: new THREE.Vector2(1, 0) };
+const DISSOLVE = /* glsl */ `if (uFade.x < 0.995 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > uFade.x) discard;`;
+/** 同一個材質、同一支著色器，但是濃度自己管；每台車各用一份 */
+export function fadeTwin(mat, uFade) {
+  const m = mat.clone();
+  m.onBeforeCompile = (sh, r) => {
+    mat.onBeforeCompile(sh, r);
+    sh.uniforms.uFade = uFade;
+  };
+  m.customProgramCacheKey = mat.customProgramCacheKey;
+  return m;
+}
 
 /** 讓內建 PBR 材質也吃烘焙日照與大氣透視。extra 可再插入自訂片段 */
 export function patchMaterial(mat, extra = {}) {
   mat.onBeforeCompile = (sh) => {
-    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uNight', 'uTime', 'uSea', 'uNoise', 'uFill', 'uNear']) sh.uniforms[k] = U[k];
+    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uNight', 'uTime', 'uSea', 'uNoise', 'uFill']) sh.uniforms[k] = U[k];
+    if (extra.fade) sh.uniforms.uFade = FADE;
     Object.assign(sh.uniforms, extra.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${extra.vertPars ?? ''}`)
@@ -193,8 +202,8 @@ export function patchMaterial(mat, extra = {}) {
       );
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\nuniform sampler2D uNoise; uniform vec3 uFill;\n${SKY_GLSL}\n${SEA_GLSL}\n${extra.fragPars ?? ''}
-${extra.fade ? 'uniform float uNear;' : ''}`)
-      .replace('#include <clipping_planes_fragment>', extra.fade ? NEAR : '#include <clipping_planes_fragment>')
+${extra.fade ? 'uniform vec2 uFade;' : ''}`)
+      .replace('#include <clipping_planes_fragment>', extra.fade ? DISSOLVE : '#include <clipping_planes_fragment>')
       .replace('#include <color_fragment>', `#include <color_fragment>\n${extra.color ?? ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${extra.rough ?? ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${extra.metal ?? ''}`)
@@ -206,12 +215,16 @@ ${extra.fade ? 'uniform float uNear;' : ''}`)
           'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= sunShade(vWPos);',
         ),
       )
+      // 金屬和糖果的反光只有一兩個像素卻亮到幾百倍，光暈會把它炸成一格白閃
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(3.0)); reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(3.0));')
       .replace(
         '#include <opaque_fragment>',
         `#include <opaque_fragment>
+        ${extra.fade ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.97, 0.90), uFade.y);' : ''}
         { vec3 tf = vWPos - cameraPosition; float dd = length(tf); gl_FragColor.rgb = aerial(gl_FragColor.rgb, tf / dd, dd); }`,
       );
   };
+  mat.userData.fade = !!extra.fade;
   mat.customProgramCacheKey = () => (extra.key ?? 'std') + (mat.type ?? '');
   return mat;
 }

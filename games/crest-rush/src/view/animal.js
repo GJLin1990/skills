@@ -96,6 +96,7 @@ function assets(id) {
     const tex = faceTexture(id, f);
     const mat = patchMaterial(new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, envMap: bodyMat.envMap, envMapIntensity: 0.6 }), {
       key: 'face',
+      fade: true,
       uniforms: { uEye: { value: new THREE.Vector4((E.x - x0) / (x1 - x0), (E.y - y0) / (y1 - y0), (E.rx * 1.02) / (x1 - x0), (E.ry * 1.02) / (y1 - y0)) } },
       vertPars: 'attribute vec2 auv; varying vec2 vAuv;',
       begin: 'vAuv = auv;',

@@ -135,17 +135,9 @@ const ROAD = {
       c = e < 0.55 ? kerb : pave; ro = 0.6;
     }`,
   tale: /* glsl */ `
-    // 磚要夠大、明暗要接近：全速時一格畫面走半公尺，又小又跳色的磚看起來會一直閃
-    const vec2 BK = vec2(1.8, 2.5);
-    float row = floor(vR.x / BK.x);
-    vec2 b = vec2(fract(vR.x / BK.x), fract(vR.y / BK.y + mod(row, 2.0) * 0.5));
-    float h = hash(row * 1.7 + floor(vR.y / BK.y + mod(row, 2.0) * 0.5) * 9.1);
-    vec3 c = h < 0.30 ? vec3(0.79, 0.57, 0.56) : h < 0.55 ? vec3(0.75, 0.55, 0.62) : h < 0.78 ? vec3(0.79, 0.62, 0.54) : vec3(0.67, 0.57, 0.75);
-    c = pow(c, vec3(1.9)) * (0.80 + 0.3 * n2);
-    float seam = smoothstep(0.0, 0.09, min(min(b.x, 1.0 - b.x) * BK.x, min(b.y, 1.0 - b.y) * BK.y));
-    seam = mix(seam, 1.0, smoothstep(0.10, 0.45, fwidth(vR.x))); // 遠處的磚縫比一個像素還細，收掉
-    c = mix(vec3(0.27, 0.19, 0.27), c, 0.58 + 0.42 * seam);
-    ro = 0.7;
+    // 素面深紫：一個顏色，只有很淡、很大片的深淺，眼睛才不會累；夠霧才不會被太陽照成灰的
+    vec3 c = vec3(0.140, 0.076, 0.270) * (0.93 + 0.10 * n1 + 0.045 * n2) * mix(1.0, 0.74, uNight);
+    ro = 0.95;
     if (vR.w > 0.5) {
       float k = clamp((vR.y / vR.z) * 0.5 + 0.5, 0.0, 0.999) * 7.0;
       vec3 bow[7]; bow[0] = vec3(1.0, 0.20, 0.27); bow[1] = vec3(1.0, 0.46, 0.14); bow[2] = vec3(1.0, 0.80, 0.18); bow[3] = vec3(0.30, 0.80, 0.33); bow[4] = vec3(0.18, 0.66, 0.95); bow[5] = vec3(0.33, 0.40, 0.95); bow[6] = vec3(0.70, 0.34, 0.92);
@@ -155,10 +147,10 @@ const ROAD = {
       c = mix(c, vec3(1.0), 0.03 + 0.07 * sin(vR.x * 0.7) * sin(vR.x * 0.7)); c = pow(c, vec3(1.5)) * 0.82;
       ro = 0.85; gl += c * (0.05 + 0.45 * uNight);
     }
-    // 糖霜邊：波浪狀的白色奶油
-    float cr = e + 0.42 + 0.12 * sin(vR.x * 2.6);
+    // 糖霜邊：長長緩緩的奶油色波浪
+    float cr = e + 0.42 + 0.10 * sin(vR.x * 0.8);
     c = mix(c, vec3(0.86, 0.78, 0.72), smoothstep(0.34, 0.28, abs(cr)));
-    c = mix(c, vec3(0.47, 0.20, 0.33), smoothstep(-0.1, 0.0, e));
+    c = mix(c, vec3(0.50, 0.25, 0.33), smoothstep(-0.1, 0.0, e));
     ro = mix(ro, 0.4, step(-0.8, e));`,
 };
 const HASH = 'float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }';

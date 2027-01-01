@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { U } from './env.js';
 
-const COL = { forest: '#2a170b', city: '#050508', tale: '#a24a6c' };
+const COL = { forest: '#2a170b', city: '#050508', tale: '#170b28' };
 
 export class Skids {
   constructor(map, max) {

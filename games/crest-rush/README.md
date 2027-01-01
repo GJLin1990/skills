@@ -51,6 +51,9 @@ node tools/sim.mjs forest normal 1 items     # 整場比賽：圈速、碰撞、
 node tools/chat.mjs city 2 items 1           # 比賽途中的台詞：一圈幾句、會不會擠在一起、有沒有重複
 node tools/fly.mjs city 0.66 0.72            # 大落差：離地高度、時速、落地位置、道具在不在路線上
 node tools/tour.mjs city <資料夾> 0 1 16     # 沿賽道拍照，找破圖（TIER 畫質、TIME 時段）
+node tools/zfight.mjs tale 1 0 1 12        # 破圖：兩片面疊在一起搶著顯示的像素（K=16 模擬深度比較粗的手機）
+node tools/nan.mjs tale 1 0.02 0.99 -      # 破圖：不是數字、或亮到會被光暈炸開的像素
+node tools/shimmer.mjs tale 1 0 1 6        # 邊緣亂跳：和三倍解析度的標準畫面比，量每一格忽大忽小多少
 node tools/bump.mjs forest                   # 撞每一個障礙物，量多花幾秒、會不會被送回
 node tools/blocks.mjs                        # 每個障礙旁邊都過得去
 node tools/launch.mjs city normal 1          # 起跑後會不會塞車
