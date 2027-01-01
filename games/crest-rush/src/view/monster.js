@@ -133,11 +133,12 @@ export class Monster {
     g.rotation.set(0, a.yaw, 0);
     // 轉過來看車子：上半身轉，腳繼續跑
     const face = Math.atan2(cam.x - a.x, cam.z - a.z) - a.yaw;
-    const look = this.rel > -8 && this.fell < 0 ? clamp(Math.atan2(Math.sin(face), Math.cos(face)), -2.3, 2.3) * 0.86 : 0;
+    const look = this.rel > -8 && this.fell < 0 ? clamp(Math.atan2(Math.sin(face), Math.cos(face)) + 0.22, -2.75, 2.75) : 0; // 斜斜地轉過來，兩顆眼睛都對著你
     this.turn += (look - this.turn) * (1 - Math.exp(-dt * 5));
+    const back = smooth(1.2, 2.1, Math.abs(this.turn)); // 已經整個轉過來面對後面了
     const idle = 1 - run;
     const beat = t * 2.1;
-    let pitch = 0.3 * run; // 駝著背往前撲
+    let pitch = 0.3 * run * (1 - 0.8 * back); // 駝著背往前撲
     let roll = 0.13 * Math.sin(w) * run + 0.04 * Math.sin(beat) * idle;
     let lift = air * 0.42;
     let wave = 1;
@@ -154,7 +155,8 @@ export class Monster {
     }
     hips.position.y = lift;
     hips.rotation.set(pitch, 0, roll);
-    top.rotation.y = this.turn;
+    g.rotation.y = a.yaw + 0.25 * this.turn; // 整隻也斜一點
+    top.rotation.set((this.fell < 0 ? 0.24 : 0) * back, 0.75 * this.turn, 0, 'YXZ'); // 低下頭來盯著你
     const sq = 1 - 0.09 * (1 - air) * run - 0.02 * Math.sin(beat) * idle; // 落地壓扁一點
     top.scale.set(1 + (1 - sq) * 0.6, sq, 1 + (1 - sq) * 0.6);
     legs.forEach((m, i) => m.rotation.set((i ? -1 : 1) * Math.cos(w) * 0.95 * run + kick * (0.5 + 0.5 * Math.sin(t * 17 + i * 3.1)) + (this.fell > 1.5 ? -1.3 * smooth(1.5, 2, this.fell) : 0), 0, 0));
@@ -165,7 +167,7 @@ export class Monster {
     this.mad = (this.mad ?? 0) + (mad - (this.mad ?? 0)) * (1 - Math.exp(-dt * 4));
     arms.forEach((m, i) => {
       const e = i ? -1 : 1;
-      const r = i ? this.mad : 0;
+      const r = this.mad * (i ? 1 - 0.35 * back : back); // 轉過來之後兩隻手都舉起來，靠路的那隻舉得更高
       const free = -0.35 - 0.9 * Math.sin(w + (i ? 0 : Math.PI)) * run;
       const spread = 0.5 + 0.25 * idle + 0.12 * Math.sin(beat + i);
       m.rotation.set(lerp(free, -1.15 - 1.35 * swipe, r) + kick * -1.2, 0, e * lerp(spread, 0.95 + 0.75 * swipe, r) * wave + e * kick * 1.1);

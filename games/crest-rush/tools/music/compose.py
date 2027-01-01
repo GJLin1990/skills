@@ -469,7 +469,7 @@ def main():
             z[2 * L : 2 * L + int(POST * SR)] = z[L : L + int(POST * SR)]
             z[L - int(PRE * SR) : L] = z[2 * L - int(PRE * SR) : 2 * L]
             sf.write(f"{d}/c.wav", z[L - int(PRE * SR) : 2 * L + int(POST * SR)], SR, subtype="FLOAT")
-            subprocess.run([*ff, f"{d}/c.wav", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "96k", "-map_metadata", "-1", str(OUT / f"{name}.mp3")], check=True)
+            subprocess.run([*ff, f"{d}/c.wav", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "72k" if name == "ruins" else "96k", "-map_metadata", "-1", str(OUT / f"{name}.mp3")], check=True)
         cues[name] = {"start": PRE, "end": round(PRE + L / SR, 5), "go": PRE, "bpm": bpm, "gain": round(10 ** ((PLAY - TARGET) / 20), 2), "final": 1.06}
         print(f"{name}：{L / SR:.2f} 秒、{n} 個聲部　{(OUT / f'{name}.mp3').stat().st_size / 1e6:.2f} MB")
     f.write_text(json.dumps(cues, indent=1) + "\n")

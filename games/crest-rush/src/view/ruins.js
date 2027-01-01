@@ -7,6 +7,7 @@ import { LAND_SIZE } from '../sim/land.js';
 import { canvasTexture } from './kit.js';
 import { patchMaterial } from './env.js';
 import { hands } from './mummy.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { model, solidMaterial } from './solid.js';
 
 const HALF = LAND_SIZE / 2;
@@ -193,7 +194,8 @@ export function ruins(d) {
   const grab = hands(arms, q.level);
   play.add(grab);
   d.extra.push(play);
-  d.tick = (t, cam) => { grab.userData.tick(t, cam); for (const f of moving) f(t); };
+  const far = play.children.filter((o) => o !== grab);
+  d.tick = (t, cam) => { grab.userData.tick(t, cam); for (const f of moving) f(t); if (cam) for (const o of far) o.visible = o.position.distanceToSquared(cam) < 150 * 150; }; // 遠的字牌、鞦韆看不清楚，不用畫
   // 抱不動的大玩具熊
   for (const [u, dd, sd, k, turn] of [[0.0605, 6, 1, 1.5, 0.3], [0.1875, 6.2, 1, 1.8, -0.2], [0.4165, 6, 1, 1.5, 0.3], [0.6525, 6.4, 1, 1.7, 0.3], [0.7875, 5, 1, 1.3, 0.3], [0.9095, 6, 1, 1.6, -0.3]]) put('teddy', u, dd, sd, k, turn, 1.5 * k);
 
@@ -303,7 +305,9 @@ export function ruins(d) {
   d.crowd(0.0035, 0.0115, 5.1, 1.7, 2, 1);
 
   /* ---------------------------------------------------- 寫在路上和牆板上的字 */
+  const had = d.extra.length;
   d.signs = words(d, at);
+  far.push(...d.extra.slice(had));
 }
 
 const ROAD = [[0.0165, '快跑'], [0.1275, '別回頭'], [0.3835, '快跑'], [0.5335, '牠來了'], [0.6475, '別停'], [0.8655, '牠來了']];
@@ -359,12 +363,12 @@ function words(d, at) {
     const tex = canvasTexture(512, Math.round((512 * 1.5) / w), () => {});
     const wood = patchMaterial(new THREE.MeshStandardMaterial({ color: '#4a3b38', roughness: 0.95 }));
     const g = new THREE.Group();
-    const face = new THREE.Mesh(new THREE.BoxGeometry(w, 1.5, 0.1), [wood, wood, wood, wood, patchMaterial(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.16 })), wood]);
-    face.position.set(0, 2.35, 0.12);
-    face.rotation.z = Math.sin(i * 2.7) * 0.14;
-    const leg = new THREE.Mesh(post, wood);
-    leg.position.y = 1.5;
-    g.add(face, leg);
+    const tilt = Math.sin(i * 2.7) * 0.14;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.5), patchMaterial(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.16 })));
+    face.position.set(0, 2.35, 0.175);
+    face.rotation.z = tilt;
+    const back = new THREE.Mesh(mergeGeometries([new THREE.BoxGeometry(w, 1.5, 0.1).rotateZ(tilt).translate(0, 2.35, 0.12), post.clone().translate(0, 1.5, 0)]), wood); // 板子和柱子一起畫
+    g.add(face, back);
     g.position.set(p.x, p.y - 0.1, p.z);
     g.rotation.y = p.yaw + sd * 0.85; // 斜斜地朝著開過來的車
     for (const m of g.children) m.castShadow = m.receiveShadow = true;

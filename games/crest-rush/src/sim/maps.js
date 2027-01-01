@@ -1,4 +1,4 @@
-// 六張地圖的賽道資料。控制點：[x, z, 半寬, 高度]；at 是賽道比例 0～1，off 正值在右側。
+// 七張地圖的賽道資料。控制點：[x, z, 半寬, 高度]；at 是賽道比例 0～1，off 正值在右側。
 // blocks：障礙的花樣順序，位置由 blocks.js 排（避開彎心、跳台落點和補給）
 // hills：在原本的高度上再疊的起伏　bore：往地下挖的路段　under：完全在地底、地面從上面蓋過去的路段　narrow：縮窄 [位置, 半寬, 前後多長]　calm：不放障礙的路段　knolls：小丘 [位置, 半徑, 高]　tunnel：有頂的路段　banked：雲霄飛車段，彎道傾得更斜　helix：繞著巨木往下轉的路段，路面上下重疊　valley：把山谷壓平 [r0 以內是谷底]
 import { SEA_CONTROL, LANDMARKS as SEA_MARKS } from './world.js';
