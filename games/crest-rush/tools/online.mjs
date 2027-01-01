@@ -171,8 +171,12 @@ try {
   for (const [x, y, t] of [[A, B, 'A 交給 B'], [B, A, 'B 交回 A']]) {
     await x.tap('[data-pass]');
     await x.waitForTimeout(250);
-    if (x === A) await snap(A, 'pass');
     check(await x.evaluate(() => __game.net.isHost && !!document.querySelector('.seats .arm')), '點一下就換掉了，應該要再點一下才算');
+    if (x === A && shots) { // 截圖很慢，會超過四秒自動取消，所以截完重點一次
+      await snap(A, 'pass');
+      await x.waitForFunction(() => !document.querySelector('.seats .arm'), null, { timeout: 9000 });
+      await x.tap('[data-pass]');
+    }
     await x.tap('[data-pass]');
     await y.waitForFunction(() => __game.net.isHost, null, { timeout: 8000 });
     await x.waitForFunction(() => !__game.net.isHost && __game.net.players().filter((p) => p.h).length === 1, null, { timeout: 8000 });
