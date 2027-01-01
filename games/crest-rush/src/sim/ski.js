@@ -136,8 +136,6 @@ export class Ski {
     this.mini = 0;
     this.nitroOn = false;
     this.stun = 0;
-    this.mud = 0;
-    this.around = null;
     this.draft = 0;
     this.boost = 0;
     this.out = 0;
@@ -536,9 +534,6 @@ export class Ski {
     if (c.brake > 0 && fs > 0) drag += 0.95 * lerp(1, ice.brake, ik) * c.brake * water;
     if (this.beach > 0) drag += 1.6;
     if (this.rail > 0) drag += 0.1; // 貼著浮欄會慢一點
-    // 泥巴、水窪：慢下來、車尾有點滑，方向盤照樣聽話
-    this.mud = Math.max(0, this.mud - dt);
-    if (this.mud > 0) drag += 0.62 * water;
     if (this.slick > 0 && !out) drag += 0.1 * water; // 剛中過招，輪胎還在滑
     fx -= v.x * drag * m;
     fz -= v.z * drag * m;
@@ -669,7 +664,7 @@ export class Ski {
       fz += v.x * k;
     }
     // 抓水：把側滑拉回該有的角度，被浪推或被撞歪時才會站得住
-    const grip = (this.drift ? TUNE.gripDrift : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * (this.mud > 0 ? 0.6 : this.slick > 0 ? 0.68 : 1) * lerp(1, ice.grip, ik) * water * (slide ? 0.06 : 1); // 正被浮欄帶著轉時先別抓水，才不會煞停
+    const grip = (this.drift ? TUNE.gripDrift : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * (this.slick > 0 ? 0.68 : 1) * lerp(1, ice.grip, ik) * water * (slide ? 0.06 : 1); // 正被浮欄帶著轉時先別抓水，才不會煞停
     let dls = ls + Math.sin(slipT) * sp;
     // 抓水絕不把行進方向往玩家的反方向拉（車頭還沒擺過去的那一瞬間）
     if (dls * rateT > 0) dls *= 0.1;
@@ -703,32 +698,6 @@ export class Ski {
       }
     }
     if (slide) yawT = slide;
-    // 撞到障礙：車身往旁邊滑、車頭帶回賽道方向，一下子就能繞過去
-    let free = 0;
-    const g = this.around;
-    if (g) {
-      const a = this.at;
-      const L = this.sim.track.length;
-      let ds = g.b.s - this.s;
-      if (ds > L / 2) ds -= L;
-      if (ds < -L / 2) ds += L;
-      const clear = g.b.r + 1.25;
-      const lat = ((this.near.off ?? 0) - (g.b.now ?? g.b.off)) * g.e;
-      if ((g.t -= dt) <= 0 || ds < -g.b.r - 1 || lat > clear + 0.6 || ds > g.b.r + 9) this.around = null;
-      else {
-        const side = clamp((clear + 0.3 - lat) / 1.2, 0, 1);
-        const ox = -a.tz * g.e;
-        const oz = a.tx * g.e;
-        const vo = v.x * ox + v.z * oz;
-        const va = v.x * a.tx + v.z * a.tz;
-        const po = Math.max(0, 7.5 * side - vo) * 9 * m;
-        const pa = Math.max(0, lerp(9, 2, side) - va) * 7 * m;
-        fx += ox * po + a.tx * pa;
-        fz += oz * po + a.tz * pa;
-        yawT = clamp(wrapAngle(Math.atan2(a.tx + ox * side * 0.7, a.tz + oz * side * 0.7) - Math.atan2(hx, hz)) * 6, -4.5, 4.5);
-        free = 1;
-      }
-    }
     if (down) yawT = clamp(wrapAngle(Math.atan2(this.at.tx, this.at.tz) - Math.atan2(hx, hz)) * 4, -2.4, 2.4);
     if (hop) {
       // 飛在天上：沿著弧線走，方向盤只管左右
@@ -745,7 +714,7 @@ export class Ski {
       yawT = clamp(wrapAngle(Math.atan2(eddy.x, eddy.z) - Math.atan2(hx, hz)) * 11, -9, 9);
     }
     if (esc) yawT = clamp(wrapAngle(Math.atan2(ex0, ez0) - Math.atan2(hx, hz)) * 3, -2.4, 2.4);
-    const yawAuth = free || eddy ? 1 : lerp(1, 0.6, fly) * ctrl;
+    const yawAuth = eddy ? 1 : lerp(1, 0.6, fly) * ctrl;
     const { I } = this;
     let ax = 0;
     let ay = 0;
@@ -959,21 +928,6 @@ export class Ski {
       this.sim.emit({ type: 'can', ski: this });
     }
     this.nitro = clamp(this.nitro, 0, TUNE.nitroMax);
-  }
-
-  /** 撞上障礙時決定從哪邊繞：玩家正往哪邊打就走哪邊，沒打方向就走比較近的那一邊 */
-  goAround(b) {
-    if (this.around?.b === b) {
-      this.around.t = 1.2;
-      return;
-    }
-    if (this.near.off === undefined || !this.at) return;
-    const off = b.now ?? b.off;
-    const lat = this.near.off - off;
-    const room = (e) => this.near.w + 0.5 - off * e - b.r > 2.6;
-    let e = Math.abs(this.steer) > 0.25 && Math.abs(lat) < b.r ? Math.sign(this.steer) : Math.abs(lat) > 0.35 ? Math.sign(lat) : off > 0 ? -1 : 1;
-    if (!room(e)) e = -e;
-    this.around = { b, e, t: 1.2 };
   }
 
   /** 賽道進度、卡住與翻覆偵測 */

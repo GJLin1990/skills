@@ -32,7 +32,7 @@ for (const slow of [false, true]) {
   for (let seed = 1; seed <= +n; seed++) {
     sim.t = 40;
     const l = CHARS.map((c, i) => ({ kind: i === 5 ? 'player' : 'ai', human: i >= 4, char: c }));
-    sim.setup({ lay: +(process.env.LAY ?? 1), racers: l, level: 'normal', seed, items: false });
+    sim.setup({ racers: l, level: 'normal', seed, items: false });
     for (let i = 0; i < 60; i++) sim.step();
     sim.start();
     const [weak, me] = [sim.list[4], sim.list[5]];

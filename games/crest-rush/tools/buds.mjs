@@ -8,7 +8,7 @@ await R.init();
 const sim = new RaceSim(R, 1, mapById(process.env.MAP ?? 'tale'));
 const B = sim.buds;
 const run = (off, drive, speed = 31) => {
-  sim.setup({ lay: +(process.env.LAY ?? 1), racers: [{ kind: 'player', char: CHARS[0] }], level: 'normal', seed: 1, trial: true });
+  sim.setup({ racers: [{ kind: 'player', char: CHARS[0] }], level: 'normal', seed: 1, trial: true });
   sim.start();
   const s = sim.player;
   const a = sim.track.at(B.s0 - 12, off, {});

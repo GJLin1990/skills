@@ -2,7 +2,7 @@
 // 茅草屋、瞭望台、小米架只取一般的樣子，沒有用任何部落專屬的圖紋。
 import { ell, cap, combine, hex as H, mix, smooth, clamp } from './sdf.mjs';
 import { T, S, join, lathe, latheX, latheZ, cyl, ball, pill, torus, box, pad, ext, tube, sheet, sleek } from './hard.mjs';
-import { face } from './blocks.mjs';
+import { face } from './face.mjs';
 
 const { PI, sin, cos, hypot, atan2, abs, floor, max, min, sqrt } = Math;
 const P = (c, rough = 0.6, o) => ({ c: typeof c === 'string' ? H(c) : c, rough, ...o });
@@ -150,7 +150,6 @@ const village = {
   // 觀眾頭上的花冠
   crownF: { lod: false, parts: garland(loop(0.27, 0, 1.03, 0.0, { tilt: PI / 2, n: 12 }), 0.085, 11, { seed: 51, leaf: 0.9, wide: 0.15, glow: 0.1 }) },
   // 贏家脖子上的花環
-  lei: { lod: false, parts: garland(loop(0.5, 0, 0, 0, { tilt: PI / 2, n: 20 }), 0.13, 26, { seed: 61, leaf: 0.6, wide: 0.25, glow: 0.15 }) },
 };
 
 /* ------------------------------------------------------------ 田：每一樣都是一叢，遠看靠地面的顏色接起來 */
@@ -289,8 +288,6 @@ const stallBase = (a1, a2, goods) => ({ lod: true, err: 0.02, parts: [
 ] });
 const basket = (x, z, r, c) => ({ g: T(lathe([[0, 0], [r * 0.8, 0], [r, r * 0.55], [r * 1.05, r * 0.6], [r * 0.9, r * 0.58], [0, r * 0.3]], 14, 0.9), x, 1.0, z), rough: 0.85, grain: 'weave', c: (a, b, d) => (sin(atan2(d - z, a - x) * 16) * sin(b * 40) > 0 ? H('#d9ae66') : H(c)) });
 const roadside = {
-  sugarapple: { lod: true, err: 0.02, parts: annona(0.42, { tris: 900 }) },
-  hat: { lod: false, parts: [{ g: lathe([[0.62, 0.0], [0.6, 0.03], [0.3, 0.24], [0.04, 0.4], [0, 0.41]], 22, 1), rough: 0.85, grain: 'weave', c: (x, y, z) => mix(H('#e8cf8e'), H('#c9a457'), 0.5 + 0.5 * sin(hypot(x, z) * 60)) }] },
   fruitstand: stallBase('#4fa65a', '#fff6e2', [
     basket(-1.15, 0.2, 0.5, '#b0843f'), basket(0.0, 0.2, 0.5, '#b0843f'), basket(1.15, 0.2, 0.5, '#b0843f'),
     ...[-1.15, 0].flatMap((x, k) => [[-0.2, 0.08], [0.2, 0.1], [0.0, 0.42], [0.02, 0.2]].map(([dx, dz], i) => annona(0.2, { tris: 260 }).slice(0, 1).map((p) => ({ ...p, f: ((g) => (a, b, c) => g(a - x - dx, b - 1.22 - (i === 3 ? 0.24 : 0), c - dz))(p.f), c: ((g) => (a, b, c) => g(a - x - dx, b - 1.22 - (i === 3 ? 0.24 : 0), c - dz))(p.c), lo: [x + dx - 0.25, 1.19, dz - 0.25], hi: [x + dx + 0.25, 1.9, dz + 0.25] })))).flat(),
@@ -304,22 +301,7 @@ const roadside = {
   ]),
   basketf: { lod: false, parts: [{ g: lathe([[0, 0], [0.34, 0], [0.42, 0.34], [0.38, 0.35], [0, 0.26]], 14, 0.9), rough: 0.85, grain: 'weave', c: (x, y, z) => (sin(atan2(z, x) * 14) * sin(y * 34) > 0 ? H('#dcb46c') : H('#a67d3d')) }, ...garland(loop(0.2, 0, 0.4, 0, { tilt: PI / 2, n: 8 }), 0.13, 9, { seed: 71, leaf: 0.7, wide: 0.5 })] },
   // 田裡掉出來的稻草捆：中間用紅繩綁起來，頂端散開
-  sheaf: { lod: false, parts: [
-    { g: lathe([[0, 0], [0.36, 0], [0.3, 0.12], [0.17, 0.36], [0.165, 0.44], [0.25, 0.68], [0.34, 0.9], [0.24, 0.94], [0, 0.86]], 16, 0.9), rough: 0.95, grain: 'thatch', c: (x, y, z) => mix(H('#b98e3c'), H('#f2d78c'), clamp(0.5 + 0.5 * sin(atan2(z, x) * 13 + sin(y * 9)) + 0.25 * smooth(0.5, 0.95, y), 0, 1)) },
-    { g: join(...many(14, (i) => T(blade(i * 2.4, 0.26 + rnd(i, 21) * 0.2, 0.06, 0.5 + rnd(i, 22) * 0.5), cos(i * 2.4) * 0.2, 0.8, sin(i * 2.4) * 0.2))), rough: 0.9, c: (x, y) => mix(H('#d9b258'), H('#fbe9ae'), smooth(0.85, 1.15, y)) },
-    { g: T(torus(0.18, 0.034, 18, 6), 0, 0.4, 0, PI / 2), ...P('#d8433f', 0.7) },
-  ] },
   /* 障礙：大釋迦、大西瓜、滾來滾去的稻草捲。水牛在田邊睡午覺 */
-  blkMelon: { lod: true, err: 0.02, parts: [
-    // 一條一條鋸齒狀的深綠花紋，遠遠就認得出來
-    { g: lathe(many(25, (i) => [1.12 * sin((i / 24) * PI), 1.0 - 1.04 * cos((i / 24) * PI)]), 108), rough: 0.34, c: (x, y, z) => {
-      const a = atan2(z, x), h = (y - 1.0) / 1.04, w = 0.34 * sin(y * 15 + sin(a * 7) * 2) + 0.2 * sin(y * 31 + a * 9);
-      return mix(mix(H('#8fd45a'), H('#b9ec7c'), smooth(-0.6, 0.9, h)), H('#1f7a3a'), smooth(0.05, 0.4, sin(a * 9 + w) - 0.12) * smooth(1.0, 0.86, abs(h)));
-    } },
-    { g: tube([[0, 1.98, 0], [0.03, 2.2, 0.02], [0.16, 2.34, 0.05], [0.3, 2.3, 0.06]], (t) => 0.085 - 0.03 * t, 12, 8), ...P('#5d8a3a', 0.7) },
-    ...face(1.0, 1.13, 1.5, { cheek: 0.12, turn: 0.45 }),
-  ] },
-  blkSugar: { lod: true, err: 0.02, parts: [...annona(1.06, { tris: 4200 }), ...face(0.98, 1.1, 1.5, { cheek: 0.12, turn: 0.45 }), { g: join(...[[-0.35, 0.5], [0.45, -0.4]].map(([x, r]) => T(sheet((u, v) => { const w = 0.17 * sin(PI * (0.05 + 0.9 * v)); return [(u - 0.5) * 2 * w, 0.1 * sin(v * PI), v * 0.75]; }, 3, 6, 0.02), 0, 2.12, 0, -0.2, r * 2 + x))), ...P('#5fa648', 0.6) }] },
   blkBuffalo: { lod: true, err: 0.02, parts: [
     { f: combine([
       { f: ell(0.05, 0.56, -0.32, 1.0, 0.6, 0.78), k: 0.2 }, { f: ell(0, 0.72, 0.5, 0.56, 0.5, 0.5), k: 0.18 }, { f: ell(0, 0.5, 0.86, 0.4, 0.28, 0.28), k: 0.14 },

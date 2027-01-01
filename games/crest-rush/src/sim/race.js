@@ -20,10 +20,9 @@ import {
 import { WaveField, makeSurface } from './waves.js';
 import { RAIL, Ski, G_STATIC, G_BUOY, TUNE, SEA, LAND } from './ski.js';
 import { MAPS } from './maps.js';
-import { Land, toys } from './land.js';
+import { Land } from './land.js';
 import { MOODS, Pilot } from './ai.js';
 import { Items, clearItems } from './items.js';
-import { layout, sway, inMud } from './blocks.js';
 
 export const DT = 1 / 60;
 export const LAPS = 3;
@@ -65,10 +64,6 @@ export class RaceSim {
     else this.#buildStatic();
     this.pads ??= [];
     this.bounce ??= [];
-    this.toys ??= [];
-    this.blocks ??= [];
-    this.solids ??= [];
-    this.muds ??= [];
     this.skis = [];
     for (let i = 0; i < 6; i++) this.skis.push(new Ski(this, i));
     for (const s of this.skis) s.resetRace();
@@ -97,7 +92,7 @@ export class RaceSim {
     return c;
   }
 
-  /** 陸地：拱門、跳台、加速帶、補給、障礙。只有障礙是碰撞體 */
+  /** 陸地：拱門、跳台、加速帶、補給。都不是碰撞體，路上沒有會擋路的東西 */
   #buildLand() {
     const { track, map } = this;
     const L = track.length;
@@ -146,75 +141,7 @@ export class RaceSim {
         this.pickups.push({ row: -3, x: a.x, z: a.z, y, s: track.nearest(a.x, a.z, this.buds.s0 + f * (this.buds.s1 - this.buds.s0), 50, {}).s, taken: 0, lift: 9, id: this.pickups.length });
       }
     }
-    this.lay = 1;
-    this.#buildBlocks();
-    this.#mark();
-  }
-
-  /** 電腦車和鏡頭要留意的東西 */
-  #mark() {
-    this.hazards = [...this.bounce.map((b) => ({ s: b.s, off: b.off, r: b.r * 0.4 })), ...this.solids.map((b) => ({ s: b.s, off: b.off, r: b.r, b })), ...this.muds.map((b) => ({ s: b.s, off: b.off, r: b.w * 0.72, soft: true }))];
-  }
-
-  /** 障礙：[位置, 前面要留空, 後面要留空] 不能跟別的東西疊在一起 */
-  #buildBlocks() {
-    const { R, track, map } = this;
-    const rnd = mulberry(this.lay * 7919 + 13);
-    const rows = [...new Set(this.pickups.filter((p) => !p.lift).map((p) => p.row))].map((r) => Math.min(...this.pickups.filter((p) => p.row === r).map((p) => p.s)));
-    this.blocks = layout(track, map.blocks ?? [], [
-      ...this.ramps.map((r) => [r.s, 16, 42]),
-      ...this.pads.map((p) => [p.s, 12, 24]),
-      ...this.bounce.map((b) => [b.s, 12, 22]),
-      ...this.gates.map((g) => [g.s, 10, 10]),
-      ...(this.buds ? [[this.buds.s0, 34, this.buds.s1 - this.buds.s0 + 30]] : []),
-      ...rows.map((s) => [s, 5, 8]),
-      ...(map.calm ?? []).map(([a, b]) => [a * track.length, 0, (b - a) * track.length]),
-      // 隧道和城門裡面比較暗，不放東西
-      ...(map.bore ? [[map.tunnel[0] * track.length, 16, (map.tunnel[1] - map.tunnel[0]) * track.length + 14]] : []),
-      ...(map.castle ? [[map.castle * track.length, 26, 26]] : []),
-      // 雲霄飛車上專心享受坡度，不擺障礙
-      ...(map.banked ? [[map.banked.from * track.length, 20, (map.banked.to - map.banked.from) * track.length + 20]] : []),
-    ], (s) => this.waves.deck[track.idx(Math.round(s / track.step))] > 0 && map.id !== 'city', rnd, map.space && { space: map.space, calm: map.calm ?? [] });
-    this.toys = toys(track, map, this.blocks, (rnd() * 1e6) | 0);
-    this.solids = this.blocks.filter((b) => b.kind !== 'mud');
-    this.muds = this.blocks.filter((b) => b.kind === 'mud');
-    for (const b of this.solids) {
-      const desc = R.ColliderDesc.cylinder(3, b.r); // 比看起來高，從跳台飛過來也只會撞到側面，不會被頂上天
-      if (b.kind === 'cross') {
-        b.body = this.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(b.x, b.y + 2.6, b.z));
-        const c = this.world.createCollider(desc.setRestitution(0.2).setFriction(0.02).setCollisionGroups(G_STATIC), b.body);
-        this.colliderOwner.set(c.handle, { type: 'block', ref: b });
-      } else {
-        b.col = this.#static(desc.setTranslation(b.x, b.y + 2.6, b.z), 'block', 0.2, 0.02);
-        this.colliderOwner.set(b.col.handle, { type: 'block', ref: b });
-      }
-    }
-  }
-
-  /** 障礙和路上的小東西重新洗牌。同一個 lay 排出來一定一樣，連線的人才會看到同一份 */
-  #shuffle(lay) {
-    if (!this.land || lay === this.lay) return;
-    this.lay = lay;
-    for (const b of this.solids) {
-      const c = b.col ?? b.body.collider(0);
-      this.colliderOwner.delete(c.handle);
-      if (b.col) this.world.removeCollider(b.col, false);
-      else this.world.removeRigidBody(b.body);
-    }
-    this.#buildBlocks();
-    this.#mark();
-  }
-
-  #moveBlocks() {
-    for (const b of this.solids) {
-      if (b.kind !== 'cross') continue;
-      b.now = sway(b, this.t);
-      const a = this.track.at(b.s, b.now, (b.a ??= {}));
-      b.x = a.x;
-      b.y = a.y;
-      b.z = a.z;
-      b.body.setNextKinematicTranslation({ x: a.x, y: a.y + 2.6, z: a.z });
-    }
+    this.hazards = this.bounce.map((b) => ({ s: b.s, off: b.off, r: b.r * 0.4 })); // 電腦車和鏡頭要留意的東西
   }
 
   #gift(row, s, off, up, lift) {
@@ -222,7 +149,7 @@ export class RaceSim {
     this.pickups.push({ row, x: q.x, z: q.z, s, taken: 0, y: q.y + up, ...(lift ? { lift: up } : {}), id: this.pickups.length });
   }
 
-  /** 加速帶、彈跳蘑菇、路邊小東西 */
+  /** 加速帶、彈跳蘑菇、花苞彈簧 */
   #touch(s, dt) {
     const L = this.track.length;
     const gap = (a) => {
@@ -262,21 +189,6 @@ export class RaceSim {
         if (!far) s.launch(b, off - b.off);
         break;
       }
-    if (!far && !s.airborne && s.big <= 0)
-      for (const m of this.muds)
-        if (inMud(m, gap(m.s), off)) {
-          if (s.mud <= 0 && s.speed > 6) this.emit({ type: 'mud', ski: s, p: m });
-          s.mud = 0.45;
-        }
-    for (const q of this.toys) {
-      if (q.t > this.t) continue;
-      const dx = q.x - s.p.x;
-      const dz = q.z - s.p.z;
-      if (dx * dx + dz * dz < 1.5 && Math.abs(s.p.y - q.y) < 1.4 && s.speed > 3) {
-        q.t = this.t + 9;
-        this.emit({ type: 'toy', ski: s, q, v: { ...s.v } });
-      }
-    }
   }
 
   /** 別台裝置的車被捲進漩渦：只負責讓這裡也有聲音和水花 */
@@ -418,7 +330,7 @@ export class RaceSim {
       }
     }
 
-    // 航道內的障礙（給 AI 閃避用）
+    // 航道內要留意的東西（給 AI 用）
     this.hazards = [...this.ramps.map((r) => ({ s: r.s, off: r.off, r: r.w / 2, ramp: true })), ...this.whirls.map((w) => ({ s: w.s, off: w.off, r: w.r * 0.8, whirl: w }))];
 
     // 電池（氮氣補給）
@@ -470,10 +382,9 @@ export class RaceSim {
     this.buoys.push(b);
   }
 
-  /** racers: [{ kind:'player'|'ai'|'net', char }]，照起跑位置排序。lay＝障礙怎麼排（不給就維持原樣）。net＝由別台裝置開 */
-  setup({ racers, level = 'normal', laps = LAPS, seed = 1, items = false, lay = this.lay }) {
+  /** racers: [{ kind:'player'|'ai'|'net', char }]，照起跑位置排序。net＝由別台裝置開 */
+  setup({ racers, level = 'normal', laps = LAPS, seed = 1, items = false }) {
     this.rnd = mulberry(seed);
-    this.#shuffle(lay);
     this.laps = laps;
     this.level = level;
     this.pilots = [];
@@ -518,9 +429,8 @@ export class RaceSim {
     });
     this.items = items ? this.store : null;
     for (const p of this.pickups) p.taken = items && this.store.owns(p) ? Infinity : 0;
-    for (const q of this.toys) q.t = 0;
     // 每一場時鐘都倒回起點，上一場「幾點被碰到」要一起忘掉，不然會變成未來的時間
-    for (const b of [...this.bounce, ...this.blocks, ...this.whirls, ...(this.buds?.list ?? [])]) b.t = -99;
+    for (const b of [...this.bounce, ...this.whirls, ...(this.buds?.list ?? [])]) b.t = -99;
     this.list = this.skis.filter((s) => s.enabled); // 這場的名單，順序不變（連線時用第幾台來指車）
     this.cars = [...this.list]; // 還在賽場上的
     this.order = [...this.list]; // 名次先照起跑格；上一場的車比較多的時候，不能留著舊名單
@@ -645,7 +555,6 @@ export class RaceSim {
       b.body.setNextKinematicRotation(b.quat);
     }
 
-    this.#moveBlocks();
     if (this.racing) for (const p of this.pilots) p.update(dt);
     for (const s of this.cars) {
       this.#draft(s, dt);
@@ -668,7 +577,6 @@ export class RaceSim {
           s.readBody();
         }
       }
-      if (s.v.y > 4 && this.t - (s.blockT ?? -9) < 0.1) s.body.setLinvel({ x: s.v.x, y: (s.v.y = 4), z: s.v.z }, true);
       this.#pickups(s);
       s.trackStep(dt);
       if (this.land) this.#touch(s, dt);
@@ -708,12 +616,6 @@ export class RaceSim {
         ski.wallN.x = dx / l;
         ski.wallN.z = dz / l;
         ski.wallT = 0.3;
-      }
-      if (other.type === 'block') {
-        // 往比較寬的那一邊繞過去，不會一直頂著（見 Ski 的 around）
-        ski.wallT = 0;
-        ski.goAround(other.ref);
-        other.ref.t = ski.blockT = this.t;
       }
     }
     if (impulse < 0.7) return;

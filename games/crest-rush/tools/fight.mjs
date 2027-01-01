@@ -10,7 +10,7 @@ await R.init();
 const [mode = 'swipe', level = 'normal', seed = '3'] = process.argv.slice(2);
 const sim = new RaceSim(R, 1, mapById(process.env.MAP ?? 'forest'));
 sim.t = 34;
-sim.setup({ lay: +(process.env.LAY ?? 1), racers: [1, 2, 0, 3, 4, 5].map((i) => ({ kind: i ? 'ai' : 'player', char: CHARS[i] })), level, seed: +seed });
+sim.setup({ racers: [1, 2, 0, 3, 4, 5].map((i) => ({ kind: i ? 'ai' : 'player', char: CHARS[i] })), level, seed: +seed });
 for (let i = 0; i < 180; i++) sim.step();
 sim.start();
 const m = sim.player;

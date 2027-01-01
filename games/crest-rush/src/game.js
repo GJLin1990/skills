@@ -496,10 +496,9 @@ export class Game {
   }
 
   /* ------------------------------------------------------------ 場景切換 */
-  #field(list, player, level, laps = LAPS, items = false, lay) {
+  #field(list, player, level, laps = LAPS, items = false) {
     this.sim.t = T0 - COUNT - SWOOP;
-    this.sim.setup({ racers: list, level, laps, seed: (Math.random() * 1e6) | 0, items, lay });
-    this.stage.relay();
+    this.sim.setup({ racers: list, level, laps, seed: (Math.random() * 1e6) | 0, items });
     this.stage.setItems(items);
     this.stage.setRiders(list.map((r) => r.char), this.font ?? 'sans-serif', player);
     this.stage.spray.clear();
@@ -661,12 +660,12 @@ export class Game {
     this.#toGrid(list, d.level);
   }
 
-  /** 排好起跑格，開始嗆聲。lay：障礙怎麼排，每場重新洗牌；計時賽固定同一份，紀錄才公平 */
-  #toGrid(list, level, lay = this.trial ? 1 : 2 + ((Math.random() * 9973) | 0)) {
+  /** 排好起跑格，開始嗆聲 */
+  #toGrid(list, level) {
     this.paused = false;
     this.stack.length = 0;
     const { map } = this.sim;
-    this.#field(list, list.findIndex((r) => r.kind === 'player'), level, LAPS, this.mode === 'item', lay);
+    this.#field(list, list.findIndex((r) => r.kind === 'player'), level, LAPS, this.mode === 'item');
     this.boardKey = `${map.id}.${this.board}`;
     this.root.toggleAttribute('data-items', this.mode === 'item');
     this.pb = this.store.bestLap(this.boardKey);
@@ -931,7 +930,7 @@ export class Game {
     this.stage.setTime(cfg.time);
     this.board = 'net';
     this.hold = true;
-    this.#toGrid(Net.racers(cfg, this.net.id), cfg.level, 2 + (cfg.seed % 9973)); // 大家同一個種子，障礙才會在同樣的地方
+    this.#toGrid(Net.racers(cfg, this.net.id), cfg.level);
     this.net.attach(this.sim, cfg);
     if (fresh) this.#loaded();
   }
@@ -1177,7 +1176,7 @@ export class Game {
     if (this.state === 'title' && this.current === 'title' && sim.order && sim.t > T0 + 1500) this.toTitle();
   }
 
-  /** 卡太久補不完的，計時還是要跟大家一致。少的慢慢追，路上會動的障礙才不會瞬間移動撞到人 */
+  /** 卡太久補不完的，計時還是要跟大家一致。少的慢慢追，車子才不會瞬間移動 */
   #catchUp(lag, dt) {
     if (lag < 0.05) return;
     const k = lag > 2 ? lag : Math.min(lag, dt / 2);
@@ -1225,7 +1224,7 @@ export class Game {
           break;
         case 'hit': {
           const p = e.ski.p;
-          fx?.hit(p.x + e.dir.x * 0.5, p.y + 0.2, p.z + e.dir.z * 0.5, clamp(e.power, 0.15, 1.2), mine ? spray : near, e.other === 'rock' || e.other === 'quay' || e.other === 'block');
+          fx?.hit(p.x + e.dir.x * 0.5, p.y + 0.2, p.z + e.dir.z * 0.5, clamp(e.power, 0.15, 1.2), mine ? spray : near, e.other === 'rock' || e.other === 'quay');
           const n = e.other === 'buoy' || e.other === 'gate' ? 'buoy' : e.other === 'ski' ? 'clack' : 'rock';
           say(n, clamp(0.4 + e.power, 0, 1.3), 0.9 + Math.random() * 0.2);
           const involved = mine || e.otherSki === me;
@@ -1273,81 +1272,8 @@ export class Game {
             this.#buzz(20);
           }
           break;
-        case 'mud':
-          if (d < 90) fx?.mud(e.ski, mine ? 1 : clamp(1 - d / 90, 0, 1));
-          stage.scenery.blocks?.splash(e.p);
-          say('splash', 0.6, 0.8 + Math.random() * 0.15);
-          if (mine && !quiet) this.#buzz(25);
-          break;
-        case 'plunge':
-          say('plunge', 0.85);
-          if (d < 60) this.#cry(e.ski, d, pan, 0.25);
-          break;
-        case 'plunged':
-          fx?.douse(e.ski, mine ? 1 : clamp(1 - d / 90, 0, 1));
-          say('splashBig', 1.1, 0.85 + Math.random() * 0.15);
-          if (mine && !quiet) {
-            stage.wet = Math.min(1, stage.wet + 0.75);
-            stage.chase.kick(0.5);
-            this.#buzz(60);
-          }
-          break;
-        case 'bud':
-          if (sim.map.id === 'huadong') {
-            say('splashBig', 0.8, 1.05 + Math.random() * 0.15);
-            if (d < 90) fx?.douse(e.ski, 0.6 * spray);
-          } else say('bud', 0.95, 0.96 + Math.random() * 0.08);
-          if (d < 90 && sim.map.id !== 'huadong') fx?.petals(e.b.x, e.b.y + 0.6, e.b.z, Math.round(46 * spray * (mine ? 1 : 0.5)), 9, 5);
-          if (d < 60) this.#cry(e.ski, d, pan, 0.12);
-          if (mine && !quiet) {
-            stage.chase.kick(0.3);
-            this.#buzz(45);
-            if (this.budTip !== sim.list) this.hud.toast(this.touchMode ? '搖桿左右修正，降落在花圈裡' : '左右修正，降落在花圈裡');
-            this.budTip = sim.list;
-          }
-          break;
-        case 'bloom':
-          if (d < 90) fx?.petals(e.ski.p.x, e.ski.p.y, e.ski.p.z, Math.round((e.how === 'perfect' ? 44 : 16) * spray), 6, 6, e.ski.v);
-          if (e.how === 'perfect') say('bloom', 0.8);
-          if (mine && !quiet && e.how === 'perfect') {
-            this.hud.toast('完美降落，加速！', true);
-            this.#buzz(30);
-          }
-          break;
-        case 'whirl':
-          say('whirl', 1);
-          if (d < 60) this.#cry(e.ski, d, pan, 0.1);
-          if (mine && !quiet) {
-            stage.chase.kick(0.35);
-            this.#buzz(70);
-            this.hud.toast('被漩渦捲住了！', true);
-          }
-          break;
-        case 'washed':
-          say('washed', 0.8);
-          if (d < 90) fx?.douse(e.ski, mine ? 0.5 : 0.25 * near);
-          if (mine && !quiet) {
-            this.#buzz(30); // 「方向反了」的黃字會提醒
-          }
-          break;
-        case 'tumble':
-          say('tumble', 1);
-          fx?.hit(e.ski.p.x, e.ski.p.y + 0.3, e.ski.p.z, 1, mine ? spray : near, true);
-          if (mine && !quiet) {
-            this.cried?.delete(me);
-            stage.chase.kick(0.7);
-            stage.hitFlash = 0.6;
-            this.hud.toast('沒飛好，摔車了！');
-            this.#buzz(90);
-          }
-          if (d < 60) this.#cry(e.ski, d, pan, 0.1);
-          break;
         case 'bounce':
           say('bounce', 0.8, 0.95 + Math.random() * 0.1);
-          break;
-        case 'toy':
-          stage.scenery.knock?.(e.q, e.v);
-          say('toy', 0.5, 0.9 + Math.random() * 0.3);
           break;
         case 'box':
           if (d < 90) fx?.pickup(e.p.x, e.p.y, e.p.z, e.ski.v);

@@ -88,8 +88,9 @@ const LAND = {
   },
   city: {
     day: { label: '夏日午後', sun: dir(140, 46), sunCol: c('#ffeed0'), sunI: 3.3, zenith: c('#2a7ed6'), mid: c('#7cc2ee'), horizon: c('#e6f1f0'), glow: c('#fff0cc'), ground: c('#8a8468'), hemi: 1.25, cloud: c('#ffffff'), cloudShade: c('#a9bdd6'), fog: 0.0016, cover: 0.5 },
-    dusk: { label: '夕涼', sun: dir(112, 22), sunCol: c('#ffab66'), sunI: 3.4, zenith: c('#3b4c9e'), mid: c('#c77e9e'), horizon: c('#ffbf86'), glow: c('#ffa860'), ground: c('#7c5a50'), hemi: 1.3, cloud: c('#ffcaa8'), cloudShade: c('#8a6a9a'), fog: 0.0021, night: 0.55, fill: c('#6e5e5c') },
-    night: { label: '花火夜', sun: dir(118, 42), sunCol: c('#c6ccff'), sunI: 2.1, zenith: c('#0d1746'), mid: c('#23387c'), horizon: c('#6a5a92'), glow: c('#ffae82'), glowPow: 0.3, ground: c('#5c4a5c'), hemi: 2.15, fill: c('#ccbab4'), cloud: c('#45508c'), cloudShade: c('#161c48'), fog: 0.0017, cover: 0.4, exposure: 1.3 },
+    dusk: { label: '夕涼', sun: dir(112, 22), sunCol: c('#ffab66'), sunI: 2.5, zenith: c('#27326f'), mid: c('#94587e'), horizon: c('#e89a68'), glow: c('#ffa860'), ground: c('#7c5a50'), hemi: 1.05, cloud: c('#ffcaa8'), cloudShade: c('#8a6a9a'), fog: 0.0021, night: 0.7, fill: c('#6e5e5c') },
+    // 夜市的夜：天和林子沉下去，光只從燈籠和攤子裡透出來；車手身上另外有補光（fill），再暗也看得到臉
+    night: { label: '花火夜', sun: dir(118, 42), sunCol: c('#b4c0ff'), sunI: 0.95, zenith: c('#060a20'), mid: c('#0f1a42'), horizon: c('#29264c'), glow: c('#ff9a5a'), glowPow: 0.2, ground: c('#3a2f3c'), hemi: 1.05, fill: c('#e6d2c8'), cloud: c('#232a54'), cloudShade: c('#0b0f2a'), fog: 0.0023, cover: 0.34, exposure: 1.25 },
   },
   tale: {
     day: { sun: dir(140, 44), sunCol: c('#ffe2ba'), sunI: 2.9, zenith: c('#2f66bd'), mid: c('#6f9fdc'), horizon: c('#c9a6d6'), glow: c('#ffd2a8'), ground: c('#6d7a66'), hemi: 1.0, cloud: c('#ffeef0'), cloudShade: c('#a58cc6'), fog: 0.0015, cover: 0.55, exposure: 0.95 },

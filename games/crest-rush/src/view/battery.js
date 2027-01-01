@@ -1,4 +1,4 @@
-// 氮氣補給：藍色的電池，每張地圖都長一樣，跟障礙物一眼就分得開。
+// 氮氣補給：藍色的電池，每張地圖都長一樣，一眼就認得。
 // 電池永遠把閃電那一面朝著鏡頭，左右輕輕晃，後面有一圈藍光。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';

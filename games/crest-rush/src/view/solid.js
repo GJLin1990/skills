@@ -24,6 +24,9 @@ export function solidMaterial(double = false) {
   }
   return (mat ??= make());
 }
+/** 晚上會自己透光的樹：glsl 裡算出 lit（多亮）和 hue（偏什麼顏色），vOP 是模型自己的座標 */
+const lit = {};
+export const litMaterial = (key, glsl) => (lit[key] ??= make({ key: `lit-${key}`, emissive: `${EMIT} { ${glsl} totalEmissiveRadiance += diffuseColor.rgb * hue * lit * uNight; }` }));
 /** 賽車用的：太靠近鏡頭會淡出 */
 let mat3;
 export const kartMaterial = () => (mat3 ??= make({ key: 'kart', fade: true }));
@@ -47,6 +50,13 @@ const GLYPH = /* glsl */ `
     float ln = min(abs(p.x), 1.0); ln = 0.5 - abs(p.x);
     return vec2(smoothstep(w, -w, d), smoothstep(0.05 + w, 0.05 - w, ln) * 0.8);
   }`;
+const EMIT = /* glsl */ `
+      totalEmissiveRadiance += diffuseColor.rgb * vSurf.z * 8.0 * (0.35 + 0.12 * uNight);
+      totalEmissiveRadiance += diffuseColor.rgb * uFill * vKid;
+      { float rim = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.5);
+        totalEmissiveRadiance += diffuseColor.rgb * uMid * rim * 0.35;
+        // 夜裡街燈從下往上打亮牆面與樹幹
+        totalEmissiveRadiance += diffuseColor.rgb * uStreet.rgb * uNight * exp(-max(vWPos.y, 0.0) * uStreet.a) * (0.55 + 0.45 * texture2D(uNoise, vWPos.xz * 0.011).r * 2.0); }`;
 const make = (more) =>
   patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), {
     key: 'solid',
@@ -181,13 +191,7 @@ const make = (more) =>
     normal: 'if (gFine > 0.0) relief(gFine, 1.0)',
     rough: 'roughnessFactor = max(0.05, vSurf.x);',
     metal: 'metalnessFactor = vSurf.y < 0.095 ? 0.0 : vSurf.y;',
-    emissive: /* glsl */ `
-      totalEmissiveRadiance += diffuseColor.rgb * vSurf.z * 8.0 * (0.35 + 0.12 * uNight);
-      totalEmissiveRadiance += diffuseColor.rgb * uFill * vKid;
-      { float rim = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.5);
-        totalEmissiveRadiance += diffuseColor.rgb * uMid * rim * 0.35;
-        // 夜裡街燈從下往上打亮牆面與樹幹
-        totalEmissiveRadiance += diffuseColor.rgb * uStreet.rgb * uNight * exp(-max(vWPos.y, 0.0) * uStreet.a) * (0.55 + 0.45 * texture2D(uNoise, vWPos.xz * 0.011).r * 2.0); }`,
+    emissive: EMIT,
     uniforms: { uStreet: STREET },
     ...more,
   });

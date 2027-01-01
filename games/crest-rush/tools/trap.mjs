@@ -7,7 +7,7 @@ import * as A from '../src/sim/assist.js';
 await R.init();
 // 沿整條賽道，從各種角度全油門直直往外開（不轉向），看會不會困在原地：4 秒內位移不到 5 公尺
 const part=+(process.argv[2]??0),parts=+(process.argv[3]??1);
-const sim=new RaceSim(R, 1, mapById(process.env.MAP ?? 'forest'));sim.t=34;sim.setup({ lay: +(process.env.LAY ?? 1), racers:[{kind:'player',char:CHARS[0]}],level:'normal',seed:1});sim.start();
+const sim=new RaceSim(R, 1, mapById(process.env.MAP ?? 'forest'));sim.t=34;sim.setup({ racers:[{kind:'player',char:CHARS[0]}],level:'normal',seed:1});sim.start();
 const m=sim.player,bad={};let n=0,trap=0,resc=0;const L=sim.track.length;
 for(let k=part;k<Math.floor(sim.track.length/15);k+=parts){const S=k*15;for(const ang of [-70,-40,-20,20,40,70]){
  const a=sim.track.at(S,0,{});m.reset(a.x,a.z,a.yaw-ang/57.3,24);m.s=S;m.respawns=0;m.stuckT=0;let hist=[],worst=0,cnt=0;

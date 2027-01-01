@@ -11,7 +11,7 @@ const [level = 'easy', nitro = '1', seed = '3', verbose = ''] = process.argv.sli
 const sim = new RaceSim(R, 1, mapById(process.env.MAP ?? 'forest'));
 sim.t = 34;
 const C = CHARS;
-sim.setup({ lay: +(process.env.LAY ?? 1), racers: [1, 2, 0, 3, 4, 5].map((i) => ({ kind: i ? 'ai' : 'player', char: C[i] })), level: level === 'trial' ? 'hard' : level, seed: +seed });
+sim.setup({ racers: [1, 2, 0, 3, 4, 5].map((i) => ({ kind: i ? 'ai' : 'player', char: C[i] })), level: level === 'trial' ? 'hard' : level, seed: +seed });
 for (let i = 0; i < 180; i++) sim.step();
 sim.start();
 const m = sim.player;

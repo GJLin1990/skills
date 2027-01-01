@@ -244,7 +244,7 @@ ROAD.huadong = /* glsl */ `
     ro = mix(ro, 0.95, step(0.2, e));`;
 ROAD.city = /* glsl */ `
     // 神社的路：參道和廣場是打磨過的石板，正中間一道長條石；橋、高台是木頭地板；千本鳥居和竹林是細砂土路。
-    // 花紋不規則、對比不高，高速開過去才不會閃；兩邊固定一道朱紅色的邊，每四公尺鑲一塊米白，遠遠就看得到路在哪裡
+    // 花紋不規則、對比不高，高速開過去才不會閃；路面中間留乾淨，兩邊固定一道米白的邊線
     float u = vR.x / uLen;
     float near = smoothstep(46.0, 8.0, length(vWPos - cameraPosition));
     float n3 = texture2D(uNoise, vWPos.xz * 0.62).b, ag = texture2D(uNoise, vWPos.xz * 2.1 + 0.37).b;
@@ -257,8 +257,8 @@ ROAD.city = /* glsl */ `
     float id = hash(row + 31.0 * floor(sp.y) + 5.0 * mid);
     float jn = smoothstep(0.012, 0.075, min(min(sf.x, 1.0 - sf.x) * rl, min(sf.y, 1.0 - sf.y) * 1.7) + (n3 - 0.5) * 0.05);
     float rk = 0.42 * n3 + 0.30 * ag + 0.28 * texture2D(uFine, vWPos.xz * 0.13 + id).g;
-    vec3 st = mix(mix(vec3(0.190, 0.178, 0.186), vec3(0.268, 0.250, 0.250), id), vec3(0.325, 0.300, 0.282) * (0.94 + 0.12 * id), mid * 0.85);
-    st *= (0.70 + 0.60 * rk) * mix(1.0, 0.60 + 0.40 * jn, 0.30 + 0.70 * near) * (0.90 + 0.20 * n2);
+    vec3 st = mix(mix(vec3(0.200, 0.186, 0.184), vec3(0.232, 0.216, 0.212), id), vec3(0.262, 0.243, 0.232), mid * 0.7);
+    st *= (0.78 + 0.44 * rk) * mix(1.0, 0.72 + 0.28 * jn, 0.20 + 0.60 * near) * (0.90 + 0.20 * n2);
     st = mix(st, vec3(0.120, 0.170, 0.075), smoothstep(0.60, 0.78, n2 * 0.6 + n3 * 0.4 + 0.10 * smoothstep(-3.5, -0.4, e)) * (1.0 - 0.5 * jn) * (1.0 - mid) * 0.55); // 石縫的青苔
     st *= 1.0 - 0.09 * lane;
     float stf = (rk * 0.005 + jn * 0.012) * near;
@@ -270,20 +270,20 @@ ROAD.city = /* glsl */ `
     float soft = smoothstep(0.4405, 0.4450, u + 0.002 * (n2 - 0.5)) * smoothstep(0.5520, 0.5475, u + 0.002 * (n2 - 0.5)) + smoothstep(0.8845, 0.8875, u + 0.002 * (n2 - 0.5)) * smoothstep(0.9275, 0.9245, u + 0.002 * (n2 - 0.5)) + smoothstep(0.0925, 0.0955, u + 0.002 * (n2 - 0.5)) * smoothstep(0.1585, 0.1560, u);
     vec3 c = mix(st, sand, soft);
     gFine = mix(stf, (ag * 0.006 + rake * 0.007) * near, soft);
-    ro = mix(0.66 - 0.16 * uNight * smoothstep(0.45, 0.62, n2), 0.95, soft);
+    ro = mix(0.80, 0.95, soft); // 整片一樣的霧面：有的地方亮有的地方暗會像髒髒的斑
     gl += c * vec3(0.060, 0.056, 0.085) * uNight; // 沒有燈的地方也看得到路
     if (vR.w > 0.5) { // 木頭地板
       float pid = floor(vR.x / 0.74), pf = fract(vR.x / 0.74), pk = smoothstep(0.34, 0.07, fwidth(vR.x)); // 遠處一塊板子剩不到幾個像素，縫就淡掉
       float gr = texture2D(uFine, vec2(vR.x * 0.8 + hash(pid) * 3.0, vR.y * 0.11)).b;
       c = mix(vec3(0.215, 0.118, 0.066), vec3(0.330, 0.198, 0.114), mix(0.5, hash(pid * 3.1), pk) * 0.5 + 0.5 * n2) * (0.60 + 0.76 * gr);
       c *= mix(0.94, 0.52 + 0.48 * smoothstep(0.0, 0.09, min(pf, 1.0 - pf)), pk) * (1.0 - 0.08 * lane);
-      gFine = gr * 0.008 * near; ro = 0.62; gl += c * vec3(0.10, 0.085, 0.09) * uNight;
+      gFine = gr * 0.008 * near; ro = 0.74; gl += c * vec3(0.10, 0.085, 0.09) * uNight;
     }
-    // 兩側的朱紅邊
-    float gl1 = smoothstep(0.265, 0.235, abs(e + 0.44)), tl = fract(vR.x / 8.0);
-    vec3 tile = mix(vec3(0.640, 0.068, 0.030), vec3(0.880, 0.790, 0.620), smoothstep(0.49, 0.51, tl) * (1.0 - smoothstep(0.985, 1.0, tl))) * (0.84 + 0.24 * n3);
+    // 兩側一道連續的米白邊線，晚上自己帶一點暖光：整張圖最清楚的就是路的兩邊
+    float gl1 = smoothstep(0.215, 0.185, abs(e + 0.44));
+    vec3 tile = vec3(0.860, 0.770, 0.610) * (0.88 + 0.18 * n3);
     c = mix(c, tile, gl1 * 0.97); ro = mix(ro, 0.5, gl1); gFine *= 1.0 - gl1;
-    gl = mix(gl, tile * (0.03 + 0.15 * uNight), gl1);
+    gl = mix(gl, tile * mix(vec3(0.03), vec3(0.34, 0.26, 0.17), uNight), gl1);
     // 路肩：小圓石，再過去是青苔和草
     vec2 cb = vWPos.xz / 0.44; vec2 ci = floor(cb), cf = fract(cb) - 0.5; float ch0 = hash(dot(ci, vec2(1.0, 57.0))); cf += 0.20 * vec2(ch0 - 0.5, hash(ch0 * 31.0) - 0.5);
     float cob = smoothstep(0.50, 0.30, length(cf));
@@ -293,13 +293,13 @@ ROAD.city = /* glsl */ `
     c = mix(c, cs, sh); ro = mix(ro, 0.9, sh); gl *= 1.0 - sh; gFine = mix(gFine, cob * 0.020 * near, sh);
     if (vR.w > 0.5 && e > -0.1) { c *= 0.86; }
     // 落在路上的櫻花瓣：路邊積得多，車輪常經過的地方少
-    float ps = (0.10 + 0.34 * smoothstep(-3.4, -0.3, e) + 0.16 * smoothstep(0.45, 0.7, n1)) * (1.0 - 0.45 * lane) * (1.0 - smoothstep(0.0, 0.2, -vR.w));
+    float ps = (0.015 + 0.24 * smoothstep(-2.6, -0.2, e)) * smoothstep(0.35, 0.65, n1) * (1.0 - 0.45 * lane) * (1.0 - smoothstep(0.0, 0.2, -vR.w));
     float pw = length(fwidth(vWPos.xz)) * 1.6, pv = smoothstep(0.34, 0.10, pw); // 一片花瓣小於一個像素就暈開，遠處才不會閃
     for (int k = 0; k < 2; k++) {
       vec2 pq = vWPos.xz / (0.46 + 0.17 * float(k)) + float(k) * 7.3, pc = floor(pq); float h0 = hash(dot(pc, vec2(1.0, 113.0)) + float(k) * 3.0), h9 = hash(h0 * 91.7 + 2.0);
       vec2 pf = fract(pq) - 0.5 - 0.30 * (vec2(h9, hash(h0 * 37.0)) - 0.5); float pa = h9 * 6.28; pf = mat2(cos(pa), sin(pa), -sin(pa), cos(pa)) * pf;
       float pt = smoothstep(0.145 + pw * 0.35, 0.115 - pw * 0.35, length(pf * vec2(1.0, 1.55)) + 0.10 * max(0.0, pf.x) * step(abs(pf.y), 0.02)) * step(h0, ps) * pv;
-      c = mix(c, mix(vec3(0.90, 0.46, 0.60), vec3(0.98, 0.74, 0.82), h9), pt * 0.92); gl = mix(gl, vec3(0.20, 0.10, 0.14) * uNight, pt); ro = mix(ro, 0.9, pt);
+      c = mix(c, mix(vec3(0.90, 0.46, 0.60), vec3(0.98, 0.74, 0.82), h9), pt * 0.92); gl = mix(gl, vec3(0.05, 0.03, 0.04) * uNight, pt); ro = mix(ro, 0.9, pt);
     }
     c = mix(c, vec3(0.90, 0.56, 0.68), ps * 0.13 * (1.0 - pv));`;
 ROAD.egypt = /* glsl */ `
@@ -585,7 +585,7 @@ export function road(sim, lamps) {
         // 隧道裡的石板像鋪在水底：頭頂透下來的水光在路上慢慢晃
         float cw = caustic(vec2(vR.x, vR.y) * 0.30, uTime * 0.55) + 0.6 * caustic(vec2(vR.x, vR.y) * 0.17 + 5.0, uTime * 0.40);
         c = mix(c, c * vec3(0.62, 0.92, 1.0), gIn * 0.7);
-        gl += gIn * (c * vec3(0.55, 1.25, 1.35) * 0.85 + vec3(0.15, 0.46, 0.48) * cw * (0.20 + 0.28 * exp(-vR.y * vR.y * 0.03)));
+        gl += gIn * (c * vec3(0.55, 1.25, 1.35) * 0.85 + vec3(0.15, 0.46, 0.48) * cw * (0.20 + 0.28 * exp(-vR.y * vR.y * 0.03))) * mix(0.8, 0.24, uNight);
       }` : map.under ? /* glsl */ `
       if (gIn > 0.0) {
         // 地底的路：深色石板，縫裡長著會發光的苔，光一波一波往前跑

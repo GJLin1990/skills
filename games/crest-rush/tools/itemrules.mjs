@@ -11,7 +11,7 @@ const [what = 'rules', map = 'city'] = process.argv.slice(2);
 const sim = new RaceSim(R, 1, mapById(map));
 const begin = (seed, sec) => {
   sim.t = 40;
-  sim.setup({ lay: +(process.env.LAY ?? 1), racers: CHARS.map((c) => ({ kind: 'ai', char: c })), level: 'normal', seed, items: true });
+  sim.setup({ racers: CHARS.map((c) => ({ kind: 'ai', char: c })), level: 'normal', seed, items: true });
   for (let i = 0; i < 60; i++) sim.step();
   sim.start();
   for (let i = 0; i < 60 * sec; i++) sim.step();

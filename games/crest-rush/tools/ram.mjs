@@ -16,7 +16,7 @@ const steer = (s, off, look = 14) => {
 /** 追撞：我每秒 34 公尺，前面那台 24，左右差 side 公尺。tape 是前面那台沒被撞時的行駛紀錄，播放它就等於別台裝置傳來的車 */
 function run(kind, side, ang = 0, tape = null) {
   sim.t = 40;
-  sim.setup({ lay: +(process.env.LAY ?? 1), racers: CHARS.map((c, i) => ({ kind: i ? 'ai' : 'player', char: c })), level: 'normal', seed: 3 });
+  sim.setup({ racers: CHARS.map((c, i) => ({ kind: i ? 'ai' : 'player', char: c })), level: 'normal', seed: 3 });
   for (let i = 0; i < 30; i++) sim.step();
   sim.start();
   sim.pilots.length = 0;

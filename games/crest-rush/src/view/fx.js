@@ -113,18 +113,6 @@ export class SkiFx {
     }
   }
 
-  /** 壓過泥巴、水窪、草莓醬：往兩邊濺開 */
-  mud(ski, gain) {
-    const { p, v, left, fwd } = ski;
-    const f = clamp(ski.speed / 30, 0.3, 1.3);
-    for (let i = Math.round(70 * f * gain); i > 0; i--) {
-      const m = R() < 0.5 ? -1 : 1;
-      const o = m * (1.4 + 4.4 * f * R());
-      const z = lerp(-1, 1.1, R());
-      this.spray.emit(p.x + left.x * m * 0.75 + fwd.x * z, p.y - 0.3, p.z + left.z * m * 0.75 + fwd.z * z, v.x * (0.4 + R() * 0.35) + left.x * o, 1.4 + 4.2 * f * R(), v.z * (0.4 + R() * 0.35) + left.z * o, 0.45 + R() * 0.5, 0.03 + R() * 0.06, KIND.DROP, 4);
-    }
-  }
-
   /** 落水：水冠往兩側炸開，中間留空，車身看得見 */
   land(ski, power, waterY, gain) {
     if (this.spray.land) {

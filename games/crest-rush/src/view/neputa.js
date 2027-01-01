@@ -167,7 +167,7 @@ export class Neputa {
     }
     const out = new THREE.Group();
     if (!faces.length) return out;
-    out.add(new THREE.Mesh(mergeGeometries(faces), patchMaterial(new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.95, roughness: 0.8 }), { key: 'neputa', emissive: 'totalEmissiveRadiance *= mix(0.25, 1.0, uNight);' })));
+    out.add(new THREE.Mesh(mergeGeometries(faces), patchMaterial(new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.95, roughness: 0.8 }), { key: 'neputa', emissive: 'totalEmissiveRadiance *= mix(0.25, 0.62, uNight);' })));
     out.add(new THREE.Mesh(mergeGeometries([...wood, ...this.posts]), solidMaterial(true)));
     return out;
   }

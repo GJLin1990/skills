@@ -519,6 +519,7 @@ export function fishTunnel(d) {
         vec3 wood = vec3(0.520, 0.085, 0.040) * (0.62 + 0.62 * texture2D(uFine, vec2(vU.z * 0.11, s * 0.9)).b);
         c = mix(c, wood, rib); gG = mix(gG, wood * vec3(0.30, 0.34, 0.36), rib);
         gG *= mix(1.0, 0.6, smoothstep(4.0, 5.16, r) * (1.0 - rib));
+        gG *= mix(0.85, mix(0.36, 0.9, rib), uNight); // 晚上是深水：從黑夜開進來不會突然一片亮
         diffuseColor.rgb = c * mix(0.45, 1.0, rib); }`,
       rough: 'roughnessFactor = 0.55;',
       emissive: 'totalEmissiveRadiance += gG + diffuseColor.rgb * vL * 1.2;',
@@ -530,7 +531,7 @@ export function fishTunnel(d) {
   /* 從頭頂照下來的光 */
   const spots = [];
   for (let s = s0 + 9, i = 0; s < s1 - 5; s += 11, i++) { const [x, y, z] = at(s, (i % 2 ? 1 : -1) * 3.1, 0); spots.push([x, y + ARCH - 0.5, z, y + 0.05, 1.2, 3.4]); }
-  const light = beams(spots, '#8ff0ea', 0.2);
+  const light = beams(spots, '#8ff0ea', 0.11);
   if (light) group.add(light);
 
   /* 金魚：在牆裡面游。側著身子貼著牆，所以從車上看過去永遠看得到牠的側面；游到洞口就慢慢變小不見 */

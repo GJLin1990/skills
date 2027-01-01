@@ -8,7 +8,6 @@ import { hollowTree, underCity, coaster, tunnelLamps } from './setpiece.js';
 import { Batteries } from './battery.js';
 import { makeFineTexture } from './textures.js';
 import { U, patchMaterial } from './env.js';
-import { BlockView } from './blockview.js';
 import { Buds } from './buds.js';
 import { Geyser } from './geyser.js';
 import { pacific } from './coast.js';
@@ -21,16 +20,14 @@ import { CHEER, STREET, fanMaterial, model, openPack, paint, solidMaterial } fro
 import { clamp, lerp, mulberry, smooth } from '../sim/world.js';
 
 const THEME = {
-  forest: { gate: 'gateForest', banner: [15, 2.1, 7.6, -0.75], ink: '#fff3d0', back: '#6b4226', line: '#ffcf5a', toys: ['shroomS', 'acorn', 'stump'], toyK: [1.5, 0.9, 0.7], street: [0.30, 0.20, 0.10, 0.0], label: '森林' },
-  city: { gate: 'gateMatsu', gate2: 'gateMat2', banner: [13.4, 1.55, 7.35, -0.4], banner2: [12, 1.3, 6.75, -0.4], ink: '#fff3d0', back: '#b3261a', line: '#ffc843', toys: ['suika', 'yoyo', 'oke'], toyK: [1.25, 1.2, 1.15], street: [0.34, 0.19, 0.09, 0.10], label: '神社' },
-  tale: { gate: 'gateTale', banner: [11.5, 1.9, 8.1, -0.9], ink: '#ffffff', back: '#ff6f9f', line: '#fff1a8', toys: ['gumdrop', 'gift', 'gumdrop'], toyK: [1.35, 1.0, 1.35], street: [0.42, 0.28, 0.42, 0.0], label: '童話' },
-  huadong: { gate: 'gateFlower', gate2: 'gateBamboo', banner: [13.4, 1.75, 7.5, -0.75], banner2: [10.5, 1.3, 7.95, -0.5], ink: '#fff3d6', back: '#7a4a28', line: '#ffc24a', toys: ['sugarapple', 'hat', 'sheaf'], toyK: [1.25, 1.1, 1.2], street: [0.34, 0.22, 0.12, 0.0], label: '花東' },
-  egypt: { gate: 'gateBazaar', gate2: 'gatePylon', banner: [12.6, 1.75, 7.45, -0.32], banner2: [10.5, 1.3, 8.1, -1.22], ink: '#fff3d6', back: '#1c5aa8', line: '#ffc843', toys: ['jar', 'rug', 'pouf'], toyK: [1.3, 1.15, 1.35], street: [0.34, 0.23, 0.12, 0.0], label: '埃及' },
-  snow: { gate: 'gateIce', gate2: 'gateSnow', banner: [13.2, 1.8, 7.35, -0.42], banner2: [12.2, 1.35, 8.05, -0.42], ink: '#ffffff', back: '#b8323c', line: '#ffe6a8', toys: ['snowlet', 'potF', 'ballS'], toyK: [1.25, 1.15, 1.3], street: [0.20, 0.17, 0.13, 0.0], label: '雪國' },
-  ruins: { gate: 'gateSign', gate2: 'gateBridge', banner: [12.6, 1.75, 7.35, -0.42], banner2: [10.5, 1.15, 8.1, -1.98], ink: '#d9cfb0', back: '#26383a', line: '#8f6a3a', toys: ['canT', 'carton', 'cone'], toyK: [1.5, 1.1, 1.1], street: [0.34, 0.24, 0.14, 0.0], label: '廢墟' },
+  forest: { gate: 'gateForest', banner: [15, 2.1, 7.6, -0.75], ink: '#fff3d0', back: '#6b4226', line: '#ffcf5a', street: [0.30, 0.20, 0.10, 0.0], label: '森林' },
+  city: { gate: 'gateMatsu', gate2: 'gateMat2', banner: [13.4, 1.55, 7.35, -0.4], banner2: [12, 1.3, 6.75, -0.4], ink: '#fff3d0', back: '#b3261a', line: '#ffc843', street: [0.11, 0.06, 0.03, 0.14], label: '神社' },
+  tale: { gate: 'gateTale', banner: [11.5, 1.9, 8.1, -0.9], ink: '#ffffff', back: '#ff6f9f', line: '#fff1a8', street: [0.42, 0.28, 0.42, 0.0], label: '童話' },
+  huadong: { gate: 'gateFlower', gate2: 'gateBamboo', banner: [13.4, 1.75, 7.5, -0.75], banner2: [10.5, 1.3, 7.95, -0.5], ink: '#fff3d6', back: '#7a4a28', line: '#ffc24a', street: [0.34, 0.22, 0.12, 0.0], label: '花東' },
+  egypt: { gate: 'gateBazaar', gate2: 'gatePylon', banner: [12.6, 1.75, 7.45, -0.32], banner2: [10.5, 1.3, 8.1, -1.22], ink: '#fff3d6', back: '#1c5aa8', line: '#ffc843', street: [0.34, 0.23, 0.12, 0.0], label: '埃及' },
+  snow: { gate: 'gateIce', gate2: 'gateSnow', banner: [13.2, 1.8, 7.35, -0.42], banner2: [12.2, 1.35, 8.05, -0.42], ink: '#ffffff', back: '#b8323c', line: '#ffe6a8', street: [0.20, 0.17, 0.13, 0.0], label: '雪國' },
+  ruins: { gate: 'gateSign', gate2: 'gateBridge', banner: [12.6, 1.75, 7.35, -0.42], banner2: [10.5, 1.15, 8.1, -1.98], ink: '#d9cfb0', back: '#26383a', line: '#8f6a3a', street: [0.34, 0.24, 0.14, 0.0], label: '廢墟' },
 };
-const surf0 = { h: 0, nx: 0, ny: 1, nz: 0, vy: 0 };
-const RISE = { acorn: 0.44, stump: 0, shroomS: 0 };
 const TOYC = ['#ff8fb0', '#8fd0ff', '#ffd84a', '#a8ecd0', '#c9b8ff'].map((c) => new THREE.Color(c));
 const HAPPI = ['#2f5fc0', '#d8382a', '#1f8f7a', '#f0a030', '#7a4fc0'].map((c) => new THREE.Color(c));
 const m4 = new THREE.Matrix4();
@@ -80,11 +77,8 @@ export class LandView {
     this.#gates();
     this.cans = new Batteries(this.sim.pickups);
     this.group.add(this.cans.mesh, this.cans.halo);
-    this.#toys();
     this.#bounce();
     if (sim.buds) this.buds = new (sim.map.id === 'huadong' ? Geyser : Buds)(this.group, sim);
-    this.blocks = new BlockView(this.group, sim, q);
-    this.lay = sim.lay;
     if (sim.map.id === 'ruins') this.monster = new Monster(this.group, sim, q);
     this.#moving(d);
     this.#motes();
@@ -165,76 +159,6 @@ export class LandView {
     if (this.sim.map.id === 'huadong') list.forEach(([x, y, z, yaw, k]) => this.scatter.add('crownF', x, y, z, yaw, k * 1.15, null, { mat, tiny: 90 }));
   }
 
-  /** 障礙和路上的小東西重新排過：只換這兩組模型 */
-  relay() {
-    if (this.lay === this.sim.lay) return false;
-    this.lay = this.sim.lay;
-    this.blocks.dispose();
-    for (const m of this.toyMesh) (m.removeFromParent(), m.dispose());
-    this.#toys();
-    this.blocks = new BlockView(this.group, this.sim, this.q);
-    return true;
-  }
-
-  #toys() {
-    const T = this.theme;
-    this.toyMesh = T.toys.map((id, k) => {
-      const list = this.sim.toys.filter((t) => t.kind === k);
-      const m = new THREE.InstancedMesh(model(id, 1).geo, solidMaterial(), Math.max(1, list.length));
-      m.count = 0;
-      m.frustumCulled = false;
-      m.receiveShadow = true;
-      m.setColorAt(0, TOYC[0]);
-      list.forEach((t) => {
-        t.view = { k: T.toyK[k], rise: (RISE[id] ?? 0) * T.toyK[k], M: new THREE.Matrix4(), c: TOYC[t.id % TOYC.length] };
-        this.#rest(t);
-      });
-      m.userData.list = list;
-      this.group.add(m);
-      return m;
-    });
-    this.flying = [];
-    // 腳邊的影子：沒有影子看起來會像飄在半空的道具
-    this.dots ??= this.#dots();
-    for (const t of this.sim.toys) {
-      this.sim.waves.surface(t.x, t.z, 0, surf0, t.s);
-      q4.setFromUnitVectors(UP, v3.set(surf0.nx, surf0.ny, surf0.nz));
-      const r = 1.5 * t.view.k;
-      t.view.S = new THREE.Matrix4().compose(v3.set(t.x, surf0.h + 0.035, t.z), q4, s3.set(r, 1, r));
-    }
-  }
-
-  #dots() {
-    const m = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-        vertexShader: 'varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'varying vec2 vU; void main() { gl_FragColor = vec4(0.015, 0.015, 0.035, 0.62 * smoothstep(1.0, 0.25, length(vU))); }',
-      }),
-      64,
-    );
-    m.count = 0;
-    m.frustumCulled = false;
-    m.renderOrder = 2;
-    this.group.add(m);
-    return m;
-  }
-
-  #rest(t, grow = 1) {
-    const { M, k, rise } = t.view;
-    M.compose(v3.set(t.x, t.y + rise, t.z), q4.setFromAxisAngle(UP, t.yaw), s3.setScalar(k * grow + 1e-4));
-  }
-
-  /** 路邊小物被撞飛 */
-  knock(t, v) {
-    if (this.flying.some((f) => f.t === t)) return;
-    const s = Math.hypot(v.x, v.z);
-    const side = Math.sign(t.off) || 1;
-    const a = this.sim.track.at(t.s, 0, {});
-    this.flying.push({ t, x: t.x, y: t.y + t.view.rise, z: t.z, vx: v.x * 0.9 - a.tz * side * (2 + s * 0.12), vy: 4 + s * 0.13 + Math.random() * 2, vz: v.z * 0.9 + a.tx * side * (2 + s * 0.12), rx: 0, rz: 0, wx: (Math.random() - 0.5) * 16, wz: (Math.random() - 0.5) * 16, life: 0 });
-  }
-
   #bounce() {
     this.shrooms = this.sim.bounce.map((b) => {
       const m = new THREE.Mesh(model('bouncer').geo, solidMaterial());
@@ -287,7 +211,7 @@ export class LandView {
         attribute float aS; uniform vec3 uCam; uniform float uTime, uNight, uPx; varying float vS, vG, vA; varying vec3 vC;
         void main() {
           vS = aS;
-          vG = step(aS, ${{ forest: 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))', huadong: '0.34 * smoothstep(0.1, 0.9, uNight)', egypt: '0.34 * smoothstep(0.1, 0.9, uNight)', city: '0.16 * smoothstep(0.1, 0.9, uNight)', ruins: '0.42 * smoothstep(0.1, 0.9, uNight)', snow: '-1.0' }[id] ?? '0.20'}); // 1 = 會發光的
+          vG = step(aS, ${{ forest: 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))', huadong: '0.34 * smoothstep(0.1, 0.9, uNight)', egypt: '0.34 * smoothstep(0.1, 0.9, uNight)', city: '-1.0', ruins: '0.42 * smoothstep(0.1, 0.9, uNight)', snow: '-1.0' }[id] ?? '0.20'}); // 1 = 會發光的
           vec3 box = vec3(76.0, 24.0, 76.0);
           vec3 v = mix(vec3(0.9, -1.15, 0.5), vec3(0.25, 0.10, 0.2), vG);
           vec3 p = position * box + v * uTime + vec3(sin(uTime * (0.5 + aS) + aS * 40.0), 0.5 * sin(uTime * (0.7 + aS) + aS * 90.0), cos(uTime * (0.45 + aS) + aS * 60.0)) * 1.3;
@@ -295,13 +219,13 @@ export class LandView {
           vec4 q = viewMatrix * vec4(p, 1.0);
           float d = -q.z;
           float far = length(p.xz - uCam.xz);
-          vA = smoothstep(37.0, 28.0, far) * ${id === 'forest' ? 'smoothstep(3.0, 8.0, d) * mix(step(0.35, fract(aS * 23.0)), 1.0, vG)' : 'smoothstep(3.0, 9.0, d) * mix(step(0.45, aS), 0.5 * uNight, vG)'};
+          vA = smoothstep(37.0, 28.0, far) * ${id === 'forest' ? 'smoothstep(3.0, 8.0, d) * mix(step(0.35, fract(aS * 23.0)), 1.0, vG)' : `smoothstep(3.0, 9.0, d) * mix(step(${id === 'city' ? '0.72' : '0.45'}, aS), 0.5 * uNight, vG)`};
           ${id === 'forest'
     ? 'vC = mix(mix(vec3(0.90, 0.42, 0.08), vec3(0.62, 0.72, 0.16), fract(aS * 7.0)), vec3(0.80, 1.0, 0.30), vG); vA *= mix(1.0, 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (1.2 + aS * 2.0) + aS * 70.0), 2.0), vG);'
     : id === 'egypt' ? 'vC = mix(mix(vec3(1.0, 0.72, 0.30), vec3(1.0, 0.90, 0.62), fract(aS * 7.0)), vec3(1.0, 0.74, 0.24), vG); vA *= mix(0.42, 0.9, vG);' // 被風吹起來的金沙
     : id === 'ruins' ? 'vC = mix(mix(vec3(0.86, 0.90, 0.92), vec3(0.98, 0.78, 0.88), fract(aS * 7.0)), mix(vec3(0.55, 1.0, 0.86), vec3(1.0, 0.86, 0.50), step(0.5, fract(aS * 13.0))), vG);' // 蒲公英的棉絮和小小的光點
     : id === 'snow' ? 'vC = mix(vec3(0.94, 0.97, 1.0), vec3(1.15), fract(aS * 7.0));' // 雪花
-    : id === 'city' ? 'vC = mix(mix(vec3(1.0, 0.60, 0.74), vec3(1.0, 0.80, 0.88), fract(aS * 7.0)) * mix(vec3(1.0), vec3(1.9, 1.35, 1.25), uNight), mix(vec3(1.0, 0.62, 0.24), vec3(1.0, 0.86, 0.48), fract(aS * 13.0)), vG); vA *= mix(1.0, 0.7, vG);' // 櫻花瓣，晚上混著一點祭典飄起來的小火光
+    : id === 'city' ? 'vC = mix(mix(vec3(1.0, 0.60, 0.74), vec3(1.0, 0.80, 0.88), fract(aS * 7.0)) * mix(1.0, 0.85, uNight), vec3(1.0), vG);' // 櫻花瓣，零零星星的
     : id === 'huadong' ? 'vC = mix(mix(vec3(1.0, 0.50, 0.06), vec3(1.0, 0.82, 0.30), fract(aS * 7.0)), vec3(1.0, 0.86, 0.45), vG);' // 金針花和萬壽菊的花瓣
       : 'vC = mix(mix(vec3(1.0, 0.62, 0.76), vec3(1.0, 0.90, 0.95), fract(aS * 7.0)), mix(vec3(1.0, 0.92, 0.55), vec3(0.70, 0.92, 1.0), fract(aS * 13.0)), vG);'}
           gl_Position = projectionMatrix * q;
@@ -313,7 +237,7 @@ export class LandView {
           vec2 p = gl_PointCoord * 2.0 - 1.0; float a; vec3 c;
           if (vG > 0.5) { float r = length(p); a = ${id === 'forest' ? 'pow(max(1.0 - r, 0.0), 2.2) + smoothstep(0.24, 0.10, r)' : 'pow(max(1.0 - r, 0.0), 1.8)'}; c = vC * ${id === 'forest' ? '1.9' : '1.0'}; }
           ${id === 'snow' ? 'else if (true) { a = smoothstep(1.0, 0.35, length(p)) * 0.95; c = vC * (uHemi * 0.9 + uSunCol * 0.14); }' : ''}
-          else { float t = uTime * ${id === 'forest' ? '(1.4 + vS * 2.0)' : '(0.5 + vS * 0.7)'} + vS * 30.0; p = mat2(cos(t), sin(t), -sin(t), cos(t)) * p; p.y /= 0.42 + 0.5 * abs(sin(t * 0.7)); ${id === 'forest' ? 'float w = 0.50 * (1.0 - pow(min(abs(p.x), 1.0), 1.8)); a = smoothstep(0.10, -0.06, abs(p.y) - w) * step(abs(p.x), 1.0) * (1.0 - 0.25 * smoothstep(0.10, 0.0, abs(p.y)));' : 'a = smoothstep(1.0, 0.86, length(p * vec2(1.0, 1.25)) + 0.25 * p.x * p.x);'} c = vC * (uHemi * 0.7 + uSunCol * 0.14); }
+          else { float t = uTime * ${id === 'forest' ? '(1.4 + vS * 2.0)' : '(0.5 + vS * 0.7)'} + vS * 30.0; p = mat2(cos(t), sin(t), -sin(t), cos(t)) * p; p.y /= 0.42 + 0.5 * abs(sin(t * 0.7)); ${id === 'forest' ? 'float w = 0.50 * (1.0 - pow(min(abs(p.x), 1.0), 1.8)); a = smoothstep(0.10, -0.06, abs(p.y) - w) * step(abs(p.x), 1.0) * (1.0 - 0.25 * smoothstep(0.10, 0.0, abs(p.y)));' : 'a = smoothstep(1.0, 0.86, length(p * vec2(1.0, 1.25)) + 0.25 * p.x * p.x);'} c = vC * (uHemi * 0.7 + uSunCol * 0.14${id === 'city' ? ' + vec3(0.34, 0.24, 0.20) * uNight' : ''}); }
           gl_FragColor = vec4(c, min(a, 1.0) * vA);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -400,63 +324,12 @@ export class LandView {
       b.m.geometry = model(b.id, this.q.level && d < b.near ? 0 : d < b.mid ? 1 : 2).geo;
     }
     this.cans.update(t, dt, cam);
-    // 撞飛的小物：拋出去、彈幾下，一陣子後長回原位
-    this.flying = this.flying.filter((f) => {
-      f.life += dt;
-      const T = f.t;
-      if (f.life > 7) {
-        const g = Math.min(1, (f.life - 7) * 2.5);
-        this.#rest(T, g);
-        return g < 1;
-      }
-      f.vy -= 16 * dt;
-      f.x += f.vx * dt;
-      f.y += f.vy * dt;
-      f.z += f.vz * dt;
-      const h = sim.waves.height(f.x, f.z, 0, T.s) + T.view.rise;
-      if (f.y < h) {
-        f.y = h;
-        f.vy = Math.abs(f.vy) > 1.2 ? -f.vy * 0.45 : 0;
-        const fr = Math.exp(-dt * 26);
-        f.vx *= lerp(1, fr, 0.5);
-        f.vz *= lerp(1, fr, 0.5);
-        f.wx *= 0.7;
-        f.wz *= 0.7;
-      }
-      f.rx += f.wx * dt;
-      f.rz += f.wz * dt;
-      const near = clamp((Math.hypot(f.x - cam.x, f.y - cam.y, f.z - cam.z) - 2.6) / 2, 0, 1); // 飛到鏡頭前就縮掉，不擋視線
-      const shrink = near * (f.life > 6.6 ? Math.max(0, 1 - (f.life - 6.6) * 2.5) : 1);
-      T.view.M.compose(v3.set(f.x, f.y, f.z), q4.setFromEuler(eu.set(f.rx, T.yaw, f.rz)), s3.setScalar(T.view.k * shrink + 1e-4));
-      return true;
-    });
-    // 怪物踩一步，路邊的小東西一起跳一下
-    if (this.quake) (this.hopT = 0), (this.hopA = this.quake), (this.quake = 0);
-    const hop = this.hopA ? this.hopA * 0.34 * Math.max(0, Math.sin((this.hopT += dt) * 14)) * Math.exp(-this.hopT * 5) : 0;
-    let dot = 0;
-    for (const m of this.toyMesh) {
-      m.position.y = hop;
-      let n = 0;
-      for (const q of m.userData.list) {
-        if ((q.x - cam.x) ** 2 + (q.z - cam.z) ** 2 > 14000) continue;
-        m.setMatrixAt(n, q.view.M);
-        m.setColorAt(n++, q.view.c);
-        const e = q.view.M.elements;
-        if (dot < 64 && Math.abs(e[12] - q.x) + Math.abs(e[14] - q.z) < 0.05) this.dots.setMatrixAt(dot++, q.view.S); // 飛出去的就沒有
-      }
-      m.count = n;
-      m.visible = n > 0;
-      m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
-    }
-    this.dots.count = dot;
-    this.dots.instanceMatrix.needsUpdate = true;
     this.shrooms.forEach((m, i) => {
       const a = sim.t - sim.bounce[i].t;
       const w = a >= 0 && a < 1.4 ? Math.exp(-a * 4.2) * Math.cos(a * 17) : 0;
       m.scale.set(1 + w * 0.24, 1 - w * 0.55, 1 + w * 0.24);
     });
     this.buds?.update(t, dt, cam);
-    this.blocks.update(t, cam);
     if (this.balloonMesh) {
       this.balloons.forEach((b, i) => this.balloonMesh.setMatrixAt(i, m4.compose((b.tie === undefined ? v3.set(b.x + Math.sin(t * 0.05 + i) * 9, b.y + Math.sin(t * 0.22 + i * 2) * 2.4, b.z + Math.cos(t * 0.04 + i) * 9) : v3.set(b.x + Math.sin(t * 0.5 + i) * 0.25, b.y + Math.sin(t * 0.7 + i * 2) * 0.3, b.z)), q4.setFromEuler(eu.set(Math.sin(t * 0.4 + i) * 0.03, t * 0.06 + i, 0)), s3.setScalar(b.k))));
       this.balloonMesh.instanceMatrix.needsUpdate = true;

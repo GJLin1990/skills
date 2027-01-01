@@ -247,26 +247,3 @@ export class Land {
     return out;
   }
 }
-
-/** 路邊可以撞飛的小東西：只給畫面和聲音，不影響速度 */
-export function toys(track, map, blocks = [], seed = 5) {
-  const rnd = mulberry(seed);
-  const list = [];
-  const L = track.length;
-  const busy = [...(map.ramps ?? []), ...(map.pads ?? []), ...(map.bounce ?? [])].map((r) => r.at * L).concat(blocks.map((b) => b.s));
-  const [gap, more, most] = map.strew ?? [34, 26, 3.4];
-  for (let s = 40; s < L - 30; s += gap + rnd() * more) {
-    if (busy.some((b) => Math.abs(b - s) < 14)) continue;
-    // 整條路面哪裡都可能有，一小群散著放
-    const at = (rnd() * 2 - 1) * (track.at(s, 0).w - 1.3);
-    const n = 1 + ((rnd() * most) | 0);
-    const kind = (rnd() * 3) | 0;
-    for (let k = 0; k < n; k++) {
-      const a = track.at(s + k * 1.9, 0);
-      const off = clamp(at + (k ? (rnd() - 0.5) * 5.5 : 0), 1.1 - a.w, a.w - 1.1);
-      const p = track.at(s + k * 1.9, off);
-      list.push({ x: p.x, y: p.y, z: p.z, s: s + k * 1.9, off, kind, yaw: rnd() * 6.28, id: list.length, t: 0 });
-    }
-  }
-  return list;
-}

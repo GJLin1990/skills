@@ -22,7 +22,7 @@ await R.init();
 const sim = new RaceSim(R, 1, mapById(map));
 const run = (level, chars, seed, items) => {
   sim.t = 40;
-  sim.setup({ racers: chars.map((c) => ({ kind: 'ai', char: c })), level, seed, items, lay: chars.length > 1 ? seed : 1 }); // 計時賽的障礙是固定的，比賽每場不同
+  sim.setup({ racers: chars.map((c) => ({ kind: 'ai', char: c })), level, seed, items });
   for (let i = 0; i < 180; i++) sim.step();
   sim.start();
   for (let i = 0; i < 60 * 60 * 6 && sim.finishOrder.length < chars.length; i++) {

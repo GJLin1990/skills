@@ -226,11 +226,6 @@ export class Stage {
   }
 
   /** 道具賽的東西只在道具賽時存在 */
-  /** 這一場的障礙位置換了：模型跟著換，烘好的影子也重畫一次 */
-  relay() {
-    if (this.sim.land && this.scenery.relay()) this.shadowDue = true;
-  }
-
   setItems(on) {
     this.items?.dispose();
     this.items = on ? new ItemView(this.sim, this.q, this.badges) : null;
@@ -536,7 +531,6 @@ export class Stage {
     if (!hit || !dt) return;
     if (mine) this.chase.jolt(hit);
     for (const v of this.views) if (v?.animal) v.animal.sq.v += 1.1 * hit;
-    this.scenery.quake = Math.max(this.scenery.quake ?? 0, hit);
     if (m.group.visible && m.near > 0.05) {
       const n = Math.round(16 * hit * this.q.sprayGain);
       for (let i = 0; i < n; i++) {

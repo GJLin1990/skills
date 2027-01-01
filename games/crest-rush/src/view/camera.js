@@ -148,7 +148,7 @@ export class ChaseCamera {
     const off = clamp(n.off, -lim, lim);
     if (off !== n.off) ({ x, z } = tr.at(n.s, off, spot));
     const ground = sim.waves.height(x, z, sim.t, n.s);
-    // 前面有障礙或電池就先升高，從上面飛過去
+    // 前面有電池或花苞就先升高，從上面飛過去
     let hop = 0;
     for (const list of [sim.hazards, sim.pickups])
       for (const h of list) {

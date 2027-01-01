@@ -8,7 +8,7 @@ const [, , id = 'forest', a = 0, b = 1, gap = 6] = process.argv;
 const map = mapById(id);
 const sim = new RaceSim(R, 1, map);
 const L = sim.track.length;
-sim.setup({ lay: +(process.env.LAY ?? 1), racers: CHARS.map((c) => ({ kind: 'ai', char: c })), level: process.env.LEVEL ?? 'normal', seed: 1 });
+sim.setup({ racers: CHARS.map((c) => ({ kind: 'ai', char: c })), level: process.env.LEVEL ?? 'normal', seed: 1 });
 for (let i = 0; i < 120; i++) sim.step();
 sim.start();
 const me = sim.list[+(process.env.WHO ?? 0)];
@@ -32,4 +32,3 @@ while (me.lap < 2 && sim.raceT < 200) {
 console.log('落地', lands.join(' | '));
 console.log(`兩圈 ${sim.raceT.toFixed(1)}s 氮氣罐 ${cans} 重生 ${me.respawns}`);
 console.log('補給', sim.pickups.filter((p) => p.row === -2).map((p) => `${(p.s / L).toFixed(4)}+${p.lift.toFixed(1)}`).join(' '));
-console.log('障礙', sim.blocks.map((b) => `${b.kind}@${(b.s / L).toFixed(3)}`).join(' '));

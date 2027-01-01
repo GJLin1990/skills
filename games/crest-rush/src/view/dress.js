@@ -165,16 +165,15 @@ const PV = new THREE.Matrix4();
 const FR = new THREE.Frustum();
 const WHITE = C('#ffffff');
 
-const SHOPS = ['たいやき', 'かき氷', 'たこ焼き', '金魚すくい', 'りんご飴', 'わたあめ', 'お面', '射的', '焼きそば', 'とうもろこし', 'ラムネ', 'だんご'];
-const TALL = ['夏祭り', '花火大会', 'たいやき', 'かき氷', '氷', 'りんご飴', 'わたあめ', 'たこ焼'];
-const SIGN = [['#d8331f', '#fff6e0'], ['#ffffff', '#1f6fc4'], ['#ffc23a', '#b8281a'], ['#1f6fa8', '#ffffff'], ['#b8203a', '#ffe9b0'], ['#ffd9e8', '#d83a7a'], ['#fff3d8', '#c4301c'], ['#2f5fb0', '#ffe48a']];
+const SHOPS = ['たいやき', 'かき氷', 'たこ焼き', '金魚すくい', 'りんご飴', 'わたあめ', 'お面'];
+// 招牌跟著布棚走：朱紅、藍染、柿子色，就這三種
+const SIGN = [0, 1, 0, 1, 2, 1, 2].map((k) => ['#9c2f20', '#2b4c70', '#8a5a24'][k]);
 
 /** 招牌：一張貼圖裝下所有字，每塊牌子取其中一格 */
 export class Signs {
   constructor() {
     this.list = [];
-    this.tall = [];
-    this.tex = canvasTexture(1024, 1024, () => {});
+    this.tex = canvasTexture(1024, 160, () => {});
     this.draw('sans-serif');
   }
 
@@ -183,7 +182,7 @@ export class Signs {
     const W = 256;
     const H = 80;
     SHOPS.forEach((s, i) => {
-      const [bg, fg] = SIGN[i % SIGN.length];
+      const [bg, fg] = [SIGN[i], '#ffeccb'];
       const [x, y] = [(i % 4) * W, (i >> 2) * H];
       g.fillStyle = bg;
       g.fillRect(x, y, W, H);
@@ -196,50 +195,13 @@ export class Signs {
       g.textBaseline = 'middle';
       g.fillText(s, x + W / 2, y + H / 2 + 3, W - 36);
     });
-    TALL.forEach((s, i) => {
-      const [bg, fg] = SIGN[[0, 7, 2, 1, 1, 4, 5, 3][i]];
-      const [x, y] = [i * 128, 640];
-      g.fillStyle = bg;
-      g.fillRect(x, y, 128, 384);
-      if (s === '氷') { // 刨冰店的旗子：白底、藍色的浪、紅色的大字
-        for (let k = 0; k < 3; k++) {
-          g.fillStyle = ['#9fd8f4', '#4fa8e0', '#1f6fc4'][k];
-          g.beginPath();
-          g.moveTo(x, y + 384);
-          for (let a = 0; a <= 32; a++) g.lineTo(x + a * 4, y + 262 + k * 38 + Math.sin(a * 0.6 + k * 1.7) * 13);
-          g.lineTo(x + 128, y + 384);
-          g.fill();
-        }
-        g.fillStyle = '#d8281c';
-        g.font = `900 112px ${font}`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(s, x + 64, y + 130);
-        return;
-      }
-      g.strokeStyle = fg;
-      g.lineWidth = 7;
-      g.strokeRect(x + 10, y + 10, 108, 364);
-      g.fillStyle = fg;
-      g.font = `900 92px ${font}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      [...s].forEach((c, k) => g.fillText(c, x + 64, y + 192 + (k - (s.length - 1) / 2) * 112 * (s.length > 2 ? 0.95 : 1.15)));
-    });
     this.tex.needsUpdate = true;
   }
 
   /** 橫招牌：中心、朝向、寬高 */
   flat(x, y, z, yaw, w, h, i) {
     i %= SHOPS.length;
-    this.list.push([mat4(x, y, z, 0, yaw, 0, w, h, 1), [(i % 4) / 4, 1 - (((i >> 2) + 1) * 80) / 1024, 0.25, 80 / 1024]]);
-  }
-
-  /** 直招牌：從牆面伸出來，兩面都有字 */
-  stick(x, y, z, yaw, w, h, i) {
-    i %= TALL.length;
-    const uv = [i / 8, 0, 1 / 8, 384 / 1024];
-    this.list.push([mat4(x, y, z, 0, yaw, 0, w, h, 1), uv], [mat4(x, y, z, 0, yaw + Math.PI, 0, w, h, 1), uv]);
+    this.list.push([mat4(x, y, z, 0, yaw, 0, w, h, 1), [(i % 4) / 4, 1 - ((i >> 2) + 1) / 2, 0.25, 0.5]]);
   }
 
   build() {
@@ -301,7 +263,7 @@ export class Dresser {
   }
 
   lamp(x, y, z, r, c) {
-    const k = C(c).multiplyScalar({ city: 0.62, snow: 0.6 }[this.map.id] ?? 1);
+    const k = C(c).multiplyScalar({ city: 0.95, snow: 0.6 }[this.map.id] ?? 1);
     this.lamps.push({ x, y, z, r, c: [k.r, k.g, k.b] });
   }
 

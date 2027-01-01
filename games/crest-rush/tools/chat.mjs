@@ -15,7 +15,7 @@ const seen = new Set();
 let least = 99;
 let again = 0;
 for (let g = 0; g < +games; g++) {
-  sim.setup({ lay: +(process.env.LAY ?? 1), racers: CHARS.map((c, i) => ({ kind: i ? 'ai' : 'player', char: c })), level: 'normal', seed: g + 1, items: mode === 'items' });
+  sim.setup({ racers: CHARS.map((c, i) => ({ kind: i ? 'ai' : 'player', char: c })), level: 'normal', seed: g + 1, items: mode === 'items' });
   const me = sim.player;
   for (let i = 0; i < 120; i++) sim.step();
   sim.start();

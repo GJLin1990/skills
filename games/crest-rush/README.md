@@ -25,7 +25,7 @@
 - 開賽前三隻動物會互相嗆聲，點一下換下一句，也可以跳過。再比一場時，牠們會記得上一場的輸贏。
 - 比賽途中動物也會說話（名次下方的膠囊，一圈大約六、七句）：被超車、被道具打到、開到有名的地方，講的都不一樣。衝刺和用道具時會叫一聲，每種道具也有自己的音效。
 - 甩尾的火花會變色三段，放開時依段數加速。第三顆紅燈亮起後再催油門，起步會衝。
-- 路上有障礙物和泥巴水窪，每場重新洗牌、整條路都可能出現，一定留有能過的空間；連線時大家看到的位置一樣，計時賽固定同一份，紀錄才公平。撞到護欄會順著滑回來，不會被送回。
+- 路上沒有障礙物，專心過彎、甩尾、搶電池就好。撞到護欄會順著滑回來，不會被送回。
 - 畫面鎖定橫版：手機直拿時會自動轉成橫的。
 - 第一名衝線時會放拉炮和一小段冠軍音樂。
 - 排行榜存在這台裝置的瀏覽器裡。
@@ -40,7 +40,7 @@ npm run playtest   # 用 Playwright 測打包檔（桌機、手機橫拿直拿�
 npm run sim        # 無畫面跑完整場 AI 比賽
 ```
 
-無畫面檢查（第一個參數多半是地圖 `forest|city|tale|huadong|egypt|ruins|snow|sea`；`LAY=3` 換一種障礙排法）：
+無畫面檢查（第一個參數多半是地圖 `forest|city|tale|huadong|egypt|ruins|snow|sea`）：
 
 ```bash
 node tools/itemrules.mjs rules               # 道具規則：前搖時放盾擋不擋得住、效果秒數；load <地圖> 看一場中招多少
@@ -56,8 +56,6 @@ node tools/nan.mjs tale 1 0.02 0.99 -      # 破圖：不是數字、或亮到�
 node tools/shimmer.mjs tale 1 0 1 6        # 邊緣亂跳：和三倍解析度的標準畫面比，量每一格忽大忽小多少
 node tools/vertex.mjs tale 20              # 破圖：有沒有模型的頂點或矩陣壞掉、爆成超大一片（會跑完標題、嗆聲、倒數、比賽）
 node tools/titlecam.mjs tale 60 title      # 標題和終點的鏡頭有沒有穿過護欄、樹、別台車
-node tools/bump.mjs forest                   # 撞每一個障礙物，量多花幾秒、會不會被送回
-node tools/blocks.mjs                        # 每個障礙旁邊都過得去
 node tools/launch.mjs city normal 1          # 起跑後會不會塞車
 node tools/buds.mjs                          # 花苞彈簧：從各種位置壓上去會落在哪裡、摔車後多久回到路上
 node tools/whirl.mjs [0,1]                   # 漩渦：有沒有真的轉成反方向、多久轉得回來、從旁邊繞會不會被抓
@@ -93,7 +91,7 @@ node tools/records.mjs                       # 規則或賽道 → 排行榜預�
 python3 -I tools/voices/build.py <FSD50K 音檔資料夾>   # 動物叫聲
 ```
 
-- `src/sim/`：物理、賽道、障礙、道具、AI，不碰 DOM，可以在 Node 裡測。`land.js` 是陸地地形與路面，`waves.js` 是海浪，`maps.js` 是八張地圖的設定。
+- `src/sim/`：物理、賽道、道具、AI，不碰 DOM，可以在 Node 裡測。`land.js` 是陸地地形與路面，`waves.js` 是海浪，`maps.js` 是八張地圖的設定。
 - `src/view/`：Three.js 場景與後製。`animal.js` 是蒙皮身體加毛層，`racer.js` 是車與懸吊，`dress.js`、`landview.js` 佈置陸地景物，`ocean.js`、`life.js` 是海上。
 - `src/net/`：多人連線。`net.js` 是房間、同步開賽、位置與中招（不碰 DOM）；`link.js` 是兩種連法：在 Claude 的頁面裡用平台的房間，單獨打開檔案時用 Trystero 點對點。
 - `src/audio/`：`audio.js` 音效與動物叫聲；`music.js` 配樂：標題是一首英文流行歌；八張地圖是八首原創小曲，森林是搖擺的木琴與直笛、神社是三味線、笛子與太鼓、童話是音樂盒圓舞曲、花東是木吉他與口琴、埃及是揚琴與排笛、廢墟是走音的音樂盒與心跳、雪國是鐵片琴與雪橇鈴鐺、海上是鋼鼓卡利普索。騰空時悶住、開氮氣時打開、最後一圈加速。

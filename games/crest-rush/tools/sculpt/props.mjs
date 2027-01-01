@@ -2,7 +2,6 @@
 // tint：會跟著每一棵（每一間）的顏色變化的部分；1 還會隨風搖，0.5 只換色。
 import { ell, cap, combine, hex, mix, smooth, clamp } from './sdf.mjs';
 import items from './items.mjs';
-import blocks from './blocks.mjs';
 import { T, S, join, scatter, kite, lathe, latheX, latheZ, cyl, ball, pill, torus, box, pad, ext, tube, sheet, oval, puffStar, star, heart, sleek, stripes } from './hard.mjs';
 
 const { abs, hypot, atan2, sin, cos, PI, max, min, floor } = Math;
@@ -157,20 +156,12 @@ const forest = {
     { g: join(...[-0.5, 0.5].map((d) => tube([[6.2 + d, 14, 2], [6.2 + d, 2.4, 2]], 0.035, 3, 5))), ...P(H('#e8d2a6')) },
     { g: T(box(1.4, 0.12, 0.5, 0.03), 6.2, 2.35, 2), ...P(RED) },
   ] },
-  acorn: { parts: [
-    { g: lathe([[0, -0.44], [0.06, -0.4], [0.26, -0.24], [0.32, 0.02], [0.3, 0.14]], 22, 3), c: down(H('#e8963c'), H('#ffbf5a'), -0.4, 0.1), rough: 0.16, glow: 0.9 },
-    { g: lathe([[0.3, 0.08], [0.39, 0.13], [0.36, 0.28], [0.2, 0.4], [0, 0.44]], 22, 3), rough: 0.7, c: (x, y, z) => mix(H('#8a5327'), H('#6a3c1a'), 0.5 + 0.5 * sin(atan2(z, x) * 14) * sin(y * 40)) },
-    { g: T(pill(0.035, 0.1, 3, 7), 0.02, 0.5, 0, 0, 0, -0.3), ...P(H('#6a3c1a')) },
-    { g: T(ext(star(0.12, 0.45), 0.03, 0.008), 0, -0.12, 0.3, 0.2), c: H('#fff3b0'), rough: 0.2, glow: 2.4 },
-  ] },
 };
 function T0(parts) { return parts.map((p) => ({ ...p, g: T(p.g.rotateZ(PI / 2), 0, 0.31, 0) })); }
 function crownBig(b) { const c = crown(b, { cell: 0.42, tris: 5200, q: 1.7 }); const f = c.f; const base = f; c.f = (x, y, z) => base(x, y, z) - 0.16 * sin(x * 2.3 + 1) * sin(y * 2.1) * sin(z * 2.2 + 2); return c; }
 
 /* ------------------------------------------------------------ 城市 */
 const city = {
-  cone: { parts: [{ g: join(T(pad(0.44, 0.05, 0.44, 0.02, 3), 0, 0.03, 0), lathe([[0.17, 0.05], [0.045, 0.66], [0, 0.67]], 16)), ...P(H('#ff6a2a'), 0.5) }, { g: join(lathe([[0.12, 0.235], [0.139, 0.24], [0.1145, 0.36], [0.1, 0.365]], 16), lathe([[0.08, 0.455], [0.0945, 0.46], [0.078, 0.54], [0.06, 0.545]], 16)), ...P(WHITE, 0.35) }] },
-  carton: { parts: [{ g: T(pad(0.62, 0.5, 0.5, 0.03, 3), 0, 0.26, 0), ...P(H('#d2a06a'), 0.85) }, { g: join(T(box(0.13, 0.012, 0.51, 0.002), 0, 0.515, 0), T(box(0.13, 0.14, 0.012, 0.002), 0, 0.44, 0.252)), ...P(H('#f0d9a8'), 0.4) }, { g: T(ext(heart(0.12), 0.01, 0.002), -0.16, 0.24, 0.25), ...P(RED) }] },
   gondola: { parts: [
     { g: lathe([[0, -2.5], [0.8, -2.45], [1.15, -2.1], [1.2, -1.5]], 18, 2), tint: 0.5, ...P(WHITE, 0.3) },
     { g: lathe([[1.2, -0.75], [1.25, -0.6], [0.8, -0.2], [0, -0.05]], 18, 2), tint: 0.5, ...P(WHITE, 0.3) },
@@ -356,5 +347,5 @@ export const moved = Object.fromEntries([...Object.entries(forest), ...Object.en
 const out = {};
 // 會湊近看或整張圖只有一個的，不需要遠景版
 const single = ['spring', 'castle', 'bigtree', 'bouncer'];
-for (const g of [forest, city, tale, gates, crowd, items, blocks]) for (const [k, v] of Object.entries(g)) if (!MOVED.includes(k)) out[k] = single.includes(k) ? { ...v, low: false } : v;
+for (const g of [forest, city, tale, gates, crowd, items]) for (const [k, v] of Object.entries(g)) if (!MOVED.includes(k)) out[k] = single.includes(k) ? { ...v, low: false } : v;
 export default out;

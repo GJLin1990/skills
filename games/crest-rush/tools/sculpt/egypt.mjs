@@ -2,7 +2,7 @@
 // 沒有用任何真實的神像、銘文或宗教圖案。
 import { ell, cap, combine, hex as H, mix, smooth, clamp, box as rbox } from './sdf.mjs';
 import { T, S, join, lathe, latheX, latheZ, cyl, ball, pill, torus, box, pad, ext, tube, sheet, star, oval, sleek } from './hard.mjs';
-import { face } from './blocks.mjs';
+import { face } from './face.mjs';
 import east from './huadong.mjs';
 
 const { PI, sin, cos, hypot, atan2, abs, floor, max, min, sqrt } = Math;
@@ -540,28 +540,8 @@ const things = {
     { g: T(ball(0.08, 8, 6), 0, 0.45, 0), ...P('#ffcf4a', 0.5) },
   ] },
   // 胖胖的大陶罐：藍白花紋，頭上蓋著小蓋子
-  blkPot: { lod: true, err: 0.02, parts: [
-    { g: lathe(sleek([[0, 0], [0.62, 0], [0.72, 0.1], [1.12, 0.75], [1.14, 1.12], [0.9, 1.6], [0.66, 1.78], [0.74, 1.92]], 4), 40, 1), ...P('#e27a4c', 0.45) },
-    { g: lathe(sleek([[0.84, 0.28], [1.0, 0.5], [0.985, 0.52]], 2), 40, 1), ...P(LAPIS, 0.4) }, teeth(18, 0.93, 0.31, 0.26, 0.2, '#fff6e6', -0.62),
-    { g: lathe([[1.075, 1.34], [0.945, 1.56], [0.93, 1.56]], 40, 1), ...P(LAPIS, 0.4) }, teeth(18, 1.06, 1.35, 0.28, 0.2, '#ffcf4a', 0.53),
-    { g: T(lathe(sleek([[0.78, 0], [0.8, 0.08], [0.5, 0.24], [0.12, 0.3], [0.16, 0.42], [0, 0.5]], 3), 26, 1), 0, 1.9, 0), ...P('#2a62bd', 0.4) },
-    { g: S(T(torus(0.24, 0.07, 18, 7), 1.12, 1.25, 0, 0, 0, 0.3)), ...P('#b94a2c', 0.5) },
-    ...face(0.98, 1.13, 1.5, { cheek: 0.13, turn: 0.45 }),
-  ] },
   // 鼓著臉的藍色小金字塔
-  blkPyra: { lod: true, err: 0.02, parts: [
-    ...[0, 1, 2, 3].map((i) => ({ g: T(pad(2.36 - i * 0.5, 0.5, 2.36 - i * 0.5, 0.09, 3), 0, 0.25 + i * 0.47, 0), ...P(i % 2 ? '#3f86e0' : '#2361c4', 0.45) })),
-    { g: T(lathe([[0.5, 0], [0, 0.66]], 4, 0.3), 0, 1.9, 0, 0, PI / 4), ...gold({ glow: 0.55 }) },
-    { g: join(...[0, 1, 2, 3].map((k) => T(box(1.9, 0.1, 0.06, 0.02), sin((k * PI) / 2) * 0.94, 0.5, cos((k * PI) / 2) * 0.94, 0, (k * PI) / 2))), ...gold({ glow: 0.1 }) },
-    ...face(0.92, 1.02, 1.35, { grump: true, cheek: 0.06, turn: 0.1 }),
-  ] },
   // 滾來滾去的大毛線球（中心在原點）
-  blkYarn: { lod: true, err: 0.02, parts: [
-    { g: ball(0.97, 24, 16), rough: 0.95, c: YARN },
-    { g: wrapY(0.985, 0.05, 15, 3), rough: 0.95, c: (x, y, z) => mix(H('#e0344f'), H('#ff8a90'), 0.5 + 0.5 * sin(x * 7 + y * 5 + z * 6)) },
-    { g: tube([[0.5, 0.85, 0.1], [0.9, 0.7, 0.2], [1.1, 0.2, 0.35], [1.05, -0.3, 0.2]], 0.05, 16, 6), ...P('#ff8a90', 0.95) },
-    ...face(0.08, 1.02, 1.5, { wow: true, cheek: 0.0, turn: 0 }),
-  ] },
 };
 /* ------------------------------------------------------------ 寶藏廳 */
 const GEM = ['#ff4f6a', '#37c2ff', '#4fe08a', '#b67bff'];

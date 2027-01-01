@@ -1,7 +1,6 @@
-// AI 對手：沿賽車線前視轉向，入彎減速或甩尾，閃避障礙與其他車手，直線才開氮氣。
+// AI 對手：沿賽車線前視轉向，入彎減速或甩尾，閃避漩渦、香蕉皮與其他車手，直線才開氮氣。
 import { clamp, lerp, smooth, wrapAngle } from './world.js';
 import { TUNE } from './ski.js';
-import { sway } from './blocks.js';
 import { landing } from './bloom.js';
 
 // 用 tools/rookie.mjs 對過：輕鬆＝不用氮氣也搶得到前面；標準＝會用氮氣的新手第一、二名，不用的落在後段但追得到；硬派＝要會甩尾
@@ -36,30 +35,6 @@ export class Pilot {
     this.holdT = 0;
     this.a = {};
     this.b = {};
-  }
-
-  /** 前面有擋路的東西：選一邊，瞄準它旁邊的空隙開過去。會動的看「我到的時候它在哪裡」 */
-  #pass(off, cur, room, sp) {
-    const { ski, sim } = this;
-    const L = sim.track.length;
-    let best = null;
-    for (const b of sim.solids) {
-      let ds = b.s - ski.s;
-      if (ds > L / 2) ds -= L;
-      if (ds < -L / 2) ds += L;
-      if (ds < -1.5 || ds > 12 + sp * 1.5) continue;
-      const at = b.kind === 'cross' ? sway(b, sim.t + Math.max(0, ds) / sp) : b.off;
-      const need = b.r + 1.75;
-      // 沿著目前到目標的連線，經過它的時候會在哪裡
-      const there = lerp(cur, off, clamp(ds / Math.max(8, 7 + sp * 0.72), 0, 1));
-      if (Math.abs(there - at) >= need && Math.abs(off - at) >= need) continue;
-      if (best && best.ds < ds) continue;
-      if (this.side?.b !== b) this.side = { b, e: there > at ? 1 : -1 };
-      let { e } = this.side;
-      if (Math.abs(at + e * need) > room + 0.4) e = this.side.e = -e;
-      best = { ds, off: clamp(at + e * need, -room, room) };
-    }
-    return best;
   }
 
   /** 被花苞彈上天：看著落點修方向。偶爾會看錯，摔到路外面去 */
@@ -138,7 +113,6 @@ export class Pilot {
       }
     }
     for (const h of sim.hazards) {
-      if (h.b) continue; // 會擋路的另外處理
       let ds = h.s - ski.s;
       if (ds > tr.length / 2) ds -= tr.length;
       if (ds < -tr.length / 2) ds += tr.length;
@@ -153,7 +127,7 @@ export class Pilot {
       }
       if (ds > -4 && ds < (h.whirl ? 62 : 42)) {
         const lat = h.off - (off + this.dodge);
-        const need = h.r + (h.soft ? 1 : 2.4);
+        const need = h.r + 2.4;
         if (Math.abs(lat) < need) dodge += (lat > 0 ? -1 : 1) * (need - Math.abs(lat)) * 1.5;
       }
     }
@@ -172,11 +146,6 @@ export class Pilot {
     // 偏離太多時分段回到賽車線，不急切
     const cur = ski.near.off ?? off;
     off = clamp(off, cur - 9, cur + 9);
-    const pass = this.#pass(off, cur, room, sp);
-    if (pass) {
-      off = pass.off;
-      look = clamp(pass.ds + 2, 7, look);
-    }
     const g = tr.at(ski.s + look, off, this.b);
     const want = Math.atan2(g.x - ski.p.x, g.z - ski.p.z);
     // 用「車頭與行進方向的平均」當參考，甩尾時才不會過度修正
