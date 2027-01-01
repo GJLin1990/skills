@@ -58,6 +58,22 @@ const GLYPH = /* glsl */ `
     float w = max(fwidth(g.x), fwidth(g.y)) + 1e-4;
     float ln = min(abs(p.x), 1.0); ln = 0.5 - abs(p.x);
     return vec2(smoothstep(w, -w, d), smoothstep(0.05 + w, 0.05 - w, ln) * 0.8);
+  }
+  /** 圖騰柱上的木雕：p.x 繞一圈 8 格、p.y 高度；一段大菱形、一段鋸齒、一段太陽、一段海浪。rgb 顏色、a 刻得多深 */
+  vec4 carve(vec2 p) {
+    const vec3 R = vec3(0.50, 0.030, 0.020), K = vec3(0.022, 0.014, 0.014), M = vec3(0.92, 0.80, 0.58), G = vec3(0.86, 0.43, 0.045), T = vec3(0.030, 0.26, 0.28);
+    float y = mod(p.y, 3.1), f = fract(p.x) - 0.5, wx = fwidth(p.x) * 1.2 + 1e-4, wy = fwidth(p.y) * 1.2 + 1e-4; vec3 c = R; float e = 0.0;
+    if (fract(p.x) < 0.0) c = K;
+    if (y < 1.28) { float d = (abs(f) * 2.0 + abs(y - 0.64) / 0.56), w = wx * 2.0 + wy * 1.8; c = K;
+      c = mix(c, G, smoothstep(1.0 + w, 1.0 - w, d)); c = mix(c, R, smoothstep(0.80 + w, 0.80 - w, d)); c = mix(c, M, smoothstep(0.52 + w, 0.52 - w, d)); c = mix(c, K, smoothstep(0.28 + w, 0.28 - w, d)); e = smoothstep(1.0, 0.2, d); }
+    else if (y < 1.72) { float z = (y - 1.50) / 0.44 + (abs(f) - 0.25) * 1.5, s = abs(z), w = wy * 2.3 + wx * 1.5; c = R; c = mix(c, M, smoothstep(0.24 + w, 0.24 - w, s)); c = mix(c, K, smoothstep(0.10 + w, 0.10 - w, s)); e = 0.5; }
+    else if (y < 2.52) { float g2 = fract(p.x * 0.5) - 0.5; vec2 q = vec2(g2 * 1.30, y - 2.12); float r = length(q), a = atan(q.y, q.x), w = max(wx * 0.65, wy); c = K;
+      c = mix(c, G, smoothstep(w, -w, r - 0.345 + 0.055 * step(0.0, sin(a * 12.0)))); c = mix(c, K, smoothstep(w, -w, r - 0.235)); c = mix(c, R, smoothstep(w, -w, r - 0.205)); c = mix(c, M, smoothstep(w, -w, r - 0.085)); e = smoothstep(0.36, 0.1, r); }
+    else if (y < 2.92) { float s = abs(fract((y - 2.52) / 0.20 + 0.22 * sin(p.x * 6.2832)) - 0.5), w = wy * 5.0 + wx * 1.4; c = mix(M, T, smoothstep(0.17 - w, 0.17 + w, s)); e = 0.4; }
+    else { float s = abs(f) * 2.0 - (1.0 - abs(y - 3.01) / 0.09 * 0.0) * (y - 2.92) / 0.18, w = wx * 2.0 + wy * 5.0; c = mix(G, K, smoothstep(-w, w, s)); e = 0.3; }
+    float ln = min(min(abs(y - 1.28), abs(y - 1.72)), min(min(abs(y - 2.52), abs(y - 2.92)), min(y, 3.1 - y)));
+    c = mix(M, c, smoothstep(0.020, 0.020 + wy, ln));
+    return vec4(c, e);
   }`;
 const EMIT = /* glsl */ `
       totalEmissiveRadiance += diffuseColor.rgb * vSurf.z * 8.0 * (0.35 + 0.12 * uNight);
@@ -186,6 +202,14 @@ const make = (more) =>
         float l = texture2D(uNoise, q * 0.85).b, m = texture2D(uNoise, q * 0.16 + 0.3).b, c = texture2D(uNoise, q * 2.4).g;
         diffuseColor.rgb *= (0.86 + 0.24 * m) * mix(1.0, (0.88 + 0.20 * l) * (1.0 - 0.10 * c), near);
         gFine = (l * 0.012 + c * 0.004) * near;
+      } else if (code > 21.5 && code < 22.5) { // 圖騰木雕：上了顏料的木頭，看得到底下的木紋和鑿痕
+        vec2 o = vec2(abs(vOP.x) > 8.0 ? abs(vOP.x) - 13.5 : vOP.x, vOP.z); if (vOP.x < -8.0) o.x = -o.x; // 大門的兩根柱子各自繞一圈
+        float l = texture2D(uFine, vec2(atan(o.y, o.x) * 0.62, vOP.y * 0.15)).b, m = texture2D(uNoise, vec2(atan(o.y, o.x) * 0.9, vOP.y * 0.5)).b;
+        vec4 k = carve(vec2(atan(o.y, o.x) * 1.27324, vOP.y * (length(o) > 0.62 ? 1.0 : 1.9) + 0.06));
+        float far = smoothstep(150.0, 70.0, length(vWPos - cameraPosition)), cap = smoothstep(0.6, 0.9, an.y);
+        vec3 wd = diffuseColor.rgb * (0.50 + 1.1 * l);
+        diffuseColor.rgb = mix(k.rgb * (0.70 + 0.55 * l) * (0.84 + 0.30 * m), wd, max(cap, smoothstep(0.66, 0.80, l * 0.7 + m * 0.35) * 0.55));
+        gFine = (l * 0.012 + k.a * 0.035) * near * far + 1e-5;
       } else if (code > 22.5) { // 刻在石頭上的圖畫文字；柱子上的那種還上了顏色
         float l = texture2D(uFine, q * 0.30).g, m = texture2D(uFine, q * 0.11 + 0.2).g;
         diffuseColor.rgb *= mix(1.0, (0.55 + 0.9 * l) * (0.76 + 0.48 * m), 0.4 + 0.6 * near);

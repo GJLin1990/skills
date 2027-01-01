@@ -17,13 +17,14 @@ import { Monster } from './monster.js';
 import { frost } from './ice.js';
 import { canvasTexture, mat4 } from './kit.js';
 import { CHEER, STREET, fanMaterial, model, openPack, paint, solidMaterial } from './solid.js';
+import { HATS, ROBE, board as totem, robeMaterial, tribeOf } from './tribe.js';
 import { clamp, lerp, mulberry, smooth } from '../sim/world.js';
 
 const THEME = {
   forest: { gate: 'gateForest', banner: [15, 2.1, 7.6, -0.75], ink: '#fff3d0', back: '#6b4226', line: '#ffcf5a', street: [0.30, 0.20, 0.10, 0.0], label: '森林' },
   city: { gate: 'gateMatsu', gate2: 'gateMat2', banner: [13.4, 1.55, 7.35, -0.4], banner2: [12, 1.3, 6.75, -0.4], ink: '#fff3d0', back: '#b3261a', line: '#ffc843', street: [0.11, 0.06, 0.03, 0.14], label: '神社' },
   tale: { gate: 'gateTale', banner: [11.5, 1.9, 8.1, -0.9], ink: '#ffffff', back: '#ff6f9f', line: '#fff1a8', street: [0.42, 0.28, 0.42, 0.0], label: '童話' },
-  huadong: { gate: 'gateFlower', gate2: 'gateBamboo', banner: [13.4, 1.75, 7.5, -0.75], banner2: [10.5, 1.3, 7.95, -0.5], ink: '#fff3d6', back: '#7a4a28', line: '#ffc24a', street: [0.34, 0.22, 0.12, 0.0], label: '花東' },
+  huadong: { gate: 'gateTotem', gate2: 'gateBamboo', banner: [15.6, 1.98, 8.55, -0.385], banner2: [10.5, 1.3, 7.95, -0.5], ink: '#fff3d6', back: '#7a4a28', line: '#ffc24a', street: [0.34, 0.22, 0.12, 0.0], label: '花東' },
   egypt: { gate: 'gateBazaar', gate2: 'gatePylon', banner: [12.6, 1.75, 7.45, -0.32], banner2: [10.5, 1.3, 8.1, -1.22], ink: '#fff3d6', back: '#1c5aa8', line: '#ffc843', street: [0.34, 0.23, 0.12, 0.0], label: '埃及' },
   snow: { gate: 'gateIce', gate2: 'gateSnow', banner: [13.2, 1.8, 7.35, -0.42], banner2: [12.2, 1.35, 8.05, -0.42], ink: '#ffffff', back: '#b8323c', line: '#ffe6a8', street: [0.20, 0.17, 0.13, 0.0], label: '雪國' },
   ruins: { gate: 'gateSign', gate2: 'gateBridge', banner: [12.6, 1.75, 7.35, -0.42], banner2: [10.5, 1.15, 8.1, -1.98], ink: '#d9cfb0', back: '#26383a', line: '#8f6a3a', street: [0.34, 0.24, 0.14, 0.0], label: '廢墟' },
@@ -99,7 +100,8 @@ export class LandView {
       m.scale.x = g.half / 13.5;
       m.castShadow = m.receiveShadow = true;
       const [w, h, y, z] = (g.index && T.banner2) || T.banner;
-      const tex = canvasTexture(1024, Math.round((1024 * h) / w), () => {});
+      const big = this.sim.map.id === 'huadong' && !g.index ? 2048 : 1024;
+      const tex = canvasTexture(big, Math.round((big * h) / w), () => {});
       const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), patchMaterial(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.35 }), { key: 'banner' }));
       b.position.set(0, y, z);
       b.rotation.y = Math.PI;
@@ -118,6 +120,7 @@ export class LandView {
       const c = tex.image;
       const g = c.getContext('2d');
       const { width: w, height: h } = c;
+      if (this.sim.map.id === 'huadong' && !index) { totem(g, w, h); tex.needsUpdate = true; continue; } // 花東的起點掛的是圖騰板，不寫字
       g.fillStyle = T.back;
       g.fillRect(0, 0, w, h);
       g.strokeStyle = T.line;
@@ -153,10 +156,18 @@ export class LandView {
     const mat = fanMaterial();
     const old = this.sim.map.id === 'ruins' ? new THREE.Color('#6d7a6c') : null; // 廢墟裡的是被丟下的舊玩偶，灰灰髒髒的
     list.forEach(([x, y, z, yaw, k], i) => this.scatter.add(ids[i % 4], x, y, z, yaw, k * 1.15, old, { mat, tiny: 230 }));
-    // 花東的觀眾頭上都戴著花環
+    // 花東的觀眾穿各族的衣服
     // 神社的觀眾穿法被、綁頭巾
     if (this.sim.map.id === 'city') list.forEach(([x, y, z, yaw, k], i) => this.scatter.add('happi', x, y, z, yaw, k * 1.15, HAPPI[i % HAPPI.length], { mat: fanMaterial(true), tiny: 120 }));
-    if (this.sim.map.id === 'huadong') list.forEach(([x, y, z, yaw, k]) => this.scatter.add('crownF', x, y, z, yaw, k * 1.15, null, { mat, tiny: 90 }));
+    if (this.sim.map.id === 'huadong') {
+      // 一族一族站在一起，衣服和頭上戴的是一整套，不混著穿
+      const cloth = robeMaterial();
+      list.forEach(([x, y, z, yaw, k, who], i) => {
+        const t = who ?? tribeOf(i);
+        this.scatter.add('robe', x, y, z, yaw, k * 1.15, ROBE[t], { mat: cloth, tiny: 120 });
+        this.scatter.add(HATS[t], x, y, z, yaw, k * 1.15, null, { mat, tiny: 90 });
+      });
+    }
   }
 
   #bounce() {

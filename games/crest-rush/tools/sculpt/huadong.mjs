@@ -1,7 +1,8 @@
 // 花東地圖的道具。地面 y = 0，正面朝 +Z。造型都是自己設計的：花環用真的會拿來編花環的花材（萬壽菊、雞冠花、綠葉），
-// 茅草屋、瞭望台、小米架只取一般的樣子，沒有用任何部落專屬的圖紋。
+// 茅草屋、瞭望台、小米架只取一般的樣子。木雕和衣服上的圖紋都是自己畫的幾何紋（太陽、山、海浪、菱形、小米、手牽手的人），
+// 參考各族公開介紹裡的配色和穿法，沒有照抄任何一個部落登記的圖紋。
 import { ell, cap, combine, hex as H, mix, smooth, clamp } from './sdf.mjs';
-import { T, S, join, lathe, latheX, latheZ, cyl, ball, pill, torus, box, pad, ext, tube, sheet, sleek } from './hard.mjs';
+import { T, S, join, lathe, latheX, latheZ, cyl, ball, pill, torus, box, pad, ext, tube, sheet, sleek, kite, scatter } from './hard.mjs';
 import { face } from './face.mjs';
 
 const { PI, sin, cos, hypot, atan2, abs, floor, max, min, sqrt } = Math;
@@ -396,4 +397,136 @@ const hualien = {
   ] },
 };
 
-export default { ...gate, ...village, ...crops, ...coast, ...roadside, ...hualien };
+
+/* ------------------------------------------------------------ 大樹、整片的樹林、檳榔樹 */
+/** 一層一層攤開的樹冠：每一層是一塊厚厚的雲，底下暗、上面亮 */
+const pads = (list, o = {}) => {
+  const base = combine(list.map(([x, y, z, r, s = 0.58]) => ({ f: ell(x, y, z, r, r * s, r), k: 0.10 * r })));
+  const q = o.q ?? 3.1;
+  const f = (x, y, z) => (base(x, y, z) - 0.13 * (sin(x * q + 1.3) * sin(y * q * 1.3) * sin(z * q + 0.7) + 0.55 * sin(x * q * 2.1 + z * 2) * sin(z * q * 1.9 + y * 3))) * 0.8;
+  const R = max(...list.map(([x, , z, r]) => hypot(x, z) + r)) + 0.4;
+  const y0 = min(...list.map(([, y, , r, s = 0.58]) => y - r * s)) - 0.3;
+  const y1 = max(...list.map(([, y, , r, s = 0.58]) => y + r * s)) + 0.4;
+  return { f, lo: [-R, y0, -R], hi: [R, y1, R], cell: o.cell ?? 0.26, tris: o.tris ?? 1200, tint: 1, rough: 0.85, c: (x, y, z, n) => mix(H('#5d6a58'), H('#ffffff'), clamp(0.10 + 0.42 * smooth(y0 + 0.5, y1 - 0.6, y) + 0.52 * smooth(-0.35, 0.9, n[1]))) };
+};
+/** 樹冠外緣探出來的一撮一撮葉子 */
+const sprigs = (c, list, n, k) => {
+  const one = T(join(ring(4, (a, i) => T(kite(0.10, 0.16, 0.42, 0.02), 0, 0, 0, -(0.5 + 0.35 * rnd(i, 2)), a + i * 0.4, 0))), 0, 0, 0, 0, 0, 0, k);
+  const rays = many(n, (i) => { const y = 1 - (1.55 * (i + 0.5)) / n; const a = i * 2.39996; const R = sqrt(1 - y * y); const b = list[i % list.length]; const d = [cos(a) * R, y * (b[4] ?? 0.58), sin(a) * R]; const far = b[3] * 1.15 + 0.25; return [[b[0] + d[0] * far, b[1] + d[1] * far, b[2] + d[2] * far], [-cos(a) * R, -y, -sin(a) * R]]; }).filter(([o]) => c.f(...o) > 0.02);
+  return { g: scatter(c.f, rays, one, 0.01, (i) => i * 1.7), tint: 1, rough: 0.85, lv: '0', c: c.c };
+};
+const BROWN = (x, y, z) => mix(H('#6d4326'), H('#4c2d19'), 0.5 + 0.5 * sin(atan2(z, x) * 9 + sin(y * 4)));
+const grand = (list, limbs, h, r, o = {}) => { const c = pads(list, o); return { lod: true, err: 0.11, low: 0.05, parts: [
+  { f: (x, y, z) => { const a = atan2(z, x); const t = clamp(y / h); return (hypot(x - 0.12 * sin(y * 1.4), z - 0.1 * sin(y * 1.1 + 1)) - r * (0.80 + 0.28 * smooth(0.6, 1, t) + 1.15 * (1 - t) ** 7 * (1 + 0.5 * sin(a * 5 + 0.6))) - 0.045 * sin(a * 7 + y * 1.3)) * 0.7; }, lo: [-r * 3.4, -0.3, -r * 3.4], hi: [r * 3.4, h, r * 3.4], cell: 0.11, tris: 420, rough: 0.92, grain: 'bark', c: BROWN },
+  { g: join(limbs.map(([x, y, z, w]) => tube([[0.1, h * 0.78, 0], [x * 0.35, h * 0.78 + (y - h * 0.78) * 0.45, z * 0.35], [x, y, z]], (t) => w * (1 - 0.6 * t), 8, 7))), rough: 0.92, grain: 'bark', c: BROWN },
+  c, sprigs(c, list, o.n ?? 170, o.leaf ?? 1.7),
+] }; };
+const ringPads = (n, R, y, r, a0 = 0, s) => many(n, (i) => { const a = a0 + (i / n) * 2 * PI; return [cos(a) * R * (0.92 + 0.16 * rnd(i, n)), y + 0.5 * (rnd(i, n + 1) - 0.5), sin(a) * R * (0.92 + 0.16 * rnd(i, n + 2)), r * (0.88 + 0.24 * rnd(i, n + 3)), s]; });
+const woods = {
+  // 田中央的大樹：樹冠寬寬的，像一把撐開的大傘
+  bigshade: grand([[0, 9.6, 0, 2.5], ...ringPads(5, 2.9, 8.4, 2.3, 0.4), ...ringPads(8, 5.2, 6.8, 2.0, 0), [0, 7.2, 0, 3.0]], ring(7, (a, i) => [cos(a + 0.3) * 4.2, 6.2 + 0.7 * rnd(i, 5), sin(a + 0.3) * 4.2, 0.32]), 4.4, 0.72, { tris: 1900, n: 230, leaf: 2.1, cell: 0.3 }),
+  // 路兩邊的行道樹：高一點、直一點
+  avenue: grand([[0, 8.6, 0, 1.9, 0.7], ...ringPads(4, 1.9, 7.3, 1.8, 0.5, 0.66), ...ringPads(5, 2.7, 5.7, 1.65, 0, 0.62), [0, 6.2, 0, 2.2, 0.7]], ring(5, (a, i) => [cos(a + 0.2) * 2.1, 5.3 + 0.6 * rnd(i, 6), sin(a + 0.2) * 2.1, 0.19]), 3.8, 0.38, { tris: 1150, n: 150, leaf: 1.6, cell: 0.24 }),
+  // 山坡上的一整片樹林：好幾棵的樹冠連在一起，看不到樹幹
+  woods1: (() => { const L = [[0, 2.7, 0, 2.7, 0.8], [3.0, 1.9, 0.9, 2.3, 0.82], [-2.7, 2.1, 1.5, 2.4, 0.84], [0.8, 1.8, -3.0, 2.3, 0.82], [-2.4, 1.5, -2.2, 2.1, 0.8], [1.5, 1.5, 3.3, 2.1, 0.84], [4.3, 1.0, -2.2, 1.9, 0.8], [-4.7, 1.1, -0.4, 1.9, 0.82]]; const c = pads(L, { tris: 460, cell: 0.34, q: 2.5 }); return { lod: true, err: 0.16, low: 0.06, parts: [c, sprigs(c, L, 90, 2.2)] }; })(),
+  woods2: (() => { const L = [[0.6, 3.4, 0.3, 2.3, 1.05], [-2.3, 2.1, -0.9, 2.3, 0.86], [2.9, 2.0, -1.2, 2.1, 0.86], [-0.6, 1.9, 2.8, 2.3, 0.84], [3.0, 1.3, 2.4, 1.9, 0.84], [-3.9, 1.2, 1.9, 1.8, 0.84], [-0.4, 1.5, -3.5, 2.0, 0.82]]; const c = pads(L, { tris: 420, cell: 0.34, q: 2.7 }); return { lod: true, err: 0.16, low: 0.06, parts: [c, sprigs(c, L, 80, 2.2)] }; })(),
+  // 檳榔樹：細細高高一根，頂上一小把葉子
+  areca: { lod: true, err: 0.03, low: 0.03, parts: [
+    { g: tube([[0, -0.3, 0], [0.05, 3, 0], [0.02, 6, 0.04], [0, 8.6, 0]], (t) => 0.15 - 0.045 * t + 0.07 * (1 - t) ** 8, 14, 7), rough: 0.9, grain: 'wood', c: (x, y) => mix(H('#8d8468'), H('#b9b18e'), smooth(0.55, 0.9, sin(y * 11))) },
+    { g: T(lathe([[0.11, 0], [0.19, 0.12], [0.16, 0.7], [0.07, 1.25]], 8, 2), 0, 8.5, 0), ...P('#8fb84e', 0.6) },
+    { g: join(many(9, (i) => T(sheet((u, v) => { const s = (u - 0.5) * 2; const w = 0.34 * sin(PI * clamp(v * 0.9 + 0.08)) ** 0.6; const l = 2.1 + 0.4 * rnd(i, 3); return [s * w, (0.95 - 0.09 * i) * v * l - (0.62 + 0.03 * i) * v * v * l - abs(s) * w * 0.8, v * l]; }, 2, 5, 0.02), 0, 9.55, 0, 0, i * 2.4))), rough: 0.7, tint: 1, keep: 1, c: (x, y, z) => mix(H('#4d8a3a'), H('#a2cf5e'), clamp(0.25 + 0.3 * hypot(x, z))) },
+    { g: join(ring(4, (a, i) => T(ball(0.15, 6, 5), cos(a) * 0.24, 8.35 - 0.16 * (i % 2), sin(a) * 0.24))), ...P('#e0922e', 0.6) },
+  ] },
+};
+
+/* ------------------------------------------------------------ 一整塊的作物：沿著田邊一塊接一塊，密密的看不到土。BW 沿路的長、BD 深 */
+const [BW, BD] = [2.5, 1.7];
+const spot = (i, k) => [(((i * 0.7548777) % 1) - 0.5) * BW, (((i * 0.5698403 + 0.3) % 1) - 0.5) * BD, rnd(i, k)];
+/** 一片細長的葉子（單面，左右交錯著朝不同方向） */
+const slip = (x, z, a, l, w, lean) => T(sheet((u, v) => [(u - 0.5) * w * (1 - v * 0.9), l * v * (1 - 0.28 * lean * v), l * lean * v * v * 0.7], 1, 2, 0.003), x, -0.05, z, 0, a);
+/** 垂下來的穗 */
+const drop = (x, z, a, h, out, l, r) => T(sheet((u, v) => { const t = v * 1.25 - 0.25; const q = max(0, t); return [(u - 0.5) * 2 * (0.008 + 1.35 * r * sin(PI * clamp(0.06 + v * 0.9)) ** 0.8), h - 0.22 * max(0, -t) * h - l * q * q, out * smooth(-0.25, 0.85, t)]; }, 1, 3, 0.02), x, 0, z, 0, a);
+const levels = (n, f, part) => [['0', 0, n, 1], ['1', 0, n, 2], ['2', 0, n, 4]].map(([lv, a, b, k]) => ({ ...part, keep: 1, lv, g: join(many(floor((b - a) / k), (i) => f(a + i * k))) }));
+const bed = (parts) => ({ lod: true, err: 0.01, parts: parts.flat() });
+const fieldbeds = {
+  riceB: bed([
+    levels(46, (i) => { const [x, z, r] = spot(i, 1); return slip(x, z, i * 2.4, 0.62 + 0.28 * r, 0.085, 0.45 + 0.6 * rnd(i, 2)); }, { rough: 0.8, tint: 1, c: (x, y) => mix(H('#7f9433'), H('#e2cf62'), smooth(0.05, 0.62, y)) }),
+    levels(44, (i) => { const [x, z, r] = spot(i + 100, 3); return drop(x, z, i * 1.9, 0.80 + 0.16 * r, 0.26, 0.30, 0.036); }, { rough: 0.7, tint: 1, c: (x, y) => mix(H('#cf8a1c'), H('#ffe07c'), smooth(0.45, 0.95, y)) }),
+  ]),
+  milletB: bed([
+    levels(40, (i) => { const [x, z, r] = spot(i, 1); return slip(x, z, i * 2.4, 0.7 + 0.3 * r, 0.12, 0.7 + 0.6 * rnd(i, 2)); }, { rough: 0.8, tint: 1, c: (x, y) => mix(H('#5f8032'), H('#bcc456'), smooth(0.1, 0.8, y)) }),
+    levels(28, (i) => { const [x, z, r] = spot(i + 100, 3); return drop(x, z, i * 1.9, 1.06 + 0.18 * r, 0.24, 0.44, 0.068); }, { rough: 0.9, tint: 1, c: (x, y) => mix(H('#b9701f'), H('#ffd27a'), smooth(0.55, 1.15, y)) }),
+  ]),
+  djulisB: bed([
+    levels(34, (i) => { const [x, z, r] = spot(i, 1); return slip(x, z, i * 2.4, 0.62 + 0.3 * r, 0.16, 0.8); }, { rough: 0.8, tint: 1, c: (x, y) => mix(H('#53783a'), H('#b0503f'), smooth(0.15, 0.75, y)) }),
+    levels(30, (i) => { const [x, z, r] = spot(i + 100, 3); return drop(x, z, i * 1.9, 1.16 + 0.28 * r, 0.22, 0.58, 0.085); }, { rough: 0.9, tint: 1, c: (x, y, z) => mix(H('#c8143c'), [H('#ff6a2a'), H('#ffae3a'), H('#f23c68'), H('#e8305a')][floor(rnd(floor(x * 5) + floor(z * 5) * 9, 3) * 4)], smooth(0.6, 1.4, y)) }),
+  ]),
+  // 金針花：綠葉鋪底，一朵一朵橘黃色的喇叭花開在上面
+  lilyB: bed([
+    levels(30, (i) => { const [x, z, r] = spot(i, 1); return slip(x, z, i * 2.4, 0.5 + 0.2 * r, 0.10, 1.1); }, { rough: 0.7, tint: 1, c: (x, y) => mix(H('#37752f'), H('#8cc24c'), smooth(0, 0.42, y)) }),
+    levels(18, (i) => { const [x, z, r] = spot(i + 60, 4); return slip(x * 0.94, z * 0.94, i * 2.4, 0.66 + 0.24 * r, 0.035, 0.05); }, { rough: 0.7, c: () => H('#6fa044') }),
+    ['0', '12'].map((lv, far) => ({ rough: 0.55, glow: 0.10, keep: 1, lv, ao: false,
+      g: join(many(far ? 12 : 18, (i) => { const [x, z, r] = spot((far ? i * 1.5 | 0 : i) + 60, 4); const k = (far ? 1.35 : 1) * (0.95 + 0.3 * rnd(i, 8)); return T(join(ring(far ? 4 : 6, (q) => T(sheet((u, v) => [(u - 0.5) * 2 * (v < 0.01 ? 0.02 : v > 0.99 ? 0.012 : 0.085), 0.17 * v * (1 - 0.35 * v), 0.01 + 0.2 * v ** 1.6], 1, 2, 0, 1), 0, 0, 0, 0, q))), x * 0.94, 0.60 + 0.22 * r, z * 0.94, 0.5 + 0.3 * rnd(i, 9), i * 2.1, 0, k); })),
+      c: (x, y, z) => mix(H('#ff8a14'), H('#ffc63c'), rnd(floor(x * 3.1) + floor(z * 3.3) * 7, 2) * 0.9) })),
+  ]),
+};
+
+/* ------------------------------------------------------------ 圖騰大門、圖騰柱 */
+const SUNRAY = (R, n, x, y, z) => join(many(n, (i) => { const a = (i / n) * 2 * PI; return T(box(0.2, R * 0.5, 0.18, 0.04), x + cos(a) * R * 1.36, y + sin(a) * R * 1.36, z, 0, 0, a - PI / 2, i % 2 ? 0.75 : 1.15, i % 2 ? 0.7 : 1, 1); }));
+const RED = H('#b3261e');
+const totem = {
+  gateTotem: { lod: true, err: 0.07, parts: [
+    // 兩根大木柱：整根刻滿圖紋
+    { g: join(...[-1, 1].map((s) => T(lathe([[0.98, -0.3], [1.02, 0.5], [0.86, 0.75], [0.82, 9.9], [0.95, 10.2], [0, 10.25]], 26, 12), s * GX, 0, 0))), rough: 0.72, grain: 'totem', c: () => H('#8a5530') },
+    // 橫梁：厚厚一塊，正反面貼圖騰板（landview 的 banner）
+    { g: join(T(box(GX * 2 + 4.6, 2.5, 0.72, 0.1), 0, 8.55, 0), T(box(GX * 2 + 6.4, 0.5, 1.0, 0.1), 0, 10.05, 0), T(box(GX * 2 + 3.4, 0.34, 0.9, 0.08), 0, 7.2, 0)), rough: 0.8, grain: 'wood', c: (x, y) => mix(H('#6b3f22'), H('#8c5832'), 0.5 + 0.5 * sin(x * 1.7 + y)) },
+    // 梁上的太陽
+    { g: T(cyl(1.62, 0.5, 40, 0.1), 0, 11.5, 0, PI / 2), ...P(RED, 0.6, { glow: 0.06 }) },
+    { g: join(...[-1, 1].map((s) => T(torus(1.16, 0.14, 40, 8), 0, 11.5, s * 0.26)), ...[-1, 1].map((s) => T(cyl(0.58, 0.1, 30, 0.04), 0, 11.5, s * 0.28, PI / 2))), ...P('#ffc63a', 0.5, { glow: 0.25 }) },
+    { g: SUNRAY(1.62, 20, 0, 11.5, 0), rough: 0.6, glow: 0.12, c: (x, y) => (sin(atan2(y - 11.5, x) * 10) > 0 ? H('#ffc63a') : H('#f4ead6')) },
+    // 柱頭和柱腰纏著花
+    ...[-1, 1].flatMap((s) => [
+      ...garland(loop(1.12, s * GX, 6.5, 0, { tilt: PI / 2, n: 14 }), 0.36, 22, { seed: 61 + s, leaf: 0.9, wide: 0.7, glow: 0.2 }),
+      ...garland(loop(1.25, s * GX, 0.75, 0, { tilt: PI / 2, n: 14 }), 0.46, 24, { seed: 64 + s, leaf: 1, wide: 1.0, glow: 0.2 }),
+    ]),
+    ...garland(many(33, (i) => { const t = i / 32; return [(t - 0.5) * (GX * 2 - 2.2), 6.95 - 0.55 * abs(sin(t * PI * 5)), -0.5]; }), 0.27, 96, { seed: 67, leaf: 0.85, wide: 0.7, glow: 0.22 }),
+  ] },
+  // 路邊的圖騰柱：頂上一圈花
+  totemP: { lod: true, err: 0.03, parts: [
+    { g: lathe([[0.5, -0.3], [0.52, 0.18], [0.4, 0.34], [0.37, 4.5], [0.47, 4.66], [0.47, 4.86], [0, 4.95]], 18, 12), rough: 0.72, grain: 'totem', c: () => H('#8a5530') },
+    { g: lathe([[0.3, 4.9], [0.42, 5.25], [0.34, 5.6], [0, 5.72]], 14, 3), rough: 0.7, grain: 'wood', c: () => H('#6b3f22') },
+    ...garland(loop(0.52, 0, 4.2, 0, { tilt: PI / 2, n: 10 }), 0.17, 14, { seed: 71, leaf: 0.8, wide: 0.5 }),
+  ] },
+  // 大木鼓：跳舞圍著的中心
+  drum: { lod: true, err: 0.03, parts: [
+    { g: lathe([[0.7, 0], [0.86, 0.35], [0.88, 0.8], [0.78, 1.24], [0.7, 1.26]], 24, 6), rough: 0.72, grain: 'totem', c: () => H('#8a5530') },
+    { g: lathe([[0.79, 1.18], [0.8, 1.27], [0.66, 1.34], [0, 1.35]], 24, 2), ...P('#f0e0bd', 0.7) },
+    { g: join(...ring(10, (a) => T(cyl(0.03, 1.0, 5, 0.004), cos(a) * 0.88, 0.72, sin(a) * 0.88))), ...P('#d9c08a', 0.8) },
+  ] },
+};
+
+/* ------------------------------------------------------------ 觀眾穿的：衣服的圖紋由 tribe.js 畫，這裡只有布的形狀和頭上戴的 */
+const HEAD = (r, x, y, n = 20) => T(torus(0.318, r, n, 6), 0, y, 0.01, PI / 2 + 0.05, 0, 0, 1, 0.9, x);
+const plume = (x, y, z, a, t, l, w) => T(sheet((u, v) => { const q = (u - 0.5) * 2; return [q * w * sin(PI * clamp(0.08 + v * 0.84)) ** 0.7, v * l, -0.10 * v * v * l]; }, 2, 3, 0.008), x, y, z, t, a, 0);
+const wear = {
+  robe: { lod: false, parts: [{ keep: 1, g: sheet((u, v) => { const a = u * 2 * PI + PI; const y = 0.10 + v * 0.49; const w = 0.300 + 0.05 * sin(v * PI * 0.8) + 0.05 * (1 - v) ** 2; return [sin(a) * w, y, cos(a) * w * 0.92]; }, 18, 4, 0, 1), rough: 0.9, c: () => H('#ffffff'), ao: false }] },
+  // 花蓮阿美族：紅色頭帶、一圈白毛球，後面一排高高的白羽毛
+  hatAmis: { lod: false, parts: [
+    { g: HEAD(0.05, 1.5, 0.99), ...P('#d81f2a', 0.8) },
+    { g: join(...many(12, (i) => { const a = (i / 12) * 2 * PI; return T(ball(0.055, 6, 4), sin(a) * 0.35, 1.045, 0.01 + cos(a) * 0.32); })), ...P('#fffdf6', 0.9, { glow: 0.12 }) },
+    { g: join(...many(9, (i) => { const a = ((i - 4) / 4) * 1.25; return plume(sin(a) * 0.3, 1.02, -cos(a) * 0.27, a * -1 + PI, -0.12, 0.46 - 0.03 * abs(i - 4), 0.065); })), rough: 0.85, glow: 0.12, c: (x, y) => mix(H('#ffffff'), H('#ffd9d4'), smooth(1.25, 1.02, y)) },
+  ] },
+  // 卑南族：大大的花環
+  hatPuyuma: { lod: false, parts: garland(loop(0.31, 0, 1.0, 0.0, { tilt: PI / 2, n: 12 }), 0.115, 10, { seed: 81, leaf: 0.9, wide: 0.2, glow: 0.12 }) },
+  // 布農族：深色頭帶，上面是彩色菱形
+  hatBunun: { lod: false, parts: [
+    { g: HEAD(0.045, 1.7, 0.98, 24), rough: 0.85, c: (x, y, z) => { const k = abs(((atan2(z, x) * 5) / PI) % 1 - (atan2(z, x) < 0 ? -0.5 : 0.5)) * 2; return k > 0.55 ? H('#e03a4e') : k > 0.3 ? H('#ffd24a') : H('#2b2436'); } },
+    { g: join(...[-1, 1].map((s) => T(ball(0.06, 8, 6), s * 0.33, 0.94, 0.04))), ...P('#7a4fb0', 0.8) },
+  ] },
+  // 太魯閣族：白底紅黑的織帶
+  hatTruku: { lod: false, parts: [
+    { g: HEAD(0.045, 1.7, 0.98, 24), rough: 0.9, c: (x, y, z) => (sin(atan2(z, x) * 12) > 0.35 ? H('#c9202c') : y > 1.0 ? H('#2a2226') : H('#fdf6e8')) },
+  ] },
+};
+
+export default { ...gate, ...village, ...crops, ...coast, ...roadside, ...hualien, ...woods, ...fieldbeds, ...totem, ...wear };
