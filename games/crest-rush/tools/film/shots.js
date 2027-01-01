@@ -38,7 +38,7 @@ export const CINE = {
   ghost2: { map: 'city', time: 'night', u: 0.89, warm: 1, len: 1.9, v: 29, ghost: -1.4, cars: [['shiba', 0, -2.4]],
     cam: { ring: { turn: [-50, -32], dist: [7.6, 6.6], up: [1.4, 1.2], aim: 0.9, side: 0.8 }, fov: 50 } },
   // 多人連線：頭上有朋友的名字
-  net: { map: 'city', time: 'night', u: 0.0145, warm: 1, len: 1.9, v: 27, sky: 9, tags: { sparrow: '米米', cat: '阿哲', elephant: '小波' }, cars: [['shiba', 0, 0], ['cat', -3.5, 3], ['elephant', -5, -3.2], ['sparrow', -9, 0.4]],
+  net: { map: 'city', time: 'night', u: 0.0165, warm: 1, len: 1.9, v: 23, sky: 9, tags: { sparrow: '米米', cat: '阿哲', elephant: '小波' }, cars: [['shiba', 0, 0], ['cat', -3.5, 3], ['elephant', -5, -3.2], ['sparrow', -9, 0.4]],
     cam: { ring: { turn: [12, -8], dist: [10, 9], up: [2, 1.6], aim: 1.3 }, fov: 38 } },
 
   // 八張地圖：每張一小節，拍最有特色的那個地方
@@ -51,7 +51,7 @@ export const CINE = {
   m_ruins: { map: 'ruins', time: 'dusk', u: 0.53, warm: 1, len: 1.9, v: 26, cars: PACK, cam: { ring: { turn: [10, -6], dist: [9.5, 7.5], up: 1.2, aim: 3.2 }, fov: 58 } },
   m_city: { map: 'city', time: 'night', u: 0.262, warm: 1, len: 0.95, v: 26, cars: PACK, sky: 13.8, cam: { ring: { turn: [176, 184], dist: 11, up: 2, aim: 5.4 }, fov: 62 } },
   end: { map: 'city', time: 'night', u: 0.24, warm: 1, len: 5.6, v: 24, cars: PACK, sky: 10, cam: { ring: { turn: [178, 183], dist: 11, up: 2, aim: 5.6 }, fov: 62 } },
-  m_city2: { map: 'city', time: 'night', u: 0.209, warm: 1, len: 0.95, v: 28, cars: PACK, cam: { ring: { turn: [170, 182], dist: 9, up: 2.2, aim: 1.6 }, fov: 66 } },
+  m_city2: { map: 'city', time: 'night', u: 0.197, warm: 1, len: 0.95, v: 28, cars: PACK, cam: { ring: { turn: [170, 182], dist: 9, up: 2.2, aim: 1.6 }, fov: 66 } },
   m_snow: { map: 'snow', time: 'night', u: 0.55, warm: 1, len: 1.9, v: 28, cars: PACK, cam: { ring: { turn: [156, 140], dist: [11, 9], up: [2.8, 2.2], aim: 3.2 }, fov: 60 } },
   m_sea: { map: 'sea', time: 'day', u: 0.338, warm: 1, len: 1.9, v: 30, cars: PACK, cam: { tri: { at: 0.372, off: 7, up: 1.6, aim: 1.2 }, fov: [40, 62], ease: 'lin' } },
   m_sea2: { map: 'sea', time: 'day', u: 0.335, warm: 1, len: 1.9, v: 30, cars: PACK, cam: { ring: { turn: [180, 140], dist: 9, up: 2, aim: 1.4 }, fov: 62 } },

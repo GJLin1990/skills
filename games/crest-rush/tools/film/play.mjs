@@ -49,7 +49,7 @@ for (const name of names.split(',')) {
   });
   // 影片要在手機上看，中招小視窗和動物講的話放大一點才看得清楚（字和畫面都是遊戲自己畫的）
   if (S.big) await p.addStyleTag({ content: '.pip{width:308px!important}.pip div{font-size:18px!important}.chat{--h:50px!important;font-size:30px!important}' });
-  if (S.clean) await p.addStyleTag({ content: '.touch,.strip,.orbs{visibility:hidden!important}' }); // 下面要放地名，先收起按鈕
+  if (S.clean) await p.addStyleTag({ content: '.touch,.strip,.orbs,.tr,.tools,.rank,.top,.live,.tl>*:not(.chat),.feed{opacity:0!important}' }); // 只留動物講的話和提示，才看得到大怪物的臉
   await p.tap(`[data-act=${S.mode}]`);
   await p.evaluate((m) => window.__game.pickMap(m), S.map);
   await p.waitForFunction((m) => window.__game.state === 'select' && !window.__game.busy && window.__game.sim.map.id === m, S.map, { timeout: 60000 });

@@ -27,7 +27,7 @@ export const EDL = [
   { b: 32, n: 4, c: 'p_ufo', mode: MODE.item },
   { b: 36, n: 4, c: 'p_rice', mode: MODE.item },
   { b: 40, n: 2, c: 'p_ghost', at: 20, mode: MODE.trial },
-  { b: 42, n: 2, c: 'ghost', at: 10, mode: MODE.trial },
+  { b: 42, n: 2, c: 'ghost', at: 48, mode: MODE.trial },
   { b: 44, n: 4, lobby: 4, mode: MODE.online },
   { b: 48, n: 4, c: 'net', mode: MODE.online },
   { b: 52, n: 4, c: 'm_forest', ...map('螢火森林', '繞著巨木一圈一圈往下衝', '#2f8f3f') },
