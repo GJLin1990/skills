@@ -251,11 +251,12 @@ export function toys(track, map, blocks = [], seed = 5) {
   const list = [];
   const L = track.length;
   const busy = [...(map.ramps ?? []), ...(map.pads ?? []), ...(map.bounce ?? [])].map((r) => r.at * L).concat(blocks.map((b) => b.s));
-  for (let s = 40; s < L - 30; s += 34 + rnd() * 26) {
+  const [gap, more, most] = map.strew ?? [34, 26, 3.4];
+  for (let s = 40; s < L - 30; s += gap + rnd() * more) {
     if (busy.some((b) => Math.abs(b - s) < 14)) continue;
     // 整條路面哪裡都可能有，一小群散著放
     const at = (rnd() * 2 - 1) * (track.at(s, 0).w - 1.3);
-    const n = 1 + ((rnd() * 3.4) | 0);
+    const n = 1 + ((rnd() * most) | 0);
     const kind = (rnd() * 3) | 0;
     for (let k = 0; k < n; k++) {
       const a = track.at(s + k * 1.9, 0);

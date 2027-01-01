@@ -174,7 +174,7 @@ export class RaceSim {
       ...(map.castle ? [[map.castle * track.length, 26, 26]] : []),
       // 雲霄飛車上專心享受坡度，不擺障礙
       ...(map.banked ? [[map.banked.from * track.length, 20, (map.banked.to - map.banked.from) * track.length + 20]] : []),
-    ], (s) => this.waves.deck[track.idx(Math.round(s / track.step))] > 0 && map.id !== 'city', rnd);
+    ], (s) => this.waves.deck[track.idx(Math.round(s / track.step))] > 0 && map.id !== 'city', rnd, map.space && { space: map.space, calm: map.calm ?? [] });
     this.toys = toys(track, map, this.blocks, (rnd() * 1e6) | 0);
     this.solids = this.blocks.filter((b) => b.kind !== 'mud');
     this.muds = this.blocks.filter((b) => b.kind === 'mud');

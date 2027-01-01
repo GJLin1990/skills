@@ -15,18 +15,18 @@ const MOVER = 1.25;
  * 花樣：one 一個　mid 靠中間　pair 前後兩個　zig 前後三個　mud 水窪　cross 橫越的東西
  * rnd：橫的位置整條路隨便放，連花樣的順序、前後也會洗牌，同一個種子排出來一定一樣
  */
-export function layout(track, names, busy, wood, rnd) {
+export function layout(track, names, busy, wood, rnd, even) {
   // 洗牌洗到位置不夠排的時候會少掉幾組，多洗幾次挑排得最滿的
   let best = [];
   for (let t = 0; t < 10; t++) {
-    const one = deal(track, names, busy, wood, mulberry((rnd() * 1e9) | 0));
+    const one = deal(track, names, busy, wood, mulberry((rnd() * 1e9) | 0), even);
     if (one.groups > (best.groups ?? -1)) best = one;
     if (one.groups === names.length) break;
   }
   return best;
 }
 
-function deal(track, names, busy, wood, rnd) {
+function deal(track, names, busy, wood, rnd, { space = 42, calm = [] } = {}) {
   const list = [...names];
   for (let i = list.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [list[i], list[j]] = [list[j], list[i]]; }
   const L = track.length;
@@ -46,16 +46,19 @@ function deal(track, names, busy, wood, rnd) {
   out.groups = 0;
   const from = 105;
   const to = L - 45;
-  let last = from - 50;
+  let last = from - space - 8;
+  // 不放障礙的路段先扣掉，剩下的路平均分，才不會全擠在那幾段的前後
+  const gone = calm.reduce((n, [a, b]) => n + (b - a) * L, 0);
+  const open = (d) => { let s = from + d; for (const [a, b] of calm) if (s > a * L) s += (b - a) * L; return s; };
   list.forEach((name, i) => {
     let kind = name;
-    const want = from + ((i + 0.5 + (rnd() - 0.5) * 0.7) / list.length) * (to - from);
+    const want = open(((i + 0.5 + (rnd() - 0.5) * 0.7) / list.length) * (to - from - gone));
     let tail = 0;
     const find = () => {
       let best = null;
       for (let d = 0; d < 90; d += 3)
         for (const s of d ? [want + d, want - d] : [want]) {
-          if (s < last + 42 || s + tail > to || !free(s, 9, tail + 9)) continue;
+          if (s < last + space || s + tail > to || !free(s, 9, tail + 9)) continue;
           const k = Math.max(bend(s), tail ? bend(s + tail) : 0);
           if (kind === 'mud' ? wood(s) : k > 0.021) continue;
           const cost = d * 0.02 + Math.max(0, k - 0.012) * 420;

@@ -145,7 +145,10 @@ export const MAPS = [
     pads: [{ at: 0.1015, off: 0 }, { at: 0.3045, off: 0 }, { at: 0.5435, off: 0 }, { at: 0.6365, off: 0 }, { at: 0.787, off: 0 }, { at: 0.869, off: 0 }, { at: 0.984, off: 0 }],
     bounce: [],
     marks: [mark('花環部落', 0.003), mark('金黃稻浪', 0.056), mark('紅藜田', 0.148), mark('綠色隧道', 0.262), mark('金針花山', 0.322), mark('熱氣球高台', 0.594), mark('太魯閣峽谷', 0.676), mark('海岸鐵道', 0.745), mark('八拱跨海橋', 0.793), mark('海上溫泉', 0.884), mark('回家的路', 0.946)],
-    blocks: ['cross', 'one', 'mud', 'zig', 'mud', 'pair', 'cross', 'mid', 'cross', 'mud', 'zig', 'one', 'cross', 'pair', 'cross', 'mid', 'one'],
+    // 路本身就夠彎了，障礙少少的就好；strew＝撞得飛的小東西每隔幾公尺一小群、最多幾個
+    blocks: ['cross', 'one', 'mud', 'pair', 'cross', 'mid', 'mud'],
+    strew: [92, 60, 2.2],
+    space: 90, // 兩組障礙至少隔幾公尺；有寫的地圖才會把障礙平均分到整圈
     calm: [[0.325, 0.587], [0.642, 0.70], [0.794, 0.863]],
     gates: [0, 0.3125, 0.772],
     buds: { at: 0.9075, to: 0.94, offs: [-4.4, 0, 4.4], r: 2.2, time: 2.8 },
