@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import bin from '../assets/cars.bin?inline';
 import props from '../assets/props.bin?inline';
+import huadong from '../assets/huadong.bin?inline';
 import { unpack, geometry } from './models.js';
 import { patchMaterial } from './env.js';
 
@@ -103,6 +104,7 @@ const make = (more) =>
 /** lod：0 近看、1 對手與中景、2 遠景（沒有那一級就往精緻的找） */
 export const model = (id, lod = 0) => {
   models ??= { ...unpack(bin), ...unpack(props) };
+  if (!models[id]) Object.assign(models, unpack(huadong)); // 花東的模型很多，第一次進去才解開，不玩的人不用等、也不佔記憶體
   geos ??= {};
   let k = id;
   for (let l = lod; l > 0; l--)

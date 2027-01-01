@@ -1,4 +1,4 @@
-// 把雕塑烘焙成遊戲用的網格：node tools/sculpt/bake.mjs [animals|cars]
+// 把雕塑烘焙成遊戲用的網格：node tools/sculpt/bake.mjs [animals|cars|props|huadong]
 // 產出 src/assets/<名稱>.bin：[標頭長度 u32][JSON 標頭][資料]
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -265,7 +265,7 @@ if (!isMainThread) {
   const defs = kind === 'animals' ? null : (await import(`./${kind}.mjs`)).default;
   parentPort.on('message', async (id) => parentPort.postMessage(defs ? await solid(id, defs[id]) : await animal(id)));
 } else {
-  const kinds = process.argv[2] ? [process.argv[2]] : ['animals', 'cars', 'props'];
+  const kinds = process.argv[2] ? [process.argv[2]] : ['animals', 'cars', 'props', 'huadong'];
   for (const kind of kinds) {
     const t = Date.now();
     const ids = kind === 'animals' ? Object.keys(ANIMALS) : Object.keys((await import(`./${kind}.mjs`)).default);
