@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, mulberry, noise2, smooth } from '../sim/world.js';
 import { SKY_GLSL, U } from './env.js';
 import { model, paint, solidMaterial } from './solid.js';
+import { gorge } from './gorge.js';
 
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 const m4 = new THREE.Matrix4();
@@ -152,7 +153,7 @@ function bridge(sim) {
 }
 
 /* ------------------------------------------------------------ 海岸小火車 */
-export const RAILWAY = { u0: 0.7385, u1: 0.7895, side: 1, d: 13.5 };
+export const RAILWAY = { u0: 0.7485, u1: 0.7895, side: 1, d: 13.5 };
 /** 鐵軌的中線：跟著公路走，兩頭各進一座山洞 */
 export function railway(sim) {
   const { track: t } = sim;
@@ -238,7 +239,8 @@ export function pacific(d) {
   const group = new THREE.Group();
   const line = (d.railLine = d.railLine ?? railway(sim));
   const len = line.getLength();
-  group.add(bridge(sim), rails(sim, line));
+  const taroko = gorge(d);
+  group.add(bridge(sim), rails(sim, line), taroko);
   for (const [f, e] of [[0, 1], [1, -1]]) {
     const m = new THREE.Mesh(model('portal', 0).geo, solidMaterial());
     line.getPointAt(f, m.position);
@@ -281,12 +283,19 @@ export function pacific(d) {
   splash.setColorAt(0, new THREE.Color(0, 0, 0));
   splash.frustumCulled = false;
   splash.renderOrder = 3;
-  group.add(raft, school, splash);
-  const period = len + CARS * GAP + 260; // 開過去之後隔一陣子才有下一班
+  // 海豚：三五隻一起，跟著海岸公路往南游
+  const pod = [5, 7, 9][q.level];
+  const pods = Array.from({ length: pod }, (_, i) => ({ lag: (i % 4) * 5.5 + rnd() * 2 + (i > 4 ? 46 : 0), side: 21 + (i % 3) * 5 + rnd() * 3, p: i * 0.37, k: 0.95 + rnd() * 0.35 }));
+  const dolphin = new THREE.InstancedMesh(model('dolphin', 0).geo, solidMaterial(), pod);
+  dolphin.frustumCulled = false;
+  dolphin.castShadow = false;
+  group.add(raft, school, splash, dolphin);
+  const period = len + CARS * GAP + 110; // 開過去之後隔幾秒才有下一班
   const c0 = new THREE.Vector3();
   const c1 = new THREE.Vector3();
   const on = new THREE.Vector3();
   group.userData.tick = (t, cam) => {
+    taroko.userData.tick(t, cam);
     const head = (t * 15 + 60) % period;
     train.forEach((m, i) => {
       const s = head - i * GAP;
@@ -309,6 +318,20 @@ export function pacific(d) {
       raft.setMatrixAt(i, m4.compose(v3.set(r.x + Math.sin(t * 0.07 + r.p) * 2, y - 0.06, r.z + Math.cos(t * 0.06 + r.p) * 2), q4.setFromEuler(eu.set(0.05 * Math.sin(t * 0.9 + r.p), r.yaw + 0.12 * Math.sin(t * 0.1 + r.p), 0.06 * Math.sin(t * 1.1 + r.p))), s3.setScalar(1.15)));
     });
     raft.instanceMatrix.needsUpdate = true;
+    dolphin.visible = cam.x > 40 && cam.z < 90 && cam.z > -260;
+    if (dolphin.visible) {
+      pods.forEach((f, i) => {
+        // 每 2.6 秒躍出水面一次
+        const s = (t * 9 - f.lag + 4000) % 210;
+        const z = -168 + s;
+        const x = 168 + sim.map.coast.bend * (Math.sin(z * 0.021) + 0.5 * Math.sin(z * 0.053 + 1)) + f.side + 4 * smooth(-60, 20, z);
+        const k = ((t + f.p) / 2.6) % 1;
+        const up = k < 0.5 ? Math.sin(k * 2 * Math.PI) : -0.55 * Math.sin((k - 0.5) * 2 * Math.PI);
+        const edge = smooth(0, 18, s) * smooth(210, 192, s);
+        dolphin.setMatrixAt(i, m4.compose(v3.set(x, -1.5 + up * 3.6 * edge - 2 * (1 - edge), z), q4.setFromEuler(eu.set(-Math.cos(k * 2 * Math.PI) * 0.85, 0, 0)), s3.setScalar(f.k * 1.15)));
+      });
+      dolphin.instanceMatrix.needsUpdate = true;
+    }
     const close = (cam.x - 260) ** 2 + (cam.z - 110) ** 2 < 62000;
     school.visible = splash.visible = close;
     if (!close) return;

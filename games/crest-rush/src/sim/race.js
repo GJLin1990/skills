@@ -146,14 +146,20 @@ export class RaceSim {
         this.pickups.push({ row: -3, x: a.x, z: a.z, y, s: track.nearest(a.x, a.z, this.buds.s0 + f * (this.buds.s1 - this.buds.s0), 50, {}).s, taken: 0, lift: 9, id: this.pickups.length });
       }
     }
+    this.lay = 1;
     this.#buildBlocks();
-    this.toys = toys(track, map, this.blocks);
+    this.#mark();
+  }
+
+  /** 電腦車和鏡頭要留意的東西 */
+  #mark() {
     this.hazards = [...this.bounce.map((b) => ({ s: b.s, off: b.off, r: b.r * 0.4 })), ...this.solids.map((b) => ({ s: b.s, off: b.off, r: b.r, b })), ...this.muds.map((b) => ({ s: b.s, off: b.off, r: b.w * 0.72, soft: true }))];
   }
 
   /** 障礙：[位置, 前面要留空, 後面要留空] 不能跟別的東西疊在一起 */
   #buildBlocks() {
     const { R, track, map } = this;
+    const rnd = mulberry(this.lay * 7919 + 13);
     const rows = [...new Set(this.pickups.filter((p) => !p.lift).map((p) => p.row))].map((r) => Math.min(...this.pickups.filter((p) => p.row === r).map((p) => p.s)));
     this.blocks = layout(track, map.blocks ?? [], [
       ...this.ramps.map((r) => [r.s, 16, 42]),
@@ -168,7 +174,8 @@ export class RaceSim {
       ...(map.castle ? [[map.castle * track.length, 26, 26]] : []),
       // 雲霄飛車上專心享受坡度，不擺障礙
       ...(map.banked ? [[map.banked.from * track.length, 20, (map.banked.to - map.banked.from) * track.length + 20]] : []),
-    ], (s) => this.waves.deck[track.idx(Math.round(s / track.step))] > 0 && map.id !== 'city');
+    ], (s) => this.waves.deck[track.idx(Math.round(s / track.step))] > 0 && map.id !== 'city', rnd);
+    this.toys = toys(track, map, this.blocks, (rnd() * 1e6) | 0);
     this.solids = this.blocks.filter((b) => b.kind !== 'mud');
     this.muds = this.blocks.filter((b) => b.kind === 'mud');
     for (const b of this.solids) {
@@ -178,10 +185,24 @@ export class RaceSim {
         const c = this.world.createCollider(desc.setRestitution(0.2).setFriction(0.02).setCollisionGroups(G_STATIC), b.body);
         this.colliderOwner.set(c.handle, { type: 'block', ref: b });
       } else {
-        const c = this.#static(desc.setTranslation(b.x, b.y + 2.6, b.z), 'block', 0.2, 0.02);
-        this.colliderOwner.set(c.handle, { type: 'block', ref: b });
+        b.col = this.#static(desc.setTranslation(b.x, b.y + 2.6, b.z), 'block', 0.2, 0.02);
+        this.colliderOwner.set(b.col.handle, { type: 'block', ref: b });
       }
     }
+  }
+
+  /** 障礙和路上的小東西重新洗牌。同一個 lay 排出來一定一樣，連線的人才會看到同一份 */
+  #shuffle(lay) {
+    if (!this.land || lay === this.lay) return;
+    this.lay = lay;
+    for (const b of this.solids) {
+      const c = b.col ?? b.body.collider(0);
+      this.colliderOwner.delete(c.handle);
+      if (b.col) this.world.removeCollider(b.col, false);
+      else this.world.removeRigidBody(b.body);
+    }
+    this.#buildBlocks();
+    this.#mark();
   }
 
   #moveBlocks() {
@@ -449,9 +470,10 @@ export class RaceSim {
     this.buoys.push(b);
   }
 
-  /** racers: [{ kind:'player'|'ai'|'net', char }]，照起跑位置排序。net＝由別台裝置開 */
-  setup({ racers, level = 'normal', laps = LAPS, seed = 1, items = false }) {
+  /** racers: [{ kind:'player'|'ai'|'net', char }]，照起跑位置排序。lay＝障礙怎麼排（不給就維持原樣）。net＝由別台裝置開 */
+  setup({ racers, level = 'normal', laps = LAPS, seed = 1, items = false, lay = this.lay }) {
     this.rnd = mulberry(seed);
+    this.#shuffle(lay);
     this.laps = laps;
     this.level = level;
     this.pilots = [];

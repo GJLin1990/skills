@@ -1,10 +1,11 @@
-// 曙光台東的佈景：花環部落、稻浪、紅藜田、綠色隧道、金針花山、熱氣球高台、海岸鐵道、海上溫泉。
+// 曙光花東的佈景：花環部落、稻浪、紅藜田、綠色隧道、金針花山、熱氣球高台、海岸鐵道、海上溫泉。
 import * as THREE from 'three';
 import { along, arc } from '../sim/bloom.js';
-import { noise2, smooth } from '../sim/world.js';
+import { lerp, noise2, smooth } from '../sim/world.js';
 import { LAND_SIZE } from '../sim/land.js';
-import { fields, lilyAt, plants } from './fields.js';
+import { cropAt, fields, lilyAt, plants } from './fields.js';
 import { railway } from './coast.js';
+import { CAVE, Gorge } from './gorge.js';
 
 const HALF = LAND_SIZE / 2;
 const C = (h) => new THREE.Color(h);
@@ -13,12 +14,17 @@ const GREENS = ['#6aa843', '#7fb84a', '#5a9a4c', '#93c052', '#70a83c'].map(C);
 const DEEP = ['#4d9148', '#5f9f42', '#478a50'].map(C);
 const AIR = ['#ff7a3c', '#ffc23d', '#3fb6c9', '#e8456a', '#7fc45a', '#8f7be0'].map(C);
 
-export function taitung(d) {
+export function huadong(d) {
   const { rnd, s, track, L, q, map } = d;
   const at = (u, off = 0) => track.at((((u % 1) + 1) % 1) * L, off, {});
   // 海水淹得到的地方不擺陸地上的東西
   const free = d.free.bind(d);
-  d.free = (x, z, r = 0, road = 6) => d.land.terrain(x, z) > 1.5 && free(x, z, r, road);
+  const gg = {};
+  d.free = (x, z, r = 0, road = 6) => {
+    if (d.land.terrain(x, z) <= 1.5 || !free(x, z, r, road)) return false;
+    d.land.gorgeAt(d.land.road(x, z, d.o), x, z, gg);
+    return !(gg.k > 0.03 && d.o.dist - d.o.w < gg.e0 + 4.5 + r); // 峽谷裡面和牆邊不種東西
+  };
   /** 擺一件東西並佔住位置 */
   const put = (id, u, dd, sd, k = 1, turn = 0, r = 0, o = {}) => {
     const p = d.side(((u % 1) + 1) % 1, dd, sd);
@@ -60,9 +66,11 @@ export function taitung(d) {
   /* ---------------------------------------------------- 竹燈：村子、田邊、高台、海邊 */
   for (let i = 0; i < L / 34; i++) {
     const u = (i + 0.4) / (L / 34);
-    if (d.land.deck[track.idx(Math.round((u * L) / track.step))] > 0.05 || (u > 0.668 && u < 0.7)) continue;
+    if (d.land.deck[track.idx(Math.round((u * L) / track.step))] > 0.05 || (u > 0.65 && u < 0.672)) continue;
     const sd = i % 2 ? 1 : -1;
-    const p = d.side(u, 3.95, sd);
+    const inG = u > 0.66 && u < 0.742;
+    const p = d.side(u, inG ? 2.75 : 3.95, inG ? 1 : sd);
+    if (inG) p.y = at(u).y - 0.25;
     s.add('blamp', p.x, p.y - 0.1, p.z, p.yaw - Math.PI / 2, 1.15);
     d.lamp(p.x + Math.sin(p.yaw), p.y + 2.7, p.z + Math.cos(p.yaw), 18, '#ffbe70');
   }
@@ -98,7 +106,7 @@ export function taitung(d) {
     }
   // 繫在地上的熱氣球，還有飄在天上的
   const air = [];
-  for (const [u, dd, sd, k] of [[0.606, 15, 1, 1.5], [0.6165, 17, -1, 1.7], [0.633, 16, 1, 1.55], [0.648, 17, -1, 1.6], [0.6585, 15, 1, 1.45], [0.5935, 17, -1, 1.5]]) {
+  for (const [u, dd, sd, k] of [[0.6005, 15, 1, 1.5], [0.6105, 17, -1, 1.7], [0.6215, 16, 1, 1.55], [0.632, 17, -1, 1.6], [0.6425, 15, 1, 1.45], [0.5905, 17, -1, 1.5]]) {
     const p = d.side(u, dd, sd);
     air.push({ x: p.x, z: p.z, y: p.y + 1.2 + rnd() * 2.5, k, tie: p.y, c: AIR[air.length % AIR.length] });
     for (let i = 0; i < 4; i++) { const [cx, cz] = [Math.cos(i * 1.571 + 0.6), Math.sin(i * 1.571 + 0.6)]; const y = air.at(-1).y; d.wires.push(p.x + cx * 0.9 * k, y + 0.9 * k, p.z + cz * 0.9 * k, p.x + cx * 5.5, d.y(p.x + cx * 5.5, p.z + cz * 5.5), p.z + cz * 5.5); } // 拉住熱氣球的繩子
@@ -108,8 +116,69 @@ export function taitung(d) {
   d.balloons = air;
   d.balloonId = 'hotair';
 
+  /* ---------------------------------------------------- 太魯閣：石壁上的涼亭、吊橋上的觀眾、溪石、獼猴 */
+  const G = new Gorge(d);
+  d.span = G.bridge();
+  for (let i = 0; i < 13; i++) {
+    const p = d.span.at(0.14 + (i / 12) * 0.72);
+    d.fans.push([p.x, p.y + 0.06, p.z, d.span.yaw + Math.PI / 2 + (rnd() - 0.5) * 0.5, 0.95 + rnd() * 0.25]);
+  }
+  {
+    // 涼亭坐在瀑布的源頭上
+    const u = 0.6925;
+    const c = at(u);
+    const w = G.wall(u * L, -1, 1, {});
+    const p = G.wall(u * L, -1, (c.y + 9.9 - w.lo) / (w.hi - w.lo), {});
+    s.add('pavilion', p.x, c.y + 10.1, p.z, Math.atan2(c.x - p.x, c.z - p.z), 1.15);
+    d.lamp(lerp(p.x, c.x, 0.15), c.y + 11.5, lerp(p.z, c.z, 0.15), 16, '#ffc98a');
+  }
+  const st = G.stream();
+  for (let i = 1; i < st.length - 2; i++)
+    for (let k = 0; k < 2; k++) {
+      const [x0, z0, w0, y0] = st[i];
+      const [x1, z1, , y1] = st[i + 1];
+      if (y0 < 0.4) continue;
+      const f = rnd();
+      const e = (rnd() - 0.5) * 1.5 * w0;
+      const l = Math.hypot(x1 - x0, z1 - z0) || 1;
+      const big = rnd() < 0.25 ? 1.5 : 0.75;
+      s.add('boulder', lerp(x0, x1, f) - ((z1 - z0) / l) * e, lerp(y0, y1, f) - 0.35 * big, lerp(z0, z1, f) + ((x1 - x0) / l) * e, rnd() * 6.3, big * (0.7 + rnd() * 0.6), null, { tiny: 210 });
+    }
+  // 護欄外的石頭，獼猴一家坐在上面看比賽
+  for (const [u, sd, n] of [[0.6755, -1, 3], [0.6895, 1, 2], [0.7125, -1, 3], [0.7235, 1, 2], [0.7355, 1, 1]])
+    for (let i = 0; i < n; i++) {
+      const v = u + (i * 1.9) / L;
+      const p = d.side(v, 2.62, sd);
+      const y = at(v).y - 0.45;
+      const k = [0.6, 0.44, 0.52][i];
+      s.add('boulder', p.x, y, p.z, rnd() * 6.3, k, null, { tiny: 210 });
+      s.add('monkey', p.x, y + 1.02 * k, p.z, p.yaw + (rnd() - 0.5) * 0.6, [0.95, 0.62, 0.85][i], null, { tiny: 170 });
+    }
+  // 石縫裡長出來的樹叢和蕨
+  for (let i = 0; i < [70, 110, 150][q.level]; i++) {
+    const sd = rnd() < 0.5 ? -1 : 1;
+    const [a, b] = sd < 0 ? map.gorge.left : map.gorge.right;
+    const u = lerp(a + 0.004, b - 0.006, rnd());
+    if (sd > 0 && u > CAVE.from - 0.002 && u < CAVE.to + 0.002) continue;
+    const p = G.wall(u * L, sd, 0.16 + 0.8 * rnd() ** 0.7, {});
+    if (p.hi - p.lo < 8) continue;
+    const c = at(u);
+    const yaw = Math.atan2(c.x - p.x, c.z - p.z);
+    if (rnd() < 0.55) s.add('bush', p.x, p.y - 0.35, p.z, yaw, 0.7 + rnd() * 0.9, pick(rnd, GREENS), { tiny: 200 });
+    else s.add('fern', p.x, p.y - 0.1, p.z, yaw, 1.4 + rnd() * 1.1, pick(rnd, GREENS), { tiny: 110, rx: 0.5 });
+  }
+  for (let u = CAVE.from; u <= CAVE.to; u += 0.004) { const c = at(u); d.lamp(c.x, c.y + 5, c.z, 15, '#ffc284'); }
+
+  /* ---------------------------------------------------- 高台牧場的乳牛、田裡的白鷺鷥 */
+  for (const [u, dd, sd, n] of [[0.588, 13, 1, 3], [0.604, 24, -1, 4], [0.616, 22, 1, 3], [0.637, 21, 1, 4], [0.2465, 15, 1, 3], [0.755, 24, 1, 2]])
+    for (let i = 0; i < n; i++) put('cow', u + (rnd() - 0.5) * 0.006, dd + rnd() * 9, sd, 0.95 + rnd() * 0.25, rnd() * 6.3, 1.7);
+  for (let i = 0; i < 46; i++) {
+    const p = d.side(lerp(0.05, 0.245, rnd()), 6.5 + rnd() * 20, rnd() < 0.5 ? -1 : 1);
+    if (cropAt(p.x, p.z) && d.free(p.x, p.z, 0.3, 5)) s.add('egret', p.x, p.y + 0.15, p.z, rnd() * 6.3, 1.05 + rnd() * 0.3, null, { tiny: 130 });
+  }
+
   /* ---------------------------------------------------- 海邊：椰子樹、消波塊、燈塔、礁島 */
-  for (const [u0, u1, sd, gap] of [[0.7395, 0.792, -1, 15], [0.865, 0.9035, 1, 15], [0.866, 0.9035, -1, 16], [0.942, 0.953, 1, 12], [0.9425, 0.9505, -1, 12]])
+  for (const [u0, u1, sd, gap] of [[0.729, 0.792, -1, 15], [0.865, 0.9035, 1, 15], [0.866, 0.9035, -1, 16], [0.942, 0.953, 1, 12], [0.9425, 0.9505, -1, 12]])
     for (let u = u0; u < u1; u += (gap * (0.75 + rnd() * 0.5)) / L) {
       const p = d.side(u, 5 + rnd() * 3.5, sd);
       if (!d.free(p.x, p.z, 0.4, 4.2)) continue;
@@ -149,8 +218,19 @@ export function taitung(d) {
   }
 
   /* ---------------------------------------------------- 樹、竹林、山 */
-  for (const [u, dd, sd] of [[0.046, 15, 1], [0.1355, 12, -1], [0.2015, 15, -1], [0.243, 13, 1], [0.7115, 11, 1], [0.727, 11, -1], [0.947, 13, 1], [0.948, 12, -1], [0.9665, 14, 1], [0.0455, 13, -1], [0.1465, 13, 1], [0.589, 12, 1]])
+  for (const [u, dd, sd] of [[0.046, 15, 1], [0.1355, 12, -1], [0.2015, 15, -1], [0.243, 13, 1], [0.947, 13, 1], [0.948, 12, -1], [0.9665, 14, 1], [0.0455, 13, -1], [0.1465, 13, 1], [0.589, 12, 1]])
     for (let i = 0; i < 4; i++) put('grove', u + (rnd() - 0.5) * 0.008, dd + rnd() * 8, sd, 1.05 + rnd() * 0.3, rnd() * 6, 2.2);
+  // 釋迦園：海岸和部落之間，一行一行的矮果樹
+  for (let j = 0; j < 30; j++)
+    for (let i = 0; i < 12; i++) {
+      const [u, v] = [i * 6.6, j * 7.2];
+      const x = 64 + 0.99 * u - 0.12 * v;
+      const z = -34 + 0.12 * u + 0.99 * v;
+      const o = d.land.road(x, z, d.o);
+      if (o.dist - o.w < 8 || d.land.terrain(x, z) < 3.4 || d.land.terrain(x, z) > 16 || rnd() < 0.05 || cropAt(x - 4, z) || !d.free(x, z, 1.8, 6)) continue;
+      s.add('annonat', x, d.y(x, z) - 0.15, z, rnd() * 6.3, 1.0 + rnd() * 0.3, pick(rnd, GREENS));
+      d.zones.push([x, z, 2]);
+    }
   const step = [17, 13.5, 11.5][q.level];
   for (let z = -HALF + 6; z < HALF - 6; z += step)
     for (let x = -HALF + 6; x < HALF - 6; x += step) {

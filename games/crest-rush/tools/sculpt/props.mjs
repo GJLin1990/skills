@@ -3,7 +3,7 @@
 import { ell, cap, box as sbox, torus as storus, cyl as scyl, combine, hex, mix, smooth, clamp, minus } from './sdf.mjs';
 import items from './items.mjs';
 import blocks from './blocks.mjs';
-import taitung from './taitung.mjs';
+import huadong from './huadong.mjs';
 import { T, S, join, lathe, latheX, latheZ, cyl, ball, pill, torus, box, pad, ext, tube, helix, sheet, oval, puffStar, star, heart, rrect, sleek, stripes } from './hard.mjs';
 
 const { abs, hypot, atan2, sin, cos, PI, max, min, floor } = Math;
@@ -549,5 +549,5 @@ const crowd = {
 const out = {};
 // 會湊近看或整張圖只有一個的，不需要遠景版
 const single = ['spring', 'wheelring', 'wheelbase', 'bamboo', 'castle', 'bigtree', 'bouncer'];
-for (const g of [forest, city, tale, gates, crowd, items, blocks, taitung]) for (const [k, v] of Object.entries(g)) out[k] = single.includes(k) ? { ...v, low: false } : v;
+for (const g of [forest, city, tale, gates, crowd, items, blocks, huadong]) for (const [k, v] of Object.entries(g)) out[k] = single.includes(k) ? { ...v, low: false } : v;
 export default out;

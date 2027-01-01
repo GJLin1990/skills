@@ -156,7 +156,7 @@ const ROAD = {
     c = mix(c, vec3(0.50, 0.25, 0.33), smoothstep(-0.1, 0.0, e));
     ro = mix(ro, 0.4, step(-0.8, e));`,
 };
-ROAD.taitung = /* glsl */ `
+ROAD.huadong = /* glsl */ `
     // 柏油路：深淺很淡，兩條白邊線清清楚楚；村子裡是壓實的土路，橋上是石板
     float vil = smoothstep(0.055, 0.045, abs(fract(vR.x / uLen + 0.5) - 0.5));
     vec3 c = vec3(0.150, 0.155, 0.168) * (0.90 + 0.16 * n1 + 0.10 * n2);
@@ -411,7 +411,7 @@ const RAMP = {
   },
 };
 /** 竹編的斜板 */
-RAMP.taitung = (g, w, h) => {
+RAMP.huadong = (g, w, h) => {
   const n = 15;
   for (let i = 0; i < n; i++) {
     const c = g.createLinearGradient((i * w) / n, 0, ((i + 1) * w) / n, 0);
@@ -429,7 +429,7 @@ RAMP.taitung = (g, w, h) => {
   g.fillStyle = '#ffffff';
   for (const y of [0.24, 0.72]) arrow(g, w / 2, h * y, w * 0.17);
 };
-const RAMP_SIDE = { taitung: '#a97f3c', forest: '#7a4c2c', city: '#e8a81c', tale: '#d8436c' };
+const RAMP_SIDE = { huadong: '#a97f3c', forest: '#7a4c2c', city: '#e8a81c', tale: '#d8436c' };
 
 export function ramps(sim) {
   const { map, waves: land, track: t } = sim;
@@ -474,7 +474,7 @@ export function ramps(sim) {
 
 /** 加速帶：會往前跑的箭頭 */
 export function pads(sim) {
-  const col = { forest: ['#ffb52e', '#fff2a8'], city: ['#19e3ff', '#ff3fa8'], tale: ['#ff6fae', '#fff07a'], taitung: ['#ff8a2e', '#fff2a8'] }[sim.map.id];
+  const col = { forest: ['#ffb52e', '#fff2a8'], city: ['#19e3ff', '#ff3fa8'], tale: ['#ff6fae', '#fff07a'], huadong: ['#ff8a2e', '#fff2a8'] }[sim.map.id];
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -544,7 +544,7 @@ const TERRAIN = {
     c = mix(cliff, c, smoothstep(0.55, 0.78, up));`,
 };
 
-TERRAIN.taitung = /* glsl */ `
+TERRAIN.huadong = /* glsl */ `
     float h = vWPos.y;
     vec3 c = mix(vec3(0.130, 0.265, 0.060), vec3(0.330, 0.480, 0.130), n1 * 0.8 + n2 * 0.35);
     c = mix(c, vec3(0.46, 0.50, 0.17), smoothstep(0.55, 0.9, n2) * 0.35);
@@ -558,7 +558,9 @@ TERRAIN.taitung = /* glsl */ `
     float nearK = smoothstep(90.0, 30.0, length(vWPos - cameraPosition));
     float fl = mix(0.50, pts, nearK) * smoothstep(0.12, 0.55, li + (mid - 0.5) * 0.5);
     c = mix(c, mix(vec3(0.95, 0.38, 0.02), vec3(1.0, 0.66, 0.08), n2), fl * 0.86);
-    vec3 rock = mix(vec3(0.30, 0.27, 0.23), vec3(0.50, 0.46, 0.39), n2) * (0.88 + 0.12 * sin(h * 2.6 + n1 * 5.0));
+    vec3 rock = mix(vec3(0.30, 0.27, 0.23), vec3(0.50, 0.46, 0.39), n2);
+    rock = mix(rock, mix(vec3(0.46, 0.48, 0.50), vec3(0.78, 0.77, 0.73), n2), smoothstep(-40.0, 0.0, vWPos.x) * smoothstep(-70.0, -110.0, vWPos.z)); // 太魯閣這一帶是大理石
+    rock *= 0.88 + 0.12 * sin(h * 2.6 + n1 * 5.0);
     c = mix(rock, c, smoothstep(0.58, 0.80, up));
     // 沙灘：越靠水越深
     vec3 sand = mix(vec3(0.72, 0.60, 0.41), vec3(0.86, 0.76, 0.56), n2 * 0.5 + n1 * 0.5);
@@ -594,6 +596,7 @@ export function terrain(sim, ws, lamps, cell) {
   const lit = [];
   const aT = new Float32Array(N * N * 2);
   const o = {};
+  const G = {};
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
       const x = i * c - HALF;
@@ -607,6 +610,9 @@ export function terrain(sim, ws, lamps, cell) {
       if (o.deck > 0.01 && e < 3.6 + c * 1.5) h[k] = Math.min(h[k], o.y - 0.9 - 0.4 * o.deck);
       // 往地下挖的路段：引道兩側多挖一點，缺口由 lids 補上，斜面才不會跑進車道
       if (o.bore > 0.02 && e < 3.6 + c * 1.5) h[k] = Math.min(h[k], lerp(h[k], o.y - 1, o.bore));
+      // 峽谷裡面（路、溪、石壁）另外有細緻的模型，粗格子的地形整片壓到底下
+      const gg = land.gorgeAt(o, x, z, G);
+      if (gg.k > 0.02 && e < gg.e0 + 3 + c * 1.45) h[k] = Math.min(h[k], lerp(h[k], (gg.left ? gg.bed : o.y) - 4, Math.min(1, gg.k * 8)));
       aT[k * 2] = map.coast ? (cropAt(x, z) ? -1 : lilyAt(x, z)) : ws.length ? Math.min(shore(ws, x, z), 60) : 60;
       aT[k * 2 + 1] = e;
       lightAt(lamps, x, h[k], z, lit);
@@ -805,10 +811,10 @@ const DECK = {
   forest: { edge: '#6d4427', under: '#4c2f1b', post: '#7d5131', step: 8, r: 0.42 },
   city: { edge: '#c3c9d1', under: '#8e949d', post: '#b2b8c1', step: 26, r: 1.3 },
   tale: { edge: '#ecd9e0', under: '#d58fae', post: '#ecd0dc', step: 26, r: 1.2 },
-  taitung: { edge: '#f2e7d3', under: '#d9c7a8' },
+  huadong: { edge: '#f2e7d3', under: '#d9c7a8' },
 };
 export function decks(sim) {
-  const fly = sim.map.id === 'tale' || sim.map.id === 'taitung'; // 雲霄飛車和八拱橋有自己的骨架（setpiece.js、coast.js）
+  const fly = sim.map.id === 'tale' || sim.map.id === 'huadong'; // 雲霄飛車和八拱橋有自己的骨架（setpiece.js、coast.js）
   const { track: t, map, waves: land } = sim;
   const D = DECK[map.id];
   const L = t.length;

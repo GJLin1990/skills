@@ -8,6 +8,10 @@ const HALF = LAND_SIZE / 2;
 const CELL = 4;
 const N = LAND_SIZE / CELL + 1;
 const EDGE = RAIL.at + 1.4; // 路面往護欄外多鋪一點
+/** 峽谷：靠山的石壁離路緣多遠、靠溪那側的路肩多寬 */
+export const GORGE = { wall: 3.3, shelf: 3.1 };
+/** 溪水比路面低多少：剛進峽谷時就在路旁邊，越往下游切得越深 */
+export const brook = (u) => lerp(2.5, 8.6, smooth(0.676, 0.706, u));
 
 export class Land {
   constructor(track, map) {
@@ -41,6 +45,33 @@ export class Land {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) this.grid[j * N + i] = track.nearest(i * CELL - HALF, j * CELL - HALF, -1, 0, nb).i;
     this.#base();
     this.r = {};
+    this.q = {};
+  }
+
+  /**
+   * 峽谷：靠近賽道的兩側是垂直的石壁，石壁外面才是山。
+   * 回傳 k（0 = 沒有峽谷）、e0（石壁離路緣多遠）、bed（溪底高度，只有左邊有溪）、top（牆頂那一帶的山有多高）
+   */
+  gorgeAt(o, x, z, out = {}) {
+    out.k = 0;
+    const g = this.map.gorge;
+    if (!g) return out;
+    const u = o.s / this.track.length;
+    const left = o.off < 0;
+    const [a, b] = left ? g.left : g.right;
+    if (u < a - 0.006 || u > b + 0.012) return out;
+    const fade = left ? [0.004, 0.006] : [0.004, 0.012];
+    out.k = smooth(a - 0.005, a + 0.001, u) * smooth(b + fade[0], b - fade[1], u);
+    out.left = left;
+    out.e0 = left ? GORGE.shelf + g.river + 1.2 : GORGE.wall;
+    const base = this.baseAt(x, z);
+    const e = o.dist - o.w;
+    const { coast } = this.map;
+    const sea = coast ? smooth(coast.x - 6, coast.x + 16, x + 5 * noise2(z * 0.03, 4)) : 0;
+    const peak = g.top + 5.5 * noise2(x * 0.021 + 5, z * 0.021) + 2.2 * noise2(x * 0.07, z * 0.07 + 2) + 0.16 * Math.min(40, Math.max(0, e - out.e0));
+    out.top = base + Math.max(0, peak - base) * smooth(112, 46, e) * (1 - sea);
+    out.bed = Math.max(-1.2, o.y - brook(u) - 1.3);
+    return out;
   }
 
   /** 地形底：用路的高度往外推，再加起伏。橋段不算進來 */
@@ -49,7 +80,7 @@ export class Land {
     const M = (this.bn = 86);
     this.bc = LAND_SIZE / (M - 1);
     this.base = new Float32Array(M * M);
-    const hill = { forest: 1, tale: 0.7, city: 0, taitung: 0.55 }[map.id] ?? 0.5;
+    const hill = { forest: 1, tale: 0.7, city: 0, huadong: 0.55 }[map.id] ?? 0.5;
     const { coast } = map;
     for (let j = 0; j < M; j++)
       for (let i = 0; i < M; i++) {
@@ -177,7 +208,13 @@ export class Land {
     const keep = (1 - e) * (1 - o.deck) * (1 - o.under);
     let up = this.carve?.(x, z) ?? 0;
     for (const [a, b, r, h] of this.knolls) up += h * smooth(r, r * 0.35, Math.hypot(x - a, z - b));
-    return lerp(base, o.y, keep) + up * (1 - keep);
+    const y = lerp(base, o.y, keep) + up * (1 - keep);
+    if (!this.map.gorge) return y;
+    const g = this.gorgeAt(o, x, z, this.q);
+    if (!g.k) return y;
+    const e2 = o.dist - o.w;
+    const inner = g.left ? lerp(o.y, g.bed, smooth(EDGE, EDGE + 1.6, e2)) : o.y;
+    return lerp(y, lerp(inner, g.top, smooth(g.e0, g.e0 + 2.4, e2)), g.k);
   }
 
   height(x, z, t, at) {
@@ -216,12 +253,13 @@ export function toys(track, map, blocks = [], seed = 5) {
   const busy = [...(map.ramps ?? []), ...(map.pads ?? []), ...(map.bounce ?? [])].map((r) => r.at * L).concat(blocks.map((b) => b.s));
   for (let s = 40; s < L - 30; s += 34 + rnd() * 26) {
     if (busy.some((b) => Math.abs(b - s) < 14)) continue;
-    const side = rnd() < 0.5 ? -1 : 1;
-    const n = 2 + ((rnd() * 3) | 0);
+    // 整條路面哪裡都可能有，一小群散著放
+    const at = (rnd() * 2 - 1) * (track.at(s, 0).w - 1.3);
+    const n = 1 + ((rnd() * 3.4) | 0);
     const kind = (rnd() * 3) | 0;
     for (let k = 0; k < n; k++) {
       const a = track.at(s + k * 1.9, 0);
-      const off = side * (a.w - 1.1 - rnd() * 0.9);
+      const off = clamp(at + (k ? (rnd() - 0.5) * 5.5 : 0), 1.1 - a.w, a.w - 1.1);
       const p = track.at(s + k * 1.9, off);
       list.push({ x: p.x, y: p.y, z: p.z, s: s + k * 1.9, off, kind, yaw: rnd() * 6.28, id: list.length, t: 0 });
     }

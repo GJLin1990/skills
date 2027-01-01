@@ -11,7 +11,7 @@ const KIND = { rice: { h: 0.72, id: 0 }, millet: { h: 0.98, id: 1 }, djulis: { h
 
 /** 這個位置種什麼 */
 export function cropAt(x, z) {
-  if (z < -4 || z > 262 || x > 78 || x < -262) return null;
+  if (z < -4 || z > 262 || x > 60 || x < -262) return null;
   if (x < -118 - 14 * noise2(z * 0.02, 3) || (z > 150 && x < -62)) return z < 176 || x < -96 ? 'rice' : null;
   if (z > 158) return null; // 部落
   return noise2(x * 0.021 + 11, z * 0.021) > 0 ? 'djulis' : 'millet';
