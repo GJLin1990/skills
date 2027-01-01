@@ -119,7 +119,7 @@ LAND.snow = {
 LAND.pixel = {
   day: { label: '大晴天', sun: dir(-28, 46), sunCol: c('#fff2d2'), sunI: 3.3, zenith: c('#2f7fe0'), mid: c('#6fb8f4'), horizon: c('#d2efff'), glow: c('#fff0c0'), glowPow: 0.35, ground: c('#8fae62'), hemi: 1.3, cave: 0.95, cloud: c('#ffffff'), cloudShade: c('#c4d8f4'), fog: 0.0013, cover: -1, exposure: 0.94 },
   dusk: { label: '夕陽', sun: dir(-34, 20), sunCol: c('#ffc890'), sunI: 3.2, zenith: c('#5a63c8'), mid: c('#e898a8'), horizon: c('#ffd3a0'), glow: c('#ffb868'), glowPow: 0.6, ground: c('#9a7a5a'), hemi: 1.25, cave: 0.95, cloud: c('#ffe0c8'), cloudShade: c('#b488b0'), fog: 0.0015, cover: -1, night: 0.35, fill: c('#5a5250') },
-  night: { label: '星星夜', sun: dir(-30, 44), sunCol: c('#c4d4ff'), sunI: 2.3, zenith: c('#141a58'), mid: c('#2f3f96'), horizon: c('#7480cc'), glow: c('#b8c4f4'), glowPow: 0.3, ground: c('#4c5a80'), hemi: 2.1, cave: 0.75, cloud: c('#6a78b8'), cloudShade: c('#2a3270'), fog: 0.0014, cover: -1, fill: c('#a8a6b4'), exposure: 1.1 },
+  night: { label: '星星夜', sun: dir(-30, 44), sunCol: c('#b4c6ff'), sunI: 1.25, zenith: c('#0a0e38'), mid: c('#1b2668'), horizon: c('#4a559c'), glow: c('#98a8e4'), glowPow: 0.25, ground: c('#37426a'), hemi: 1.25, cave: 0.75, cloud: c('#454f88'), cloudShade: c('#1c2150'), fog: 0.0015, cover: -1, fill: c('#a8a6b4'), exposure: 1.06 },
 };
 const FIRE = { zenith: c('#241a4a'), mid: c('#5c3a7a'), horizon: c('#f08a6a'), glow: c('#ffa860'), sunCol: c('#ffe0c8'), ground: c('#8a6078'), sky: c('#b9a2c8') };
 /** 火山那一帶的天色：k = 0 原本的天空，1 全紅 */
