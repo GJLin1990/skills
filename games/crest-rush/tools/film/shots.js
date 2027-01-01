@@ -51,6 +51,9 @@ export const CINE = {
   m_ruins: { map: 'ruins', time: 'dusk', u: 0.53, warm: 1, len: 1.9, v: 26, cars: PACK, cam: { ring: { turn: [10, -6], dist: [9.5, 7.5], up: 1.2, aim: 3.2 }, fov: 58 } },
   m_city: { map: 'city', time: 'night', u: 0.262, warm: 1, len: 0.95, v: 26, cars: PACK, sky: 13.8, cam: { ring: { turn: [176, 184], dist: 11, up: 2, aim: 5.4 }, fov: 62 } },
   end: { map: 'city', time: 'night', u: 0.24, warm: 1, len: 5.6, v: 24, cars: PACK, sky: 10, cam: { ring: { turn: [178, 183], dist: 11, up: 2, aim: 5.6 }, fov: 62 } },
+  // 主畫面圖示：狗狗開進金魚隧道（icon.mjs 會再疊上 ZOOM 標題）。icon_m 遠一點，給會切成圓形的 Android 用
+  icon: { map: 'city', time: 'night', u: 0.186, warm: 1, len: 1.2, v: 25, cars: [['shiba', 0, 0]], cam: { ring: { turn: [150, 150], dist: 6.1, up: 1.75, aim: 2 }, fov: 44 } },
+  icon_m: { map: 'city', time: 'night', u: 0.186, warm: 1, len: 0.1, v: 25, cars: [['shiba', 0, 0]], cam: { ring: { turn: [150, 150], dist: 8.2, up: 2.1, aim: 1.25 }, fov: 44 } },
   m_city2: { map: 'city', time: 'night', u: 0.197, warm: 1, len: 0.95, v: 28, cars: PACK, cam: { ring: { turn: [170, 182], dist: 9, up: 2.2, aim: 1.6 }, fov: 66 } },
   m_snow: { map: 'snow', time: 'night', u: 0.55, warm: 1, len: 1.9, v: 28, cars: PACK, cam: { ring: { turn: [156, 140], dist: [11, 9], up: [2.8, 2.2], aim: 3.2 }, fov: 60 } },
   m_sea: { map: 'sea', time: 'day', u: 0.338, warm: 1, len: 1.9, v: 30, cars: PACK, cam: { tri: { at: 0.372, off: 7, up: 1.6, aim: 1.2 }, fov: [40, 62], ease: 'lin' } },

@@ -2,6 +2,7 @@
 import { LOGO } from './logo.js';
 import { BYLINE } from './byline.js';
 import { HOW, STICK, QUAD, arrow } from './controls.js';
+import { PIN_BTN, PIN_PAGE } from './install.js';
 
 export const MARKUP = `
 <div class="shade"></div>
@@ -18,7 +19,9 @@ export const MARKUP = `
     <button class="btn" data-act="board">排行榜</button>
     <button class="btn" data-act="settings">操作與設定</button>
   </nav>
+  ${PIN_BTN}
 </section>
+${PIN_PAGE}
 
 <section class="screen modal" data-screen="maps" hidden>
   <div class="panel wide">

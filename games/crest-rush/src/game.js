@@ -39,6 +39,7 @@ import { banter } from './ui/lines.js';
 import { Chatter } from './ui/chatter.js';
 import { THUMBS } from './ui/thumbs.js';
 import { Loading } from './ui/loading.js';
+import { Install } from './ui/install.js';
 import { fetchAhead, need } from './packs.js';
 const LOST = {
   none: '這個頁面連不上房間。要先登入 Claude，而且作者有把遊戲分享給你，才能一起玩。',
@@ -70,6 +71,7 @@ export class Game {
     this.hudEl = root.querySelector('.hud');
     this.touchEl = root.querySelector('.touch');
     this.store = new Store();
+    this.install = new Install(this.el, () => this.store.scored());
     this.sims = {};
     this.sim = this.#simOf(map ?? this.store.data.map);
     this.hud = new Hud(root, this.el);
@@ -383,7 +385,7 @@ export class Game {
   show(name) {
     for (const [k, s] of Object.entries(this.screens)) s.hidden = k !== name;
     this.current = name;
-    const dim = ['board', 'settings', 'pause', 'lost'].includes(name);
+    const dim = ['board', 'settings', 'pin', 'pause', 'lost'].includes(name);
     this.root.toggleAttribute('data-dim', dim);
     const live = ['intro', 'count', 'race', 'finish'].includes(this.state);
     this.hudEl.hidden = !(live && this.state !== 'intro') || dim;
@@ -474,6 +476,17 @@ export class Game {
         this.hud.controls.clear();
         this.#syncSelect();
         this.show('settings');
+        break;
+      case 'pin':
+        this.stack.push(this.current);
+        this.install.fill();
+        this.show('pin');
+        break;
+      case 'pinadd':
+        this.install.add();
+        break;
+      case 'pincopy':
+        this.install.copy();
         break;
       case 'back':
         this.show(this.stack.pop() ?? 'title');
@@ -646,6 +659,7 @@ export class Game {
     const a = this.sim.track.at(this.sim.track.length * 0.985, 0);
     p.reset(a.x, a.z, a.yaw);
     p.s = this.sim.track.length * 0.985;
+    for (const b of this.sim.pickups) if (Math.hypot(b.x - a.x, b.z - a.z) < 14) Object.assign(b, { taken: Infinity, show: 0 }); // 停車的地方剛好有電池，會卡在車頭上
     this.selT ??= 0;
   }
 

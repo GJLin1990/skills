@@ -83,6 +83,23 @@ input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--hot);touch-a
 @keyframes zoom{from{opacity:0;transform:translateX(-46cqw) skewX(-36deg)}60%{opacity:1;transform:translateX(1.5cqw) skewX(4deg)}}
 @keyframes slide{from{opacity:0;transform:translateX(-46px)}}
 
+/* 放到主畫面：標題右上角的提醒，和一步一步的教學（install.js） */
+.pin{appearance:none;border:0;cursor:pointer;touch-action:manipulation;position:absolute;right:var(--sr);top:var(--st);display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 16px 7px 12px;border-radius:14px;background:rgba(18,20,26,.5);color:#fff;text-align:left}
+.pin svg{width:26px;height:26px;flex:none}.pin span{display:grid}.pin b{font:900 16px/1.3 var(--disp)}.pin small{font-size:13px;line-height:1.3;opacity:.86}
+.pin:active{background:rgba(18,20,26,.72)}.pin:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.pin svg,.pins li svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.enter .pin{animation:pin .5s 1s ease-out backwards}@keyframes pin{from{opacity:0;transform:translateX(40px)}}
+.modal .panel.pins{width:min(660px,100%)}
+.pins .two{display:grid;grid-template-columns:minmax(0,1fr) 168px;gap:22px;align-items:center}
+.pins .two>div{display:grid;gap:12px;justify-items:start}.pins .two>div>.btn{margin-left:6px}
+.pins ol{display:grid;gap:10px;counter-reset:n}.pins ol:empty{display:none}
+.pins li{counter-increment:n;display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:center;font-size:18px;line-height:1.4}
+.pins li::before{content:counter(n);width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:var(--hot);color:#fff;font:900 16px/1 var(--disp)}
+.pins li i{display:inline-grid;place-items:center;width:32px;height:32px;margin:-4px 4px;vertical-align:middle;position:relative;top:-1px;border-radius:9px;background:var(--cell2)}.pins li svg{width:21px;height:21px}
+.pins li small{display:block;font-size:14px;color:var(--mute)}.pins li small i{width:25px;height:25px;border-radius:7px}.pins li small svg{width:16px;height:16px}
+.pins figure{margin:0;padding:16px 10px 13px;border-radius:16px;background:var(--cell);display:grid;justify-items:center;gap:9px}
+.pins figure img{width:78px;height:78px;border-radius:18px;box-shadow:0 3px 9px rgba(50,28,14,.28)}.pins figcaption{font-size:14px;line-height:1.5;color:var(--mute);text-align:center;white-space:pre-line}
+
 /* 多人連線 */
 #ui:not([data-net]) .duo,#ui[data-net] .solo{display:none}
 .modal .panel.door{width:min(720px,100%)}
@@ -459,6 +476,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
   .alert{width:50px;height:50px}
   .maps{gap:8px}.mapcard{height:calc((100cqh - 122px)/2);border-radius:13px}.mapcard p{padding:20px 10px 5px}.mapcard b{font-size:19px}.mapcard em{font-size:12px}
   .byline{margin-top:12px}
+  .pins .two{grid-template-columns:minmax(0,1fr) 156px}.pins ol{gap:7px}.pins .two>div{gap:9px}.pins li{font-size:17px}.pins figure{padding:12px 8px 10px}.pins figure img{width:68px;height:68px}
   .result .panel{width:min(640px,75cqw)}.acts{position:sticky;bottom:-14px;margin:0 -16px -14px;padding:8px 16px 12px;background:var(--panel);z-index:2}
   .place b{font-size:36px}.place span{font-size:32px}
   .time{font-size:32px}.lap{font-size:16px}.land{font-size:11px;padding:1px 9px}
@@ -475,7 +493,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 }
 @media (prefers-reduced-motion:reduce){
   .msg.on,.toast div,.land.on,.rank b.up{animation-duration:1.2s!important;animation-name:still!important}
-  .load img,.lg-hub,.enter .brand *,.enter .menu .btn{animation:none!important}
+  .load img,.lg-hub,.enter .brand *,.enter .menu .btn,.enter .pin{animation:none!important}
   .tower li{transition:none}.hurt,.hurt::before,.pip,.ouch,.chat{animation:none!important}
   .phone *{animation-duration:0s!important;animation-iteration-count:1!important}
 }

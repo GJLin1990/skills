@@ -94,6 +94,11 @@ export class Store {
     }
   }
 
+  /** 這台裝置上有沒有自己的成績 */
+  scored() {
+    return Object.values(this.data.boards).some((l) => l.length > 0);
+  }
+
   /** 玩家紀錄與預設 AI 紀錄合併排序；key 是「地圖.分類」 */
   board(key) {
     const [map, b] = key.split('.');
