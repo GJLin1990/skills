@@ -1,6 +1,7 @@
 // 音效由 ZzFX 即時合成；配樂（music.js）和小動物的叫聲（voices.js）是錄音檔。
 import './guard.js';
 import { ZZFX } from 'zzfx';
+import { Fest } from './fest.js';
 import { Music } from './music.js';
 import { CLIPS, loadVoices } from './voices.js';
 import { clamp } from '../sim/world.js';
@@ -220,6 +221,7 @@ export class GameAudio {
     } catch (e) {
       console.warn('配樂沒有啟用，音效照常', e);
     }
+    this.fest = new Fest(c, this.sfxBus, this.score);
     this.apply();
   }
 

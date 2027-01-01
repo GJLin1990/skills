@@ -452,7 +452,7 @@ export function lids(sim, cell, y0 = (x, z) => sim.waves.baseAt(x, z)) {
   return out;
 }
 
-/** 金魚隧道：整條像泡在水裡。水光從頭頂透下來，在牆上、路上慢慢晃；金魚在空中游來游去 */
+/** 金魚隧道：整條像泡在水裡。水光從頭頂透下來，在牆上、路上慢慢晃；金魚在兩邊的牆裡游來游去 */
 export function fishTunnel(d) {
   const { sim, lamps, q } = d;
   const { track: t, map, waves: land } = sim;
@@ -533,34 +533,52 @@ export function fishTunnel(d) {
   const light = beams(spots, '#8ff0ea', 0.2);
   if (light) group.add(light);
 
-  /* 金魚：兩三隻一群，在車子上方往前游；游到洞口就慢慢變小不見，再從另一頭游出來 */
+  /* 金魚：在牆裡面游。側著身子貼著牆，所以從車上看過去永遠看得到牠的側面；游到洞口就慢慢變小不見 */
   const rnd = mulberry(515);
-  const N = [14, 24, 32][q.level];
-  const len = s1 - s0 + 26;
+  const N = [18, 30, 42][q.level];
+  const len = s1 - s0 - 2;
+  const wm = t.at((s0 + s1) / 2, 0, a).w;
+  const ring = shape(wm);
+  /** 斷面上走了 v 公尺的地方：[偏右, 高, 往上的方向 o, y] */
+  const sect = (v) => {
+    let k = 0;
+    while (k < 19 && run[k + 1] < v) k++;
+    const f = clamp((v - run[k]) / (run[k + 1] - run[k]), 0, 1);
+    const dirAt = (i) => { const [p0, p1] = [ring[Math.max(0, i - 1)], ring[Math.min(20, i + 1)]]; const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); return [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l]; };
+    const [d0, d1] = [dirAt(k), dirAt(k + 1)];
+    const e = v < run[20] / 2 ? 1 : -1; // 左右兩邊都是頭上腳下
+    const [uo, uy] = [lerp(d0[0], d1[0], f) * e, lerp(d0[1], d1[1], f) * e];
+    const l = Math.hypot(uo, uy) || 1;
+    return [lerp(ring[k][0], ring[k + 1][0], f), lerp(ring[k][1], ring[k + 1][1], f), uo / l, uy / l, e];
+  };
+  const TINT = [0, 0, 0, 1, 0].map((g) => (g ? new THREE.Color(1.0, 2.6, 1.2) : new THREE.Color('#ffffff'))); // 紅的乘起來變金黃色
   const list = Array.from({ length: N }, (_, i) => {
-    const lead = Math.floor(i / 2);
-    const e = (lead + i) % 2 ? 1 : -1;
-    // 一半跟著車子往前游，一半迎面游過來（才看得到臉）
-    return { s: (lead / (N / 2)) * len + (i % 2) * 3.4 + rnd() * 2, o: e * (1.6 + rnd() * 4.6), y: 3.6 + rnd() * 1.5, v: lead % 2 ? 3.6 + rnd() : -(2.2 + rnd() * 1.2), k: 0.5 + rnd() * 0.4, w: 0.35 + rnd() * 0.3, f: rnd() * 6.28 };
+    const pair = Math.floor(i / 2);
+    const e = pair % 2 ? 1 : -1;
+    const roof = pair % 7 === 3;
+    const v = roof ? 11.5 + rnd() * 3 : 3.5 + rnd() * 5;
+    return {
+      s: (pair / (N / 2)) * len + (i % 2) * 2.9 + rnd() * 1.6, v: e < 0 ? v : run[20] - v,
+      go: pair % 3 === 1 ? -(1.6 + rnd()) : 2.6 + rnd() * 1.6, k: 0.72 + rnd() * 0.5, w: 0.32 + rnd() * 0.25, f: rnd() * 6.28,
+    };
   });
   const fish = new THREE.InstancedMesh(
     model('kingyo', q.level > 1 ? 0 : 1).geo,
     patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }), {
-      key: 'flyfish',
+      key: 'wallfish',
       vertPars: 'uniform float uTime; attribute vec4 surf; varying float vGl;',
       // 身體越靠尾巴擺得越大，尾鰭再慢半拍
-      vert: `vGl = surf.z; { float ph = instanceMatrix[3].y * 9.0 + float(gl_InstanceID) * 1.7, b = smoothstep(0.7, -1.7, transformed.z);
-        transformed.x += b * b * 0.42 * sin(uTime * 5.2 + ph - (1.0 - transformed.z) * 1.3); transformed.y += b * 0.06 * sin(uTime * 2.6 + ph); }`,
+      vert: `vGl = surf.z; { float ph = float(gl_InstanceID) * 1.7, b = smoothstep(0.7, -1.7, transformed.z);
+        transformed.x += b * b * 0.55 * sin(uTime * 5.2 + ph - (1.0 - transformed.z) * 1.3); transformed.y += b * 0.06 * sin(uTime * 2.6 + ph); }`,
       fragPars: 'varying float vGl;',
-      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (0.34 + vGl * 1.4);',
+      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (0.34 + vGl * 1.4) + vec3(0.0, 0.020, 0.026);',
     }),
     N,
   );
   fish.frustumCulled = false;
+  list.forEach((_, i) => fish.setColorAt(i, TINT[i % TINT.length]));
   const M = new THREE.Matrix4();
-  const Q = new THREE.Quaternion();
-  const E = new THREE.Euler(0, 0, 0, 'YXZ');
-  const [P, K] = [new THREE.Vector3(), new THREE.Vector3()];
+  const [X, Y, Z, K] = [0, 0, 0, 0].map(() => new THREE.Vector3());
   const c0 = t.at((s0 + s1) / 2, 0, {});
   /* 往上飄的泡泡 */
   const bub = new THREE.BufferGeometry();
@@ -586,16 +604,21 @@ export function fishTunnel(d) {
     if (!near) return;
     if (camera) px.value = (innerHeight * 0.9) / Math.tan((camera.fov * Math.PI) / 360) / 2 * Math.min(devicePixelRatio, 2);
     list.forEach((f, i) => {
-      const x = (((f.s + time * f.v) % len) + len) % len;
-      const s = s0 - 11 + x;
-      const sway = Math.sin(time * f.w + f.f);
-      const o = clamp(f.o + sway * 1.5, -7.2, 7.2);
-      const out = Math.max(s0 - s, s - s1, 0); // 游出洞口就往天上飛
-      const y = f.y + 0.35 * Math.sin(time * 0.9 + f.f * 2) + out * 0.22;
-      const k = f.k * smooth(0, 7, x) * smooth(len, len - 9, x);
-      t.at(s, o, a);
-      E.set(-0.10 * Math.cos(time * 0.9 + f.f * 2) - (out > 0 ? 0.2 : 0), a.yaw - Math.atan2(Math.cos(time * f.w + f.f) * 1.5 * f.w, f.v), 0);
-      M.compose(P.set(a.x, a.y + y - k, a.z), Q.setFromEuler(E), K.setScalar(Math.max(k, 1e-3)));
+      const x = (((f.s + time * f.go) % len) + len) % len;
+      const s = s0 + 1 + x;
+      const k = Math.max(f.k * smooth(0, 6, x) * smooth(len, len - 6, x), 1e-3);
+      const [o, y, uo, uy, e] = sect(f.v + 0.85 * Math.sin(time * f.w + f.f));
+      const dv = 0.85 * f.w * Math.cos(time * f.w + f.f) * e; // 現在正往上還是往下游
+      t.at(s, 0, a);
+      const p = at(s, o + Math.sign(o) * (a.w - wm), y);
+      const way = Math.sign(f.go);
+      Y.set(-a.tz * uo, uy, a.tx * uo);
+      Z.set(a.tx * way, 0, a.tz * way).multiplyScalar(Math.abs(f.go)).addScaledVector(Y, dv * 1.6).normalize();
+      Y.addScaledVector(Z, -Y.dot(Z)).normalize();
+      X.crossVectors(Y, Z);
+      const inn = (X.x * a.tz * o - X.z * a.tx * o + X.y * (3 - y) > 0 ? 0.3 : -0.3) * k; // 往路這一側浮出來一點
+      M.makeBasis(X, Y, Z).scale(K.set(0.58 * k, k, k));
+      M.setPosition(p[0] + X.x * inn - Y.x * 0.95 * k, p[1] + X.y * inn - Y.y * 0.95 * k, p[2] + X.z * inn - Y.z * 0.95 * k);
       fish.setMatrixAt(i, M);
     });
     fish.instanceMatrix.needsUpdate = true;

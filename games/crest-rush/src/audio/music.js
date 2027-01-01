@@ -64,6 +64,7 @@ export class Music {
     // 選角到比賽從頭放；最後一圈接著放，只是變快變高
     if (same && mode === 'final') {
       this.src.playbackRate.setTargetAtTime(CUES[key].final, this.ctx.currentTime, 0.25);
+      this.fin = this.ctx.currentTime;
       return;
     }
     if (same && mode === 'result' && was !== null) {
@@ -89,11 +90,22 @@ export class Music {
       s.start(t, this.race ? c.go : c.start);
       this.src = s;
       this.env = g;
+      this.t0 = t - ((this.race ? c.go : c.start) - c.start) / s.playbackRate.value;
+      this.fin = this.mode === 'final' ? t : null;
       this.#level(true);
     };
     const b = this.songs.get(key);
     if (b && !b.then) go(b);
     else this.load(key).then(go);
+  }
+
+  /** 比賽中，這一刻唱到第幾拍（從循環開頭算）；現場的鼓要跟著打 */
+  beat(t) {
+    if (!this.src || !this.race) return null;
+    const c = CUES[this.key];
+    const f = this.fin === null ? 0 : Math.max(0, t - this.fin);
+    const x = t - this.t0 + (c.final - 1) * (f - 0.25 * (1 - Math.exp(-f / 0.25))); // 最後一圈慢慢變快的那一小段也算進去
+    return { beat: ((x % (c.end - c.start)) * c.bpm) / 60, bpm: c.bpm * (f ? c.final : 1) };
   }
 
   /** 選角時小動物要講話，音樂退到後面 */

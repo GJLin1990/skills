@@ -20,6 +20,7 @@ const WARM = ['#ffb45a', '#ffa04a', '#ffc878'];
 const CEDAR = ['#3f7a5a', '#35705a', '#4a8a5e', '#3a6e66'].map(C);
 const LEAF = ['#5f9a4a', '#4f8f4c', '#74a84e', '#5a9a62'].map(C);
 const PINE = ['#4f8a5a', '#427c56', '#5c9660'].map(C);
+const SAKURA = ['#ffe6ee', '#fff2f6', '#ffdce8', '#fff8fa'].map(C);
 const BAMBOO = ['#8fc25a', '#7ab554', '#a2cc66'].map(C);
 const HYDRA = ['#7f8ff0', '#b08af0', '#6fb4f4', '#f09ac8', '#dfe2ff'].map(C);
 const WALL = ['#f6ead2', '#f0dcc0', '#e6ece2', '#f4e0d0'].map(C);
@@ -70,7 +71,7 @@ export function matsuri(d) {
     set('koma', main.x - 27, main.z + e * 8.5, main.yaw, 1.5, 2.4);
     set('toro', main.x - 31, main.z + e * 12, main.yaw, 1.5, 1.6);
     set('bigLan', main.x - 12.6, main.z + e * 19.5, main.yaw, 1.6, 0, { up: 5.2 });
-    for (let i = 0; i < 5; i++) set('matsu', main.x - 8 + i * 7, main.z + e * (26 + (i % 2) * 6), rnd() * 6, 1.5 + rnd() * 0.5, 4, { c: pick(rnd, PINE) });
+    for (let i = 0; i < 5; i++) set('sakura', main.x - 8 + i * 7, main.z + e * (26 + (i % 2) * 6), rnd() * 6, 1.7 + rnd() * 0.5, 4, { c: pick(rnd, SAKURA) });
   }
   // 從起點看過去的視線留空，樹不要擋住本殿
   for (let x = 158; x < 214; x += 7) for (const z of [184, 196, 208]) d.zones.push([x, z, 5]);
@@ -114,7 +115,7 @@ export function matsuri(d) {
   const pag = { x: -118, z: 48, k: 1.15 };
   set('pagoda', pag.x, pag.z, Math.PI / 4, pag.k, 9);
   d.lamp(pag.x, 7, pag.z, 40, '#ffa050');
-  for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.3; set(i % 3 ? 'matsu' : 'toro', pag.x + Math.cos(a) * 13, pag.z + Math.sin(a) * 13, rnd() * 6, 1.2 + rnd() * 0.4, 2, i % 3 ? { c: pick(rnd, PINE) } : {}); }
+  for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.3; set(i % 3 ? 'sakura' : 'toro', pag.x + Math.cos(a) * 13, pag.z + Math.sin(a) * 13, rnd() * 6, 1.2 + rnd() * 0.4, 2, i % 3 ? { c: pick(rnd, SAKURA) } : {}); }
   // 遠遠的山頭上一座天守，高台上看得到
   set('tenshu', -296, -250, 0.9, 1.7, 22);
   d.lamp(-286, 10, -238, 44, '#ffb45a');
@@ -341,7 +342,9 @@ export function matsuri(d) {
   const plant = (x, z, big) => {
     const t = noise2(x * 0.025, z * 0.025 + 9) + (rnd() - 0.5) * 0.5;
     const y = d.y(x, z) - 0.25;
-    if (t > 0.12) s.add(rnd() < 0.7 ? 'pine1' : 'pine2', x, y, z, rnd() * 6.3, (1.5 + rnd() * 0.6) * big, pick(rnd, CEDAR), { sy: 1.3 });
+    // 靠路邊的多半是櫻花，一段一段開；越往裡面越是深綠的杉木和松樹
+    if (rnd() < (big < 1 ? 0.62 : big < 1.2 ? 0.34 : 0.1) + 0.3 * noise2(x * 0.014, z * 0.014 + 40)) s.add('sakura', x, y, z, rnd() * 6.3, (1.45 + rnd() * 0.5) * big, pick(rnd, SAKURA));
+    else if (t > 0.12) s.add(rnd() < 0.7 ? 'pine1' : 'pine2', x, y, z, rnd() * 6.3, (1.5 + rnd() * 0.6) * big, pick(rnd, CEDAR), { sy: 1.3 });
     else if (t > -0.25) s.add(rnd() < 0.5 ? 'oak1' : 'oak2', x, y, z, rnd() * 6.3, (1.35 + rnd() * 0.6) * big, pick(rnd, LEAF));
     else s.add('matsu', x, y, z, rnd() * 6.3, (1.3 + rnd() * 0.6) * big, pick(rnd, PINE));
     trunks.push([x, z]);

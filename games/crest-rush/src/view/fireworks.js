@@ -118,7 +118,7 @@ export class Fireworks {
           float tq = t - q * 0.42, on = step(-${RISE.toFixed(2)}, t) * step(t, 0.55);
           #define UP(x) (A.xyz - vec3(0.0, A.y * pow(clamp(-(x) / ${RISE.toFixed(2)}, 0.0, 1.0), 2.0) * 0.96, 0.0) + vec3(sin((x) * 9.0), 0.0, cos((x) * 8.0)) * 0.55 * smoothstep(0.0, -0.5, (x)))
           p0 = UP(tq); p1 = UP(tq + 0.03) + vec3(0.0, 0.02, 0.0);
-          w = 0.34 * (1.0 - q * 0.7); a = on * (1.0 - q) * smoothstep(-${RISE.toFixed(2)}, -${(RISE - 0.35).toFixed(2)}, t) * (1.0 - smoothstep(-0.12, 0.4, t)) * 0.8;
+          w = 0.34 * (1.0 - q * 0.7); a = on * (1.0 - q) * smoothstep(-${RISE.toFixed(2)}, -${(RISE - 0.35).toFixed(2)}, t) * (1.0 - smoothstep(-0.42, -0.02, t)) * 0.8; // 到頂之前先暗下去，不然整條疊成一顆大光球
           col = vec3(1.0, 0.66, 0.30);
         } else {
           // 柳和冠：又長又密，像瀑布一樣垂下來；椰子：只有十幾道粗粗的
@@ -150,7 +150,8 @@ export class Fireworks {
         c0.xy += vec2(-d.y / as, d.x) * position.y * m * c0.w;
         gl_Position = a < 0.004 || c0.w < 1.0 ? vec4(2.0, 2.0, 2.0, 1.0) : c0;
       }`, /* glsl */ `varying vec4 vC; varying float vS; uniform float uNight;
-      void main() { float e = 1.0 - vS * vS, a = vC.a * e; gl_FragColor = vec4(mix(vC.rgb, vec3(1.0, 0.95, 0.86), 0.14 * e * vC.a) * a * mix(0.9, 1.9, uNight), a * (1.0 - uNight)); ${OUT} }`, 6);
+      void main() { // 很細的三角形邊緣，內插出來的數字會爆掉變成一顆大光球，所以都夾住
+        float e = max(0.0, 1.0 - vS * vS), a = clamp(vC.a, 0.0, 1.0) * e; gl_FragColor = vec4(mix(clamp(vC.rgb, 0.0, 1.2), vec3(1.0, 0.95, 0.86), 0.14 * a) * a * mix(0.9, 1.9, uNight), a * (1.0 - uNight)); ${OUT} }`, 6);
   }
 
   /** 光點：牡丹、千輪、圖案，還有中間一團柔柔的光 */
@@ -185,7 +186,7 @@ export class Fireworks {
           float core = step(0.70, aI.y), y = core > 0.5 ? (aI.y - 0.70) / 0.30 : aI.y / 0.70;
           float h = 1.0 - 2.0 * y, r = sqrt(max(0.0, 1.0 - h * h)), g = aI.x * 7.0 + aI.y * ${stars.toFixed(1)} * 2.39996;
           p = A.xyz + fly(vec3(cos(g) * r, h, sin(g) * r) * R * mix(0.95 + 0.06 * aI.z, 0.44, core), 2.0, 2.6, t);
-          col = mix(uC1[s], uC2[s], core); w = mix(1.05, 0.9, core); a = on * lit(t, life);
+          col = mix(uC1[s], uC2[s], core); w = mix(1.05, 0.9, core); a = on * lit(t, life) * mix(0.25, 1.0, smoothstep(0.1, 0.7, t)); w *= mix(0.4, 1.0, smoothstep(0.0, 0.7, t));
         } else if (kind > 3.5 && kind < 6.5) { // 愛心、肉球、小狗臉：永遠正對著放的時候看的人
           vec2 q = kind < 4.5 ? aS1.xy : kind < 5.5 ? aS1.zw : aS2.xy;
           float m = kind < 4.5 ? mod(aS2.z, 2.0) : kind < 5.5 ? mod(floor(aS2.z * 0.5), 2.0) : floor(aS2.z * 0.25);

@@ -526,6 +526,7 @@ export class Game {
     this.root.removeAttribute('data-items');
     this.stage.setGhost(null);
     this.ghost = null;
+    if (first) this.audio?.fest.prepare(this.sim);
     const l = [...CHARS].sort(() => Math.random() - 0.5);
     this.#field(l.map((c) => this.#racer(c)), -1, 'normal', 99);
     this.sim.start();
@@ -566,6 +567,7 @@ export class Game {
       this.sim = this.#simOf(id);
       this.stage.setWorld(this.sim, this.store.data.times[id]);
     }
+    this.audio?.fest.prepare(this.sim); // 花火神社現場的風鈴、太鼓、煙火
     await Promise.race([song, new Promise((r) => setTimeout(r, 4000))]); // 網路慢就不等歌，好了自己會接上
     await this.loading.wait();
     this.busy = false;
@@ -1100,6 +1102,12 @@ export class Game {
           : null;
       this.audio.drive(s, dt);
       this.audio.tickMusic(s);
+      const { fest } = this.audio;
+      const c = this.stage.camera;
+      const fire = this.stage.scenery?.dress?.fire;
+      if (fire && !fire.pop) fire.pop = (o) => fest.fire({ wait: o.at - fire.t, dist: Math.hypot(o.x - c.position.x, o.y - c.position.y, o.z - c.position.z), kind: o.kind, R: o.R });
+      const e = c.matrixWorld.elements;
+      fest.tick(s && { x: c.position.x, z: c.position.z, yaw: Math.atan2(-e[8], -e[10]), cave: this.stage.scenery?.cave ?? 0 });
     }
   }
 

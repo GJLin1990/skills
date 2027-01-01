@@ -137,6 +137,11 @@ const make = (more) =>
         float lay = fract(q.y * 1.55 + 0.35 * m);
         diffuseColor.rgb *= mix(1.0, (0.30 + 1.36 * l) * (0.74 + 0.5 * m) * (0.74 + 0.36 * smoothstep(0.0, 0.35, lay)), 0.4 + 0.6 * near);
         gFine = l * 0.035 * near;
+      } else if (code > 16.5 && code < 17.5) { // 櫻花：一球一球擠在一起的小花，縫裡比較深的粉紅
+        float l = texture2D(uFine, q * 0.36).a, m = texture2D(uFine, q * 0.15 + 0.3).a, k = texture2D(uNoise, q * 0.16).b, k2 = texture2D(uNoise, q * 0.52 + 0.4).b;
+        float v = (mix(0.55, l, 0.3 + 0.7 * near) * 0.6 + m * 0.4) * 0.62 + k2 * 0.42;
+        diffuseColor.rgb *= mix(vec3(0.72, 0.46, 0.56), vec3(1.12, 1.08, 1.09), smoothstep(0.24, 0.66, v)) * (0.90 + 0.18 * k);
+        gFine = l * 0.035 * near;
       } else if (code < 18.5) { // 石頭
         float l = texture2D(uFine, q * 0.30).g, m = texture2D(uFine, q * 0.11 + 0.2).g;
         diffuseColor.rgb *= mix(1.0, (0.40 + 1.2 * l) * (0.66 + 0.68 * m), 0.4 + 0.6 * near);

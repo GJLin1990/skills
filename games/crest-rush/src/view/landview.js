@@ -307,7 +307,7 @@ export class LandView {
         attribute float aS; uniform vec3 uCam; uniform float uTime, uNight, uPx; varying float vS, vG, vA; varying vec3 vC;
         void main() {
           vS = aS;
-          vG = step(aS, ${{ forest: 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))', huadong: '0.34 * smoothstep(0.1, 0.9, uNight)', egypt: '0.34 * smoothstep(0.1, 0.9, uNight)', city: '0.50 * smoothstep(0.1, 0.9, uNight)', ruins: '0.42 * smoothstep(0.1, 0.9, uNight)', snow: '-1.0' }[id] ?? '0.20'}); // 1 = 會發光的
+          vG = step(aS, ${{ forest: 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))', huadong: '0.34 * smoothstep(0.1, 0.9, uNight)', egypt: '0.34 * smoothstep(0.1, 0.9, uNight)', city: '0.16 * smoothstep(0.1, 0.9, uNight)', ruins: '0.42 * smoothstep(0.1, 0.9, uNight)', snow: '-1.0' }[id] ?? '0.20'}); // 1 = 會發光的
           vec3 box = vec3(76.0, 24.0, 76.0);
           vec3 v = mix(vec3(0.9, -1.15, 0.5), vec3(0.25, 0.10, 0.2), vG);
           vec3 p = position * box + v * uTime + vec3(sin(uTime * (0.5 + aS) + aS * 40.0), 0.5 * sin(uTime * (0.7 + aS) + aS * 90.0), cos(uTime * (0.45 + aS) + aS * 60.0)) * 1.3;
@@ -321,7 +321,7 @@ export class LandView {
     : id === 'egypt' ? 'vC = mix(mix(vec3(1.0, 0.72, 0.30), vec3(1.0, 0.90, 0.62), fract(aS * 7.0)), vec3(1.0, 0.74, 0.24), vG); vA *= mix(0.42, 0.9, vG);' // 被風吹起來的金沙
     : id === 'ruins' ? 'vC = mix(mix(vec3(0.86, 0.90, 0.92), vec3(0.98, 0.78, 0.88), fract(aS * 7.0)), mix(vec3(0.55, 1.0, 0.86), vec3(1.0, 0.86, 0.50), step(0.5, fract(aS * 13.0))), vG);' // 蒲公英的棉絮和小小的光點
     : id === 'snow' ? 'vC = mix(vec3(0.94, 0.97, 1.0), vec3(1.15), fract(aS * 7.0));' // 雪花
-    : id === 'city' ? 'vC = mix(mix(vec3(1.0, 0.80, 0.88), vec3(0.72, 0.86, 1.0), fract(aS * 7.0)), mix(vec3(1.0, 0.62, 0.24), vec3(1.0, 0.86, 0.48), fract(aS * 13.0)), vG); vA *= mix(0.7, 0.8, vG);' // 紫陽花的花瓣，晚上是祭典飄起來的小火光
+    : id === 'city' ? 'vC = mix(mix(vec3(1.0, 0.60, 0.74), vec3(1.0, 0.80, 0.88), fract(aS * 7.0)) * (1.0 + 0.9 * uNight), mix(vec3(1.0, 0.62, 0.24), vec3(1.0, 0.86, 0.48), fract(aS * 13.0)), vG); vA *= mix(1.0, 0.7, vG);' // 櫻花瓣，晚上混著一點祭典飄起來的小火光
     : id === 'huadong' ? 'vC = mix(mix(vec3(1.0, 0.50, 0.06), vec3(1.0, 0.82, 0.30), fract(aS * 7.0)), vec3(1.0, 0.86, 0.45), vG);' // 金針花和萬壽菊的花瓣
       : 'vC = mix(mix(vec3(1.0, 0.62, 0.76), vec3(1.0, 0.90, 0.95), fract(aS * 7.0)), mix(vec3(1.0, 0.92, 0.55), vec3(0.70, 0.92, 1.0), fract(aS * 13.0)), vG);'}
           gl_Position = projectionMatrix * q;

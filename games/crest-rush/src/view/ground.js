@@ -258,7 +258,16 @@ ROAD.city = /* glsl */ `
     cs = mix(cs, MEADOW(vWPos.xz, n1, n2) * 0.82, smoothstep(1.6, 2.7, e + (n3 - 0.5) * 1.2) * (1.0 - smoothstep(0.0, 0.3, -vR.w))); // 隧道裡不長草
     float sh = smoothstep(-0.16, -0.10, e) * (1.0 - step(0.5, vR.w));
     c = mix(c, cs, sh); ro = mix(ro, 0.9, sh); gl *= 1.0 - sh; gFine = mix(gFine, cob * 0.020 * near, sh);
-    if (vR.w > 0.5 && e > -0.1) { c *= 0.86; }`;
+    if (vR.w > 0.5 && e > -0.1) { c *= 0.86; }
+    // 落在路上的櫻花瓣：路邊積得多，車輪常經過的地方少
+    float ps = (0.10 + 0.34 * smoothstep(-3.4, -0.3, e) + 0.16 * smoothstep(0.45, 0.7, n1)) * (1.0 - 0.45 * lane) * (1.0 - smoothstep(0.0, 0.2, -vR.w));
+    for (int k = 0; k < 2; k++) {
+      vec2 pq = vWPos.xz / (0.46 + 0.17 * float(k)) + float(k) * 7.3, pc = floor(pq); float h0 = hash(dot(pc, vec2(1.0, 113.0)) + float(k) * 3.0), h9 = hash(h0 * 91.7 + 2.0);
+      vec2 pf = fract(pq) - 0.5 - 0.30 * (vec2(h9, hash(h0 * 37.0)) - 0.5); float pa = h9 * 6.28; pf = mat2(cos(pa), sin(pa), -sin(pa), cos(pa)) * pf;
+      float pt = smoothstep(0.150, 0.110, length(pf * vec2(1.0, 1.55)) + 0.10 * max(0.0, pf.x) * step(abs(pf.y), 0.02)) * step(h0, ps) * smoothstep(0.0, 0.5, near);
+      c = mix(c, mix(vec3(0.90, 0.46, 0.60), vec3(0.98, 0.74, 0.82), h9), pt * 0.92); gl = mix(gl, vec3(0.20, 0.10, 0.14) * uNight, pt); ro = mix(ro, 0.9, pt);
+    }
+    c = mix(c, vec3(0.90, 0.56, 0.68), ps * 0.10 * (1.0 - near));`;
 ROAD.egypt = /* glsl */ `
     // 一段一段不一樣的路：小鎮的石板、沙漠裡壓實的紅土、神道和石坡的大石板、河上的木棧橋。
     // 花紋不規則、對比不高，高速開過去才不會閃；兩邊固定一道藍綠色琉璃磚，遠遠就看得到路在哪裡

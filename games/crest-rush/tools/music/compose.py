@@ -34,6 +34,7 @@ PIZZ, HARP, STRINGS, CLARINET, FLUTE, RECORDER, WHISTLE, OCARINA, STEEL, KALIMBA
 STEELGTR, HARMONICA, CELLO = 25, 22, 42
 DULCIMER, PANPIPE, OBOE = 15, 75, 68
 BASSOON, OOHS, TUBULAR = 70, 53, 14
+SHAMISEN, KOTO, TAIKO = 106, 107, 116
 OCTAVE = {BASSOON: -24}  # 低音樂器吹同一段旋律時往下移
 
 SONGS = {
@@ -57,23 +58,25 @@ SONGS = {
         form=[("A", [MARIMBA], 0), ("A2", [MARIMBA, RECORDER], 1), ("B", [RECORDER], 1), ("A2", [KALIMBA, RECORDER], 2), ("C", [CLARINET], 0), ("B", [OCARINA, MARIMBA], 2)],
         harmony=CLARINET, comp=PIZZ, bass=UPRIGHT, spark=GLOCK,
     ),
-    # 巷口的貓：切分音、口哨、大七和弦
+    # 小動物的夏日祭典：笛子和三味線，太鼓咚咚咚、噹噹的小鉦，五聲音階一蹦一蹦。旋律是原創的
     "city": dict(
-        bpm=112, bar=8, swing=0.5, up=0,
-        A=("Gmaj7|A7|F#m7|Bm7|Em7|A7|Dmaj7|D7",
-           "R D5 F#5 A5:1.5 B5:1.5 A5 R|R C#5 E5 A5:1.5 G5:1.5 E5 R|R C#5 E5 F#5:1.5 A5:1.5 F#5 R|D5 F#5 B5 A5:3 R:2|"
-           "R B4 D5 G5:1.5 B5:1.5 A5 G5|G5 E5 C#5 E5:3 R:2|F#5:1.5 E5:1.5 D5 A5:3 R|R:2 D5 E5 F#5 A5 C6:2"),
-        A2=("Gmaj7|A7|F#m7|Bm7|Em7|A7|Dmaj7|Dmaj7",
-            "R D5 F#5 A5:1.5 B5:1.5 A5 R|R C#5 E5 A5:1.5 G5:1.5 E5 R|R C#5 E5 F#5:1.5 A5:1.5 F#5 R|D5 F#5 B5 A5:3 R:2|"
-            "R B4 D5 G5:1.5 B5:1.5 A5 G5|G5 A5 C#6 E6:3 R:2|D6:1.5 C#6:1.5 A5 F#5:3 R|E5 D5:3 R:4"),
-        B=("Bm7|F#m7|Gmaj7|D|Em7|A7|F#m7 Bm7|Em7 A7",
-           "D6:2 C#6 B5 R F#5 B5:2|C#6:2 B5 A5 R E5 A5:2|B5:2 A5 G5 R D5 G5:2|A5:1.5 F#5:1.5 D5 F#5:3 R|"
-           "G5 F#5 G5 B5 R B5 D6:2|C#6 B5 A5 G5 R E5 G5:2|F#5:1.5 A5:1.5 C#6 D6:3 R|B5 D6 R:2 C#6 A5:3"),
-        C=("Gmaj7|F#m7|Em7|A7|Gmaj7|F#m7|Em7|A7",  # 一問一答
-           "D6:.5 R:.5 D6:.5 R:.5 B5 D6 F#5:2 R:2|C#6:.5 R:.5 C#6:.5 R:.5 A5 C#6 E5:2 R:2|B5:.5 R:.5 B5:.5 R:.5 G5 B5 D5:2 R:2|A5:1.5 G5:1.5 E5 C#5:2 E5:2|"
-           "D6:.5 R:.5 D6:.5 R:.5 E6 D6 B5:2 R:2|C#6:.5 R:.5 C#6:.5 R:.5 D6 C#6 A5:2 R:2|B5 G5 E5 G5 B5 C#6 D6:2|C#6:3 R A5 G5 E5 C#5"),
-        form=[("A", [EPIANO, GLOCK], 0), ("A2", [WHISTLE], 1), ("B", [VIBES], 1), ("A2", [WHISTLE, VIBES], 2), ("C", [KALIMBA], 0), ("B", [WHISTLE, EPIANO], 2)],
-        harmony=VIBES, comp=EPIANO, bass=FINGER, spark=GLOCK,
+        bpm=126, bar=8, swing=0.62, up=0,
+        A=("D|D|G|D|Bm|G|Em A|D",
+           "A5 B5 D6:2 B5 A5 F#5:2|E5 F#5 A5:2 F#5 E5 D5:2|B5:1.5 D6:.5 B5 A5 B5:2 D6:2|A5:3 F#5 A5:2 R:2|"
+           "D6 D6 B5 D6 F#6:2 D6:2|B5 A5 B5 D6 B5:2 G5:2|E5 G5 B5:2 A5 E5 C#5 E5|D5 D5 F#5 E5 D5:2 R:2"),
+        A2=("D|D|G|D|Bm|G|Em A|D",
+            "A5 B5 D6:2 B5 A5 F#5:2|E5 F#5 A5:2 F#5 E5 D5:2|B5:1.5 D6:.5 B5 A5 B5:2 D6:2|A5:3 F#5 A5:2 R:2|"
+            "D6 D6 B5 D6 F#6:2 D6:2|B5 A5 B5 D6 B5:2 G5:2|G5 A5 B5 G5 C#6:2 E6:2|D6 B5 A5 F#5 D6:2 R:2"),
+        B=("Bm|F#m|G|D|Em|Bm|G|A7",  # 煙火升空
+           "F#6:3 E6 D6:2 B5:2|C#6:2 A5 B5 C#6:2 F#5:2|B5:3 D6 G5:2 B5:2|A5:2 B5 A5 F#5:2 R:2|"
+           "G5 B5 E6:3 D6 B5:2|D6:2 B5 A5 F#5:2 B5:2|D6 E6 D6 B5 G5:2 B5:2|A5 B5 C#6 E6 A5:2 R:2"),
+        C=("D|D|G|G|Bm|Bm|Em|A7",  # 嘿咻、嘿咻，扛著神轎
+           "D6:.6 R:1.4 D6:.6 R:.4 B5:.6 R:.4 A5:2 R:2|F#5:.6 R:1.4 A5:.6 R:.4 B5:.6 R:.4 D6:2 R:2|"
+           "B5:.6 R:1.4 D6:.6 R:.4 B5:.6 R:.4 G5:2 R:2|A5 B5 D6 B5 G5:2 R:2|"
+           "F#6:.6 R:1.4 D6:.6 R:.4 B5:.6 R:.4 F#5:2 R:2|D6 B5 A5 F#5 B5:2 R:2|"
+           "E5 G5 B5 G5 E6:2 B5:2|C#6 B5 A5 G5 E5 G5 A5:2"),
+        form=[("A", [SHAMISEN], 0), ("A2", [FLUTE, SHAMISEN], 1), ("B", [FLUTE], 1), ("C", [KOTO], 0), ("A2", [FLUTE, KOTO], 2), ("B", [FLUTE, SHAMISEN], 2)],
+        harmony=RECORDER, comp=KOTO, bass=UPRIGHT, spark=GLOCK,
     ),
     # 糖果時鐘：三拍子，滴答滴答的音樂盒
     "tale": dict(
@@ -296,19 +299,26 @@ def arrange(name):
                     if i % 4 == 3:
                         add(pr, b + 7, 0.4, 76, 48)
             elif name == "city":
-                add(ba, b, 2.4, low(c0["bass"]), 80)
-                add(ba, b + 3, 0.9, low(c0["bass"]), 66)
-                add(ba, b + 4, 2.2, low(c1["bass"] if c1["root"] != c0["root"] else c0["fifth"]), 74)
-                add(ba, b + 7, 0.8, low(nxt["bass"]) + (-1 if low(nxt["bass"]) > 40 else 1), 60)
-                for t, d, v, e in ((0, 2.2, v0, 62), (3, 3.2, v0 if c1["root"] == c0["root"] else v1, 56), (6.5, 1.2, v1, 46)):
-                    for x in v:
-                        add(co, b + t, d, x + up, e)
-                add(pr, b, 0.5, 36, 58)
-                add(pr, b + 5, 0.5, 36, 44)
-                for t in (2, 6):
-                    add(pr, b + t, 0.5, 37, 54)
-                for t in range(8) if rich else (1, 3, 5, 7):
-                    add(pr, b + t, 0.4, 42, 42 if t % 2 else 30)
+                add(ba, b, 1.7, low(c0["bass"]), 78)
+                add(ba, b + 4, 1.7, low(c1["bass"] if c1["root"] != c0["root"] else c0["fifth"]), 70)
+                if last:
+                    add(ba, b + 6, 1.2, low(nxt["fifth"]), 62)
+                for t, v in ((2, v0), (6, v1)):  # 琴的反拍
+                    for q, x in enumerate(v[:3]):
+                        add(co, b + t + q * 0.04, 1.0, x + up, 60)
+                # 太鼓：咚 咚咚 卡啦卡，咚　咚咚 卡卡；副歌停下來留給笛子
+                big = ("taiko", TAIKO, 0)
+                pat = ((0, 92), (2, 84), (3, 70)) if i % 2 == 0 else ((0, 92), (3, 72), (4, 86))
+                for t, e in pat:
+                    add(big, b + t, 1.4, 45 if t == 0 else 50, e - (0 if rich else 6))
+                if last:
+                    for t, e in ((5, 66), (5.5, 70), (6, 78), (6.5, 82), (7, 90)):
+                        add(big, b + t, 0.6, 52 if t < 6.5 else 48, e)
+                for t, e in (((4, 52), (5, 40), (6, 52)) if i % 2 == 0 else ((6, 52), (7, 46))):  # 敲鼓邊
+                    if not last:
+                        add(pr, b + t, 0.4, 76, e)
+                for t, e in ((0, 34), (2, 30), (3, 22), (4, 34), (6, 30), (7, 22)) if rich else ((2, 24), (6, 24)):  # 噹噹的小鉦
+                    add(pr, b + t, 0.5, 81 if t % 4 == 0 else 80, e)
             elif name == "tale":
                 add(ba, b, 3.5, low(c0["bass"]), 76)
                 if sec == "A":  # 滴答
@@ -425,8 +435,8 @@ def arrange(name):
 
 
 # 各聲部比主旋律小聲多少（響度單位）
-LEVEL = dict(lead=0, harmony=-12, comp=-9, bass=-6, perc=-13, spark=-11, pad=-14, toll=-17)
-PAN = dict(lead=0, harmony=-0.35, comp=0.3, bass=0, perc=-0.15, spark=0.45, pad=0, toll=-0.5)
+LEVEL = dict(lead=0, harmony=-12, comp=-9, bass=-6, perc=-13, spark=-11, pad=-14, toll=-17, taiko=-6)
+PAN = dict(lead=0, harmony=-0.35, comp=0.3, bass=0, perc=-0.15, spark=0.45, pad=0, toll=-0.5, taiko=0)
 
 
 def play(name, d):
@@ -452,7 +462,7 @@ def play(name, d):
         mf.tracks.append(tr)
         ch = 9 if role == "perc" else 0
         ev = [(0, 0, mido.MetaMessage("set_tempo", tempo=round(spq * 1e6)))]
-        ev.append((0, 1, mido.Message("program_change", channel=ch, program=(40 if name == "city" else 0) if role == "perc" else prog)))
+        ev.append((0, 1, mido.Message("program_change", channel=ch, program=0 if role == "perc" else prog)))
         ev.append((0, 1, mido.Message("control_change", channel=ch, control=91, value={"bass": 8, "perc": 25, "comp": 40}.get(role, 58))))
         if prog == STEEL:  # 音色庫裡的鋼鼓低了 10 音分，調回來
             ev.append((0, 1, mido.Message("pitchwheel", channel=ch, pitch=410)))
