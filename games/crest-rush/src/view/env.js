@@ -191,7 +191,7 @@ export function fadeTwin(mat, uFade) {
 
 /** 依照細紋的高低（公尺）把法線推歪，光照下去才有凹凸。寫成巨集，省得搬函式 */
 const RELIEF = /* glsl */ `
-#define relief(h, k) { vec3 rp = -vViewPosition, rx = dFdx(rp), ry = dFdy(rp), r1 = cross(ry, normal), r2 = cross(normal, rx); float rd = dot(rx, r1); normal = normalize(abs(rd) * normal - (k) * sign(rd) * (dFdx(h) * r1 + dFdy(h) * r2)); }`;
+#define relief(h, k) { vec3 rp = -vViewPosition, rx = dFdx(rp), ry = dFdy(rp), r1 = cross(ry, normal), r2 = cross(normal, rx); float rd = dot(rx, r1); vec3 rn = abs(rd) * normal - (k) * sign(rd) * (dFdx(h) * r1 + dFdy(h) * r2); float rl = dot(rn, rn); if (rl > 1e-20 && rl < 1e20) normal = rn / sqrt(rl); }`;
 
 /** 讓內建 PBR 材質也吃烘焙日照與大氣透視。extra 可再插入自訂片段 */
 export function patchMaterial(mat, extra = {}) {

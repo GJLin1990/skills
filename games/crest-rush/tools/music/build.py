@@ -1,6 +1,6 @@
 """把做好的歌剪成可以無縫循環的 MP3，並寫出 src/assets/music/cues.json。
 
-標題曲走這裡：用 ACE-Step 生成，描述、歌詞與種子記在 recipe.json。四張地圖的歌是寫譜演奏的，看 compose.py。
+標題曲走這裡：用 ACE-Step 生成，描述、歌詞與種子記在 recipe.json。地圖的歌是寫譜演奏的，看 compose.py。
 
 用法：python tools/music/build.py 來源資料夾
 來源資料夾裡放 picks.json：{"city": {"file": "city_1.wav", "bpm": 116, "bars": [24, 32], "from": 4, "to": 80}, ...}

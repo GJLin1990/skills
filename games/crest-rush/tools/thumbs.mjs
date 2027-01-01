@@ -7,7 +7,7 @@ const SHOTS = {
   forest: 'map=forest&t=day&u=0.535',
   city: 'map=city&t=night&u=0.02',
   tale: 'map=tale&t=day&u=0.525',
-  huadong: 'map=huadong&t=day&u=0.69',
+  huadong: 'map=huadong&t=day&u=0.988',
   sea: 'map=sea&t=day&u=0.05',
 };
 const only = process.argv[2]?.split(',') ?? Object.keys(SHOTS);

@@ -138,7 +138,7 @@ const cos = (a, b) => {
 const harm = (a, b) => Math.max(...Array.from({ length: 12 }, (_, k) => cos(a, a.map((_, i) => b[(i + k) % 12]))));
 let bad = 0;
 for (const o of out) {
-  const ok = o.seam < 0.35 && o.click < 1 && (o === out[0] || (Math.abs(20 * Math.log10(o.rms / out[1].rms)) < 1.5 && o.rms < out[0].rms * 0.75)); // 四張地圖一樣大聲，而且比標題輕
+  const ok = o.seam < 0.35 && o.click < 1 && (o === out[0] || (Math.abs(20 * Math.log10(o.rms / out[1].rms)) < 1.5 && o.rms < out[0].rms * 0.75)); // 每張地圖一樣大聲，而且比標題輕
   bad += !ok;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${o.name}　${o.sec.toFixed(1)} 秒一輪、每分鐘 ${o.bpm} 拍　音量 ${o.rms.toFixed(3)}（最大 ${o.peak.toFixed(2)}）　接縫誤差 ${o.seam.toFixed(3)}、落差 ${o.click.toFixed(2)}　亮度 ${o.cen.toFixed(0)} Hz　解碼後 ${o.mb.toFixed(1)} MB`);
 }
