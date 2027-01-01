@@ -153,7 +153,7 @@ export class Neputa {
     const path = [new THREE.Vector3(rim[0], rim[1], 0), ...edge, new THREE.Vector3(rim[last], rim[last + 1], 0)];
     const loop = new THREE.CatmullRomCurve3(path, false, 'catmullrom', 0.08);
     const frame = mergeGeometries([
-      paint(new THREE.TubeGeometry(loop, 44, 0.13, 6), '#c8331c', { rough: 0.5, glow: 0.3 }),
+      paint(new THREE.TubeGeometry(loop, 24, 0.14, 4), '#c8331c', { rough: 0.5, glow: 0.3 }),
       paint(new THREE.BoxGeometry(2.6, 0.55, 0.5).translate(0, -0.18, 0), '#e8b04a', { rough: 0.5, glow: 0.2 }),
     ]);
     for (const [x, y, z, yaw, k, i] of this.list) {

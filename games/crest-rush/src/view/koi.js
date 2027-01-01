@@ -126,16 +126,21 @@ export function koinobori(list, level) {
   const mat = cloth();
   const out = new THREE.Group();
   for (const [kind, g] of [['carp', carp([13, 18, 24][level], [8, 12, 16][level])], ['fuki', streamer([8, 12, 16][level])]]) {
-    const L = list.filter((a) => a[0] === kind);
-    if (!L.length) continue;
-    const m = new THREE.InstancedMesh(geo(g), mat, L.length);
+    // 一區一區分開，看不到的那幾區就不用畫
+    const cells = new Map();
+    for (const a of list) if (a[0] === kind) { const id = Math.round(a[1] / 130) + ',' + Math.round(a[3] / 130); if (!cells.has(id)) cells.set(id, []); cells.get(id).push(a); }
+    const shape = geo(g);
+    for (const L of cells.values()) {
+    const m = new THREE.InstancedMesh(shape, mat, L.length);
     L.forEach(([, x, y, z, k, yaw, c], i) => {
       m.setMatrixAt(i, mat4(x, y, z, 0, yaw - Math.PI / 2, 0, k)); // +X 轉到 yaw 的方向
       m.setColorAt(i, new THREE.Color(c ?? '#ffffff'));
     });
-    m.frustumCulled = false;
+    m.computeBoundingSphere();
+    m.boundingSphere.radius += 4; // 布會飄
     m.castShadow = true;
     out.add(m);
+    }
   }
   return out;
 }

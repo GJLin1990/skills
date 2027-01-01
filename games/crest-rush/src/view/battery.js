@@ -11,18 +11,18 @@ let geo;
 /** 圓圓的藍色電池：白色的頭尾、亮藍的電量、立體的閃電 */
 export function batteryGeometry() {
   if (geo) return geo;
-  const box = (w, h, d, r, y, seg = 4) => new RoundedBoxGeometry(w, h, d, seg, r).translate(0, y, 0);
+  const box = (w, h, d, r, y, seg = 1) => new RoundedBoxGeometry(w, h, d, seg, r).translate(0, y, 0);
   const s = new THREE.Shape();
   [[0.07, 0.30], [-0.20, -0.055], [-0.03, -0.055], [-0.09, -0.32], [0.20, 0.055], [0.03, 0.055]].forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
   s.closePath();
-  const bolt = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.03, bevelSegments: 2 });
+  const bolt = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.03, bevelSegments: 1 });
   const front = bolt.clone().translate(0, 0, 0.27);
   const back = bolt.clone().translate(0, 0, 0.27).rotateY(Math.PI);
   geo = mergeGeometries([
-    paint(box(0.80, 0.80, 0.56, 0.17, 0), BLUE, { rough: 0.22, glow: 0.6 }),
+    paint(box(0.80, 0.80, 0.56, 0.17, 0, 2), BLUE, { rough: 0.22, glow: 0.6 }),
     paint(box(0.86, 0.19, 0.62, 0.09, 0.42), '#f3f8ff', { rough: 0.3 }),
     paint(box(0.86, 0.19, 0.62, 0.09, -0.42), '#f3f8ff', { rough: 0.3 }),
-    paint(box(0.36, 0.16, 0.30, 0.06, 0.555, 3), '#ffcf3f', { rough: 0.25, metal: 0.4 }),
+    paint(box(0.36, 0.16, 0.30, 0.06, 0.555, 1), '#ffcf3f', { rough: 0.25, metal: 0.4 }),
     paint(front, '#ffffff', { rough: 0.35, glow: 1.5 }),
     paint(back, '#ffffff', { rough: 0.35, glow: 1.5 }),
   ]);

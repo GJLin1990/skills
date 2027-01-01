@@ -7,7 +7,7 @@ import { clamp } from '../sim/world.js';
 
 const LOOK = {
   forest: { solid: ['blkStump', 'blkRock'], cross: 'blkLog', size: 1.36, lift: 1.14, roll: 1.14, path: '#ffe08a', deep: '#4a2a14', shal: '#96673c' },
-  city: { solid: ['blkTaiko', 'blkSuika'], cross: 'blkDaruma', size: 1.16, lift: 1.28, roll: 1.1, path: '#ffe6a8', deep: '#2b1a10', shal: '#8a6038' },
+  city: { solid: ['blkTaiko', 'blkSuika'], cross: 'blkDaruma', size: 1.16, lift: 1.28, roll: 1.1, path: '#ffe6a8', deep: '#6a4629', shal: '#b0824f' },
   tale: { solid: ['blkPudding', 'blkMacaron'], cross: 'blkCandy', size: 1.25, lift: 1.25, roll: 1.25, path: '#ff7fb0', deep: '#d4103f', shal: '#ff4d7c' },
   egypt: { solid: ['blkPot', 'blkPyra'], cross: 'blkYarn', size: 1.3, lift: 1.3, roll: 1.3, path: '#ff6f8e', deep: '#a8702c', shal: '#e0ac5c' },
   snow: { solid: ['blkSnowman', 'blkSled'], cross: 'blkBall', size: 1.1, lift: 1.25, roll: 1.25, path: '#ff9a4a', deep: '#6f88c0', shal: '#dbe8fb' },
@@ -106,7 +106,7 @@ export class BlockView {
         vec3 N = normalize(vec3(w.x * ${kind === 'city' ? '0.16' : '0.30'} + dir.x * (rim * 0.45 + wave * 0.12), 1.0, w.y * ${kind === 'city' ? '0.16' : '0.30'} + dir.y * (rim * 0.45 + wave * 0.12)));
         float f = ${kind === 'forest' ? '0.045' : '0.06'} + 0.94 * pow(1.0 - max(dot(N, -d), 0.0), 5.0);
         vec3 lit = uSunCol * 0.17 * max(dot(N, uSun), 0.25) + uHemi * 0.6;
-        vec3 col = mix(uShal, uDeep, smoothstep(0.98, 0.55, r + (n - 0.5) * 0.3)) * lit;
+        vec3 col = mix(uShal, uDeep, smoothstep(0.98, 0.55, r + (n - 0.5) * 0.3)) * lit${kind === 'city' ? ' * (1.0 + 0.7 * uNight)' : ''};
         vec3 R = reflect(d, N); R.y = abs(R.y);
         ${kind === 'city'
     ? `// 霓虹倒影：一條一條拉長的光

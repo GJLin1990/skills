@@ -599,7 +599,7 @@ export function fishTunnel(d) {
   pts.frustumCulled = false;
   group.add(fish, pts);
   group.userData.tick = (time, cam, camera) => {
-    const near = Math.hypot(cam.x - c0.x, cam.z - c0.z) < 175;
+    const near = Math.hypot(cam.x - c0.x, cam.z - c0.z) < 125;
     fish.visible = pts.visible = near;
     if (!near) return;
     if (camera) px.value = (innerHeight * 0.9) / Math.tan((camera.fov * Math.PI) / 360) / 2 * Math.min(devicePixelRatio, 2);
@@ -704,7 +704,13 @@ export function underCity(d) {
   group.add(...parts);
   group.userData.inner = parts[1].userData.inner;
   group.userData.spouts = parts[1].userData.spouts;
-  group.userData.tick = parts[0].userData.tick;
+  // 離隧道、水道遠的時候整段不畫
+  const { sim } = d;
+  const at = [sim.map.tunnel, sim.map.under].map(([a, b]) => Array.from({ length: 9 }, (_, i) => { const f = sim.track.at((a - 0.02 + ((b - a + 0.04) * i) / 8) * sim.track.length, 0, {}); return [f.x, f.z]; }));
+  group.userData.tick = (time, cam, camera) => {
+    parts.forEach((p, i) => { p.visible = at[i].some(([x, z], j) => (j < 3 || j > 6 || cam.y < -4) && (x - cam.x) ** 2 + (z - cam.z) ** 2 < 165 * 165); });
+    if (parts[0].visible) parts[0].userData.tick(time, cam, camera);
+  };
   group.userData.draw = (font) => parts.forEach((p) => p.userData.draw(font));
   return group;
 }

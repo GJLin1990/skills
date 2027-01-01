@@ -185,7 +185,7 @@ export function matsuri(d) {
   for (const [u, sd, id, dd, k, r] of [[0.104, -1, 'temizu', 13.5, 1.3, 3.4], [0.118, 1, 'ema', 13.5, 1.3, 3.2], [0.136, -1, 'ema', 13.5, 1.3, 3.2], [0.1455, 1, 'temizu', 14, 1.3, 3.4], [0.9635, -1, 'ema', 14, 1.3, 3.2], [0.985, 1, 'mikoshi', 13.5, 1.6, 3], [0.021, -1, 'mikoshi', 13.5, 1.6, 3]])
     glow(put(id, u, dd, sd, k, 0, r), 14, 2.6, '#ffb860', 3);
   for (const e of [-1, 1]) for (const u of [0.0062, 0.994]) put('kanto', u, 12.2, e, 1.05, Math.PI / 2, 1.4);
-  for (let u = -0.07; u < 0.088; u += 23 / L) for (const e of [-1, 1]) put('kanto', u + (e * 5) / L, 12.6, e, 1.0, Math.PI / 2, 1.2, { tiny: 330 }); // 攤車屋頂後面一整排竿燈
+  for (let u = -0.07; u < 0.088; u += [36, 27, 23][q.level] / L) for (const e of [-1, 1]) put('kanto', u + (e * 5) / L, 12.6, e, 1.0, Math.PI / 2, 1.2, { tiny: 330 }); // 攤車屋頂後面一整排竿燈
   // 參道上空的燈籠串：紅的白的一顆隔一顆
   const hang = (u, y, k, id = 'chochin', pal = PAPER, gap = 9) => {
     const p = d.string(wrap(u), y, 1.0, id, 0, 1, pick(rnd, WARM), 17);
@@ -253,9 +253,15 @@ export function matsuri(d) {
     const B = track.at(s1, o, {});
     const p = (t) => [lerp(A.x, B.x, t), y0 - 2.1 * (1 - (2 * t - 1) ** 2), lerp(A.z, B.z, t)];
     for (let i = 0; i < 20; i++) d.wires.push(...p(i / 20), ...p((i + 1) / 20));
-    for (const P of [A, B]) s.add('koiPole', P.x, d.y(P.x, P.z) - 0.2, P.z, 0, (y0 + 0.5) / 13);
+    if (j !== 3) for (const P of [A, B]) s.add('koiPole', P.x, d.y(P.x, P.z) - 0.2, P.z, 0, 13.9 / 13);
     const cnt = 11;
     for (let i = 0; i < cnt; i++) { const [x, y, z] = p((i + 0.5) / cnt); koi.push(['carp', x, y - 0.1, z, 3.3 + 0.5 * ((i * 7 + j) % 3), wind + (rnd() - 0.5) * 0.14, KOIC[pal[(i + j) % 7]]]); }
+  }
+  // 中間那條線掛在兩頭的橫繩上，路中央不插竿子
+  for (const e of [s0, s1]) {
+    const [A, B] = [track.at(e, -9.4, {}), track.at(e, 10.2, {})];
+    const q = (t) => [lerp(A.x, B.x, t), 13.6 - 0.6 * (1 - (2 * t - 1) ** 2), lerp(A.z, B.z, t)];
+    for (let i = 0; i < 10; i++) d.wires.push(...q(i / 10), ...q((i + 1) / 10));
   }
   d.lamp(mid.x, 5, mid.z, 30, '#ff9a5a');
   d.extra.push(koinobori(koi, q.level));
@@ -344,12 +350,12 @@ export function matsuri(d) {
     const y = d.y(x, z) - 0.25;
     // 靠路邊的多半是櫻花，一段一段開；越往裡面越是深綠的杉木和松樹
     if (rnd() < (big < 1 ? 0.62 : big < 1.2 ? 0.34 : 0.1) + 0.3 * noise2(x * 0.014, z * 0.014 + 40)) s.add('sakura', x, y, z, rnd() * 6.3, (1.45 + rnd() * 0.5) * big, pick(rnd, SAKURA));
-    else if (t > 0.12) s.add(rnd() < 0.7 ? 'pine1' : 'pine2', x, y, z, rnd() * 6.3, (1.5 + rnd() * 0.6) * big, pick(rnd, CEDAR), { sy: 1.3 });
+    else if (t > 0.12 || (big > 1.2 && t < -0.25)) s.add(rnd() < 0.7 ? 'pine1' : 'pine2', x, y, z, rnd() * 6.3, (1.5 + rnd() * 0.6) * big, pick(rnd, CEDAR), { sy: 1.3 });
     else if (t > -0.25) s.add(rnd() < 0.5 ? 'oak1' : 'oak2', x, y, z, rnd() * 6.3, (1.35 + rnd() * 0.6) * big, pick(rnd, LEAF));
     else s.add('matsu', x, y, z, rnd() * 6.3, (1.3 + rnd() * 0.6) * big, pick(rnd, PINE));
     trunks.push([x, z]);
   };
-  const gapW = [9.5, 7.6, 6.8][q.level];
+  const gapW = [12, 7.9, 6.8][q.level];
   for (const [d0, d1, big] of [[9.2, 12.5, 0.95], [15.5, 22, 1.15], [25, 34, 1.3]])
     for (const sd of [-1, 1])
       for (let a = rnd() * gapW; a < L; a += gapW * (0.8 + rnd() * 0.45)) {
@@ -358,7 +364,7 @@ export function matsuri(d) {
         const p = d.side(u, d0 + rnd() * (d1 - d0) + (deckAt(u) > 0.2 ? 3 : 0), sd);
         if (d.free(p.x, p.z, 1.5, 7) && apart(p.x, p.z, gapW * 0.66)) plant(p.x, p.z, big);
       }
-  const step = [19, 15.5, 13.5][q.level];
+  const step = [22, 15.5, 13.5][q.level];
   for (let z = -HALF + 6; z < HALF - 6; z += step)
     for (let x = -HALF + 6; x < HALF - 6; x += step) {
       const [px, pz] = [x + (rnd() - 0.5) * step, z + (rnd() - 0.5) * step];
