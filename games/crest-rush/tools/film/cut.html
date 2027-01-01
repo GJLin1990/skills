@@ -27,6 +27,7 @@ const pic = (u) => { if (!cache.has(u)) { cache.set(u, img(u)); if (cache.size >
 const pad = (i) => String(i).padStart(4, '0');
 /** 這一格要用哪張素材 */
 async function shot(e, f) {
+  if (e.cast) return null;
   if (e.lobby) { const k = Math.min(e.lobby, 1 + Math.floor((f / FPS / BEAT) * (e.lobby / e.n))); return pic(`/clips/lobby/${k}.jpg`); }
   const fr = info[e.c];
   if (!fr?.length) return null;
@@ -71,10 +72,26 @@ async function scene(e, f) {
   if (e.big) e.big.forEach((w, i) => { const s = spring(t + 0.06 - i * 2 * BEAT); if (s > 0) text(w, 110 - (1 - s) * 900, 250 + i * 170, 150, { skew: SKEW, sh: 0.45 }); });
   if (e.end) endcard(t);
 }
-function panel(e, t, I) {
+/** 六隻小動物，半拍蹦出來一隻 */
+async function cast(l, t, px, py, w, h) {
+  const g = 26, cw = (w - g * 2) / 3, ch = (h - g) / 2;
+  for (const [i, [id, name]] of l.entries()) {
+    const k = t - i * 0.5 * BEAT + 0.05; if (k <= 0) continue;
+    const I = await pic(`/clips/faces/${id}.jpg`); const s = 0.55 + 0.45 * spring(k, 3, 8);
+    x.save(); x.translate(px + (i % 3) * (cw + g) + cw / 2, py + Math.floor(i / 3) * (ch + g) + ch / 2); x.scale(s, s); x.rotate((i % 2 ? 1 : -1) * 0.12 * Math.exp(-k * 7));
+    x.beginPath(); x.roundRect(-cw / 2, -ch / 2, cw, ch, 28); x.clip();
+    if (I) { const q = (I.width * ch) / cw; x.drawImage(I, 0, (I.height - q) * 0.42, I.width, q, -cw / 2, -ch / 2, cw, ch); }
+    const sh = x.createLinearGradient(0, ch * 0.16, 0, ch / 2); sh.addColorStop(0, 'rgba(40,20,10,0)'); sh.addColorStop(1, 'rgba(40,20,10,.55)'); x.fillStyle = sh; x.fillRect(-cw / 2, ch * 0.16, cw, ch * 0.34 + 1);
+    text(name, -cw / 2 + 26, ch / 2 - 26, 58, { skew: SKEW });
+    x.restore();
+  }
+}
+async function panel(e, t, I) {
   const { bg, ink, name, sub } = e.mode; const T = t + (e.b - first(e)) * BEAT;
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
   const w = 1568, h = 882, px = (W - w) / 2, py = 26;
+  if (e.cast) await cast(e.cast, t, px, py, w, h);
+  else {
   x.save(); x.beginPath(); x.roundRect(px, py, w, h, 30); x.clip(); x.fillStyle = '#10131c'; x.fillRect(px, py, w, h);
   if (I) {
     if (e.lobby) {
@@ -84,6 +101,7 @@ function panel(e, t, I) {
     } else x.drawImage(I, px, py, w, h);
   }
   x.restore();
+  }
   const s = spring(T + 0.06), a = out((T - 0.14) / 0.22);
   const tw = text(name, px + 22 - (1 - s) * 620, 1032, 100, { c: ink, skew: SKEW });
   text(sub, px + tw + 76 - (1 - a) * 50, 1026, 58, { c: ink, a });

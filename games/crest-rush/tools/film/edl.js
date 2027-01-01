@@ -20,7 +20,7 @@ export const EDL = [
   { b: 4, n: 2, c: 'wave' },
   { b: 6, n: 2, c: 'rush' },
   { b: 8, n: 4, c: 'rainbow', logo: '可愛動物賽車' },
-  { b: 12, n: 4, c: 'slide', big: ['六隻小動物', '八張地圖'] },
+  { b: 12, n: 4, cast: [['shiba', '狗狗'], ['sparrow', '麻雀'], ['cavy', '天竺鼠'], ['elephant', '大象'], ['bear', '黑熊'], ['cat', '貓咪']], mode: { bg: '#3f2718', ink: '#fff7e8', name: '六隻小動物', sub: '每一隻都有自己的小車' } },
   { b: 16, n: 4, c: 'p_drift', mode: MODE.race },
   { b: 20, n: 4, c: 'p_nitro', mode: MODE.race },
   { b: 24, n: 8, c: 'p_cloud', mode: MODE.item },

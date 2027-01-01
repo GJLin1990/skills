@@ -312,7 +312,7 @@ export class Stage {
   }
 
   /** 車手大頭照：直接用遊戲模型在主畫布上拍，再抄到 2D 畫布 */
-  portraits(chars, size = 144) {
+  portraits(chars, size = 288) {
     const r = this.renderer;
     const out = {};
     const old = r.toneMapping;
@@ -325,7 +325,7 @@ export class Stage {
     rim.position.set(5, 2, -4);
     sc.add(sun, rim, new THREE.HemisphereLight('#cfe6f5', '#39434a', 1.6));
     r.setPixelRatio(1);
-    r.setSize(size, size, false);
+    r.setSize(size * 2, size * 2, false); // 畫兩倍大再縮，毛邊才不會一格一格的
     for (const ch of chars) {
       const v = new RacerView(ch, { water: false, lod: this.tier ? 0 : 1, fur: [6, 12, 14][this.tier] });
       v.setPose({ x: 60, y: 6, z: 250 }, { x: 0, y: 0, z: 0, w: 1 });
@@ -341,7 +341,9 @@ export class Stage {
       r.render(sc, cam);
       const c = document.createElement('canvas');
       c.width = c.height = size;
-      c.getContext('2d').drawImage(r.domElement, 0, 0, size, size);
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(r.domElement, 0, 0, size, size);
       out[ch.id] = c.toDataURL('image/png');
       v.dispose();
     }
