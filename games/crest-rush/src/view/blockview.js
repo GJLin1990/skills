@@ -9,6 +9,7 @@ const LOOK = {
   forest: { solid: ['blkStump', 'blkRock'], cross: 'blkLog', size: 1.36, lift: 1.14, roll: 1.14, path: '#ffe08a', deep: '#4a2a14', shal: '#96673c' },
   city: { solid: ['blkDrums', 'blkCrates'], cross: 'blkSweeper', size: 1.24, lift: 0, roll: 0, path: '#7ff6ff', deep: '#0b1826', shal: '#35536e' },
   tale: { solid: ['blkPudding', 'blkMacaron'], cross: 'blkCandy', size: 1.25, lift: 1.25, roll: 1.25, path: '#ff7fb0', deep: '#d4103f', shal: '#ff4d7c' },
+  taitung: { solid: ['blkSugar', 'blkBuffalo'], cross: 'blkStraw', size: 1.28, lift: 1.18, roll: 1.18, path: '#ffd98a', deep: '#4f3318', shal: '#9a7444' },
 };
 const BIG = 1.22; // 擋路的東西放大到跟碰撞半徑一樣
 const Y = new THREE.Vector3(0, 1, 0);
@@ -80,7 +81,7 @@ export class BlockView {
         add(patch(sim, b.s, 0, half * 2, 1.6, { nu: 10, nv: 2, lift: 0.04 }), m, 3);
       }
     // 泥巴、水窪、草莓醬：邊緣不規則、會反光
-    const kind = sim.map.id;
+    const kind = sim.map.id === 'taitung' ? 'forest' : sim.map.id; // 田水坑和森林的泥巴同一種質感
     const mud = mat(
       /* glsl */ `uniform vec3 uDeep, uShal; uniform vec2 uSize; uniform float uHit;
       void main() {

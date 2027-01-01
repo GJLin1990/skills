@@ -8,6 +8,8 @@ import { canvasTexture } from './kit.js';
 import { paint, solidMaterial } from './solid.js';
 import { lids, mouths } from './setpiece.js';
 import { span } from './sewer.js';
+import { ocean } from './coast.js';
+import { cropAt, lilyAt } from './fields.js';
 
 const HALF = LAND_SIZE / 2;
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
@@ -21,6 +23,7 @@ export function waters(sim) {
     const [x, z] = [176, -146];
     return [{ kind: 'lake', path: [[x - 1, z, 40], [x + 1, z, 40]], y: land.baseAt(x, z) - 1.6, depth: 6, col: ['#8f5fb0', '#e79ac4'] }];
   }
+  if (map.coast) return [{ kind: 'sea', path: [] }]; // 太平洋：地形本來就沉到海平面（y = 0）底下
   if (map.river === undefined) return [];
   const p = track.at(map.river * L, 0);
   const o = [-p.tz, p.tx]; // 往賽道右側
@@ -50,7 +53,7 @@ export const shore = (ws, x, z) => {
   return best;
 };
 export function carver(ws, land, map) {
-  if (!ws.length) return null;
+  if (!ws.length || ws[0].kind === 'sea') return null;
   const o = {};
   return (x, z) => {
     let c = 0;
@@ -153,6 +156,30 @@ const ROAD = {
     c = mix(c, vec3(0.50, 0.25, 0.33), smoothstep(-0.1, 0.0, e));
     ro = mix(ro, 0.4, step(-0.8, e));`,
 };
+ROAD.taitung = /* glsl */ `
+    // 柏油路：深淺很淡，兩條白邊線清清楚楚；村子裡是壓實的土路，橋上是石板
+    float vil = smoothstep(0.055, 0.045, abs(fract(vR.x / uLen + 0.5) - 0.5));
+    vec3 c = vec3(0.150, 0.155, 0.168) * (0.90 + 0.16 * n1 + 0.10 * n2);
+    vec3 earth = mix(vec3(0.44, 0.285, 0.165), vec3(0.54, 0.365, 0.22), n1 * 0.6 + n2 * 0.4);
+    c = mix(c, earth, vil);
+    ro = mix(0.86, 0.95, vil);
+    if (vR.w > 0.5) {
+      float id = floor(vR.x / 1.5);
+      c = mix(vec3(0.300, 0.265, 0.235), vec3(0.360, 0.320, 0.285), hash(id + 31.0 * floor(vR.y / 2.2 + 0.5 * mod(id, 2.0)))) * (0.94 + 0.10 * n2);
+      ro = 0.8;
+    }
+    float dash = step(abs(vR.y), 0.085) * step(fract(vR.x / 10.0), 0.45) * (1.0 - vil) * step(vR.w, 0.5);
+    c = mix(c, vec3(0.90, 0.66, 0.16), dash * 0.85);
+    // 邊線：平地白色、村子裡是一顆一顆小石頭
+    float ln = smoothstep(0.15, 0.12, abs(e + 0.42));
+    float peb = smoothstep(0.50, 0.38, max(abs(fract(vR.x / 1.1) - 0.5) * 1.1, abs((e + 0.42) / 0.62)));
+    c = mix(c, vec3(0.88), ln * (1.0 - vil));
+    c = mix(c, vec3(0.86, 0.80, 0.68) * (0.78 + 0.35 * hash(floor(vR.x / 1.1))), peb * vil);
+    // 路肩：草，靠海的那幾段換成沙
+    float sandy = smoothstep(7.5, 5.5, vWPos.y) * smoothstep(100.0, 130.0, vWPos.x);
+    vec3 side = mix(mix(vec3(0.16, 0.30, 0.07), vec3(0.34, 0.47, 0.14), n2), mix(vec3(0.66, 0.54, 0.36), vec3(0.78, 0.67, 0.47), n2), sandy);
+    c = mix(c, side, smoothstep(-0.12, 0.35, e + (n2 - 0.5) * 0.9) * step(vR.w, 0.5));
+    ro = mix(ro, 0.95, step(0.2, e));`;
 const HASH = 'float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }';
 
 export function road(sim, lamps) {
@@ -168,6 +195,7 @@ export function road(sim, lamps) {
       float n1 = texture2D(uNoise, vWPos.xz * 0.021).r;
       float n2 = texture2D(uNoise, vWPos.xz * 0.17).b;
       float e = abs(vR.y) - vR.z;
+      const float uLen = ${L.toFixed(2)};
       float ro = 0.9; vec3 gl = vec3(0.0);
       ${ROAD[map.id]}
       // 起跑線
@@ -382,7 +410,26 @@ const RAMP = {
     for (const y of [0.7, 0.86]) arrow(g, w * 0.735, h * y, w * 0.1);
   },
 };
-const RAMP_SIDE = { forest: '#7a4c2c', city: '#e8a81c', tale: '#d8436c' };
+/** 竹編的斜板 */
+RAMP.taitung = (g, w, h) => {
+  const n = 15;
+  for (let i = 0; i < n; i++) {
+    const c = g.createLinearGradient((i * w) / n, 0, ((i + 1) * w) / n, 0);
+    const k = (i * 5) % 4;
+    c.addColorStop(0, `hsl(39 48% ${44 + k * 3}%)`);
+    c.addColorStop(0.45, `hsl(43 62% ${66 + k * 2}%)`);
+    c.addColorStop(1, `hsl(36 46% ${38 + k * 3}%)`);
+    g.fillStyle = c;
+    g.fillRect((i * w) / n, 0, w / n - 2, h);
+    g.fillStyle = 'rgba(110,80,36,.55)';
+    for (let y = ((i * 37) % 60) + 20; y < h; y += 118) g.fillRect((i * w) / n, y, w / n - 2, 5);
+  }
+  g.fillStyle = '#e2703a';
+  for (const y of [0.02, 0.5, 0.955]) g.fillRect(0, h * y, w, h * 0.026);
+  g.fillStyle = '#ffffff';
+  for (const y of [0.24, 0.72]) arrow(g, w / 2, h * y, w * 0.17);
+};
+const RAMP_SIDE = { taitung: '#a97f3c', forest: '#7a4c2c', city: '#e8a81c', tale: '#d8436c' };
 
 export function ramps(sim) {
   const { map, waves: land, track: t } = sim;
@@ -427,7 +474,7 @@ export function ramps(sim) {
 
 /** 加速帶：會往前跑的箭頭 */
 export function pads(sim) {
-  const col = { forest: ['#ffb52e', '#fff2a8'], city: ['#19e3ff', '#ff3fa8'], tale: ['#ff6fae', '#fff07a'] }[sim.map.id];
+  const col = { forest: ['#ffb52e', '#fff2a8'], city: ['#19e3ff', '#ff3fa8'], tale: ['#ff6fae', '#fff07a'], taitung: ['#ff8a2e', '#fff2a8'] }[sim.map.id];
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -497,6 +544,28 @@ const TERRAIN = {
     c = mix(cliff, c, smoothstep(0.55, 0.78, up));`,
 };
 
+TERRAIN.taitung = /* glsl */ `
+    float h = vWPos.y;
+    vec3 c = mix(vec3(0.130, 0.265, 0.060), vec3(0.330, 0.480, 0.130), n1 * 0.8 + n2 * 0.35);
+    c = mix(c, vec3(0.46, 0.50, 0.17), smoothstep(0.55, 0.9, n2) * 0.35);
+    // 田：田埂是土色，田裡是濕潤的深土
+    c = mix(c, mix(vec3(0.30, 0.215, 0.12), vec3(0.42, 0.31, 0.17), n2), step(vT.x, -0.5) * smoothstep(3.6, 4.8, vT.y));
+    // 遠看的金針花海：一點一點的橘黃
+    float li = clamp(vT.x, 0.0, 1.0);
+    vec2 fc = floor(vWPos.xz / 0.62), fq = fract(vWPos.xz / 0.62) - 0.5; float fr = hash(dot(fc, vec2(1.0, 73.0)));
+    fq += 0.36 * vec2(hash(fr * 91.0) - 0.5, hash(fr * 37.0) - 0.5);
+    float fa = atan(fq.y, fq.x) + fr * 6.0, pts = smoothstep(1.0, 0.8, length(fq) / (0.20 + 0.06 * cos(fa * 6.0))) * step(fr, 0.62), mid = texture2D(uNoise, vWPos.xz * 0.052 + 0.3).r;
+    float nearK = smoothstep(90.0, 30.0, length(vWPos - cameraPosition));
+    float fl = mix(0.50, pts, nearK) * smoothstep(0.12, 0.55, li + (mid - 0.5) * 0.5);
+    c = mix(c, mix(vec3(0.95, 0.38, 0.02), vec3(1.0, 0.66, 0.08), n2), fl * 0.86);
+    vec3 rock = mix(vec3(0.30, 0.27, 0.23), vec3(0.50, 0.46, 0.39), n2) * (0.88 + 0.12 * sin(h * 2.6 + n1 * 5.0));
+    c = mix(rock, c, smoothstep(0.58, 0.80, up));
+    // 沙灘：越靠水越深
+    vec3 sand = mix(vec3(0.72, 0.60, 0.41), vec3(0.86, 0.76, 0.56), n2 * 0.5 + n1 * 0.5);
+    sand = mix(sand * 0.60, sand, smoothstep(0.1, 1.1, h));
+    c = mix(sand, c, smoothstep(2.0, 4.2, h + (n1 - 0.5) * 2.2));
+    c *= 0.78 + 0.22 * smoothstep(0.0, 3.0, vT.y);`;
+
 export function terrain(sim, ws, lamps, cell) {
   const { map, waves: land } = sim;
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
@@ -538,7 +607,7 @@ export function terrain(sim, ws, lamps, cell) {
       if (o.deck > 0.01 && e < 3.6 + c * 1.5) h[k] = Math.min(h[k], o.y - 0.9 - 0.4 * o.deck);
       // 往地下挖的路段：引道兩側多挖一點，缺口由 lids 補上，斜面才不會跑進車道
       if (o.bore > 0.02 && e < 3.6 + c * 1.5) h[k] = Math.min(h[k], lerp(h[k], o.y - 1, o.bore));
-      aT[k * 2] = ws.length ? Math.min(shore(ws, x, z), 60) : 60;
+      aT[k * 2] = map.coast ? (cropAt(x, z) ? -1 : lilyAt(x, z)) : ws.length ? Math.min(shore(ws, x, z), 60) : 60;
       aT[k * 2 + 1] = e;
       lightAt(lamps, x, h[k], z, lit);
     }
@@ -582,7 +651,7 @@ export function terrain(sim, ws, lamps, cell) {
     const T = [];
     const l = [];
     for (let i = 0; i < p.count; i++) {
-      T.push(60, 4);
+      T.push(map.coast ? 0 : 60, 4);
       lightAt(lamps, p.getX(i), p.getY(i), p.getZ(i), l);
     }
     g.setAttribute('aT', f32(T, 2)).setAttribute('aL', f32(l, 3));
@@ -609,8 +678,8 @@ export function terrain(sim, ws, lamps, cell) {
       const k = [1, 1.35, 2.2, 5][r];
       const y = h[j * N + i];
       const hill = map.id === 'city' ? 0 : [0, 10, 4, -20][r] * (0.6 + 0.8 * noise2(x * 0.02, z * 0.02));
-      pos.push(x * k, r ? y * 0.85 + hill : y, z * k);
-      T.push(60, 30);
+      pos.push(x * k, map.coast && y < 1 ? Math.min(y, -4 - r * 3) : r ? y * 0.85 + hill : y, z * k); // 靠海那一面往外還是海
+      T.push(map.coast ? 0 : 60, 30);
       l.push(0, 0, 0);
     }
   for (let r = 0; r < 3; r++) for (let i = 0; i < M; i++) { const a = r * M + i; const b = r * M + ((i + 1) % M); idx.push(a, b, a + M, b, b + M, a + M); }
@@ -629,6 +698,7 @@ export function terrain(sim, ws, lamps, cell) {
 export function water(sim, ws) {
   const group = new THREE.Group();
   if (!ws.length) return group;
+  if (ws[0].kind === 'sea') return group.add(ocean(sim));
   const mk = (w, fall) =>
     new THREE.ShaderMaterial({
       transparent: true,
@@ -735,9 +805,10 @@ const DECK = {
   forest: { edge: '#6d4427', under: '#4c2f1b', post: '#7d5131', step: 8, r: 0.42 },
   city: { edge: '#c3c9d1', under: '#8e949d', post: '#b2b8c1', step: 26, r: 1.3 },
   tale: { edge: '#ecd9e0', under: '#d58fae', post: '#ecd0dc', step: 26, r: 1.2 },
+  taitung: { edge: '#f2e7d3', under: '#d9c7a8' },
 };
 export function decks(sim) {
-  const fly = sim.map.id === 'tale'; // 雲霄飛車有自己的骨架（setpiece.js）
+  const fly = sim.map.id === 'tale' || sim.map.id === 'taitung'; // 雲霄飛車和八拱橋有自己的骨架（setpiece.js、coast.js）
   const { track: t, map, waves: land } = sim;
   const D = DECK[map.id];
   const L = t.length;

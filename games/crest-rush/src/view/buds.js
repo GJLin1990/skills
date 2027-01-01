@@ -106,10 +106,86 @@ function coil() {
   return g;
 }
 
+/** 落點的圖案：八片花瓣，中間一圈一圈的靶心 */
+const PETALS = `
+      float r = length(vP), a = atan(vP.y, vP.x) + uTime * 0.22;
+      float k = 8.0, q = abs(sin(a * k * 0.5));
+      float edge = ${PETAL.toFixed(1)} + 2.5 * pow(q, 0.75);
+      float px = fwidth(r) * 1.4;
+      float body = smoothstep(edge + px, edge - px, r);
+      float inner = smoothstep(${PETAL.toFixed(1)} + px, ${PETAL.toFixed(1)} - px, r);
+      float line = smoothstep(edge - 0.34 - px, edge - 0.34 + px, r) * body;
+      float vein = smoothstep(0.96, 1.0, q) * (1.0 - inner) * body;
+      float beat = 0.5 + 0.5 * sin(uTime * 4.2 - r * 1.8);
+      vec3 pink = mod(floor((a + 3.14159) / 6.28318 * k), 2.0) < 0.5 ? vec3(0.95, 0.10, 0.36) : vec3(1.0, 0.24, 0.50);
+      vec3 col = mix(pink, vec3(1.0, 0.90, 0.55), max(line, vein * 0.5));
+      col = mix(col, mix(vec3(1.0, 0.52, 0.03), vec3(1.0, 0.82, 0.22), smoothstep(0.42, 0.5, fract(r / 0.88))), inner);
+      gl_FragColor = vec4(col * (0.85 + 0.3 * beat), body * 0.9);`;
+
+/** 飛出去之後會落在哪裡：路面上固定的花圈，加上只有自己看得到的落點光圈（花苞和溫泉共用） */
+export class Landing {
+  constructor(group, sim, art) {
+    this.sim = sim;
+    const { s1 } = sim.buds;
+    /* 落點的花圈：畫在路面上，隨地形起伏 */
+    const a = sim.track.at(s1, 0, {});
+    this.goal = { x: a.x, y: a.y, z: a.z, yaw: a.yaw };
+    const disc = (r, order, frag, uniforms) => {
+      const g = new THREE.PlaneGeometry(r * 2, r * 2, 12, 12).rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { uTime: U.uTime, ...uniforms },
+        vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec2 vP; uniform float uTime; ${Object.entries(uniforms).map(([k, u]) => `uniform ${u.value.isColor ? 'vec3' : 'float'} ${k};`).join(' ')} void main() { ${frag} \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }`,
+      }));
+      m.renderOrder = order;
+      group.add(m);
+      return m;
+    };
+    const drape = (m, x, z, s) => {
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setY(i, sim.waves.height(x + p.getX(i), z + p.getZ(i), 0, s) - m.position.y + 0.05);
+      p.needsUpdate = true;
+    };
+    const target = disc(6.4, 2, art, {});
+    target.position.set(a.x, a.y, a.z);
+    drape(target, a.x, a.z, s1);
+    // 自己會落在哪裡：綠色＝在路上，紅色＝會摔車
+    this.uTint = { value: new THREE.Color() };
+    this.uShow = { value: 0 };
+    this.aim = disc(2.6, 3, `
+      float r = length(vP);
+      float k = fract(uTime * 1.6);
+      float ring = smoothstep(0.32, 0.10, abs(r - 1.55)) + 0.7 * smoothstep(0.26, 0.05, abs(r - mix(2.5, 1.55, k))) * k;
+      float cross_ = smoothstep(0.12, 0.05, min(abs(vP.x), abs(vP.y))) * smoothstep(0.9, 0.7, r);
+      gl_FragColor = vec4(uTint * 1.9, clamp(ring + cross_ + 0.22 * smoothstep(1.55, 1.3, r), 0.0, 1.0) * uShow);`, { uTint: this.uTint, uShow: this.uShow });
+    this.aim.visible = false;
+    this.drape = drape;
+    this.tip = {};
+  }
+
+  update(dt) {
+    const { sim } = this;
+    const { track, buds } = sim;
+    /* 落點光圈，只給自己看 */
+    const h = sim.player?.hop;
+    const want = h && h.t > 0.18 ? 1 : 0;
+    this.uShow.value = clamp(this.uShow.value + (want ? dt * 6 : -dt * 5), 0, 1);
+    this.aim.visible = this.uShow.value > 0.01;
+    if (h) {
+      const off = landing(h);
+      const p = track.at(buds.s1, off, this.tip);
+      this.aim.position.set(p.x, p.y, p.z);
+      this.drape(this.aim, p.x, p.z, buds.s1);
+      const over = Math.abs(off) - p.w;
+      this.uTint.value.set(over > 0.1 ? '#ff3b30' : Math.abs(off) < PETAL ? '#7dffb0' : '#fff27a');
+    }
+  }
+}
+
 export class Buds {
   constructor(group, sim) {
     this.sim = sim;
-    const { list, s1 } = sim.buds;
+    const { list } = sim.buds;
     this.list = list.map((b) => ({ b, open: 0, up: 0, hue: HUES[b.id % HUES.length] }));
     const mat = solidMaterial(true);
     const total = list.length * RING.reduce((a, r) => a + r[0], 0);
@@ -146,74 +222,15 @@ export class Buds {
     });
     group.add(this.petals, this.hearts, this.springs, this.leaves);
 
-    /* 落點的花圈：畫在路面上，隨地形起伏 */
-    const a = sim.track.at(s1, 0, {});
-    this.goal = { x: a.x, y: a.y, z: a.z, yaw: a.yaw };
-    const disc = (r, order, frag, uniforms) => {
-      const g = new THREE.PlaneGeometry(r * 2, r * 2, 12, 12).rotateX(-Math.PI / 2);
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { uTime: U.uTime, ...uniforms },
-        vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `varying vec2 vP; uniform float uTime; ${Object.entries(uniforms).map(([k, u]) => `uniform ${u.value.isColor ? 'vec3' : 'float'} ${k};`).join(' ')} void main() { ${frag} \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }`,
-      }));
-      m.renderOrder = order;
-      group.add(m);
-      return m;
-    };
-    const drape = (m, x, z, s) => {
-      const p = m.geometry.attributes.position;
-      for (let i = 0; i < p.count; i++) p.setY(i, sim.waves.height(x + p.getX(i), z + p.getZ(i), 0, s) - m.position.y + 0.05);
-      p.needsUpdate = true;
-    };
-    const target = disc(6.4, 2, `
-      float r = length(vP), a = atan(vP.y, vP.x) + uTime * 0.22;
-      float k = 8.0, q = abs(sin(a * k * 0.5));
-      float edge = ${PETAL.toFixed(1)} + 2.5 * pow(q, 0.75);
-      float px = fwidth(r) * 1.4;
-      float body = smoothstep(edge + px, edge - px, r);
-      float inner = smoothstep(${PETAL.toFixed(1)} + px, ${PETAL.toFixed(1)} - px, r);
-      float line = smoothstep(edge - 0.34 - px, edge - 0.34 + px, r) * body;
-      float vein = smoothstep(0.96, 1.0, q) * (1.0 - inner) * body;
-      float beat = 0.5 + 0.5 * sin(uTime * 4.2 - r * 1.8);
-      vec3 pink = mod(floor((a + 3.14159) / 6.28318 * k), 2.0) < 0.5 ? vec3(0.95, 0.10, 0.36) : vec3(1.0, 0.24, 0.50);
-      vec3 col = mix(pink, vec3(1.0, 0.90, 0.55), max(line, vein * 0.5));
-      col = mix(col, mix(vec3(1.0, 0.52, 0.03), vec3(1.0, 0.82, 0.22), smoothstep(0.42, 0.5, fract(r / 0.88))), inner);
-      gl_FragColor = vec4(col * (0.85 + 0.3 * beat), body * 0.9);`, {});
-    target.position.set(a.x, a.y, a.z);
-    drape(target, a.x, a.z, s1);
-    // 自己會落在哪裡：綠色＝在路上，紅色＝會摔車
-    this.uTint = { value: new THREE.Color() };
-    this.uShow = { value: 0 };
-    this.aim = disc(2.6, 3, `
-      float r = length(vP);
-      float k = fract(uTime * 1.6);
-      float ring = smoothstep(0.32, 0.10, abs(r - 1.55)) + 0.7 * smoothstep(0.26, 0.05, abs(r - mix(2.5, 1.55, k))) * k;
-      float cross_ = smoothstep(0.12, 0.05, min(abs(vP.x), abs(vP.y))) * smoothstep(0.9, 0.7, r);
-      gl_FragColor = vec4(uTint * 1.9, clamp(ring + cross_ + 0.22 * smoothstep(1.55, 1.3, r), 0.0, 1.0) * uShow);`, { uTint: this.uTint, uShow: this.uShow });
-    this.aim.visible = false;
-    this.drape = drape;
-    this.tip = {};
+    this.land = new Landing(group, sim, PETALS);
     this.update(0, 0, new THREE.Vector3(1e5, 0, 0));
   }
 
   update(t, dt, cam) {
     const { sim } = this;
-    const { track, buds } = sim;
     const { x, z } = this.list[1].b;
     if ((x - cam.x) ** 2 + (z - cam.z) ** 2 < 32000 || !dt) this.#flowers(t, dt);
-    /* 落點光圈，只給自己看 */
-    const h = sim.player?.hop;
-    const want = h && h.t > 0.18 ? 1 : 0;
-    this.uShow.value = clamp(this.uShow.value + (want ? dt * 6 : -dt * 5), 0, 1);
-    this.aim.visible = this.uShow.value > 0.01;
-    if (h) {
-      const off = landing(h);
-      const p = track.at(buds.s1, off, this.tip);
-      this.aim.position.set(p.x, p.y, p.z);
-      this.drape(this.aim, p.x, p.z, buds.s1);
-      const over = Math.abs(off) - p.w;
-      this.uTint.value.set(over > 0.1 ? '#ff3b30' : Math.abs(off) < PETAL ? '#7dffb0' : '#fff27a');
-    }
+    this.land.update(dt);
   }
 
   #flowers(t, dt) {

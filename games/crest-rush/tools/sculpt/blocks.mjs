@@ -8,7 +8,7 @@ const ring = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * 2 * PI, i
 const INK = '#33211c';
 
 /** 大表情：遠遠就看得到。o.sleepy 閉著眼睡　o.wow 圓嘴巴　o.grump 皺眉 */
-const face = (y, z, s = 1, o = {}) => {
+export const face = (y, z, s = 1, o = {}) => {
   const w = 0.2 * s * (o.wide ?? 1);
   const eye = o.sleepy
     ? { g: S(T(torus(0.085 * s, 0.024 * s, 14, 6, PI), w, y - 0.02 * s, z, 0, o.turn ? o.turn * 0.4 : 0, PI)), ...P(INK, 0.4) }

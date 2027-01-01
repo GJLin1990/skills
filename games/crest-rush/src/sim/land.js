@@ -49,7 +49,8 @@ export class Land {
     const M = (this.bn = 86);
     this.bc = LAND_SIZE / (M - 1);
     this.base = new Float32Array(M * M);
-    const hill = { forest: 1, tale: 0.7, city: 0 }[map.id] ?? 0.5;
+    const hill = { forest: 1, tale: 0.7, city: 0, taitung: 0.55 }[map.id] ?? 0.5;
+    const { coast } = map;
     for (let j = 0; j < M; j++)
       for (let i = 0; i < M; i++) {
         const x = i * this.bc - HALF;
@@ -69,6 +70,14 @@ export class Land {
         const v = map.valley;
         const flat = v ? smooth(v.r1, v.r0, Math.hypot(x - v.x, z - v.z)) : 0;
         this.base[j * M + i] = lerp(s / w, v?.y ?? 0, flat) + (1 - flat * 0.8) * hill * (noise2(x * 0.012 + 3, z * 0.012) * 7 * far + out * 26 + noise2(x * 0.035, z * 0.035 + 7) * 1.6 * smooth(12, 40, Math.sqrt(near)));
+        if (!coast) continue;
+        // 靠海的地圖：西邊是山，過了海岸線就沉到水裡，只有礁島露出來
+        const wave = coast.bend * (Math.sin(z * 0.021) + 0.5 * Math.sin(z * 0.053 + 1));
+        const sea = smooth(coast.x + wave - 3, coast.x + wave + 24, x);
+        const isle = coast.isle.reduce((m, [a, b, r]) => Math.max(m, smooth(r, r * 0.55, Math.hypot(x - a, z - b) * (1 + 0.16 * Math.sin(Math.atan2(z - b, x - a) * 3)))), 0);
+        const hump = smooth(-60, -300, x) * smooth(20, 110, Math.sqrt(near)) * (34 + 26 * noise2(x * 0.014, z * 0.014 + 9));
+        const k = j * M + i;
+        this.base[k] = lerp(this.base[k] * (1 - sea) + hump, lerp(-10, coast.isle[0][3], isle), sea);
       }
   }
 
