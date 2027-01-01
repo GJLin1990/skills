@@ -7,7 +7,7 @@ const SHOTS = {
   forest: 'map=forest&t=night&u=0.852',
   city: 'map=city&t=night&u=0.985&sky=8',
   tale: 'map=tale&t=day&u=0.525',
-  huadong: 'map=huadong&t=day&u=0.988',
+  pixel: 'map=pixel&t=day&u=0.985',
   egypt: 'map=egypt&t=day&u=0.225',
   ruins: 'map=ruins&t=dusk&u=0.052',
   snow: 'map=snow&t=night&u=0.742',

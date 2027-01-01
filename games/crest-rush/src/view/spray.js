@@ -6,7 +6,6 @@ const LAND_LOOK = {
   snow: { dust: '#e6eefb', a: '#ffffff', b: '#bcd6f4', mud: '#c8daf2' },
   ruins: { dust: '#b9b0bc', a: '#6a6478', b: '#8fb45a', mud: '#3a3450' },
   egypt: { dust: '#e6c084', a: '#f4c65c', b: '#8fbf4a', mud: '#c48a3c' },
-  huadong: { dust: '#dcc49a', a: '#f0a02e', b: '#8fbf4a', mud: '#8a6236' },
   tale: { dust: '#ffe3ee', a: '#ff8fb8', b: '#8fd0ff', mud: '#ff4d7c' },
 };
 

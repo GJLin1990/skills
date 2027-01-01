@@ -72,7 +72,7 @@ export const MARKUP = `
 
 <section class="screen modal" data-screen="board" hidden>
   <div class="panel">
-    <header><h2>排行榜</h2><div class="seg tabs" data-seg="boardMap" role="tablist" aria-label="地圖"><button data-v="forest">森林</button><button data-v="city">神社</button><button data-v="tale">童話</button><button data-v="huadong">花東</button><button data-v="egypt">埃及</button><button data-v="ruins">廢墟</button><button data-v="snow">雪國</button><button data-v="sea">海上</button></div><button class="btn small" data-act="back">返回</button></header>
+    <header><h2>排行榜</h2><div class="seg tabs" data-seg="boardMap" role="tablist" aria-label="地圖"><button data-v="forest">森林</button><button data-v="city">神社</button><button data-v="tale">童話</button><button data-v="pixel">像素</button><button data-v="egypt">埃及</button><button data-v="ruins">廢墟</button><button data-v="snow">雪國</button><button data-v="sea">海上</button></div><button class="btn small" data-act="back">返回</button></header>
     <div class="seg" data-seg="boardTab" role="tablist" aria-label="排行榜分類">
       <button data-v="easy">輕鬆</button><button data-v="normal">標準</button><button data-v="hard">硬派</button><button data-v="item">道具賽</button><button data-v="trial">計時賽</button></div>
     <ol class="table" data-id="boardList"></ol>

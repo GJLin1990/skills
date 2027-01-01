@@ -10,7 +10,6 @@ import { model, paint, solidMaterial } from './solid.js';
 import { shore } from './ground.js';
 import { GATE } from './helix.js';
 import { grove, shafts } from './grove.js';
-import { huadong } from './huadong.js';
 import { egypt } from './egypt.js';
 import { ruins } from './ruins.js';
 import { pixel } from './pixel.js';
@@ -534,4 +533,4 @@ export function tale(d) {
   d.crowd(0.845, 0.875, 5, 1.6, 2);
 }
 
-export const DRESS = { forest, city: matsuri, tale, huadong, egypt, ruins, snow, pixel };
+export const DRESS = { forest, city: matsuri, tale, egypt, ruins, snow, pixel };

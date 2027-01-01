@@ -1,4 +1,4 @@
-// 花東地圖的道具。地面 y = 0，正面朝 +Z。造型都是自己設計的：花環用真的會拿來編花環的花材（萬壽菊、雞冠花、綠葉），
+// 沒有上線的花東地圖留下來的道具，埃及借了幾樣（egypt.mjs）。地面 y = 0，正面朝 +Z。造型都是自己設計的：花環用真的會拿來編花環的花材（萬壽菊、雞冠花、綠葉），
 // 茅草屋、瞭望台、小米架只取一般的樣子，沒有用任何部落專屬的圖紋。
 import { ell, cap, combine, hex as H, mix, smooth, clamp } from './sdf.mjs';
 import { T, S, join, lathe, latheX, latheZ, cyl, ball, pill, torus, box, pad, ext, tube, sheet, sleek } from './hard.mjs';

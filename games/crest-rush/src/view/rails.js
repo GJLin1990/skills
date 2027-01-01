@@ -26,7 +26,6 @@ const LOOK = {
   egypt: { a: '#1f7db4', b: '#f0d9a8', post: '#b8823e', gap: 4, run: 0.55, r: 0.26, y: 0.66, strip: [0.9, 1.55], g1: '#ffac2a', g2: '#fff0b8' },
   snow: { a: '#c83238', b: '#eef2f8', post: '#7a5238', gap: 4, run: 0.45, r: 0.22, y: 0.70, strip: [0.92, 1.5], g1: '#ffb45a', g2: '#fff0c8' },
   ruins: { a: '#8a8a84', b: '#b0623a', post: '#4a3f40', gap: 4, run: 0.55, r: 0.26, y: 0.66, strip: [0.9, 1.55], g1: '#d8c86a', g2: '#f0f0c8' },
-  huadong: { a: '#b98a42', b: '#dcb768', post: '#7d5c2e', gap: 4, run: 0.55, r: 0.26, y: 0.66, strip: [0.9, 1.55], g1: '#ff8f3a', g2: '#ffe59a' },
   tale: { a: '#ec93b0', b: '#f6e3e2', post: '#f3dfda', gap: 4, run: 0, lit: [0.3, 0.42], r: 0.32, y: 0.6, strip: [0.92, 1.6], g1: '#ffc4da', g2: '#fff3d6' },
 };
 
