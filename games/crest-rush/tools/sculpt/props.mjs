@@ -1,9 +1,9 @@
 // 三張陸地地圖的道具。地面 y = 0，正面朝 +Z。
 // tint：會跟著每一棵（每一間）的顏色變化的部分；1 還會隨風搖，0.5 只換色。
-import { ell, cap, box as sbox, torus as storus, cyl as scyl, combine, hex, mix, smooth, clamp, minus } from './sdf.mjs';
+import { ell, cap, combine, hex, mix, smooth, clamp } from './sdf.mjs';
 import items from './items.mjs';
 import blocks from './blocks.mjs';
-import { T, S, join, lathe, latheX, latheZ, cyl, ball, pill, torus, box, pad, ext, tube, helix, sheet, oval, puffStar, star, heart, rrect, sleek, stripes } from './hard.mjs';
+import { T, S, join, lathe, latheX, latheZ, cyl, ball, pill, torus, box, pad, ext, tube, sheet, oval, puffStar, star, heart, sleek, stripes } from './hard.mjs';
 
 const { abs, hypot, atan2, sin, cos, PI, max, min, floor } = Math;
 const H = hex;
@@ -160,189 +160,9 @@ function T0(parts) { return parts.map((p) => ({ ...p, g: T(p.g.rotateZ(PI / 2), 
 function crownBig(b) { const c = crown(b, { cell: 0.42, tris: 5200, q: 1.7 }); const f = c.f; const base = f; c.f = (x, y, z) => base(x, y, z) - 0.16 * sin(x * 2.3 + 1) * sin(y * 2.1) * sin(z * 2.2 + 2); return c; }
 
 /* ------------------------------------------------------------ 城市 */
-/** 台灣老公寓：騎樓、鐵窗、冷氣、陽台盆栽、水塔、鐵皮加蓋 */
-const apartment = (w, floors, d, o) => {
-  const fh = 3.1;
-  const h = 3.6 + floors * fh;
-  const parts = [];
-  const add = (g, m) => parts.push({ g, ...m });
-  const wall = P(CREAM, 0.8, { tint: 0.5 });
-  add(T(box(w, h - 3.6, d, 0.05), 0, 3.6 + (h - 3.6) / 2, 0), { ...wall, c: (x, y, z, n) => mix(H('#cfcfcf'), H('#ffffff'), n[1] > 0.5 ? 0.6 : 0.55 + 0.45 * smooth(3.6, h, y)) });
-  // 一樓店面與騎樓柱
-  add(T(box(w, 3.6, d - 2.2, 0.03), 0, 1.8, -1.1), P(H('#6e6a70'), 0.8));
-  add(join(...[-1, 1].map((s) => T(box(0.55, 3.6, 0.55, 0.05), s * (w / 2 - 0.3), 1.8, d / 2 - 0.35))), P(H('#d9cfc2'), 0.7));
-  add(T(box(w - 1.3, 2.5, 0.12, 0.02), 0, 1.4, d / 2 - 2.15), { c: H('#ffe2a0'), rough: 0.3, glow: 1.5 });
-  add(join(...Array.from({ length: 4 }, (_, i) => T(box(0.09, 2.5, 0.1, 0.01), ((i - 1.5) / 3) * (w - 1.5), 1.4, d / 2 - 2.05))), P(DARK, 0.4));
-  const frames = [];
-  const glass = [[], []];
-  const rail = [];
-  const slab = [];
-  const pots = [];
-  const ac = [];
-  const n = o.cols ?? 2;
-  for (let f = 0; f < floors; f++) {
-    const y = 3.6 + f * fh;
-    slab.push(T(box(w + 0.16, 0.2, 0.3, 0.02), 0, y + 0.02, d / 2 + 0.05));
-    for (let i = 0; i < n; i++) {
-      const x = ((i + 0.5) / n - 0.5) * (w - 0.5);
-      const k = (rnd(f * 7 + i, o.seed) * 10) | 0;
-      const ww = (w - 0.9) / n - 0.35;
-      (k % 3 ? glass[0] : glass[1]).push(T(box(ww, 1.45, 0.06, 0.01), x, y + 1.65, d / 2 + 0.02));
-      frames.push(T(box(ww + 0.18, 0.1, 0.14, 0.01), x, y + 0.9, d / 2 + 0.05), T(box(ww + 0.18, 0.1, 0.14, 0.01), x, y + 2.42, d / 2 + 0.05), T(box(0.08, 1.5, 0.12, 0.01), x, y + 1.65, d / 2 + 0.05));
-      for (const s of [-1, 1]) frames.push(T(box(0.09, 1.6, 0.14, 0.01), x + (s * (ww + 0.1)) / 2, y + 1.66, d / 2 + 0.05));
-      if (k > 4) {
-        // 鐵窗花架
-        for (let j = 0; j <= 6; j++) rail.push(T(cyl(0.022, 1.0, 5, 0.002), x + (j / 6 - 0.5) * ww, y + 1.15, d / 2 + 0.72));
-        for (const yy of [0.66, 1.14, 1.64]) rail.push(T(box(ww + 0.05, 0.045, 0.045, 0.005), x, y + yy, d / 2 + 0.72));
-        for (const s of [-1, 1]) for (const yy of [0.66, 1.64]) rail.push(T(box(0.045, 0.045, 0.7, 0.005), x + (s * ww) / 2, y + yy, d / 2 + 0.38));
-        slab.push(T(box(ww + 0.06, 0.06, 0.72, 0.01), x, y + 0.63, d / 2 + 0.38));
-        for (let j = 0; j < 3; j++) pots.push(T(ball(0.17, 8, 6), x + (j - 1) * ww * 0.3, y + 0.88 + rnd(j, k) * 0.08, d / 2 + 0.5));
-      } else if (k > 1) ac.push(T(box(0.8, 0.55, 0.42, 0.05), x + ww * 0.12, y + 0.5, d / 2 + 0.28));
-    }
-  }
-  add(join(slab), P(H('#e2ddd6'), 0.8));
-  add(join(frames), P(WHITE, 0.6));
-  if (glass[0].length) add(join(glass[0]), { c: H('#ffd98c'), rough: 0.12, glow: 1.5 });
-  if (glass[1].length) add(join(glass[1]), { c: H('#5d7f99'), rough: 0.1, metal: 0.3, glow: 0.08 });
-  if (rail.length) add(join(rail), P(H('#d7dee4'), 0.4, { far: false }));
-  if (pots.length) add(join(pots), P(H('#5fa648'), 0.8));
-  if (ac.length) { add(join(ac), P(H('#eef0f0'), 0.5)); add(join(ac.map((g) => { g.computeBoundingBox(); const b = g.boundingBox; return T(latheZ([[0, 0], [0.19, 0], [0.2, 0.012]], 14), (b.min.x + b.max.x) / 2 - 0.12, (b.min.y + b.max.y) / 2, b.max.z + 0.002); })), P(H('#8a949c'), 0.5, { far: false })); }
-  // 側面窗
-  const sg = [];
-  for (let f = 0; f < floors; f++) for (const s of [-1, 1]) for (const q of [-0.25, 0.22]) if (rnd(f * 3 + s, q * 10 + o.seed) > 0.35) sg.push(T(box(0.08, 1.2, 1.3, 0.01), s * (w / 2 + 0.01), 3.6 + f * fh + 1.6, q * d));
-  if (sg.length) add(join(sg), { c: H('#ffcf7a'), rough: 0.2, glow: 1.1 });
-  // 屋頂：女兒牆、水塔、鐵皮屋
-  add(join(T(box(w + 0.1, 0.8, 0.2, 0.03), 0, h + 0.4, d / 2 - 0.1), T(box(w + 0.1, 0.8, 0.2, 0.03), 0, h + 0.4, -d / 2 + 0.1), S(T(box(0.2, 0.8, d, 0.03), w / 2 - 0.05, h + 0.4, 0))), wall);
-  for (const s of o.tanks ?? [1]) {
-    const x = s * (w / 2 - 1.3);
-    add(T(lathe([[0, 0], [0.72, 0], [0.78, 0.08], [0.78, 1.35], [0.6, 1.66], [0.2, 1.8], [0, 1.82]], 20, 0.8), x, h + 1.0, -0.6), { c: H('#cfd6dc'), rough: 0.18, metal: 0.85 });
-    add(join(ring(4, (a) => T(cyl(0.05, 1.05, 6), x + cos(a + 0.8) * 0.6, h + 0.5, -0.6 + sin(a + 0.8) * 0.6)), ...[0.4, 0.8].map((y) => T(torus(0.785, 0.03, 20, 5), x, h + 1.1 + y, -0.6, PI / 2))), STEEL);
-  }
-  if (o.shed) {
-    add(T(box(w * 0.5, 2.1, d * 0.5, 0.03), -w * 0.18, h + 1.05, -d * 0.12), P(H('#b9c7c9'), 0.6));
-    add(T(sheet((a, b) => [(a - 0.5) * (w * 0.56), 0.03 * sin(a * 60) + b * 0.45, (0.5 - b) * d * 0.58], 40, 2, 0.02), -w * 0.18, h + 2.1, -d * 0.12), P(o.shed, 0.4));
-  }
-  // 店招底板與騎樓條紋遮雨棚
-  add(T(box(w * 0.92, 0.95, 0.22, 0.05), 0, 3.35, d / 2 + 0.16), P(o.sign, 0.5));
-  add(T(sheet((a, b) => [(a - 0.5) * w * 0.94, 0.62 * (1 - b) - 0.1 * (b > 0.98 ? abs(sin(a * PI * 9)) : 0), b * 1.35], 36, 6, 0.02), 0, 2.2, d / 2 + 0.1), { rough: 0.8, c: (x) => (floor((x / w + 0.5) * 9.57) % 2 ? o.awn : WHITE) });
-  return { lod: true, err: 0.05, parts };
-};
-/** 現代大樓：圓角量體、整面窗帶、頂樓招牌架 */
-const tower = (w, h, d, c1, o = {}) => {
-  const parts = [{ g: ext(rrect(w, d, 1.1, 6), h, 0.25, [], 3).rotateX(-PI / 2), tint: 0.5, rough: 0.5, c: (x, y, z, n) => mix(c1, H('#ffffff'), 0.4 * smooth(0, h, y)) }];
-  const lit = [];
-  const dim = [];
-  for (let y = 4.2; y < h - 1.6; y += 2.5)
-    for (const [ax, L, D] of [[0, w, d], [1, d, w]])
-      for (const s of [-1, 1]) {
-        const n = Math.round((L - 2.4) / 1.75);
-        for (let i = 0; i < n; i++) {
-          const q = ((i + 0.5) / n - 0.5) * (L - 2.2);
-          const g = box(1.32, 1.5, 0.08, 0.02);
-          (rnd(i + y * 3.1, s + ax * 5 + (o.seed ?? 0)) > 0.42 ? lit : dim).push(ax ? T(g, s * (D / 2 + 0.03), y, q, 0, PI / 2) : T(g, q, y, s * (D / 2 + 0.03)));
-        }
-      }
-  parts.push({ g: join(lit), c: H('#ffe0a0'), rough: 0.1, glow: 1.35 }, { g: join(dim), c: H('#4f7391'), rough: 0.08, metal: 0.35, glow: 0.06 });
-  parts.push({ g: T(pad(w + 0.5, 0.5, d + 0.5, 0.2, 3), 0, 3.0, 0), ...P(o.accent ?? RED, 0.4, { glow: 0.5 }) });
-  parts.push({ g: join(T(cyl(w * 0.22, 1.6, 20), 0, h + 0.8, 0), T(cyl(0.08, 5, 8), 0, h + 4, 0)), ...P(H('#c9ced6'), 0.5) }, { g: T(ball(0.26, 10, 8), 0, h + 6.6, 0), c: H('#ff4a3a'), rough: 0.4, glow: 4 });
-  return { lod: true, err: 0.06, parts };
-};
-/** 夜市攤車 */
-const stall = (a1, a2, top) => ({ lod: true, err: 0.02, parts: [
-  { g: T(pad(3.0, 1.0, 1.35, 0.09, 4), 0, 0.72, 0), ...P(a1, 0.4) },
-  { g: T(pad(3.2, 0.09, 1.55, 0.04, 3), 0, 1.26, 0), ...STEEL },
-  { g: S(join(T(torus(0.24, 0.05, 20, 8), 1.05, 0.29, 0.5), T(cyl(0.2, 0.07, 16), 1.05, 0.29, 0.5, PI / 2), T(torus(0.24, 0.05, 20, 8), 1.05, 0.29, -0.5), T(cyl(0.2, 0.07, 16), 1.05, 0.29, -0.5, PI / 2))), ...P(DARK, 0.7) },
-  { g: join(...[-1, 1].flatMap((s) => [-1, 1].map((q) => T(cyl(0.045, 1.55, 8), s * 1.45, 2.05, q * 0.62)))), ...P(CREAM, 0.4) },
-  { g: T(sheet((u, v) => { const z = (v - 0.5) * 2.3; return [(u - 0.5) * 3.7, 0.42 * (1 - (2 * v - 1) ** 2) - (v < 0.02 || v > 0.98 ? 0.2 * abs(sin(u * PI * 9)) : 0), z]; }, 45, 14, 0.025), 0, 2.78, 0), rough: 0.75, c: (x) => (floor((x / 3.7 + 0.5) * 8.99) % 2 ? a1 : a2) },
-  { g: join(Array.from({ length: 7 }, (_, i) => T(ball(0.085, 9, 7), (i - 3) * 0.48, 2.6 - 0.06 * cos(i * PI), 0.95))), c: H('#ffe39a'), rough: 0.3, glow: 4 },
-  { g: T(pad(2.6, 0.52, 0.08, 0.03, 3), 0, 0.74, 0.7), ...P(WHITE, 0.6) },
-  ...top,
-] });
-const bowl = (x, z, r, c, y = 1.31) => [{ g: T(lathe([[0, 0], [r * 0.5, 0], [r, r * 0.55], [r * 0.94, r * 0.56], [r * 0.8, r * 0.4], [0, r * 0.38]], 18, 0.9), x, y, z), ...P(WHITE, 0.25) }, { g: T(ball(r * 0.8, 12, 8), x, y + r * 0.36, z, 0, 0, 0, 1, 0.5, 1), ...P(c, 0.6) }];
-const cup = (x, z, s = 1, y = 1.31) => [
-  { g: T(lathe([[0, 0], [0.11, 0], [0.15, 0.36]], 16), x, y, z, 0, 0, 0, s), rough: 0.2, c: (a, b) => mix(H('#c98d5c'), H('#f0cfa4'), smooth(y + 0.05 * s, y + 0.3 * s, b)) },
-  { g: join(ring(8, (a, i) => T(ball(0.033, 7, 5), x + cos(a) * 0.09 * s, y + (0.05 + (i % 2) * 0.05) * s, z + sin(a) * 0.09 * s, 0, 0, 0, s))), ...P(H('#2e1a14'), 0.3) },
-  { g: T(lathe([[0.16, 0.36], [0.15, 0.4], [0.1, 0.45], [0, 0.46]], 16), x, y, z, 0, 0, 0, s), ...P(WHITE, 0.2) },
-  { g: T(cyl(0.022, 0.4, 7), x + 0.03 * s, y + 0.55 * s, z, 0, 0, -0.18, s), ...P(H('#ff6a8a'), 0.4) },
-];
-
 const city = {
-  apt1: apartment(8.4, 4, 9, { seed: 1, sign: H('#e8402e'), awn: H('#e8402e'), shed: H('#4a90c4') }),
-  apt2: apartment(7.2, 3, 9, { seed: 5, sign: H('#2f9d7a'), awn: H('#2f9d7a'), tanks: [-1, 1] }),
-  apt3: apartment(10, 5, 9.5, { seed: 9, cols: 3, sign: H('#f2a127'), awn: H('#f2a127'), shed: H('#d9684a') }),
-  twr1: tower(11, 27, 11, H('#dfe6ef'), { seed: 2, accent: H('#ff6a8a') }),
-  twr2: tower(13, 20, 10, H('#f3dfc9'), { seed: 6, accent: H('#4fc3d9') }),
-  stall1: stall(RED, WHITE, [bowl(-1.0, 0.1, 0.3, H('#f0b04a')), bowl(-0.25, 0.1, 0.3, H('#e86a3a')), { g: join(Array.from({ length: 5 }, (_, i) => T(pill(0.05, 0.42, 3, 8), 0.5 + i * 0.16, 1.5, 0, 0.5))), ...P(H('#c26a34'), 0.5) }]),
-  stall2: stall(H('#2f9d7a'), CREAM, [cup(-1.0, 0.1, 1), cup(-0.55, 0.2, 1), cup(0.7, 0, 2.1), cup(-0.1, 0.05, 1)]),
-  stall3: stall(H('#f2a127'), WHITE, [[-0.9, 0.0], [-0.5, 0.25], [-0.45, -0.2]].map(([x, z]) => ({ g: T(ball(0.19, 12, 9), x, 1.48, z), ...P(H('#ff8a3c'), 0.4) })).concat({ g: join([[0.4, 0.1], [0.8, -0.1], [1.1, 0.2]].map(([x, z]) => T(ball(0.22, 12, 9), x, 1.5, z, 0, 0, 0, 1, 1.15, 1))), ...P(H('#7fc45a'), 0.4) })),
-  // 大紅燈籠
-  lanternR: { parts: [
-    { f: (x, y, z) => ell(0, 0, 0, 0.36, 0.3, 0.36)(x, y, z) - 0.012 * cos(atan2(z, x) * 14) * smooth(0.3, 0.15, abs(y)), lo: [-0.42, -0.36, -0.42], hi: [0.42, 0.36, 0.42], cell: 0.03, tris: 620, c: (x, y, z) => mix(H('#ff5a3a'), H('#e02418'), 0.5 - 0.5 * cos(atan2(z, x) * 14)), rough: 0.6, glow: 2.6 },
-    { g: join(T(cyl(0.17, 0.09, 16), 0, 0.31, 0), T(cyl(0.17, 0.09, 16), 0, -0.31, 0)), c: GOLD, rough: 0.3, metal: 0.5 },
-    { g: T(lathe([[0.02, 0], [0.05, -0.05], [0.075, -0.3]], 9), 0, -0.36, 0), ...P(H('#ffc843'), 0.7) },
-  ] },
-  // 機車：路邊停一排
-  scooter: { lod: true, err: 0.015, parts: [
-    { f: combine([{ f: ell(0, 0.62, -0.42, 0.2, 0.2, 0.44), k: 0.08 }, { f: cap([0, 0.36, 0.0], [0, 0.34, 0.34], 0.14, 0.13), k: 0.1 }, { f: cap([0, 0.36, 0.42], [0, 0.98, 0.56], 0.17, 0.13), k: 0.1 }]), lo: [-0.35, 0.1, -1], hi: [0.35, 1.2, 0.85], cell: 0.045, tris: 1500, tint: 0.5, rough: 0.22, c: WHITE },
-    { g: T(pad(0.34, 0.11, 0.74, 0.05, 4), 0, 0.84, -0.42), ...P(H('#3a3036'), 0.6) },
-    { g: join(...[0.72, -0.62].flatMap((z) => [T(torus(0.2, 0.075, 20, 8), 0, 0.26, z, 0, PI / 2)])), ...P(DARK, 0.8) },
-    { g: join(...[0.72, -0.62].map((z) => T(cyl(0.14, 0.1, 14), 0, 0.26, z, 0, 0, PI / 2))), ...STEEL },
-    { g: join(tube([[-0.36, 1.1, 0.46], [-0.1, 1.12, 0.54], [0.1, 1.12, 0.54], [0.36, 1.1, 0.46]], 0.022, 14, 7), S(T(cyl(0.032, 0.14, 8), 0.34, 1.1, 0.46, 0, 0, PI / 2))), ...P(DARK, 0.5) },
-    { g: S(join(T(cyl(0.012, 0.22, 6), 0.24, 1.22, 0.5), T(cyl(0.075, 0.02, 14), 0.24, 1.35, 0.5, PI / 2))), ...STEEL },
-    { g: T(ball(0.095, 12, 8), 0, 0.98, 0.67), c: H('#fff0b8'), rough: 0.1, glow: 2 },
-    { g: T(ball(0.06, 10, 7), 0, 0.68, -0.86), c: H('#ff4a3a'), rough: 0.2, glow: 1.6 },
-  ] },
-  streetlamp: { parts: [
-    { g: lathe([[0.3, 0], [0.26, 0.4], [0.12, 0.7], [0.09, 6.2]], 10, 1), ...P(H('#3f5a63'), 0.4) },
-    { g: tube([[0, 6.1, 0], [0.1, 6.9, 0], [0.9, 7.3, 0], [1.9, 7.1, 0]], 0.07, 18, 7), ...P(H('#3f5a63'), 0.4) },
-    { g: T(lathe([[0, 0.34], [0.2, 0.3], [0.5, 0.02], [0.46, 0]], 18, 1), 1.9, 6.85, 0), ...P(H('#3f5a63'), 0.4) },
-    { g: T(ball(0.36, 14, 8), 1.9, 6.86, 0, 0, 0, 0, 1, 0.6, 1), c: H('#ffe9b0'), rough: 0.3, glow: 4.5 },
-  ] },
-  hydrant: { parts: [{ g: lathe([[0, 0], [0.2, 0], [0.2, 0.06], [0.14, 0.09], [0.14, 0.52], [0.18, 0.55], [0.17, 0.62], [0.09, 0.72], [0, 0.74]], 16, 0.8), ...P(RED, 0.3) }, { g: join(S(T(cyl(0.065, 0.12, 12), 0.17, 0.4, 0, 0, 0, PI / 2)), T(cyl(0.075, 0.1, 12), 0, 0.38, 0.16, PI / 2)), c: GOLD, rough: 0.3 }] },
-  vending: { parts: [
-    { g: T(pad(1.15, 2.0, 0.85, 0.07, 4), 0, 1.02, 0), tint: 0.5, ...P(WHITE, 0.3) },
-    { g: T(box(0.92, 0.95, 0.05, 0.02), 0, 1.36, 0.42), c: H('#e9f7ff'), rough: 0.1, glow: 1.4 },
-    { g: join(...Array.from({ length: 15 }, (_, i) => T(cyl(0.05, 0.2, 10), ((i % 5) - 2) * 0.175, 1.72 - floor(i / 5) * 0.31, 0.46))), rough: 0.25, c: (x, y) => [H('#ff6a5a'), H('#ffc843'), H('#4fc3d9'), H('#7fc45a'), H('#c98de8')][((floor((x + 0.45) / 0.175) + floor(y * 3.2)) % 5 + 5) % 5] },
-    { g: T(box(0.62, 0.2, 0.05, 0.02), -0.1, 0.42, 0.42), ...P(DARK, 0.4) },
-  ] },
-  // 捷運車廂（單節，中段）
-  mrt: { lod: true, err: 0.03, parts: [
-    { g: T(pad(2.9, 2.9, 16, 0.42, 5), 0, 1.9, 0), ...P(H('#eef2f6'), 0.25) },
-    { g: S(T(box(0.05, 0.24, 15.4, 0.01), 1.45, 1.05, 0)), ...P(H('#2f8fd0'), 0.3) },
-    { g: S(join(Array.from({ length: 8 }, (_, i) => T(box(0.05, 0.92, 1.35, 0.02), 1.45, 2.25, (i - 3.5) * 1.92)))), c: H('#ffedc0'), rough: 0.1, glow: 1.6 },
-    { g: S(join(Array.from({ length: 3 }, (_, i) => T(box(0.06, 2.0, 1.2, 0.02), 1.44, 1.72, (i - 1) * 5)))), ...P(H('#c3ccd6'), 0.3) },
-    { g: join(T(box(2.3, 0.5, 14.6, 0.05), 0, 0.3, 0), T(box(1.5, 0.3, 4, 0.08), 0, 3.45, 3)), ...P(H('#5b6470'), 0.6) },
-  ] },
   cone: { parts: [{ g: join(T(pad(0.44, 0.05, 0.44, 0.02, 3), 0, 0.03, 0), lathe([[0.17, 0.05], [0.045, 0.66], [0, 0.67]], 16)), ...P(H('#ff6a2a'), 0.5) }, { g: join(lathe([[0.12, 0.235], [0.139, 0.24], [0.1145, 0.36], [0.1, 0.365]], 16), lathe([[0.08, 0.455], [0.0945, 0.46], [0.078, 0.54], [0.06, 0.545]], 16)), ...P(WHITE, 0.35) }] },
   carton: { parts: [{ g: T(pad(0.62, 0.5, 0.5, 0.03, 3), 0, 0.26, 0), ...P(H('#d2a06a'), 0.85) }, { g: join(T(box(0.13, 0.012, 0.51, 0.002), 0, 0.515, 0), T(box(0.13, 0.14, 0.012, 0.002), 0, 0.44, 0.252)), ...P(H('#f0d9a8'), 0.4) }, { g: T(ext(heart(0.12), 0.01, 0.002), -0.16, 0.24, 0.25), ...P(RED) }] },
-  boba: { parts: cup(0, 0, 1.75, -0.42).map((p, i) => ({ ...p, glow: i ? 0.35 : 0.8 })) },
-  // 竹節高塔：城市地標
-  bamboo: { parts: [
-    { g: T(pad(26, 5, 26, 1.2, 4), 0, 2.5, 0), ...P(H('#cfd9d2'), 0.6) },
-    ...Array.from({ length: 8 }, (_, i) => {
-      const y = 9 + i * 8.6;
-      const q = 1 - i * 0.045;
-      const seg = [[-4.2, 5.4], [-3.4, 5.6], [3.4, 7.2], [4.0, 7.3], [4.3, 6.2]].map(([a, r]) => [r * q, a]);
-      return [
-        { g: T(lathe(seg, 8, 0.3), 0, y + 4, 0, 0, PI / 8), rough: 0.25, metal: 0.2, c: (x, yy) => mix(H('#5fae9b'), H('#a9dfd0'), smooth(y - 2, y + 8, yy)) },
-        { g: join(...Array.from({ length: 4 }, (_, k) => T(torus((5.75 + k * 0.42) * q, 0.09, 8, 5), 0, y + 1.6 + k * 1.75, 0, PI / 2, 0, PI / 8))), c: H('#ffe7a8'), rough: 0.3, glow: 2.4 },
-        { g: join(ring(4, (a) => T(ball(0.55, 10, 8), cos(a) * 6.9 * q, y + 7.6, sin(a) * 6.9 * q))), c: GOLD, rough: 0.25, metal: 0.5, glow: 0.8 },
-      ];
-    }),
-    { g: T(lathe([[3.6, 0], [3.2, 4], [1.6, 5], [1.4, 8], [0.4, 9], [0.12, 17], [0, 17.2]], 16, 0.5), 0, 80.6, 0), ...P(H('#8fc9b8'), 0.3) },
-    { g: T(ball(0.7, 12, 9), 0, 98, 0), c: H('#ff6a5a'), rough: 0.3, glow: 5 },
-  ] },
-  // 摩天輪（輪子另外一件，會轉）
-  wheelbase: { parts: [
-    { g: join(...[-1, 1].flatMap((z) => [-1, 1].map((s) => tube([[s * 8.5, 0, z * 2.6], [0, 22, z * 1.5]], 0.38, 3, 9)))), ...P(H('#ffffff'), 0.35) },
-    { g: T(cyl(0.9, 4.2, 18), 0, 22, 0, PI / 2), ...P(H('#ff6a8a'), 0.3) },
-    { g: T(pad(20, 1, 7, 0.3, 3), 0, 0.5, 0), ...P(H('#f5e2cf'), 0.7) },
-  ] },
-  wheelring: { parts: [
-    { g: join(...[-1.1, 1.1].flatMap((z) => [T(torus(19, 0.22, 60, 7), 0, 0, z), T(torus(15.4, 0.12, 48, 6), 0, 0, z)])), ...P(WHITE, 0.3) },
-    { g: join(ring(16, (a) => T(cyl(0.09, 19, 5), cos(a) * 9.5, sin(a) * 9.5, 0, 0, 0, a - PI / 2))), ...P(H('#ffd0dc'), 0.3) },
-    { g: join(ring(48, (a) => T(ball(0.24, 7, 5), cos(a) * 19, sin(a) * 19, 1.4))), rough: 0.3, glow: 4, c: (x, y) => [H('#ff6a8a'), H('#ffd34a'), H('#5fe6ef')][floor(((atan2(y, x) / (2 * PI) + 1) * 48 + 0.5) % 3)] },
-  ] },
   gondola: { parts: [
     { g: lathe([[0, -2.5], [0.8, -2.45], [1.15, -2.1], [1.2, -1.5]], 18, 2), tint: 0.5, ...P(WHITE, 0.3) },
     { g: lathe([[1.2, -0.75], [1.25, -0.6], [0.8, -0.2], [0, -0.05]], 18, 2), tint: 0.5, ...P(WHITE, 0.3) },
@@ -477,31 +297,6 @@ const gates = {
     ...[[-10.6, 9.0, 0.5], [-8.4, 9.2, 0.9], [8.4, 9.2, 0.9], [10.6, 9.0, 0.5]].map(([x, y, l]) => hang(x, y, 0, l, H('#ffcf66'))),
     ...[-1, 1].flatMap((s) => [[0.6, -1.15, 2.1, 0.55, '#e8402e'], [-0.5, -1.0, 3.3, 0.4, '#f08a3c'], [0.1, -1.25, 1.1, 0.36, '#58d6e8']].flatMap(([dx, dz, y, r, c]) => shroom(0.42, r, H(c), H(c), WHITE).slice(0, 5).map((p) => ({ ...p, g: T(p.g, s * (GX + dx * 0.8), y, dz, -0.25) })))),
   ] },
-  gateCity: { lod: true, err: 0.03, parts: [
-    ...[-1, 1].flatMap((s) => [[GX, 9.6, 0.52], [GX + 3.6, 6.6, 0.4]].flatMap(([x, h, r]) => [
-      { g: T(cyl(r, h, 20, 0.02), s * x, h / 2, 0), ...P(H('#d8342a'), 0.3) },
-      { g: T(lathe([[0, 0], [r * 2.1, 0], [r * 2.1, 0.5], [r * 1.5, 0.75], [r * 1.35, 1.1], [r, 1.2]], 20, 0.7), s * x, 0, 0), ...P(H('#cfc7bb'), 0.7) },
-      { g: join(T(cyl(r * 1.12, 0.28, 20, 0.03), s * x, 1.5, 0), T(cyl(r * 1.12, 0.28, 20, 0.03), s * x, h - 1.4, 0)), c: GOLD, rough: 0.25, metal: 0.4 },
-    ])),
-    { g: join(T(box(GX * 2 + 1.6, 0.95, 0.75, 0.08), 0, 9.1, 0), T(box(GX * 2 + 0.6, 0.6, 0.6, 0.08), 0, 6.35, 0), S(T(box(4.6, 0.6, 0.6, 0.06), GX + 1.9, 6.0, 0))), ...P(H('#d8342a'), 0.35) },
-    { g: join(...[9.5, 8.7, 6.6, 6.1].map((y) => T(box(GX * 2 + 0.9, 0.09, y > 8 ? 0.82 : 0.68, 0.02), 0, y, 0))), c: GOLD, rough: 0.25, metal: 0.4, glow: 0.5 },
-    // 斗拱
-    { g: join(Array.from({ length: 13 }, (_, i) => T(box(0.55, 0.42, 1.25, 0.05), (i - 6) * 2.25, 9.85, 0)), Array.from({ length: 13 }, (_, i) => T(box(0.32, 0.3, 1.9, 0.04), (i - 6) * 2.25, 10.2, 0))), rough: 0.4, c: (x) => (floor(x / 2.25 + 40.5) % 2 ? H('#1f8f8a') : H('#2f6fc0')) },
-    // 屋頂：兩端翹起，瓦楞
-    ...[[0, 10.35, GX + 2.4, 2.5, 1.35, 1.25], [GX + 1.9 + 0.7, 6.7, 3.5, 1.8, 0.8, 0.7], [-GX - 1.9 - 0.7, 6.7, 3.5, 1.8, 0.8, 0.7]].flatMap(([cx, y, W, D, R, up]) => {
-      const f = (u, v) => { const x = (u - 0.5) * 2; const z = (v - 0.5) * 2; const e = abs(z); return [cx + x * W, y + R * (1 - e) ** 1.5 + up * abs(x) ** 5 * (0.4 + 0.6 * e) + 0.045 * cos(u * W * 2 * 6.5), z * D]; };
-      return [
-        { g: sheet(f, min(150, floor(W * 13)), 10, 0.16), rough: 0.35, c: (x, yy, z) => mix(H('#17766f'), H('#35b8a4'), 0.5 + 0.5 * cos(((x - cx) / W / 2 + 0.5) * W * 2 * 6.5)) },
-        { g: tube(Array.from({ length: 21 }, (_, i) => { const p = f(i / 20, 0.5); return [p[0], p[1] + 0.12, 0]; }), 0.17, 40, 8), c: GOLD, rough: 0.3, metal: 0.3 },
-        { g: join(...[0.002, 0.998].map((v) => tube(Array.from({ length: 21 }, (_, i) => { const p = f(i / 20, v); return [p[0], p[1] - 0.05, p[2]]; }), 0.09, 40, 6))), c: GOLD, rough: 0.3, glow: 1.2 },
-        ...[-1, 1].map((s) => { const p = f(s > 0 ? 1 : 0, 0.5); return { g: T(lathe([[0, 0], [0.24, 0.1], [0.12, 0.5], [0.02, 1.0]], 10, 1), p[0], p[1], 0, 0, 0, -s * 0.5), c: GOLD, rough: 0.3 }; }),
-      ];
-    }),
-    ...[-11, -8.6, 8.6, 11].flatMap((x) => [
-      { g: T(ball(0.52, 18, 12), x, 5.1, 0, 0, 0, 0, 1, 0.85, 1), c: H('#ff3f2a'), rough: 0.5, glow: 2.4 },
-      { g: join(T(cyl(0.24, 0.13, 14), x, 5.56, 0), T(cyl(0.24, 0.13, 14), x, 4.64, 0), T(cyl(0.03, 0.55, 6), x, 5.85, 0), T(lathe([[0.03, 0], [0.09, -0.5]], 8), x, 4.55, 0)), c: GOLD, rough: 0.4 },
-    ]),
-  ] },
   gateTale: { lod: true, err: 0.03, parts: [
     ...(() => {
       const arch = Array.from({ length: 25 }, (_, i) => { const a = PI - (i / 24) * PI; return [cos(a) * GX, i === 0 || i === 24 ? 0 : 3.2 + sin(a) * 7.4, 0]; });
@@ -547,6 +342,6 @@ const crowd = {
 
 const out = {};
 // 會湊近看或整張圖只有一個的，不需要遠景版
-const single = ['spring', 'wheelring', 'wheelbase', 'bamboo', 'castle', 'bigtree', 'bouncer'];
+const single = ['spring', 'castle', 'bigtree', 'bouncer'];
 for (const g of [forest, city, tale, gates, crowd, items, blocks]) for (const [k, v] of Object.entries(g)) out[k] = single.includes(k) ? { ...v, low: false } : v;
 export default out;

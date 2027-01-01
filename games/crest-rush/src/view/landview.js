@@ -247,26 +247,6 @@ export class LandView {
   /** 會動的大東西 */
   #moving(d) {
     const g = this.group;
-    if (d.wheel) {
-      const w = (this.wheel = new THREE.Group());
-      w.position.set(d.wheel.x, d.wheel.y + 21.6, d.wheel.z);
-      w.rotation.y = d.wheel.yaw;
-      this.spin = new THREE.Mesh(model('wheelring').geo, solidMaterial());
-      this.cabins = new THREE.InstancedMesh(model('gondola', 2).geo, solidMaterial(), 16);
-      for (let i = 0; i < 16; i++) this.cabins.setColorAt(i, TOYC[i % 5]);
-      this.cabins.frustumCulled = false;
-      w.add(this.spin, this.cabins);
-      g.add(w);
-    }
-    if (d.train) {
-      this.train = Array.from({ length: 4 }, () => {
-        const m = new THREE.Mesh(model('mrt', 1).geo, solidMaterial());
-        m.rotation.y = Math.PI / 2;
-        m.position.set(0, d.train.y, d.train.z);
-        g.add(m);
-        return m;
-      });
-    }
     if (d.balloons) {
       this.balloons = d.balloons;
       this.balloonMesh = new THREE.InstancedMesh(model(d.balloonId ?? 'balloon', 1).geo, solidMaterial(), d.balloons.length);
@@ -477,20 +457,6 @@ export class LandView {
     });
     this.buds?.update(t, dt, cam);
     this.blocks.update(t, cam);
-    if (this.wheel) {
-      const a = t * 0.075;
-      this.spin.rotation.z = a;
-      for (let i = 0; i < 16; i++) {
-        const b = a + (i / 16) * Math.PI * 2;
-        this.cabins.setMatrixAt(i, m4.makeTranslation(Math.cos(b) * 19, Math.sin(b) * 19, 0));
-      }
-      this.cabins.instanceMatrix.needsUpdate = true;
-    }
-    if (this.train) {
-      const span = 1000;
-      const p = ((t * 17) % (span * 2)) - span;
-      this.train.forEach((m, i) => (m.position.x = clamp(p, -span, span) * 0.55 - i * 16.6 * 1));
-    }
     if (this.balloonMesh) {
       this.balloons.forEach((b, i) => this.balloonMesh.setMatrixAt(i, m4.compose((b.tie === undefined ? v3.set(b.x + Math.sin(t * 0.05 + i) * 9, b.y + Math.sin(t * 0.22 + i * 2) * 2.4, b.z + Math.cos(t * 0.04 + i) * 9) : v3.set(b.x + Math.sin(t * 0.5 + i) * 0.25, b.y + Math.sin(t * 0.7 + i * 2) * 0.3, b.z)), q4.setFromEuler(eu.set(Math.sin(t * 0.4 + i) * 0.03, t * 0.06 + i, 0)), s3.setScalar(b.k))));
       this.balloonMesh.instanceMatrix.needsUpdate = true;
