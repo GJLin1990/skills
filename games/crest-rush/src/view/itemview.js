@@ -261,9 +261,9 @@ export class ItemView {
       // 剛丟出去的時候從車上飛過去，邊飛邊轉
       const u = Math.min(1, d.t / 0.32);
       v3.set(lerp(d.from.x, d.x, u), d.y + Math.sin(u * Math.PI) * 0.9, lerp(d.from.z, d.z, u));
-      this.peel.setMatrixAt(n++, m4.compose(v3, q4.setFromEuler(eu.set((1 - u) * 9, d.yaw + (1 - u) * 6, 0)), s3.set(2.4, 1.9, 2.4).multiplyScalar(Math.min(1, d.t * 6 + 0.3))));
+      this.peel.setMatrixAt(n++, m4.compose(v3, q4.setFromEuler(eu.set((1 - u) * 9, d.yaw + (1 - u) * 6, 0)), s3.set(2.4, 1.9, 2.4).multiplyScalar(Math.max(0.01, Math.min(1, d.t * 6 + 0.3, (45 - d.t) / 0.3)))));
       // 踩得到的範圍就是地上那一圈
-      if (u === 1 && (d.x - cam.x) ** 2 + (d.z - cam.z) ** 2 < 14000) ring(d.x, d.y + 0.06, d.z, PEEL_R * (0.94 + 0.06 * Math.sin(t * 5 + d.id)), TINT.peel, 0.75, q4.identity());
+      if (u === 1 && d.t < 44.7 && (d.x - cam.x) ** 2 + (d.z - cam.z) ** 2 < 14000) ring(d.x, d.y + 0.06, d.z, PEEL_R * (0.94 + 0.06 * Math.sin(t * 5 + d.id)), TINT.peel, 0.75, q4.identity());
       if (n >= 40) break;
     }
     this.#set(this.peel, n);

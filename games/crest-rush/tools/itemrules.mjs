@@ -40,7 +40,7 @@ if (what === 'rules') {
       const o = store.prey(by)[0];
       by.items.push({ id, wait: 0 });
       if (id === 'bubble') for (const s of sim.list) if (s !== o) s.safe = 9; // 別台不要跑來擋飛碟
-      if (plan === '盾在第一格') o.items.push({ id: 'shield', wait: 0 });
+      if (plan === '盾在第一格') o.items.push({ id: 'shield', wait: 0, slot: 0 });
       if (plan === '盾在第二格') o.items.push({ id: 'banana', wait: 0, slot: 0 }, { id: 'shield', wait: 0, slot: 1 });
       store.use(by);
       let seen = 0;
@@ -86,6 +86,45 @@ if (what === 'rules') {
     }
     check(`領先時 ${id} 打後面`, hit > 0 && seen >= WIND[id] - 0.05, `警告 ${seen.toFixed(1)} 秒，${hit.toFixed(1)} 秒後打中第 2 名`);
   }
+  // 一個道具最多打到兩個人：最後一名用，把其他五台都排在打得到的地方
+  for (const id of ['banana', 'bubble', 'magnet', 'flip', 'cloud', 'onigiri']) {
+    begin(3, 9);
+    store.boxes.forEach((b) => (b.taken = 1e9));
+    wipe();
+    const by = sim.list.find((s) => s.rank === 6);
+    const foes = sim.list.filter((s) => s !== by);
+    const hit = new Set();
+    let n = 0;
+    const put = (s, d, off) => {
+      const a = sim.track.at(by.s + d, off, {});
+      s.body.setTranslation({ x: a.x, y: by.p.y + 0.3, z: a.z }, true);
+      s.body.setLinvel({ x: a.tx * 24, y: 0, z: a.tz * 24 }, true);
+      s.body.setRotation({ x: 0, y: Math.sin(a.yaw / 2), z: 0, w: Math.cos(a.yaw / 2) }, true);
+    };
+    if (id === 'banana') foes.forEach((s, i) => put(s, -50 - i * 7, 0));
+    else foes.forEach((s, i) => put(s, 9 + i * 8, ((i % 3) - 1) * 2));
+    sim.step();
+    by.items.push({ id, wait: 0 });
+    store.use(by);
+    sim.events.length = 0;
+    let far = 0;
+    for (let t = 0; t < 12; t += 1 / 60) {
+      // 一台一台送上門：飯糰和香蕉皮要碰得到才算
+      if (id === 'onigiri' && by.big > 0 && Math.round(t * 60) % 60 === 30) put(foes[far++ % 5], 4, 0);
+      // 三片香蕉皮同時踩上三台，也只能算兩台
+      if (id === 'banana' && Math.abs(t - 0.5) < 1 / 121) store.drops.filter((d) => d.lot.size < 2).forEach((d, i) => {
+        foes[i].body.setTranslation({ x: d.x, y: d.y + 0.5, z: d.z }, true);
+        foes[i].body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      });
+      if (id === 'magnet' && by.magnet > 0) for (const o of foes) if (o.dist > by.dist) o.body.setLinvel({ x: o.v.x * 0.97, y: o.v.y, z: o.v.z * 0.97 }, true); // 前面的慢下來，讓牠追得過去
+      sim.step();
+      for (const e of sim.events) if (e.type === 'struck' && e.by === by) { hit.add(e.ski); n++; }
+      sim.events.length = 0;
+    }
+    check(`${id} 最多打到兩個人`, hit.size <= 2 && hit.size >= (['bubble', 'magnet'].includes(id) ? 1 : 2), `打到 ${hit.size} 個人，共 ${n} 次${id === 'banana' ? `，路上還剩 ${store.drops.length} 片` : ''}`);
+  }
+  begin(2, 12);
+  store.boxes.forEach((b) => (b.taken = 1e9));
   for (const [id, k, sec] of [['snack', 'snack', LAST.snack], ['shield', 'shield', LAST.shield], ['onigiri', 'big', LAST.big]]) {
     wipe();
     const s = sim.list.find((x) => x.rank === 1);

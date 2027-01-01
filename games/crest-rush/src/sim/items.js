@@ -5,20 +5,20 @@ import { clamp, lerp } from './world.js';
 
 export const ITEMS = {
   snack: { name: '氮氣', tip: '整條加滿，猛衝八秒' },
-  banana: { name: '香蕉皮', tip: '往車後丟一整排，踩到就打轉，站穩後還會再滑五秒' },
+  banana: { name: '香蕉皮', tip: '往車後丟一整排，最多兩台踩到，打轉完還會再滑五秒' },
   bubble: { name: '外星飛碟', tip: '追著前車飛，多遠都追得到，用光把牠吸到半空中' },
-  magnet: { name: '磁鐵', tip: '吸住離你最近的前車，超過牠再吸下一台，持續八秒' },
+  magnet: { name: '磁鐵', tip: '吸住離你最近的前車，超過牠再吸下一台，最多兩台，持續八秒' },
   flip: { name: '方向相反', tip: '前面兩台的左右全部顛倒，持續八秒' },
   shield: { name: '泡泡盾', tip: '十五秒內擋掉一次攻擊，破掉時再推你一把' },
-  cloud: { name: '下雪雲', tip: '前面每一台頭上都下雪，凍成大冰塊，三秒多動不了' },
-  onigiri: { name: '巨大飯糰', tip: '變成巨無霸十一秒，碰到誰誰就飛出去' },
+  cloud: { name: '下雪雲', tip: '前面兩台頭上下雪，凍成大冰塊，三秒多動不了' },
+  onigiri: { name: '巨大飯糰', tip: '變成巨無霸十一秒，最多撞飛兩台' },
 };
 export const ITEM_IDS = Object.keys(ITEMS);
 
 // 名次越後面，越容易拿到翻盤的道具　[領先, 中段, 最後]
 // 不管第幾名，十次大約有八次是攻擊或加速；領先時攻擊會改打後面的車
 const ODDS = {
-  snack: [2.6, 2.4, 2.4], onigiri: [1.4, 1.6, 2.8], magnet: [1.6, 2.2, 3], bubble: [2.6, 2.6, 2], flip: [1.8, 2, 2.2], cloud: [0.7, 0.9, 1.3], banana: [1.5, 1.1, 0], shield: [1.5, 1, 0.4],
+  snack: [2.6, 2.4, 2.4], onigiri: [1.4, 1.6, 2.8], magnet: [1.6, 2.2, 3], bubble: [2.6, 2.6, 2], flip: [1.8, 2, 2.2], cloud: [1.2, 1.6, 2.4], banana: [1.5, 1.1, 0], shield: [1.5, 1, 0.4],
 };
 /** 剛拿過的不會馬上再來：上一個、上上個、再上一個 */
 const AGAIN = [0.04, 0.25, 0.55];
@@ -28,6 +28,8 @@ const SHOT = { over: 17, min: 44, max: 105, fly: 2.6, life: 9, hit: 3 };
 /** 效果持續幾秒。slick：轉完、被飛碟放下來之後，輪胎還會滑多久 */
 export const LAST = { snack: 8, shield: 15, big: 11, magnet: 8, snow: 3.5, dizzy: 8, spin: 1.5, bubble: 2.3, slick: 5 };
 export const SLOTS = 2;
+export const MOST = 2; // 一個道具最多打到幾個人（被盾擋下來的也算）
+const PEEL_T = 45; // 香蕉皮在路上留幾秒
 export const CAN = 3; // 競速賽的一個氮氣衝幾秒
 const ROLL = 0.75; // 道具欄轉動多久才停
 export const BOX_R = 2.4;
@@ -193,12 +195,8 @@ export class Items {
   }
 
   #aim(s, id) {
-    if (id === 'flip') return this.prey(s, 2);
+    if (id === 'flip' || id === 'cloud') return this.prey(s, MOST);
     if (id === 'magnet' || id === 'bubble') return this.prey(s);
-    if (id === 'cloud') {
-      const up = this.sim.cars.filter((o) => o !== s && !o.finished && o.rank < s.rank);
-      return up.length ? up : this.prey(s, 2);
-    }
     return [];
   }
 
@@ -226,10 +224,11 @@ export class Items {
     const o0 = at?.off ?? s.near.off ?? 0;
     const { w } = sim.track.at(s0, 0, {});
     const row = w < 5.5 ? [-1, 1].map((k) => k * (w - 0.6)) : (w < 10 ? [0, -1, 1] : [0, -1, 1, -2, 2]).map((k) => clamp(o0 + k * (w < 10 ? 3.3 : 4), -w + 0.7, w - 0.7));
+    const lot = new Set(); // 同一排已經有誰踩到
     row.forEach((off, i) => {
       const ss = (s0 - 3.4 - Math.ceil(i / 2) * 0.7 + L) % L;
       const q = sim.track.at(ss, 0, {});
-      this.drops.push({ id: ++this.n, x: q.x - q.tz * off, z: q.z + q.tx * off, y: s.p.y + 0.4, vy: 3.2, s: ss, off, by: s, t: 0, yaw: (this.n * 2.4) % 6.28, from: { x: s.p.x, z: s.p.z } });
+      this.drops.push({ id: ++this.n, x: q.x - q.tz * off, z: q.z + q.tx * off, y: s.p.y + 0.4, vy: 3.2, s: ss, off, by: s, lot, t: 0, yaw: (this.n * 2.4) % 6.28, from: { x: s.p.x, z: s.p.z } });
     });
     while (this.drops.length > 40) this.drops.shift();
   }
@@ -247,14 +246,20 @@ export class Items {
 
   #land({ kind, by: s, to }) {
     const { sim } = this;
-    if (kind === 'onigiri') s.big = LAST.big;
+    if (kind === 'onigiri') {
+      s.big = LAST.big;
+      s.bowled = new Set();
+    }
     else if (kind === 'bubble') {
       const o = to[0];
       const d = o ? Math.max(0, o.dist - s.dist) : 0;
       const back = !!o && o.dist < s.dist; // 自己領先：往回飛，去找後面那台
       const v = clamp(Math.max(s.speed + SHOT.over, (o?.speed ?? 0) + d / SHOT.fly), SHOT.min, SHOT.max); // 越遠飛越快，兩三秒就到
       this.shots.push({ id: ++this.n, back, s: s.s + (back ? -2.6 : 2.6), off: clamp(s.near.off ?? 0, -9, 9), v, by: s, target: o, t: 0, x: s.p.x, y: s.p.y, z: s.p.z });
-    } else if (kind === 'magnet') this.lock(s, to[0], LAST.magnet);
+    } else if (kind === 'magnet') {
+      s.pulls = 1;
+      this.lock(s, to[0], LAST.magnet);
+    }
     else for (const o of to) this.strike(o, kind, s);
     sim.emit({ type: 'cast', ski: s, kind, to });
   }
@@ -275,7 +280,8 @@ export class Items {
     if (!o.finished && s.dist < o.dist + 1.5) return;
     s.mini = Math.max(s.mini, 1.2); // 追過去了，順勢甩出去
     const next = this.prey(s)[0];
-    if (next && next.dist > s.dist && s.magnet > 0.8) {
+    if (next && next.dist > s.dist && s.magnet > 0.8 && s.pulls < MOST) {
+      s.pulls++;
       this.lock(s, next);
       this.sim.emit({ type: 'lock', ski: s, to: next });
     } else {
@@ -297,6 +303,7 @@ export class Items {
   }
 
   block(o, kind, by) {
+    if (kind === 'giant') by?.bowled?.add(o);
     o.shield = 0;
     o.safe = 1.2;
     o.mini = Math.max(o.mini, 1.1);
@@ -308,6 +315,7 @@ export class Items {
   }
 
   hurt(o, kind, by) {
+    if (kind === 'giant') by?.bowled?.add(o);
     if (kind === 'flip') o.dizzy = LAST.dizzy;
     else if (kind === 'magnet') {
       o.tug = Math.max(0.6, by?.magnet ?? 0);
@@ -336,11 +344,11 @@ export class Items {
       const r = (s.p.x - d.x) ** 2 + (s.p.z - d.z) ** 2;
       if (r < bd) [bd, i] = [r, k];
     });
-    if (i >= 0) this.drops.splice(i, 1);
+    if (i >= 0) this.drops.splice(i, 1)[0].lot.add(s);
   }
 
-  /** 變大的時候碰到誰，誰就轉圈飛開 */
-  #giant(s) {
+  /** 變大的時候碰到誰，誰就轉圈飛開。已經撞飛兩台以後，再碰到的只會被輕輕推到旁邊 */
+  #giant(s, dt) {
     if (s.big <= 0) return;
     for (const o of this.sim.cars) {
       if (o === s || o.big > 0) continue;
@@ -348,7 +356,13 @@ export class Items {
       const dz = o.p.z - s.p.z;
       const d = Math.hypot(dx, dz) || 1;
       if (d > GIANT_R || Math.abs(o.p.y - s.p.y) > 2.6) continue;
-      if (this.strike(o, 'giant', s)) o.body.applyImpulse({ x: (dx / d) * o.m * 7, y: o.m * 4.5, z: (dz / d) * o.m * 7 }, true);
+      if (s.bowled?.size >= MOST && !s.bowled.has(o)) {
+        if (o.remote || o.finished || o.ghost > 0) continue;
+        const side = Math.sign((o.near.off ?? 0) - (s.near.off ?? 0)) || 1;
+        const { tx, tz } = o.at;
+        const go = o.m * 30 * (1 - d / GIANT_R) * dt * side;
+        o.body.applyImpulse({ x: -tz * go, y: 0, z: tx * go }, true);
+      } else if (this.strike(o, 'giant', s)) o.body.applyImpulse({ x: (dx / d) * o.m * 7, y: o.m * 4.5, z: (dz / d) * o.m * 7 }, true);
     }
   }
 
@@ -360,12 +374,17 @@ export class Items {
       d.vy -= 16 * dt;
       d.y = Math.max(h, d.y + d.vy * dt);
       if (d.y <= h) d.vy = 0;
-      if (d.t > 45) return false;
+      if (d.lot.size >= MOST) d.t = Math.max(d.t, PEEL_T - 0.3); // 同一排已經害到兩個人，剩下的自己消失
+      if (d.t > PEEL_T) return false;
+      if (d.t >= PEEL_T - 0.3) return true; // 正在消失，踩到沒事
       for (const s of sim.cars) {
         if ((s === d.by && d.t < 1.6) || s.ghost > 0 || s.finished || (s.remote && s.big <= 0)) continue; // 別台裝置的車踩到了沒，等牠回報
         if ((s.p.x - d.x) ** 2 + (s.p.z - d.z) ** 2 > PEEL_R ** 2 || s.p.y - d.y > 1.5) continue;
         if (s.big > 0) sim.emit({ type: 'squash', ski: s, x: d.x, y: d.y, z: d.z });
-        else this.strike(s, 'banana', d.by);
+        else {
+          if (!(s.safe > 0 || s.out > 0)) d.lot.add(s);
+          this.strike(s, 'banana', d.by);
+        }
         return false;
       }
       return true;
