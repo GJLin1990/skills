@@ -157,29 +157,68 @@ const ROAD = {
     ro = mix(ro, 0.4, step(-0.8, e));`,
 };
 ROAD.huadong = /* glsl */ `
-    // 柏油路：深淺很淡，兩條白邊線清清楚楚；村子裡是壓實的土路，橋上是石板
+    // 柏油路：看得到一顆一顆的石子、車輪磨亮的兩道、補過的細縫；村子裡是壓實的土路，橋上是石板。
+    // 花紋都不規則、對比不高，高速開過去才不會閃
     float vil = smoothstep(0.055, 0.045, abs(fract(vR.x / uLen + 0.5) - 0.5));
-    vec3 c = vec3(0.150, 0.155, 0.168) * (0.90 + 0.16 * n1 + 0.10 * n2);
-    vec3 earth = mix(vec3(0.44, 0.285, 0.165), vec3(0.54, 0.365, 0.22), n1 * 0.6 + n2 * 0.4);
+    float near = smoothstep(46.0, 8.0, length(vWPos - cameraPosition));
+    float n3 = texture2D(uNoise, vWPos.xz * 0.62).b;
+    vec2 ag = vec2(texture2D(uNoise, vWPos.xz * 1.45).g, texture2D(uNoise, vWPos.xz * 2.3 + 0.37).b);
+    float lane = smoothstep(1.25, 0.25, abs(abs(vR.y) - 2.1)) * 0.6 + smoothstep(1.1, 0.2, abs(abs(vR.y) - 4.9)) * 0.4;
+    vec3 c = vec3(0.158, 0.162, 0.172) * (0.78 + 0.30 * n1 + 0.26 * n2);
+    c *= mix(1.0, 0.72 + 0.34 * n3 + 0.52 * ag.y * (1.0 - 0.75 * ag.x), near);
+    c += vec3(0.085, 0.082, 0.076) * smoothstep(0.62, 0.80, ag.y) * (1.0 - ag.x) * near;
+    c *= 1.0 - 0.13 * lane * (0.6 + 0.8 * n2);
+    float seam = abs(texture2D(uNoise, vWPos.xz * 0.019 + 0.21).r - 0.5) + 0.012 * n3;
+    c = mix(c, c * 0.52, smoothstep(0.0095, 0.0035, seam) * smoothstep(0.45, 0.62, texture2D(uNoise, vWPos.xz * 0.008 + 0.6).r) * 0.85);
+    c = mix(c, vec3(0.34, 0.30, 0.235), smoothstep(-1.9, -0.45, e + (n2 - 0.5) * 2.4) * (0.30 + 0.35 * n3)); // 路邊積了一點沙土
+    gFine = ag.y * 0.006 * near;
+    // 村子的土路：壓出來的車轍、小石子、掉落的稻草
+    float gs = texture2D(uFine, vWPos.xz * 0.30).r;
+    vec3 earth = mix(vec3(0.37, 0.235, 0.130), vec3(0.58, 0.400, 0.245), n1 * 0.5 + n2 * 0.5) * (0.74 + 0.32 * n3 + 0.24 * ag.y * near);
+    earth *= 1.0 - 0.16 * lane;
+    earth = mix(earth, vec3(0.70, 0.62, 0.50), smoothstep(0.66, 0.80, ag.y) * (1.0 - ag.x) * near * 0.55);
+    earth = mix(earth, vec3(0.86, 0.70, 0.36), smoothstep(0.58, 0.82, gs) * smoothstep(0.46, 0.66, n2) * near * 0.75);
     c = mix(c, earth, vil);
-    ro = mix(0.86, 0.95, vil);
+    ro = mix(0.86 - 0.12 * lane, 0.95, vil);
     if (vR.w > 0.5) {
-      float id = floor(vR.x / 1.5);
-      c = mix(vec3(0.300, 0.265, 0.235), vec3(0.360, 0.320, 0.285), hash(id + 31.0 * floor(vR.y / 2.2 + 0.5 * mod(id, 2.0)))) * (0.94 + 0.10 * n2);
+      float id = floor(vR.x / 1.5); vec2 sp = vec2(vR.x / 1.5, vR.y / 2.2 + 0.5 * mod(id, 2.0)), sf = fract(sp);
+      float jn = smoothstep(0.0, 0.07, min(min(sf.x, 1.0 - sf.x) * 1.5, min(sf.y, 1.0 - sf.y) * 2.2) + (n3 - 0.5) * 0.03);
+      float rk = texture2D(uFine, vWPos.xz * 0.19 + hash(id + floor(sp.y) * 7.0)).g;
+      c = mix(vec3(0.290, 0.255, 0.225), vec3(0.385, 0.342, 0.300), hash(id + 31.0 * floor(sp.y))) * (0.60 + 0.80 * rk);
+      c *= mix(1.0, 0.58 + 0.42 * jn, near);
+      gFine = (rk * 0.03 + jn * 0.02) * near;
       ro = 0.8;
     }
+    float worn = 0.72 + 0.28 * smoothstep(0.24, 0.44, n3 * 0.6 + ag.y * 0.4);
     float dash = step(abs(vR.y), 0.085) * step(fract(vR.x / 10.0), 0.45) * (1.0 - vil) * step(vR.w, 0.5);
-    c = mix(c, vec3(0.90, 0.66, 0.16), dash * 0.85);
+    c = mix(c, vec3(0.90, 0.66, 0.16) * (0.8 + 0.3 * n3), dash * 0.9 * worn);
     // 邊線：平地白色、村子裡是一顆一顆小石頭
     float ln = smoothstep(0.15, 0.12, abs(e + 0.42));
     float peb = smoothstep(0.50, 0.38, max(abs(fract(vR.x / 1.1) - 0.5) * 1.1, abs((e + 0.42) / 0.62)));
-    c = mix(c, vec3(0.88), ln * (1.0 - vil));
-    c = mix(c, vec3(0.86, 0.80, 0.68) * (0.78 + 0.35 * hash(floor(vR.x / 1.1))), peb * vil);
+    c = mix(c, vec3(0.88) * (0.86 + 0.16 * n3), ln * (1.0 - vil) * worn);
+    c = mix(c, vec3(0.86, 0.80, 0.68) * (0.62 + 0.35 * hash(floor(vR.x / 1.1)) + 0.30 * texture2D(uFine, vWPos.xz * 0.5).g), peb * vil);
     // 路肩：草，靠海的那幾段換成沙
     float sandy = smoothstep(7.5, 5.5, vWPos.y) * smoothstep(100.0, 130.0, vWPos.x);
-    vec3 side = mix(mix(vec3(0.16, 0.30, 0.07), vec3(0.34, 0.47, 0.14), n2), mix(vec3(0.66, 0.54, 0.36), vec3(0.78, 0.67, 0.47), n2), sandy);
-    c = mix(c, side, smoothstep(-0.12, 0.35, e + (n2 - 0.5) * 0.9) * step(vR.w, 0.5));
+    vec3 side = mix(MEADOW(vWPos.xz, n1, n2), mix(vec3(0.66, 0.54, 0.36), vec3(0.80, 0.69, 0.49), n2) * (0.80 + 0.4 * n3), sandy);
+    float sh = smoothstep(-0.12, 0.35, e + (n2 - 0.5) * 0.9 + (gs - 0.4) * 0.5) * step(vR.w, 0.5);
+    c = mix(c, side, sh);
+    gFine = mix(gFine, gs * 0.035 * near, sh);
     ro = mix(ro, 0.95, step(0.2, e));`;
+/** 花東的草地：一根一根的草葉，深淺成片，近看有小白花和枯草 */
+const MEADOW = /* glsl */ `
+  vec3 MEADOW(vec2 p, float n1, float n2) {
+    float g1 = texture2D(uFine, p * 0.43).r, g2 = texture2D(uFine, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.145).r, n4 = texture2D(uNoise, p * 0.047 + 0.2).r;
+    float near = smoothstep(95.0, 18.0, length(vWPos - cameraPosition));
+    vec3 c = mix(vec3(0.120, 0.255, 0.052), vec3(0.355, 0.500, 0.128), clamp(n1 * 0.75 + n2 * 0.45 - 0.05, 0.0, 1.0));
+    c = mix(c, c * vec3(1.34, 1.06, 0.72), smoothstep(0.42, 0.62, n4) * 0.75);
+    c *= mix(1.0, 0.34 + 1.62 * g1, 0.22 + 0.72 * near) * (0.64 + 0.88 * g2);
+    c = mix(c, vec3(0.62, 0.56, 0.26) * (0.5 + 1.1 * g1), smoothstep(0.60, 0.78, n2 * 0.7 + n4 * 0.4) * 0.5);
+    vec2 k = p / 0.46, ki = floor(k); float r = fract(sin(dot(ki, vec2(12.9898, 78.233))) * 43758.5453);
+    vec2 kf = fract(k) - 0.5 - 0.5 * (vec2(fract(r * 57.0), fract(r * 113.0)) - 0.5);
+    float fl = smoothstep(0.115, 0.075, length(kf)) * step(0.93, r) * smoothstep(0.40, 0.55, n4) * near;
+    c = mix(c, mix(vec3(0.95, 0.94, 0.88), vec3(0.98, 0.80, 0.22), step(0.968, r)), fl);
+    return c;
+  }`;
 const HASH = 'float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }';
 
 export function road(sim, lamps) {
@@ -190,7 +229,7 @@ export function road(sim, lamps) {
     key: `road-${map.id}`,
     vertPars: 'attribute vec4 aR; attribute vec3 aL; varying vec4 vR; varying vec3 vL;',
     vert: 'vR = aR; vL = aL;',
-    fragPars: `varying vec4 vR; varying vec3 vL; float gRo, gIn; vec3 gGl; ${HASH}`,
+    fragPars: `varying vec4 vR; varying vec3 vL; float gRo, gIn, gFine = 0.0; vec3 gGl; ${HASH} ${map.fine ? MEADOW : ''}`,
     color: /* glsl */ `{
       float n1 = texture2D(uNoise, vWPos.xz * 0.021).r;
       float n2 = texture2D(uNoise, vWPos.xz * 0.17).b;
@@ -254,6 +293,7 @@ export function road(sim, lamps) {
       }` : 'c *= 1.0 - 0.4 * gIn;'}
       diffuseColor.rgb = c; gRo = ro; gGl = gl; }`,
     rough: 'roughnessFactor = gRo;',
+    normal: map.fine && 'relief(gFine, 1.0)',
     emissive: 'totalEmissiveRadiance += gGl + diffuseColor.rgb * vL * max(smoothstep(0.1, 0.9, uNight), gIn);',
   });
   const group = new THREE.Group();
@@ -546,10 +586,18 @@ const TERRAIN = {
 
 TERRAIN.huadong = /* glsl */ `
     float h = vWPos.y;
-    vec3 c = mix(vec3(0.130, 0.265, 0.060), vec3(0.330, 0.480, 0.130), n1 * 0.8 + n2 * 0.35);
-    c = mix(c, vec3(0.46, 0.50, 0.17), smoothstep(0.55, 0.9, n2) * 0.35);
-    // 田：田埂是土色，田裡是濕潤的深土
-    c = mix(c, mix(vec3(0.30, 0.215, 0.12), vec3(0.42, 0.31, 0.17), n2), step(vT.x, -0.5) * smoothstep(3.6, 4.8, vT.y));
+    float near = smoothstep(80.0, 14.0, length(vWPos - cameraPosition));
+    float n3 = texture2D(uNoise, vWPos.xz * 0.55).b, gs = texture2D(uFine, vWPos.xz * 0.43).r;
+    // 太陡的坡改用側面的座標貼草，才不會被拉成一條一條
+    vec3 wn = vNormalW(); vec2 rq = wn.x > wn.z ? vWPos.zy : vWPos.xy;
+    vec2 gp = up < 0.66 ? rq * 1.2 : vWPos.xz;
+    vec3 c = MEADOW(gp, n1, n2);
+    gFine = gs * 0.05 * near * step(0.66, up);
+    // 田：田埂是土色，長著短短的草；田裡是濕潤的深土，一塊一塊的土塊
+    float clod = texture2D(uNoise, vWPos.xz * 0.34).g;
+    vec3 soil = mix(vec3(0.235, 0.160, 0.085), vec3(0.440, 0.318, 0.180), n2) * (0.62 + 0.62 * n3) * (1.0 - 0.45 * clod);
+    soil = mix(soil, c, smoothstep(0.50, 0.62, n2 * 0.6 + n3 * 0.45) * 0.8);
+    c = mix(c, soil, step(vT.x, -0.5) * smoothstep(3.6, 4.8, vT.y) * smoothstep(16.5, 14.0, h));
     // 遠看的金針花海：一點一點的橘黃
     float li = clamp(vT.x, 0.0, 1.0);
     vec2 fc = floor(vWPos.xz / 0.62), fq = fract(vWPos.xz / 0.62) - 0.5; float fr = hash(dot(fc, vec2(1.0, 73.0)));
@@ -557,15 +605,21 @@ TERRAIN.huadong = /* glsl */ `
     float fa = atan(fq.y, fq.x) + fr * 6.0, pts = smoothstep(1.0, 0.8, length(fq) / (0.20 + 0.06 * cos(fa * 6.0))) * step(fr, 0.62), mid = texture2D(uNoise, vWPos.xz * 0.052 + 0.3).r;
     float nearK = smoothstep(90.0, 30.0, length(vWPos - cameraPosition));
     float fl = mix(0.50, pts, nearK) * smoothstep(0.12, 0.55, li + (mid - 0.5) * 0.5);
-    c = mix(c, mix(vec3(0.95, 0.38, 0.02), vec3(1.0, 0.66, 0.08), n2), fl * 0.86);
-    vec3 rock = mix(vec3(0.30, 0.27, 0.23), vec3(0.50, 0.46, 0.39), n2);
-    rock = mix(rock, mix(vec3(0.46, 0.48, 0.50), vec3(0.78, 0.77, 0.73), n2), smoothstep(-40.0, 0.0, vWPos.x) * smoothstep(-70.0, -110.0, vWPos.z)); // 太魯閣這一帶是大理石
-    rock *= 0.88 + 0.12 * sin(h * 2.6 + n1 * 5.0);
-    c = mix(rock, c, smoothstep(0.58, 0.80, up));
-    // 沙灘：越靠水越深
-    vec3 sand = mix(vec3(0.72, 0.60, 0.41), vec3(0.86, 0.76, 0.56), n2 * 0.5 + n1 * 0.5);
+    c = mix(c, mix(vec3(0.95, 0.38, 0.02), vec3(1.0, 0.66, 0.08), n2) * (0.82 + 0.3 * cos(fa * 6.0) * nearK), fl * 0.86);
+    // 山壁：一層一層的岩石
+    float r1 = texture2D(uFine, rq * 0.19).g, r2 = texture2D(uFine, rq * 0.055 + 0.3).g;
+    vec3 rock = mix(vec3(0.27, 0.235, 0.195), vec3(0.54, 0.49, 0.415), r2);
+    rock = mix(rock, mix(vec3(0.25, 0.275, 0.305), vec3(0.62, 0.635, 0.64), r2), smoothstep(-40.0, 0.0, vWPos.x) * smoothstep(-70.0, -110.0, vWPos.z)); // 太魯閣這一帶是大理石
+    rock *= 0.55 + 0.9 * r1;
+    float gr = smoothstep(0.52, 0.68, up + (n2 - 0.5) * 0.30 + (n1 - 0.46) * 0.5 + (r1 - 0.5) * 0.08);
+    c = mix(rock, c, gr);
+    gFine = mix(r1 * 0.12 * near, gFine, gr);
+    // 沙灘：風吹出來的細紋、碎貝殼，越靠水越深
+    float rip = texture2D(uFine, vec2(vWPos.x * 0.34 + n2 * 0.5, vWPos.z * 0.045)).b;
+    vec3 sand = mix(vec3(0.70, 0.575, 0.385), vec3(0.88, 0.775, 0.575), n2 * 0.5 + n1 * 0.5) * (0.78 + 0.24 * rip + 0.20 * n3);
+    sand = mix(sand, vec3(0.97, 0.94, 0.88), smoothstep(0.70, 0.80, texture2D(uNoise, vWPos.xz * 1.3).b) * near * 0.6);
     sand = mix(sand * 0.60, sand, smoothstep(0.1, 1.1, h));
-    c = mix(sand, c, smoothstep(2.0, 4.2, h + (n1 - 0.5) * 2.2));
+    c = mix(sand, c, smoothstep(2.0, 4.2, h + (n1 - 0.5) * 2.2 + (gs - 0.4) * 0.8));
     c *= 0.78 + 0.22 * smoothstep(0.0, 3.0, vT.y);`;
 
 export function terrain(sim, ws, lamps, cell) {
@@ -574,7 +628,7 @@ export function terrain(sim, ws, lamps, cell) {
     key: `terrain-${map.id}`,
     vertPars: 'attribute vec2 aT; attribute vec3 aL; varying vec2 vT; varying vec3 vL;',
     vert: 'vT = aT; vL = aL;',
-    fragPars: `varying vec2 vT; varying vec3 vL; ${HASH}`,
+    fragPars: `varying vec2 vT; varying vec3 vL; float gFine = 0.0; ${HASH} ${map.fine ? MEADOW : ''}`,
     color: /* glsl */ `{
       float up = normalize(vNormalW()).y;
       float n1 = texture2D(uNoise, vWPos.xz * 0.013).r;
@@ -582,6 +636,7 @@ export function terrain(sim, ws, lamps, cell) {
       ${mouths(sim).map(([x, z, tx, tz, l, w]) => `{ vec2 q = vWPos.xz - vec2(${x.toFixed(2)}, ${z.toFixed(2)}); if (${w ? `abs(dot(q, vec2(${tx.toFixed(4)}, ${tz.toFixed(4)}))) < ${l.toFixed(2)} && abs(dot(q, vec2(${(-tz).toFixed(4)}, ${tx.toFixed(4)}))) < ${w.toFixed(2)}` : `dot(q, q) < ${(l * l).toFixed(2)}`}) discard; }`).join('\n      ')}
       ${TERRAIN[map.id]}
       diffuseColor.rgb = c; }`,
+    normal: map.fine && 'relief(gFine, 1.0)',
     emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vL * smoothstep(0.1, 0.9, uNight);',
   });
   const inner = mat.onBeforeCompile;

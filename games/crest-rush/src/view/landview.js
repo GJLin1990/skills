@@ -6,6 +6,7 @@ import { road, terrain, water, waters, carver, ramps, pads, decks } from './grou
 import { Dresser, DRESS } from './dress.js';
 import { hollowTree, underCity, coaster, tunnelLamps } from './setpiece.js';
 import { Batteries } from './battery.js';
+import { makeFineTexture } from './textures.js';
 import { U, patchMaterial } from './env.js';
 import { BlockView } from './blockview.js';
 import { Buds } from './buds.js';
@@ -33,6 +34,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export class LandView {
   constructor(scene, sim, q) {
+    // 近看的細紋：花東用得到才做，其他地圖維持原本的樣子
+    U.uDet.value = sim.map.fine ? 1 : 0;
+    if (sim.map.fine && U.uFine.value.image.width < 2) U.uFine.value = makeFineTexture(q.level);
     this.sim = sim;
     this.q = q;
     this.scene = scene;

@@ -173,6 +173,9 @@ async function animal(id) {
   return parts;
 }
 
+/** 細紋的記號：借用金屬度最小的那幾格（solid.js 會把它當成 0） */
+const GRAIN = { wood: 6 / 255, thatch: 11 / 255, rock: 16 / 255, weave: 21 / 255 };
+
 /** 車與道具：雕塑零件（f）＋硬表面零件（g）合併成一個模型，材質參數存在頂點上 */
 async function solid(id, def) {
   const g = { pos: [], nor: [], col: [], surf: [], idx: [] };
@@ -187,7 +190,7 @@ async function solid(id, def) {
       g.pos.push(x, y, z);
       g.nor.push(...m);
       g.col.push(c[0], c[1], c[2], ao * (p.dim ?? 1));
-      g.surf.push(p.rough ?? 0.28, p.metal ?? 0, (p.glow ?? 0) / 8, p.tint ?? 0);
+      g.surf.push(p.rough ?? 0.28, GRAIN[p.grain] ?? p.metal ?? 0, (p.glow ?? 0) / 8, p.tint ?? 0);
     }
   };
   for (const p of def.parts.flat(3)) {

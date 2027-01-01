@@ -83,7 +83,8 @@ export function fields(d) {
     key: 'crops',
     vertPars: 'attribute vec4 aC; varying vec4 vC4; uniform float uTime;',
     begin: 'vC4 = aC; transformed.y += 0.07 * aC.w * sin(position.x * 0.22 + position.z * 0.13 + uTime * 1.5);',
-    fragPars: 'varying vec4 vC4;',
+    fragPars: 'varying vec4 vC4; float gFine;',
+    normal: 'relief(gFine, 1.0)',
     color: /* glsl */ `{
       float far = smoothstep(95.0, 30.0, length(vWPos - cameraPosition));
       float n1 = texture2D(uNoise, vWPos.xz * 0.02).r, n2 = texture2D(uNoise, vWPos.xz * 0.21).b, n3 = texture2D(uNoise, vWPos.xz * 0.66).b;
@@ -94,9 +95,12 @@ export function fields(d) {
       if (vC4.x < 0.5) { a = vec3(0.46, 0.34, 0.055); b = vec3(0.86, 0.66, 0.16); hi = vec3(1.0, 0.86, 0.38); }
       else if (vC4.x < 1.5) { a = vec3(0.34, 0.27, 0.07); b = vec3(0.80, 0.52, 0.16); hi = vec3(0.98, 0.78, 0.40); }
       else { a = vec3(0.34, 0.07, 0.08); b = vec3(0.86, 0.13, 0.17); hi = vec3(1.0, 0.44, 0.16); }
-      float t = mix(0.55, row * 0.55 + n3 * 0.6, far) * (0.75 + 0.5 * n2);
+      float b1 = texture2D(uFine, vWPos.xz * 0.38).r, b2 = texture2D(uFine, vWPos.xz * 0.12 + 0.4).r;
+      float t = mix(0.55, row * 0.42 + n3 * 0.30 + b1 * 0.62, far) * (0.62 + 0.3 * n2 + 0.5 * b2);
       vec3 c = mix(a, b, clamp(t, 0.0, 1.0));
       c = mix(c, hi, smoothstep(0.55, 0.85, n3 * 0.6 + n1 * 0.5) * 0.5 + gust * 0.22);
+      c *= mix(1.0, 0.52 + 1.15 * b1, far);
+      gFine = b1 * 0.09 * far;
       c = mix(mix(a, vec3(0.20, 0.30, 0.07), 0.5), c, smoothstep(0.15, 0.95, vC4.w)); // 側面看到的是莖和葉
       diffuseColor.rgb = c; }`,
     emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (0.05 + 0.10 * uNight);',

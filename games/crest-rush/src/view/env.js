@@ -119,6 +119,8 @@ export const U = {
   uFog: { value: 0.001 },
   uNight: { value: 0 },
   uNoise: { value: null },
+  uFine: { value: null }, // 近看的細紋（textures.js 的 fineData），只有用到的地圖才會做
+  uDet: { value: 0 }, // 這張地圖要不要把細紋畫上去
   uSea: { value: null },
   uCloud: { value: new THREE.Color() },
   uCloudShade: { value: new THREE.Color() },
@@ -187,10 +189,14 @@ export function fadeTwin(mat, uFade) {
   return m;
 }
 
+/** 依照細紋的高低（公尺）把法線推歪，光照下去才有凹凸。寫成巨集，省得搬函式 */
+const RELIEF = /* glsl */ `
+#define relief(h, k) { vec3 rp = -vViewPosition, rx = dFdx(rp), ry = dFdy(rp), r1 = cross(ry, normal), r2 = cross(normal, rx); float rd = dot(rx, r1); normal = normalize(abs(rd) * normal - (k) * sign(rd) * (dFdx(h) * r1 + dFdy(h) * r2)); }`;
+
 /** 讓內建 PBR 材質也吃烘焙日照與大氣透視。extra 可再插入自訂片段 */
 export function patchMaterial(mat, extra = {}) {
   mat.onBeforeCompile = (sh) => {
-    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uNight', 'uTime', 'uSea', 'uNoise', 'uFill']) sh.uniforms[k] = U[k];
+    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uNight', 'uTime', 'uSea', 'uNoise', 'uFine', 'uDet', 'uFill']) sh.uniforms[k] = U[k];
     if (extra.fade) sh.uniforms.uFade = FADE;
     Object.assign(sh.uniforms, extra.uniforms);
     sh.vertexShader = sh.vertexShader
@@ -208,10 +214,11 @@ export function patchMaterial(mat, extra = {}) {
         #include <project_vertex>`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\nuniform sampler2D uNoise; uniform vec3 uFill;\n${SKY_GLSL}\n${SEA_GLSL}\n${extra.fragPars ?? ''}
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\nuniform sampler2D uNoise, uFine; uniform vec3 uFill; uniform float uDet;\n${SKY_GLSL}\n${SEA_GLSL}\n${extra.fragPars ?? ''}
 ${extra.fade ? 'uniform vec2 uFade;' : ''}`)
       .replace('#include <clipping_planes_fragment>', extra.fade ? DISSOLVE : '#include <clipping_planes_fragment>')
       .replace('#include <color_fragment>', `#include <color_fragment>\n${extra.color ?? ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${extra.normal ? `${RELIEF}\n${extra.normal}` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${extra.rough ?? ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${extra.metal ?? ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${extra.emissive ?? ''}`)

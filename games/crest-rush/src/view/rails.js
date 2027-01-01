@@ -37,7 +37,7 @@ export class Rails {
     const tag = land ? 'L' : '';
     const uni = { uA: { value: new THREE.Color(K.a) }, uB: { value: new THREE.Color(K.b) }, uP: { value: new THREE.Color(K.post ?? K.a) }, uGap: { value: K.gap }, uLit: { value: new THREE.Vector2(...(K.lit ?? [0.1, 0.65])) } };
     this.boom = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.45 }), {
-      key: `boom${tag}`,
+      key: `boom${tag}${sim.map.fine ? 'f' : ''}`,
       vertPars: `attribute vec2 aRoot; attribute float aS; varying float vS;\n${V}`,
       vert: 'vS = aS; transformed += ride(aRoot);',
       fragPars: 'varying float vS; uniform vec3 uA, uB, uP; uniform float uGap; uniform vec2 uLit;',
@@ -46,8 +46,10 @@ export class Rails {
         float sx = vS / (uGap * 2.0), fw = fwidth(sx);
         float stripe = mix(clamp((0.25 - abs(fract(sx - 0.25) - 0.5)) / max(fw, 1e-4) + 0.5, 0.0, 1.0), 0.5, smoothstep(0.3, 0.7, fw)); // 遠處細到分不出來就混成一色，才不會閃
         float seam = smoothstep(0.0, 0.035, abs(fract(vS / uGap) - 0.5) - 0.46) * ${land ? '0.35' : '1.0'};
-        diffuseColor.rgb = vS < -0.5 ? uP : mix(mix(uA, uB, stripe), vec3(0.02), seam);`,
+        diffuseColor.rgb = vS < -0.5 ? uP : mix(mix(uA, uB, stripe), vec3(0.02), seam);${sim.map.fine ? `
+        { float l = texture2D(uFine, vec2(vWPos.y * 1.6, vS * 0.16)).b; diffuseColor.rgb *= 0.50 + 1.0 * l; }` : ''}`,
       emissive: 'totalEmissiveRadiance += diffuseColor.rgb * mix(uLit.x, uLit.y, uNight);',
+      ...(sim.map.fine && { rough: 'roughnessFactor = 0.62;' }),
     });
     this.glow = new THREE.ShaderMaterial({
       transparent: true,

@@ -29,9 +29,9 @@ export const kartMaterial = () => (mat3 ??= make({ key: 'kart', fade: true }));
 const make = (more) =>
   patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), {
     key: 'solid',
-    vertPars: 'attribute vec4 surf; varying vec3 vSurf; varying float vKid, vLeaf; uniform float uTime; float h1(float n) { return fract(sin(n) * 43758.5453); }',
+    vertPars: 'attribute vec4 surf; varying vec3 vSurf, vOP, vON; varying float vKid, vLeaf; uniform float uTime; float h1(float n) { return fract(sin(n) * 43758.5453); }',
     // surf.w：0 用自己的顏色，0.5 吃每個實例的顏色，1 再加上隨風搖
-    begin: /* glsl */ `vSurf = surf.xyz; vKid = 0.4;
+    begin: /* glsl */ `vSurf = surf.xyz; vKid = 0.4; vOP = position; vON = normal;
       #ifdef USE_INSTANCING
         vKid = 0.0;
         // 夜裡每棟樓、每一層的燈各自有開有關
@@ -44,7 +44,7 @@ const make = (more) =>
       #ifdef USE_INSTANCING
         if (surf.w > 0.75) transformed.xz += vec2(sin(uTime * 1.3 + instanceMatrix[3].x), cos(uTime * 1.1 + instanceMatrix[3].z)) * 0.012 * max(position.y, 0.0);
       #endif`,
-    fragPars: 'varying vec3 vSurf; varying float vKid, vLeaf; uniform vec4 uStreet;',
+    fragPars: 'varying vec3 vSurf, vOP, vON; varying float vKid, vLeaf; uniform vec4 uStreet; float gFine = 0.0;',
     // 樹葉：大片明暗加上細碎的葉隙，放大了也不會像光滑的氣球
     color: /* glsl */ `if (vLeaf > 0.5) {
       vec3 nw = abs(cross(dFdx(vWPos), dFdy(vWPos)));
@@ -54,9 +54,41 @@ const make = (more) =>
       float b = mix(texture2D(uNoise, q1 * 0.33 + 0.2).b, texture2D(uNoise, q0 * 0.33 + 0.2).b, ny);
       diffuseColor.rgb *= 0.66 + 0.42 * a + 0.34 * smoothstep(0.30, 0.72, b);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 1.12, 0.72), smoothstep(0.5, 0.75, a) * 0.5);
+    }
+    // 木頭、茅草、石頭、竹編、樹葉的細紋。材質記號藏在金屬度最小的那幾格裡（bake.mjs 的 GRAIN）
+    if (uDet > 0.5 && (vLeaf > 0.5 || (vSurf.y > 0.015 && vSurf.y < 0.095))) {
+      float code = vLeaf > 0.5 ? 0.0 : vSurf.y * 255.0;
+      vec3 an = abs(vON);
+      vec2 q = an.y > max(an.x, an.z) * 1.15 ? vOP.xz : an.x > an.z ? vOP.zy : vOP.xy;
+      float near = smoothstep(70.0, 12.0, length(vWPos - cameraPosition));
+      if (code < 1.0) { // 樹葉
+        float l = texture2D(uFine, q * 0.43).a, m = texture2D(uFine, q * 0.16 + 0.3).a;
+        diffuseColor.rgb *= mix(1.0, 0.30 + 1.16 * l, 0.35 + 0.65 * near) * (0.72 + 0.46 * m);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.20, 1.10, 0.70), smoothstep(0.62, 0.92, l) * 0.6);
+        gFine = l * 0.03 * near;
+      } else if (code < 8.5) { // 木頭
+        float l = texture2D(uFine, q * vec2(1.15, 0.22)).b, m = texture2D(uNoise, q * vec2(0.9, 0.12)).b;
+        diffuseColor.rgb *= mix(1.0, (0.42 + 1.16 * l) * (0.82 + 0.36 * m), 0.3 + 0.7 * near);
+        gFine = l * 0.012 * near;
+      } else if (code < 13.5) { // 茅草：一束一束，底下的尾巴比較深
+        float l = texture2D(uFine, q * vec2(0.62, 0.34)).b, m = texture2D(uFine, q * vec2(0.17, 0.11) + 0.4).b;
+        float lay = fract(q.y * 1.55 + 0.35 * m);
+        diffuseColor.rgb *= mix(1.0, (0.30 + 1.36 * l) * (0.74 + 0.5 * m) * (0.74 + 0.36 * smoothstep(0.0, 0.35, lay)), 0.4 + 0.6 * near);
+        gFine = l * 0.035 * near;
+      } else if (code < 18.5) { // 石頭
+        float l = texture2D(uFine, q * 0.30).g, m = texture2D(uFine, q * 0.11 + 0.2).g;
+        diffuseColor.rgb *= mix(1.0, (0.40 + 1.2 * l) * (0.66 + 0.68 * m), 0.4 + 0.6 * near);
+        gFine = l * 0.035 * near;
+      } else { // 竹編：一上一下
+        vec2 w = q * 9.0; float odd = mod(floor(w.x) + floor(w.y), 2.0); vec2 f = fract(w);
+        float l = odd > 0.5 ? sin(f.x * 3.1416) * (0.7 + 0.3 * step(0.12, abs(f.y - 0.5))) : sin(f.y * 3.1416) * (0.7 + 0.3 * step(0.12, abs(f.x - 0.5)));
+        diffuseColor.rgb *= mix(1.0, (0.58 + 0.56 * l) * (0.86 + 0.28 * texture2D(uFine, w * 0.11).b), near);
+        gFine = l * 0.012 * near;
+      }
     }`,
+    normal: 'if (gFine > 0.0) relief(gFine, 1.0)',
     rough: 'roughnessFactor = max(0.05, vSurf.x);',
-    metal: 'metalnessFactor = vSurf.y;',
+    metal: 'metalnessFactor = vSurf.y < 0.095 ? 0.0 : vSurf.y;',
     emissive: /* glsl */ `
       totalEmissiveRadiance += diffuseColor.rgb * vSurf.z * 8.0 * (0.35 + 0.12 * uNight);
       totalEmissiveRadiance += diffuseColor.rgb * uFill * vKid;

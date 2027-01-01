@@ -154,19 +154,6 @@ export function huadong(d) {
       s.add('boulder', p.x, y, p.z, rnd() * 6.3, k, null, { tiny: 210 });
       s.add('monkey', p.x, y + 1.02 * k, p.z, p.yaw + (rnd() - 0.5) * 0.6, [0.95, 0.62, 0.85][i], null, { tiny: 170 });
     }
-  // 石縫裡長出來的樹叢和蕨
-  for (let i = 0; i < [70, 110, 150][q.level]; i++) {
-    const sd = rnd() < 0.5 ? -1 : 1;
-    const [a, b] = sd < 0 ? map.gorge.left : map.gorge.right;
-    const u = lerp(a + 0.004, b - 0.006, rnd());
-    if (sd > 0 && u > CAVE.from - 0.002 && u < CAVE.to + 0.002) continue;
-    const p = G.wall(u * L, sd, 0.16 + 0.8 * rnd() ** 0.7, {});
-    if (p.hi - p.lo < 8) continue;
-    const c = at(u);
-    const yaw = Math.atan2(c.x - p.x, c.z - p.z);
-    if (rnd() < 0.55) s.add('bush', p.x, p.y - 0.35, p.z, yaw, 0.7 + rnd() * 0.9, pick(rnd, GREENS), { tiny: 200 });
-    else s.add('fern', p.x, p.y - 0.1, p.z, yaw, 1.4 + rnd() * 1.1, pick(rnd, GREENS), { tiny: 110, rx: 0.5 });
-  }
   for (let u = CAVE.from; u <= CAVE.to; u += 0.004) { const c = at(u); d.lamp(c.x, c.y + 5, c.z, 15, '#ffc284'); }
 
   /* ---------------------------------------------------- 高台牧場的乳牛、田裡的白鷺鷥 */

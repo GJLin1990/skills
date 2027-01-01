@@ -39,6 +39,8 @@ export class Stage {
     this.chase = new ChaseCamera(this.camera, sim);
 
     U.uNoise.value = makeNoiseTexture();
+    U.uFine.value ??= new THREE.DataTexture(new Uint8Array([105, 127, 127, 153]), 1, 1);
+    U.uFine.value.needsUpdate = true;
     this.seaTex = {};
     // 陸地沒有烘焙日照貼圖（改用陰影貼圖），給一格「全亮」的
     this.flat = new THREE.DataTexture(new Float32Array([1, 0, 80, -1000]), 1, 1, THREE.RGBAFormat, THREE.FloatType);

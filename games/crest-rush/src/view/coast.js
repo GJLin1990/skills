@@ -1,10 +1,11 @@
 // 太平洋這一側：海、八拱橋、沿海小火車、竹筏和飛魚。
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, mulberry, noise2, smooth } from '../sim/world.js';
 import { SKY_GLSL, U } from './env.js';
 import { model, paint, solidMaterial } from './solid.js';
 import { gorge } from './gorge.js';
+import { range } from './range.js';
 
 const f32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
 const m4 = new THREE.Matrix4();
@@ -208,7 +209,10 @@ function rails(sim, line) {
     line.getPointAt(f, p);
     line.getTangentAt(f, t);
     const yaw = Math.atan2(t.x, t.z) + (e < 0 ? 0 : Math.PI);
-    const g = new THREE.IcosahedronGeometry(1, 5);
+    const ico = new THREE.IcosahedronGeometry(1, 9);
+    ico.deleteAttribute('uv');
+    ico.deleteAttribute('normal');
+    const g = mergeVertices(ico, 1e-4);
     const P = g.attributes.position;
     const col = [];
     for (let i = 0; i < P.count; i++) {
@@ -223,7 +227,7 @@ function rails(sim, line) {
     g.setAttribute('color', f32(col, 3));
     g.computeVertexNormals();
     g.applyMatrix4(m4.compose(v3.set(p.x, p.y - 0.8, p.z), q4.setFromEuler(eu.set(0, yaw, 0)), s3.setScalar(1)));
-    out.push(paint(g, null, { rough: 0.95 }));
+    out.push(paint(g, null, { rough: 0.95, tint: 1 })); // 跟樹一樣的葉子紋路
   }
   const m = new THREE.Mesh(mergeGeometries(out), solidMaterial());
   m.castShadow = m.receiveShadow = true;
@@ -240,7 +244,7 @@ export function pacific(d) {
   const line = (d.railLine = d.railLine ?? railway(sim));
   const len = line.getLength();
   const taroko = gorge(d);
-  group.add(bridge(sim), rails(sim, line), taroko);
+  group.add(bridge(sim), rails(sim, line), taroko, range());
   for (const [f, e] of [[0, 1], [1, -1]]) {
     const m = new THREE.Mesh(model('portal', 0).geo, solidMaterial());
     line.getPointAt(f, m.position);
