@@ -41,17 +41,27 @@ export const MARKUP = `
 </section>
 
 <section class="screen modal" data-screen="lobby" hidden>
-  <div class="panel wide lobby">
-    <header><h2>房號 <b class="code" data-id="netRoom"></b></h2><p class="note" data-id="lobbyNote" role="status"></p><button class="btn small" data-act="leave">離開房間</button></header>
-    <div class="hall">
+  <div class="panel wide lobby" data-id="lobby" data-view="main">
+    <header>
+      <h2 class="v-main">房號 <b class="code" data-id="netRoom"></b></h2><h2 class="v-rider">挑小動物</h2><h2 class="v-map">挑地圖</h2><h2 class="v-rule">比賽規則</h2>
+      <p class="note v-main" data-id="lobbyNote" role="status"></p>
+      <button class="btn small v-main" data-act="leave">離開房間</button><button class="btn small v-sub" data-act="hall">返回</button>
+    </header>
+    <div class="hall v-main">
       <ol class="seats" data-id="seats"></ol>
-      <div class="rules">
-        <div class="riders" data-id="netRiders" role="radiogroup" aria-label="小動物"></div>
-        <div class="minis" data-id="minis" role="radiogroup" aria-label="地圖"></div>
-        <div class="pair"><div class="seg" data-seg="netMode" role="radiogroup" aria-label="玩法"><button data-v="race">競速</button><button data-v="item">道具</button></div><div class="seg" data-seg="netTime" role="radiogroup" aria-label="時段"><button data-v="day">白天</button><button data-v="dusk">黃昏</button><button data-v="night">夜晚</button></div></div>
-        <div class="pair crew"><div class="seg" data-seg="netBots" role="radiogroup" aria-label="賽場上有誰"><button data-v="on">電腦補滿</button><button data-v="off">只有玩家</button></div><div class="seg" data-seg="netLevel" role="radiogroup" aria-label="電腦強度"><button data-v="easy">輕鬆</button><button data-v="normal">標準</button><button data-v="hard">硬派</button></div></div>
+      <div class="pick">
+        <button class="photo" data-act="pickmap" data-id="netMap"><img alt=""><b></b><i>換地圖</i></button>
+        <button class="rule" data-act="pickrule" data-id="netRule"><span></span><i>更改</i></button>
         <button class="btn main wide" data-act="begin" data-id="begin">開始比賽</button>
       </div>
+    </div>
+    <div class="riders v-rider" data-id="netRiders" role="radiogroup" aria-label="小動物"></div>
+    <div class="minis v-map" data-id="minis" role="radiogroup" aria-label="地圖"></div>
+    <div class="sets v-rule">
+      <div class="row"><span class="lab">玩法</span><div class="seg" data-seg="netMode" role="radiogroup" aria-label="玩法"><button data-v="race">競速</button><button data-v="item">道具</button></div></div>
+      <div class="row"><span class="lab">時段</span><div class="seg" data-seg="netTime" role="radiogroup" aria-label="時段"><button data-v="day">白天</button><button data-v="dusk">黃昏</button><button data-v="night">夜晚</button></div></div>
+      <div class="row"><span class="lab">賽場</span><div class="seg" data-seg="netBots" role="radiogroup" aria-label="賽場上有誰"><button data-v="on">電腦補滿</button><button data-v="off">只有玩家</button></div></div>
+      <div class="row"><span class="lab">電腦</span><div class="seg" data-seg="netLevel" role="radiogroup" aria-label="電腦強度"><button data-v="easy">輕鬆</button><button data-v="normal">標準</button><button data-v="hard">硬派</button></div></div>
     </div>
   </div>
 </section>

@@ -156,12 +156,32 @@ try {
   console.log('房號', code, '｜A 看到', await who(A), '｜B 看到', await who(B));
   check((await who(A)) === (await who(B)), '兩邊名單不一樣');
   check(await B.evaluate(() => __game.net.players()[0].char !== __game.net.players()[1].char), '兩個人同一隻動物');
+  await A.tap('[data-act=pickmap]');
   await A.tap(`[data-netmap=${MAP}]`);
+  await A.tap('[data-act=pickrule]');
   await A.tap('[data-seg=netMode] [data-v=item]');
   if (SOLO) await A.tap('[data-seg=netBots] [data-v=off]');
+  await A.tap('[data-act=hall]');
+  check(await B.evaluate(() => document.querySelector('[data-act=pickmap]').disabled && document.querySelector('[data-act=pickrule]').disabled), '客人也能改地圖或規則');
   await B.waitForFunction(([m, b]) => __game.net.cfg.map === m && __game.net.cfg.mode === 'item' && __game.net.cfg.bots === b, [MAP, SOLO ? 'off' : 'on'], { timeout: 5000 });
   console.log('空位顯示', await B.evaluate(() => [...document.querySelectorAll('.seats li')].map((l) => l.textContent.trim()).join('｜')), '　按鈕', await A.evaluate(() => document.querySelector('[data-id=begin]').textContent));
   check(await B.evaluate(() => document.querySelector('[data-id=begin]').disabled), '客人也能按開始');
+  // 房主換人：A 點 B 兩下，B 變房主；B 再點 A 兩下交回來
+  const boss = (p) => p.evaluate(() => [__game.net.isHost, __game.net.players().filter((x) => x.h).length, document.querySelectorAll('[data-pass]').length, document.querySelector('[data-id=begin]').disabled, document.querySelector('[data-id=lobbyNote]').textContent]);
+  for (const [x, y, t] of [[A, B, 'A 交給 B'], [B, A, 'B 交回 A']]) {
+    await x.tap('[data-pass]');
+    await x.waitForTimeout(250);
+    if (x === A) await snap(A, 'pass');
+    check(await x.evaluate(() => __game.net.isHost && !!document.querySelector('.seats .arm')), '點一下就換掉了，應該要再點一下才算');
+    await x.tap('[data-pass]');
+    await y.waitForFunction(() => __game.net.isHost, null, { timeout: 8000 });
+    await x.waitForFunction(() => !__game.net.isHost && __game.net.players().filter((p) => p.h).length === 1, null, { timeout: 8000 });
+    await y.waitForFunction(() => __game.net.players().filter((p) => p.h).length === 1 && document.querySelector('[data-pass]'), null, { timeout: 8000 });
+    const r = [await boss(x), await boss(y)];
+    console.log('換房主', t, JSON.stringify(r));
+    check(!r[0][0] && r[1][0] && !r[0][2] && r[1][2] === 1 && r[0][3] && !r[1][3] && r[0][4] && r[1][4], '換房主之後畫面不對');
+    check(await y.evaluate((m) => __game.net.cfg.map === m && __game.net.cfg.mode === 'item', MAP), '換房主之後設定跑掉');
+  }
   await snap(A, 'lobby');
   await snap(B, 'guest');
   await A.tap('[data-act=begin]');

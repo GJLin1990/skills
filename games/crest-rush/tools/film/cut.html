@@ -1,0 +1,123 @@
+<!doctype html><meta charset="utf-8"><title>cut</title><link rel="stylesheet" href="/game/ui/fonts.css">
+<style>body{margin:0;background:#222}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import { EDL, FPS, BEAT, TOTAL } from '/film/edl.js';
+import { LOGO } from '/game/ui/logo.js';
+import { BYLINE } from '/game/ui/byline.js';
+const W = 1920, H = 1080;
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const x = cv.getContext('2d', { alpha: false });
+x.imageSmoothingQuality = 'high';
+const SKEW = -Math.tan((9 * Math.PI) / 180);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const out = (t) => 1 - (1 - clamp(t)) ** 3;
+const io = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
+/** 彈一下再停：t 秒 */
+const spring = (t, f = 3.1, d = 9) => (t <= 0 ? 0 : 1 - Math.exp(-d * t) * (Math.cos(2 * Math.PI * f * t) + (d / (2 * Math.PI * f)) * Math.sin(2 * Math.PI * f * t)));
+const img = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+const svg = (s, css) => img(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(s.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('>', `><style>${css}</style>`))}`);
+const LOGOCSS = '.lg-drop path,.lg-line path{fill:#3a2114;stroke:#3a2114;stroke-width:24;stroke-linejoin:round}.lg-a{fill:#fff8ea;stroke:#fff8ea}.lg-b{fill:#ffc233;stroke:#ffc233}.lg-tyre{fill:#3a2114;stroke:none}.lg-hub circle{stroke:none}';
+const logo = await svg(LOGO.replace('<svg ', '<svg width="1788" height="600" '), LOGOCSS);
+const by = await svg(BYLINE.replace('<svg ', '<svg width="1997" height="106" ').replaceAll('currentColor', '#fff'), '');
+await Promise.all([...document.fonts].filter((f) => /CR (Display|Body)/.test(f.family)).map((f) => f.load()));
+const info = await (await fetch('/info')).json();
+
+const cache = new Map();
+const pic = (u) => { if (!cache.has(u)) { cache.set(u, img(u)); if (cache.size > 24) cache.delete(cache.keys().next().value); } return cache.get(u); };
+const pad = (i) => String(i).padStart(4, '0');
+/** 這一格要用哪張素材 */
+async function shot(e, f) {
+  if (e.lobby) { const k = Math.min(e.lobby, 1 + Math.floor((f / FPS / BEAT) * (e.lobby / e.n))); return pic(`/clips/lobby/${k}.jpg`); }
+  const fr = info[e.c];
+  if (!fr?.length) return null;
+  const i = (e.at ?? 0) + f;
+  // 正式素材每一格都有；試拍的只有幾張，就拿最近的
+  if (fr.length > 40) return pic(`/clips/${e.c}/${fr[clamp(i, 0, fr.length - 1)]}`);
+  return pic(`/clips/${e.c}/${fr.reduce((a, b) => (Math.abs(parseInt(b) - i) < Math.abs(parseInt(a) - i) ? b : a))}`);
+}
+const text = (s, px, py, size, o = {}) => {
+  x.save(); x.globalAlpha *= o.a ?? 1; x.transform(1, 0, o.skew ?? 0, 1, px, py);
+  x.font = `${o.w ?? 900} ${size}px "${o.f ?? 'CR Display'}"`; x.textAlign = o.al ?? 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = o.c ?? '#fff'; x.letterSpacing = `${o.ls ?? 0}px`;
+  if (o.sh) { x.shadowColor = `rgba(0,0,0,${o.sh})`; x.shadowBlur = size * 0.28; x.shadowOffsetY = size * 0.04; }
+  x.fillText(s, 0, 0); const w = x.measureText(s).width; x.restore(); return w;
+};
+const width = (s, size, f = 'CR Display', w = 900) => { x.font = `${w} ${size}px "${f}"`; x.letterSpacing = '0px'; return x.measureText(s).width; };
+/** 斜斜的色塊（跟遊戲的按鈕一樣的形狀） */
+const plate = (px, py, w, h, c, r = 18) => { x.save(); x.transform(1, 0, SKEW, 1, px, py); x.fillStyle = c; x.beginPath(); x.roundRect(0, 0, w, h, r); x.fill(); x.restore(); };
+const fade = (y0, y1, a) => { const g = x.createLinearGradient(0, y0, 0, y1); for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(8,10,20,${a * io(i / 8)})`); x.fillStyle = g; x.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0)); };
+
+async function scene(e, f) {
+  const t = f / FPS;
+  const I = await shot(e, Math.max(0, f));
+  if (e.mode) return panel(e, t, I);
+  x.fillStyle = '#10131c'; x.fillRect(0, 0, W, H);
+  if (I) x.drawImage(I, 0, 0, W, H);
+  if (e.map) {
+    const { name, sub, hot } = e.map; const T = e.same ? t + 2 * BEAT : t;
+    fade(H * 0.6, H, 0.62);
+    const s = spring(T + 0.06), px = 96 - (1 - s) * 620;
+    const w = width(name, 104) + 88;
+    plate(px + 22, 782, w, 142, hot);
+    text(name, px + 52, 890, 104, { skew: SKEW });
+    const a = out((T - 0.16) / 0.22);
+    text(sub, 92 - (1 - a) * 60, 1002, 58, { a, sh: 0.55 });
+  }
+  if (e.logo) {
+    const s = spring(t + 0.05, 2.5, 8.5); const w = 1120 * s, h = (w * 600) / 1788;
+    fade(H * 0.72, 0, 0.3);
+    x.drawImage(logo, W / 2 - w / 2, 372 - h / 2, w, h);
+    const a = spring(t - BEAT); if (a > 0) { const tw = width(e.logo, 74) + 96; x.save(); x.translate(W / 2, 668); x.scale(a, a); plate(-tw / 2 + 9, -58, tw, 112, '#ff4a22'); text(e.logo, 0, 24, 74, { al: 'center', skew: SKEW }); x.restore(); }
+  }
+  if (e.big) e.big.forEach((w, i) => { const s = spring(t + 0.06 - i * 2 * BEAT); if (s > 0) text(w, 110 - (1 - s) * 900, 250 + i * 170, 150, { skew: SKEW, sh: 0.45 }); });
+  if (e.end) endcard(t);
+}
+function panel(e, t, I) {
+  const { bg, ink, name, sub } = e.mode; const T = t + (e.b - first(e)) * BEAT;
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  const w = 1568, h = 882, px = (W - w) / 2, py = 26;
+  x.save(); x.beginPath(); x.roundRect(px, py, w, h, 30); x.clip(); x.fillStyle = '#10131c'; x.fillRect(px, py, w, h);
+  if (I) {
+    if (e.lobby) {
+      // 房間畫面往左上靠近：房號和名字要看得清楚。每進來一個人就輕輕彈一下
+      const k = (t / BEAT) % 1; const z = 1.36 + 0.03 * (t / (e.n * BEAT)) + 0.022 * Math.exp(-k * 7);
+      x.drawImage(I, px - w * 0.02 * z, py - h * 0.095 * z, w * z, h * z);
+    } else x.drawImage(I, px, py, w, h);
+  }
+  x.restore();
+  const s = spring(T + 0.06), a = out((T - 0.14) / 0.22);
+  const tw = text(name, px + 22 - (1 - s) * 620, 1032, 100, { c: ink, skew: SKEW });
+  text(sub, px + tw + 76 - (1 - a) * 50, 1026, 58, { c: ink, a });
+}
+const first = (e) => EDL.find((o) => o.mode === e.mode).b;
+function endcard(t) {
+  x.fillStyle = `rgba(8,10,24,${0.34 * out(t / 0.5)})`; x.fillRect(0, 0, W, H);
+  const s = spring(t + 0.05, 2.5, 8.5); const w = 980 * s, h = (w * 600) / 1788;
+  x.drawImage(logo, W / 2 - w / 2, 226 - h / 2, w, h);
+  const a = out((t - 0.3) / 0.35); x.globalAlpha = a; x.drawImage(by, W / 2 - 330, 412, 660, (660 * 106) / 1997); x.globalAlpha = 1;
+  const b = spring(t - 2 * BEAT); if (b > 0) text('打開網頁就能玩', W / 2, 590 + (1 - b) * 60, 92, { al: 'center', a: clamp(b * 1.4), sh: 0.5 });
+  const c = spring(t - 3 * BEAT); if (c > 0) { const u = 'cavisindiestudio.github.io/zoom', tw = width(u, 62) + 110; x.save(); x.translate(W / 2, 694); x.scale(c, c); plate(-tw / 2 + 8, -54, tw, 106, '#ff4a22'); text(u, 0, 21, 62, { al: 'center' }); x.restore(); }
+  const d = out((t - 4 * BEAT) / 0.35); text('免費，不用下載，手機電腦都可以', W / 2, 826, 50, { al: 'center', a: d, sh: 0.6 });
+  text('Cavis Indie Studio', W / 2, 1036, 38, { al: 'center', a: d * 0.92, sh: 0.6 });
+}
+const startF = (e) => Math.round(e.b * BEAT * FPS);
+const PRE = 6, POST = 4; // 換段落的斜切：拍子前 6 格開始，拍子後 4 格蓋滿
+const wipes = (a, b) => a && (a.mode !== b.mode || (!a.map) !== (!b.map) || a.logo || b.logo) && b.b !== 4 && b.b !== 6;
+window.seek = async (f) => {
+  let i = EDL.findLastIndex((e) => startF(e) <= f); let e = EDL[i]; let p = null; let nx = EDL[i + 1];
+  if (nx && wipes(e, nx) && f >= startF(nx) - PRE) { p = [e, nx, f - startF(nx)]; } else if (i && wipes(EDL[i - 1], e) && f < startF(e) + POST) p = [EDL[i - 1], e, f - startF(e)];
+  if (!p) await scene(e, f - startF(e));
+  else {
+    const [a, b, k] = p;
+    await scene(a, f - startF(a));
+    const A = (k + PRE + 1) / (PRE + POST + 1); const q = 1 - (1 - A) ** 2;
+    const sl = 190, edge = -sl + q * (W + sl * 2);
+    const keep = await createImageBitmap(cv);
+    await scene(b, Math.max(0, k));
+    x.save(); x.beginPath(); x.moveTo(edge + sl, 0); x.lineTo(W + 9, 0); x.lineTo(W + 9, H); x.lineTo(edge - sl, H); x.closePath(); x.clip(); x.drawImage(keep, 0, 0); x.restore(); keep.close();
+  }
+  return e.c;
+};
+window.total = TOTAL;
+window.grab = async (f, q = 0.96) => { await window.seek(f); const b = await new Promise((r) => cv.toBlob(r, 'image/jpeg', q)); const a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s); };
+window.ok = true;
+</script>

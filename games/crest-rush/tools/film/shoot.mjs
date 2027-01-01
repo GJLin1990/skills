@@ -16,7 +16,7 @@ for (const name of names.split(',')) {
   const t0 = Date.now();
   const p = await b.newPage({ viewport: { width: w, height: h } });
   p.on('pageerror', (e) => console.log(name, 'ERR', e.stack.slice(0, 400)));
-  await p.goto(`http://127.0.0.1:5199/tools/film/stage.html?shot=${name}`);
+  await p.goto(`http://127.0.0.1:${process.env.PORT ?? 5199}/tools/film/stage.html?shot=${name}`);
   await p.waitForFunction(() => window.done, null, { timeout: 90000 });
   const dir = `${out}/${name}`;
   fs.mkdirSync(dir, { recursive: true });

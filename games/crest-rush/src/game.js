@@ -56,6 +56,9 @@ const SWOOP = LEAD - COUNT; // 嗆完聲，鏡頭繞到車後幾秒
 const v3 = new THREE.Vector3();
 const q4 = new THREE.Quaternion();
 
+/** 房主的小旗子 */
+const FLAG = '<svg class="flag" viewBox="0 0 24 26" role="img" aria-label="房主"><path fill="#7a4a2a" d="M4.2 1.6a1.7 1.7 0 0 1 1.7 1.7v21a1.7 1.7 0 0 1-3.4 0v-21a1.7 1.7 0 0 1 1.7-1.7z"/><path fill="var(--hot)" d="M5.9 3.4c3.2-1.7 6-1.4 8.6-.3 2.3 1 4.6 1.2 7 .2.7-.3 1.3.2 1.1.9l-1.7 5 1.7 5c.2.6 0 1-.6 1.2-2.6 1-5.1.8-7.5-.2-2.600-1.100-5.400-1.400-8.600.3z"/></svg>';
+
 export class Game {
   constructor(R, canvas, root, map) {
     this.R = R;
@@ -195,7 +198,11 @@ export class Game {
         this.#segPick(seg.dataset.seg, b.dataset.v);
       } else if (b.dataset.act) this.action(b.dataset.act);
       else if (b.dataset.room) this.#join(b.dataset.room);
-      else if (b.dataset.netmap) this.#rule({ map: b.dataset.netmap });
+      else if (b.dataset.netmap) {
+        this.#rule({ map: b.dataset.netmap });
+        this.#lobbyView('main');
+      }
+      else if (b.dataset.pass) this.#pass(b.dataset.pass);
       else if (b.dataset.char) this.pickChar(b.dataset.char);
       else if (b.dataset.map) this.pickMap(b.dataset.map);
     });
@@ -430,6 +437,14 @@ export class Game {
       case 'room':
         this.#toLobby();
         break;
+      case 'pickrider':
+      case 'pickmap':
+      case 'pickrule':
+        this.#lobbyView(a.slice(4));
+        break;
+      case 'hall':
+        this.#lobbyView('main');
+        break;
       case 'maps':
         this.toMaps();
         break;
@@ -640,6 +655,7 @@ export class Game {
       this.store.data.char = id;
       this.store.save();
       this.sfx(`v_${id}`, 0.75);
+      this.#lobbyView('main');
       return;
     }
     this.store.data.char = id;
@@ -792,6 +808,7 @@ export class Game {
     this.lobbyKey = '';
     this.el.netRoom.textContent = this.code;
     this.el.lobbyNote.textContent = '';
+    this.#lobbyView('main');
     this.show('lobby');
     this.#renderLobby();
   }
@@ -804,12 +821,32 @@ export class Game {
     this.#renderLobby();
   }
 
+  /** 房間的四頁：主畫面、挑動物、挑地圖、改規則。一次只給看一件事，畫面才不擠 */
+  #lobbyView(v) {
+    if (['map', 'rule'].includes(v) && !this.net?.isHost) return;
+    this.el.lobby.dataset.view = v;
+  }
+
+  /** 房主換人當：點一下朋友，再點一下確定。四秒沒點就當作沒這回事 */
+  #pass(id) {
+    clearTimeout(this.passT);
+    if (this.passId === id) {
+      this.passId = '';
+      this.sfx(this.net?.give(id) ? 'ok' : 'back');
+    } else {
+      this.passId = id;
+      this.passT = setTimeout(() => (this.passId = ''), 4000);
+      this.sfx('tick');
+    }
+    this.#renderLobby();
+  }
+
   #renderLobby() {
     const { net } = this;
     const c = net?.cfg;
     if (!c) return;
     const l = net.players();
-    const key = JSON.stringify([l.map((p) => [p.id, p.name, p.char, p.r, !!p.h]), c.map, c.mode, c.level, c.bots, c.time, net.isHost]);
+    const key = JSON.stringify([l.map((p) => [p.id, p.name, p.char, p.r, !!p.h]), c.map, c.mode, c.level, c.bots, c.time, net.isHost, this.passId]);
     if (key === this.lobbyKey) return;
     this.lobbyKey = key;
     if (c.map !== this.sim.map.id && c.map !== this.ahead) { // 等人的時候先下載房主選的地圖，開始時大家才會一起好
@@ -821,20 +858,33 @@ export class Game {
       const li = document.createElement('li');
       if (p.me) li.className = 'me';
       li.style.setProperty('--c', charById(p.char).color);
+      const b = document.createElement('button'); // 自己：換動物　朋友：房主點了可以交棒
       const img = new Image();
       img.src = this.faces[p.char];
       img.alt = '';
+      const d = document.createElement('div');
       const n = document.createElement('span');
       n.textContent = p.name;
       const t = document.createElement('small');
-      t.textContent = [p.me && '你', i === 0 && '房主', p.r !== 'lobby' && '比賽中'].filter(Boolean).join('　');
-      li.append(img, n, t);
+      const arm = this.passId === p.id;
+      t.textContent = arm ? '再點確定' : p.r !== 'lobby' ? '比賽中' : p.me ? '你' : '';
+      d.append(n, t);
+      b.append(img, d);
+      if (p.h) b.insertAdjacentHTML('beforeend', FLAG);
+      if (p.me) {
+        b.dataset.act = 'pickrider';
+        b.insertAdjacentHTML('beforeend', '<i>換動物</i>');
+      } else if (net.isHost && p.r === 'lobby') {
+        b.dataset.pass = p.id;
+        li.classList.toggle('arm', arm);
+      } else b.disabled = true;
+      li.append(b);
       return li;
     });
     while (seats.length < SEATS) {
       const li = document.createElement('li');
       li.className = 'free';
-      li.textContent = c.bots === 'off' ? '空位' : '電腦補位';
+      li.textContent = c.bots === 'off' ? '空位' : '電腦';
       seats.push(li);
     }
     this.el.seats.replaceChildren(...seats);
@@ -857,6 +907,13 @@ export class Game {
       b.disabled = l.some((p) => !p.me && p.char === b.dataset.char);
     }
     for (const b of this.el.minis.children) b.setAttribute('aria-checked', b.dataset.netmap === c.map);
+    const { netMap, netRule } = this.el;
+    netMap.firstElementChild.src = THUMBS[c.map];
+    netMap.querySelector('b').textContent = mapById(c.map).name;
+    netRule.firstElementChild.textContent = [{ race: '競速', item: '道具' }[c.mode], { day: '白天', dusk: '黃昏', night: '夜晚' }[c.time], c.bots === 'off' ? '只有玩家' : `${{ easy: '輕鬆', normal: '標準', hard: '硬派' }[c.level]}電腦`].join('・');
+    netMap.disabled = netRule.disabled = !net.isHost;
+    if (!net.isHost && ['map', 'rule'].includes(this.el.lobby.dataset.view)) this.#lobbyView('main');
+    if (net.isHost && l.length > 1 && !this.el.lobbyNote.textContent) this.el.lobbyNote.textContent = '點一下朋友，可以把房主交給對方。';
     for (const k of ['mode', 'time', 'bots', 'level']) for (const b of this.root.querySelector(`[data-seg=net${k[0].toUpperCase()}${k.slice(1)}]`).children) {
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', b.dataset.v === c[k]);
@@ -906,7 +963,11 @@ export class Game {
       } else if (e.type === 'char') {
         if (this.current === 'lobby') this.el.lobbyNote.textContent = `你選的小動物有人先選了，先換成${charById(e.id).name}。`;
       } else if (e.type === 'host') {
-        if (this.current === 'lobby') this.el.lobbyNote.textContent = '房主離開了，換你當房主。';
+        if (this.current === 'lobby') this.el.lobbyNote.textContent = e.from ? `${e.from}把房主交給你了。` : '房主離開了，換你當房主。';
+        this.lobbyKey = '';
+      } else if (e.type === 'gave' || e.type === 'kept') {
+        if (e.type === 'gave') this.board4?.post(null);
+        if (this.current === 'lobby') this.el.lobbyNote.textContent = e.type === 'gave' ? `房主換成${e.name}了。` : '沒有換成功，請再試一次。';
         this.lobbyKey = '';
       } else if (e.type === 'old') {
         if (this.current === 'lobby') this.el.lobbyNote.textContent = '有朋友開的版本不一樣，看不到彼此。請大家都重新整理網頁。';

@@ -32,7 +32,7 @@ const open = async (char, q = '0') => {
   await c.addInitScript(([u, s]) => { window.__relay = u; localStorage.setItem('crest-rush', JSON.stringify(s)); }, [`ws://127.0.0.1:${ws.address().port}`, { v: 2, map: 'forest', char, opts: { quality: q } }]);
   const p = await c.newPage();
   p.on('pageerror', (e) => console.log('ERR', e.message.slice(0, 200)));
-  await p.goto('http://127.0.0.1:5199/?qa');
+  await p.goto(`http://127.0.0.1:${process.env.PORT ?? 5199}/?qa`);
   await p.waitForFunction(() => window.__game, null, { timeout: 120000 });
   await p.evaluate(() => { CavisSplash.kill(); const g = window.__game; g.autoQ = false; g.muted = true; g.draw = g.stage.render.bind(g.stage); g.stage.render = () => {}; });
   await p.waitForFunction(() => window.__ready && window.__game.state === 'title', null, { timeout: 120000 });
@@ -49,8 +49,12 @@ for (const [i, p] of P.entries()) {
     await p.tap('[data-act=host]');
     await p.waitForFunction(() => __game.current === 'lobby', null, { timeout: 60000 });
     code = await p.evaluate(() => __game.code);
+    await p.tap('[data-act=pickmap]');
     await p.tap('[data-netmap=city]');
+    await p.tap('[data-act=pickrule]');
     await p.tap('[data-seg=netBots] [data-v=off]');
+    await p.tap('[data-seg=netTime] [data-v=night]');
+    await p.tap('[data-act=hall]');
   } else {
     await p.fill('[data-id=netCode]', code);
     await p.tap('[data-id=joinForm] button');

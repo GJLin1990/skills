@@ -57,7 +57,7 @@ export class Net {
     this.race = null;
     this.seq = 0;
     this.sendT = 0;
-    this.out = []; // 給遊戲看的事件：{ type: 'start' | 'go' | 'gone' | 'full' | 'char' | 'left' | 'host' }
+    this.out = []; // 給遊戲看的事件：{ type: 'start' | 'go' | 'gone' | 'full' | 'char' | 'left' | 'host' | 'gave' | 'kept' }
     this.link.set({ ...this.me, h: this.host });
     this.list = this.#read();
   }
@@ -100,7 +100,7 @@ export class Net {
   #cfg(h) {
     if (!h || typeof h !== 'object') return null;
     const grid = (Array.isArray(h.grid) ? h.grid : []).slice(0, SEATS).filter((x) => Array.isArray(x) && known(x[0])).map(([c, o, n]) => [c, typeof o === 'string' ? o.slice(0, 64) : '', nick(n)]);
-    return { map: has(MAPS.map((m) => m.id), h.map, 'forest'), mode: has(MODES, h.mode, 'race'), level: has(LEVELS, h.level, 'normal'), bots: has(BOTS, h.bots, 'on'), time: has(TIMES, h.time, 'day'), g: int(h.g, 0, 1e6), go: int(h.go, 0, 1e6), at: int(h.at, 0, 1e13, 0), seed: int(h.seed, 0, 1e6), grid };
+    return { map: has(MAPS.map((m) => m.id), h.map, 'forest'), mode: has(MODES, h.mode, 'race'), level: has(LEVELS, h.level, 'normal'), bots: has(BOTS, h.bots, 'on'), to: typeof h.to === 'string' ? h.to.slice(0, 64) : '', time: has(TIMES, h.time, 'day'), g: int(h.g, 0, 1e6), go: int(h.go, 0, 1e6), at: int(h.at, 0, 1e13, 0), seed: int(h.seed, 0, 1e6), grid };
   }
 
   /** 每幀呼叫一次 */
@@ -108,7 +108,22 @@ export class Net {
     const l = (this.list = this.#read());
     const heads = l.filter((p) => p.h);
     // 房主只能有一個：同時出現兩個時，id 小的留任
-    if (this.host && heads.length > 1 && heads.some((p) => p.id < this.id)) this.#sethost(null);
+    if (this.host?.to) {
+      // 正在交出去：對方接了才放手，中間不會沒有房主。三秒都沒接就算了
+      const p = l.find((x) => x.id === this.host.to);
+      if (p?.h) {
+        this.#sethost(null);
+        this.out.push({ type: 'gave', name: p.name });
+      } else if (!p || (this.giveT -= dt) <= 0) {
+        this.set({ to: '' });
+        this.out.push({ type: 'kept' });
+      }
+    } else if (this.host && heads.some((p) => p.id < this.id && p.h.to !== this.id)) this.#sethost(null);
+    const from = !this.host && this.me.r === 'lobby' && heads.find((p) => p.h.to === this.id);
+    if (from) {
+      this.#sethost({ ...from.h, to: '' });
+      this.out.push({ type: 'host', from: from.name });
+    }
     const head = heads.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
     if (head) {
       this.last = head.h;
@@ -118,7 +133,7 @@ export class Net {
       // 房主走了：等一下下，還是沒有人就由最早進來的接手
       this.headless = (this.headless ?? 0) + dt;
       if (this.headless > 1.2 && l[0]?.me) {
-        this.#sethost({ ...this.last });
+        this.#sethost({ ...this.last, to: '' });
         this.out.push({ type: 'host' });
       }
     } else if (this.now() - this.born > 12000 && !this.gone) {
@@ -203,6 +218,15 @@ export class Net {
     if (this.host) this.#sethost({ ...this.host, ...patch });
   }
 
+  /** 房主把位子交給房間裡的另一個人 */
+  give(id) {
+    const p = this.list.find((x) => x.id === id);
+    if (!this.host || !p || p.me || p.r !== 'lobby' || this.me.r !== 'lobby' || this.host.g > this.host.go) return false;
+    this.giveT = 3;
+    this.set({ to: id });
+    return true;
+  }
+
   /** 還有誰沒回到房間 */
   waiting() {
     return this.list.filter((p) => p.r !== 'lobby');
@@ -215,7 +239,7 @@ export class Net {
 
   /** 房主按下開始 */
   begin(rnd = Math.random) {
-    if (!this.host || this.waiting().length || this.lonely()) return false;
+    if (!this.host || this.host.to || this.waiting().length || this.lonely()) return false;
     const people = this.list.slice(0, SEATS);
     const used = new Set();
     const grid = people.map((p) => {

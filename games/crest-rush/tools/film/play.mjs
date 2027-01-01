@@ -35,7 +35,7 @@ for (const name of names.split(',')) {
   });
   const p = await c.newPage();
   p.on('pageerror', (e) => console.log(name, 'ERR', e.stack.slice(0, 400)));
-  await p.goto('http://127.0.0.1:5199/?qa');
+  await p.goto(`http://127.0.0.1:${process.env.PORT ?? 5199}/?qa`);
   await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await p.evaluate(() => window.CavisSplash.kill());
   await p.waitForFunction(() => window.__ready, null, { timeout: 60000 });
