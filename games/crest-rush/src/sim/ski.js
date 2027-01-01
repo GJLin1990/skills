@@ -21,7 +21,9 @@ export const TUNE = {
   slipHold: 0.28, // 甩尾側滑角（弧度）：不打方向
   slipSteer: 0.18, // 往彎內打再加
   nitroMax: 100,
-  driftCharge: 17,
+  can: 50, // 一顆電池加多少氮氣
+  driftGain: 25, // 一次甩尾加多少：火花亮起來的時候剛好加滿
+  driftRest: 1.2, // 加滿以後隔幾秒，下一次甩尾才再算。不然左右一直抖，氮氣就用不完
   airCharge: 21, // 騰空每秒存多少氮氣
   // 冰面：車頭先轉過去，車身再慢慢跟上，像溜冰。方向一定是對的，只是慢個零點幾秒
   ice: { lag: 5.2, back: 11, turn: 0.84, slip: 0.3, grip: 0.42, drag: 0.72, brake: 0.42, scrub: 0.4, charge: 1.45 },
@@ -157,6 +159,8 @@ export class Ski {
     this.eddy = null; // 被漩渦捲住了
     this.washed = 0; // 剛被漩渦甩出來
     this.keep = 0; // 被捲住時還沒噴完的氮氣
+    this.driftGot = 0; // 這次甩尾已經加了多少氮氣
+    this.driftWait = 0;
     this.hop = null; // 被花苞彈簧彈上天
     this.later = 0; // 飛在空中就按了哪幾格氮氣，等落地
     this.lastHit = -9;
@@ -443,6 +447,7 @@ export class Ski {
         this.drift = Math.sign(this.steer);
         this.driftCharge = 0;
         this.driftLevel = 0;
+        this.driftGot = 0;
         this.sim.emit({ type: 'driftStart', ski: this });
       }
     } else if (!c.drift || fs < 8 || this.stun > 0.5) {
@@ -453,19 +458,28 @@ export class Ski {
       this.drift = 0;
       this.driftLevel = 0;
       this.driftCharge = 0;
+      this.#driftDone();
     }
     // 甩尾中往反方向打：立刻換邊甩（保留蓄力），絕不繼續往原本那邊轉
     this.flick = this.drift && this.steer * this.drift < -0.25 ? this.flick + dt : 0;
     if (this.flick > 0.05) {
       this.drift = -this.drift;
       this.flick = 0;
+      this.#driftDone(); // 換邊就是新的一次甩尾
     }
+    this.driftWait = Math.max(0, this.driftWait - dt);
     if (this.drift) {
       const a = Math.min(1, Math.abs(this.slip) / 0.4);
       if (imm > 0) {
-        this.driftCharge += dt * (0.45 + 0.75 * a);
+        const q = dt * (0.45 + 0.75 * a);
+        this.driftCharge += q;
         this.driftTotal += dt;
-        this.addNitro(TUNE.driftCharge * a * lerp(1, TUNE.ice.charge, this.ice) * dt);
+        if (!this.driftWait && this.driftGot < TUNE.driftGain) {
+          const n = Math.min(TUNE.driftGain - this.driftGot, (TUNE.driftGain / DRIFT_LEVELS[0]) * lerp(1, TUNE.ice.charge, this.ice) * q);
+          this.driftGot += n;
+          this.addNitro(n);
+          if (this.driftGot >= TUNE.driftGain - 1e-6) this.driftWait = TUNE.driftRest;
+        }
       }
       const lv = DRIFT_LEVELS.filter((d) => this.driftCharge >= d).length;
       if (lv > this.driftLevel) {
@@ -911,6 +925,12 @@ export class Ski {
       this.pushZ = (dz / d) * k;
     }
     return acc;
+  }
+
+  /** 這次甩尾的氮氣結清。只加到一半就放開的，照比例休息 */
+  #driftDone() {
+    if (this.driftGot < TUNE.driftGain) this.driftWait = Math.max(this.driftWait, (TUNE.driftRest * this.driftGot) / TUNE.driftGain);
+    this.driftGot = 0;
   }
 
   addNitro(n) {

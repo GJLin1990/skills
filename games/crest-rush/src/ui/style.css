@@ -62,6 +62,8 @@ input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--hot);touch-a
 /* 標題 */
 .title{flex-direction:column;justify-content:center;gap:clamp(20px,5cqh,46px);padding-left:max(var(--sl),6cqw)}
 .brand{position:relative}
+/* 左邊一片深灰半透明墊在標題和按鈕後面，往右慢慢淡掉 */
+.title{isolation:isolate}.title::before{content:"";position:absolute;z-index:-1;inset:0 auto 0 0;width:72%;pointer-events:none;background:linear-gradient(90deg,rgba(24,27,32,.76),rgba(24,27,32,.62) 34%,rgba(24,27,32,.28) 70%,rgba(24,27,32,0))}
 .brand h1{line-height:0}
 .logo{width:clamp(320px,min(50cqw,104cqh),700px);height:auto;overflow:visible;transform:skewX(-8deg);transform-origin:0 100%;margin-left:-6px}
 .lg-drop path,.lg-line path{fill:#3a2114;stroke:#3a2114;stroke-width:24;stroke-linejoin:round}
@@ -280,14 +282,13 @@ button.mapcard:active{transform:scale(.97)}
 .tools{position:absolute;right:var(--sr);top:var(--st);display:flex;gap:8px;pointer-events:auto}
 .tools button{appearance:none;width:48px;height:48px;border:0;border-radius:50%;color:#fff;background:rgba(16,20,26,.42);padding:12px;cursor:pointer;touch-action:manipulation}.tools button:active{transform:scale(.93)}
 svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-/* 右下角一排：小顆的煞車、兩個道具框。尺寸都跟著 --b（道具框的邊長）走 */
+/* 右下角一排：煞車、兩個道具框，三個一樣大。尺寸都跟著 --b（道具框的邊長）走 */
 .quad{--b:68px;position:absolute;right:var(--sr);bottom:var(--sb);display:flex;align-items:center;gap:calc(var(--b)*.16);font-size:calc(var(--b)*.2);color:#fff}
 /* 感應範圍比看得到的圖大一圈，拇指不用瞄得很準；左右的縫各分一半，不會按到隔壁 */
 .quad .pad::before,.quad .slot::before{content:"";position:absolute;inset:-26px calc(var(--b)*-.08) -18px}
-.quad .p-brake::before{inset:-34px calc(var(--b)*-.08) -26px -24px}.quad .slot.s1::before{right:-18px}
+.quad .p-brake::before{left:-20px}.quad .slot.s1::before{right:-18px}
 .hud[hidden]~.quad{display:none}.quad .slots{display:contents}
 .quad .slot,.quad .pad{position:relative;flex:none;width:var(--b);height:var(--b);appearance:none;border:0;padding:0;background:none;font-size:inherit;color:#fff;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.quad .p-brake{width:calc(var(--b)*.7);height:calc(var(--b)*.7);font-size:.86em}
 .quad kbd{position:absolute;left:-7px;top:-8px;z-index:1;font:italic 800 11px/1 var(--num);padding:3px 5px;border-radius:6px;background:rgba(16,20,26,.62);color:#fff}#ui[data-touch] kbd{display:none}
 /* 道具框：無框線、半透明。有東西的時候底色亮一點 */
 .slot i{position:absolute;inset:0;border-radius:32%;background:rgba(16,20,26,.36);transition:transform .08s,background-color .15s;overflow:hidden}
@@ -395,7 +396,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 .pad .ico{fill:#fff;stroke:none;transform:translateY(-2px);opacity:.94}
 .pad.on .v{transform:scale(.93)}.pad.on .candy{background:rgba(255,255,255,.42)}
 .p-brake .pedal{fill:#fff}.p-brake .grip{fill:none;stroke:rgba(120,30,16,.75);stroke-width:5;stroke-linecap:round}.p-brake .ico{stroke-linejoin:round;transform:translateY(8px)}
-.quad .candy{inset:7%}.quad .v{inset:1.5%}
+.quad .candy,.quad .v{inset:0}
 .p-brake{--c:rgba(244,85,58,.42)}
 .p-brake .s0{--a:#29b9ff}.p-brake .s1{--a:#ffab1f}.p-brake .s2{--a:#ff4f9a}
 .p-brake[data-lv="1"]{--c:rgba(34,169,240,.55)}.p-brake[data-lv="2"]{--c:rgba(255,166,26,.6)}.p-brake[data-lv="3"]{--c:rgba(244,63,142,.62)}

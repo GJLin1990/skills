@@ -15,7 +15,7 @@ const kbd = (k) => (k ? `<kbd>${k}</kbd>` : '');
 const pad = (tag, k, hold, label, key) => `<${tag} class="pad p-${k}" data-hold="${hold}">${face(k, ICON[k], label)}${kbd(key)}</${tag}>`;
 const slot = (i, src = '', tag = 'button') => `<${tag} class="slot s${i}"${tag === 'button' ? ` data-hold="box${i}" aria-label="${i ? '右' : '左'}邊的道具框"` : ''}${src ? ' data-ready' : ' data-empty'}><i><img alt=""${src && ` src="${src}"`}></i><b></b>${tag === 'button' ? kbd('QE'[i]) : ''}</${tag}>`;
 
-/** 右下角一排：小顆的煞車，和兩個道具框。點哪一框就用哪一個，不用照順序 */
+/** 右下角一排：煞車和兩個道具框，一樣大。點哪一框就用哪一個，不用照順序 */
 export const QUAD = `<div class="quad">${pad('button', 'brake', 'brake', '煞車', 'SPACE')}<div class="slots" data-id="slots">${slot(0)}${slot(1)}</div></div>`;
 const DEMO = `<div class="quad">${pad('div', 'brake', '', '煞車').replace(' data-hold=""', '')}<div class="slots">${slot(0, NITRO, 'div')}${slot(1, '', 'div')}</div></div>`;
 
@@ -37,7 +37,7 @@ const TOUCH = `<div class="phone">
   <div class="t-stick demo">${STICK}</div>
   ${DEMO}
   <p class="cap c-steer"><b>左手</b>前推油門，後拉倒車</p>
-  <p class="cap c-act"><b>右手</b>點道具框就能用，旁邊小顆的是煞車</p>
+  <p class="cap c-act"><b>右手</b>點道具框就能用，旁邊圓的是煞車</p>
 </div><p class="tip">手指放在左下任何地方，搖桿都會跟過來。</p>`;
 
 const PAD = `<svg class="gamepad" viewBox="0 0 480 220" aria-hidden="true">
@@ -57,7 +57,7 @@ export const HOW = `<div class="how">
     <ul class="ilist" data-id="ilist"></ul></div>
   <ol class="moves">
     <li><h3>甩尾衝刺</h3><p><span data-dev="touch">轉彎時按住煞車，</span><span data-dev="keys" hidden>轉彎時按住空白鍵，</span><span data-dev="pad" hidden>轉彎時按住 A，</span>火花變色後放開就會衝，顏色越後面衝越久。</p><div class="spark"><i>藍</i><i>橘</i><i>粉</i></div></li>
-    <li><h3>氮氣</h3><p>甩尾、撿藍色電池、騰空都會累積氮氣，飛得越久加越多。儀表板上的氮氣條跑滿，道具框就多一個氮氣，<span data-dev="touch">點一下就衝</span><span data-dev="keys" hidden>按 Q 或 E 就衝</span><span data-dev="pad" hidden>按 X 或 B 就衝</span>，最多存兩個。</p></li>
+    <li><h3>氮氣</h3><p>吃一顆藍色電池加 50%，甩尾甩出火花加 25%，騰空飛得越久加越多。氮氣條跑滿，道具框就多一個氮氣，<span data-dev="touch">點一下就衝</span><span data-dev="keys" hidden>按 Q 或 E 就衝</span><span data-dev="pad" hidden>按 X 或 B 就衝</span>，最多存兩個。</p></li>
     <li><h3>道具賽</h3><p>撞道具箱抽一個，抽到氮氣就是整條加滿。兩個道具框各用各的，想先用哪一個都可以。名次越後面，越容易抽到翻盤的好東西；領先的時候，攻擊會改打後面的車。</p></li>
     <li><h3>被瞄準了</h3><p>畫面上方跳出圖示、腳下出現紅圈，就是有人鎖定你。圈圈縮到底之前打開泡泡盾，就能擋掉。</p></li>
     <li><h3>火箭起步</h3><p>第三顆紅燈亮起，再催油門。</p></li>

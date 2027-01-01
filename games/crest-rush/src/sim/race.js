@@ -146,7 +146,7 @@ export class RaceSim {
 
   #gift(row, s, off, up, lift) {
     const q = this.track.at(s, off, {});
-    this.pickups.push({ row, x: q.x, z: q.z, s, taken: 0, y: q.y + up, ...(lift ? { lift: up } : {}), id: this.pickups.length });
+    this.pickups.push({ row, x: q.x, z: q.z, s, off, taken: 0, y: q.y + up, ...(lift ? { lift: up } : {}), id: this.pickups.length });
   }
 
   /** 加速帶、彈跳蘑菇、花苞彈簧 */
@@ -342,7 +342,7 @@ export class RaceSim {
       const mid = i % 3 === 1 ? -a.w * 0.42 : i % 3 === 2 ? a.w * 0.42 : 0;
       for (let k = -1; k <= 1; k++) {
         const q = track.at(s + Math.abs(k) * 3, mid + k * 3.4);
-        this.pickups.push({ row: i, x: q.x, z: q.z, s, taken: 0, y: 0, id: this.pickups.length });
+        this.pickups.push({ row: i, x: q.x, z: q.z, s, off: mid + k * 3.4, taken: 0, y: 0, id: this.pickups.length });
       }
     });
     // 飛出巨浪後，空中也有補給
@@ -648,7 +648,7 @@ export class RaceSim {
       const dy = p.y - s.p.y;
       if (dx * dx + dz * dz < 5.2 && Math.abs(dy) < 2.6) {
         p.taken = 7;
-        s.addNitro(p.lift ? 34 : 16);
+        s.addNitro(TUNE.can);
         this.emit({ type: 'pickup', ski: s, p });
       }
     }

@@ -5,9 +5,9 @@ import { landing } from './bloom.js';
 
 // 用 tools/rookie.mjs 對過：輕鬆＝不用氮氣也搶得到前面；標準＝會用氮氣的新手第一、二名，不用的落在後段但追得到；硬派＝要會甩尾
 export const LEVELS = {
-  easy: { pace: 0.85, nitro: 0.8, latAcc: 15.4, jitter: 2.6, band: 0.14, rocket: 0, wait: 1.6, think: 4.2, sharp: 0.02, eyes: 0.35, flop: 0.26, swirl: 0.2 },
-  normal: { pace: 0.94, nitro: 1.5, latAcc: 18, jitter: 1.7, band: 0.09, rocket: 0.2, wait: 2, think: 2.2, sharp: 0.05, eyes: 0.6, flop: 0.15, swirl: 0.11 },
-  hard: { pace: 1.02, nitro: 3, latAcc: 20, jitter: 0.8, band: 0.045, rocket: 0.8, wait: 1, think: 1, sharp: 0.2, eyes: 0.9, flop: 0.06, swirl: 0.04 },
+  easy: { pace: 0.86, nitro: 1.4, latAcc: 15.4, jitter: 2.6, band: 0.14, rocket: 0, wait: 1.6, think: 4.2, sharp: 0.02, eyes: 0.35, flop: 0.26, swirl: 0.2 },
+  normal: { pace: 1.02, nitro: 5, latAcc: 18, jitter: 1.7, band: 0.09, rocket: 0.2, wait: 2, think: 2.2, sharp: 0.05, eyes: 0.6, flop: 0.15, swirl: 0.11 },
+  hard: { pace: 1.1, nitro: 8, latAcc: 20, jitter: 0.8, band: 0.045, rocket: 0.8, wait: 1, think: 1, sharp: 0.2, eyes: 0.9, flop: 0.06, swirl: 0.04 },
 };
 
 /** 六種開車個性：drift 愛甩尾　nitro 敢開氮氣　line 習慣偏哪一邊 */
@@ -35,6 +35,25 @@ export class Pilot {
     this.holdT = 0;
     this.a = {};
     this.b = {};
+  }
+
+  /** 前面那一排電池裡，順路的那一顆在賽道的哪一邊；沒有就回 null */
+  #battery(ski, off) {
+    const L = this.sim.track.length;
+    let best = null;
+    let bd = 6.5;
+    for (const p of this.sim.pickups) {
+      if (p.taken > 0 || p.lift || (p.row * 37 + ski.index * 11 + ski.lap * 53) % 100 > this.L.eyes * 100) continue; // 眼力看難度，不是每一排都會去拿
+      let d = p.s - ski.s;
+      if (d < -L / 2) d += L;
+      if (d < 5 || d > 46) continue;
+      const w = Math.abs(p.off - off);
+      if (w < bd) {
+        bd = w;
+        best = p.off;
+      }
+    }
+    return best;
   }
 
   /** 被花苞彈上天：看著落點修方向。偶爾會看錯，摔到路外面去 */
@@ -90,6 +109,10 @@ export class Pilot {
     let off = a.line + Math.sin(this.wander + ski.index * 2.1) * this.L.jitter + this.persona.line;
     const box = sim.items?.lure(ski, ski.near.off ?? off);
     if (box !== null && box !== undefined) off = lerp(off, box, 0.85);
+    else if (ski.nitro < 100) {
+      const b = this.#battery(ski, ski.near.off ?? off);
+      if (b !== null) off = lerp(off, b, 0.85);
+    }
     let dodge = 0;
     let press = 0;
     let yieldTo = 0;
@@ -186,9 +209,10 @@ export class Pilot {
     c.brake = over > 8 ? clamp((over - 8) * 0.12, 0, 0.7) : 0;
 
     // 氮氣：存好了，等直線再用。nitro 是每秒會不會想到要按的機率
-    const straight = Math.abs(kmax) < 0.0085 && Math.abs(err) < 0.22;
+    const full = ski.nitro >= 100; // 滿到裝不下了，彎道緩一點就先用掉一個
+    const straight = Math.abs(kmax) < (full ? 0.014 : 0.0085) && Math.abs(err) < 0.22;
     const can = ski.snack <= 0 && ski.items.find((x) => x.id === 'snack');
-    if (straight && can && this.rnd() < dt * this.L.nitro * (0.5 + this.persona.nitro)) c.use = 1 << can.slot;
+    if (straight && can && this.rnd() < dt * this.L.nitro * (0.5 + this.persona.nitro) * (full ? 2.5 : 1)) c.use = 1 << can.slot;
     c.pitch = 0;
     if (ski.dizzy > 0) c.steer = c.steer * 0.4 + Math.sin(sim.t * 3.3 + ski.index) * 0.55; // 左右顛倒：電腦也會開得東倒西歪
     if (sim.items) sim.items.think(this, dt);
