@@ -12,7 +12,7 @@ const SHOTS = {
   'forest-3': `map=forest&t=day&${VIEW}&u=0.745&back=8&up=3&fwd=20&fov=60`,
   'city-1': `map=city&t=night&${PACK}&u=0.035&side=-7&seed=2&up=1.6&aim=1.2&fov=46&sky=8`,
   'city-2': `map=city&t=night&${VIEW}&u=0.5&back=10&up=4&side=0&fwd=30&sky=8`,
-  'city-3': `map=city&t=night&${VIEW}&u=0.15&back=6&up=3.4&fwd=30&fov=56&sky=6`,
+  'city-3': `map=city&t=night&${VIEW}&u=0.895&back=6&up=3.2&fwd=34&fov=58&sky=5`,
   'tale-1': `map=tale&t=day&${PACK}&u=0.03&side=4&seed=9`,
   'tale-2': `map=tale&t=day&${VIEW}&u=0.4&back=10&up=6&fwd=30`,
   'tale-3': `map=tale&t=day&${VIEW}&u=0.56&back=70&up=34&side=-30&fwd=30`,

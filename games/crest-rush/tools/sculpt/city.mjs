@@ -1,7 +1,7 @@
 // 花火夏祭的道具：町家、旅館、天守、五重塔、鳥居、攤車和車頂上的大招牌、燈籠、太鼓台。地面 y = 0，正面朝 +Z。
 import * as THREE from 'three';
 import { ell, cap, combine, hex as H, mix, smooth, clamp, box as rbox } from './sdf.mjs';
-import { T, S, join, lathe, latheZ, cyl, ball, torus, pad, box, ext, tube, sheet, star, sleek, poly, oval } from './hard.mjs';
+import { T, S, join, kite, scatter, lathe, latheZ, cyl, ball, torus, pad, box, ext, tube, sheet, star, sleek, poly, oval } from './hard.mjs';
 import { face } from './face.mjs';
 
 const { PI, sin, cos, atan2, abs, floor, max, min, hypot, sign } = Math;
@@ -445,11 +445,24 @@ const nature = {
     { g: join(tube([[0, -0.2, 0], [0.25, 0.9, 0.05], [-0.15, 1.9, 0], [0.3, 2.9, 0], [0.1, 3.9, 0], [-0.3, 4.7, 0]], (t) => 0.3 - 0.2 * t, 20, 8), tube([[0, 1.7, 0], [-0.7, 2.0, 0.2], [-1.3, 2.25, 0.4]], (t) => 0.12 - 0.06 * t, 8, 6), tube([[0.1, 1.6, 0], [0.8, 1.8, -0.15], [1.35, 2.05, -0.3]], (t) => 0.12 - 0.06 * t, 8, 6)), ...P('#6b4636', 0.95, { grain: 'wood' }) },
     { f: (x, y, z) => combine(pads.map(([a, b, c, r, h, q], i) => ({ f: ell(a, b, c, r, h, q), k: i ? 0.05 : 0 })))(x, y, z) - 0.05 * sin(x * 7) * sin(y * 6) * sin(z * 7), lo: [-2.7, 1.6, -1.6], hi: [2.8, 5.6, 1.7], cell: 0.1, tris: 1900, tint: 1, rough: 0.9, c: (x, y, z, n) => mix(H('#6a7468'), H('#ffffff'), clamp(0.3 + 0.7 * n[1])) },
   ] },
-  /** 櫻花樹：深色的樹幹分成三股，撐開一把蓬蓬的粉紅色大傘 */
-  sakura: { lod: true, err: 0.05, low: 0.085, parts: [
-    { g: join(tube([[0, -0.3, 0], [0.08, 0.7, 0.04], [-0.06, 1.5, 0], [0.1, 2.5, 0.05], [0.05, 3.6, 0]], (t) => 0.3 - 0.17 * t, 12, 8), ...[[-1.5, 3.3, 0.5], [1.55, 3.2, -0.35], [0.2, 3.3, 1.5]].map(([a, b, c]) => tube([[0, 1.35, 0], [a * 0.42, 1.95, c * 0.42], [a * 0.78, 2.6, c * 0.78], [a, b, c]], (t) => 0.17 - 0.1 * t, 7, 6))), ...P('#4d3530', 0.95, { grain: 'wood' }) },
-    { f: (x, y, z) => combine([{ f: ell(0, 4.15, 0, 1.85, 1.15, 1.8) }, { f: ell(0.25, 4.95, -0.1, 1.15, 0.85, 1.1), k: 0.1 }, ...ring(6, (a, i) => ({ f: ell(cos(a) * 1.75, 3.55 + 0.34 * sin(i * 2.3), sin(a) * 1.7, 1.08 + 0.14 * cos(i * 1.7), 0.82, 1.05), k: 0.08 }))])(x, y, z) - 0.13 * sin(x * 4.6 + 1) * sin(y * 5.1) * sin(z * 4.3) - 0.05 * sin(x * 8.2) * sin(y * 7.4 + 2) * sin(z * 8.6), lo: [-3.3, 2.3, -3.3], hi: [3.3, 6.1, 3.3], cell: 0.14, tris: 1700, tint: 0.5, rough: 0.95, grain: 'bloom', c: (x, y, z, n) => mix(H('#f2b4cb'), H('#ffffff'), clamp(0.46 + 0.36 * n[1] + 0.24 * smooth(3, 5.4, y))) },
-  ] },
+  /** 櫻花樹：花一團一團開在枝頭，團和團之間留著縫，看得到深咖啡色的枝條；邊緣探出一小枝一小枝的花 */
+  sakura: (() => {
+    const puffs = [[0.1, 5.15, -0.05, 1.12, 0.74], [0.95, 4.75, 0.75, 0.9, 0.6], [-0.95, 4.8, -0.55, 0.92, 0.62],
+      ...ring(7, (a, i) => [cos(a) * (1.72 + 0.32 * (i % 2)), 3.72 + 0.52 * ((i * 3) % 4) * 0.5 - 0.1 * (i % 2), sin(a) * (1.66 + 0.34 * ((i + 1) % 2)), 0.86 + 0.12 * sin(i * 2.3), 0.56 + 0.05 * cos(i * 1.9)]),
+      [0.1, 4.2, 0.1, 1.2, 0.62], [2.72, 3.45, 0.5, 0.52, 0.34], [-2.5, 3.5, 1.15, 0.5, 0.34], [-0.6, 3.25, -2.62, 0.5, 0.33]];
+    const base = combine(puffs.map(([x, y, z, r, h], i) => ({ f: ell(x, y, z, r, h, r * 0.96), k: i ? 0.05 : 0 })));
+    const f = (x, y, z) => base(x, y, z) - 0.085 * sin(x * 6.1 + 1) * sin(y * 7.3) * sin(z * 5.9 + 0.6) - 0.05 * sin(x * 11.3 + z * 4) * sin(y * 12.1 + x * 3) * sin(z * 10.7);
+    const c = (x, y, z, n) => mix(H('#e79dba'), H('#ffffff'), clamp(0.30 + 0.46 * n[1] + 0.30 * smooth(3.1, 5.5, y)));
+    // 花枝：五片小花瓣擠成一撮，散在每一團的表面
+    const spray = join(ring(5, (a, i) => T(kite(0.062, 0.085, 0.155, 0.022), 0, 0, 0, -(0.35 + 0.5 * rnd(i, 3)), a + i * 0.3, 0)));
+    const rays = many(190, (i) => { const b = puffs[i % puffs.length]; const y = 1 - (1.72 * (i + 0.5)) / 190; const a = i * 2.39996; const q = Math.sqrt(1 - y * y); const d = [cos(a) * q, y, sin(a) * q]; const far = b[3] * 1.15 + 0.25; return [d.map((v, k) => b[k] + v * far), d.map((v) => -v)]; }).filter(([o]) => f(...o) > 0.02);
+    const limb = (x, y, z, r, y0 = 1.3) => tube([[0, y0, 0], [x * 0.40, y0 + (y - y0) * 0.36, z * 0.40], [x * 0.78, y0 + (y - y0) * 0.74, z * 0.78], [x, y, z]], (t) => r * (1 - 0.74 * t), 7, 6);
+    return { lod: true, err: 0.045, low: 0.07, parts: [
+      { g: join(tube([[0, -0.3, 0], [0.10, 0.7, 0.04], [-0.07, 1.5, 0], [0.12, 2.6, 0.05], [0.1, 4.7, 0]], (t) => 0.32 - 0.23 * t, 12, 8), ...puffs.slice(3, 10).map(([x, y, z], i) => limb(x, y, z, 0.15, 1.15 + 0.22 * (i % 4))), limb(2.72, 3.45, 0.5, 0.11, 1.7), limb(-2.5, 3.5, 1.15, 0.11, 1.9), limb(-0.6, 3.25, -2.62, 0.11, 1.8)), ...P('#4d3530', 0.95, { grain: 'wood' }) },
+      { f, lo: [-3.5, 2.5, -3.4], hi: [3.5, 6.2, 3.2], cell: 0.12, tris: 2100, tint: 0.5, rough: 0.95, grain: 'bloom', c },
+      { g: scatter(f, rays, spray, 0.01, (i) => i * 1.7), tint: 0.5, rough: 0.95, lv: '0', c: (x, y, z) => mix(H('#f3b6cc'), H('#fff4f8'), rnd(floor(x * 4) + 7 * floor(z * 4), 2)) },
+    ] };
+  })(),
   /** 竹子一叢 */
   takeG: { lod: true, err: 0.04, low: 0.04, parts: [
     { g: join(...many(7, (i) => { const [a, r] = [i * 2.4, 0.25 + 0.16 * i]; const h = 7.2 + 1.9 * rnd(i, 1); const l = 0.5 + 0.9 * rnd(i, 2); return tube([[cos(a) * r, -0.2, sin(a) * r], [cos(a) * (r + l * 0.2), h * 0.5, sin(a) * (r + l * 0.2)], [cos(a) * (r + l), h, sin(a) * (r + l)]], (t) => 0.085 - 0.05 * t, 10, 6); })), rough: 0.45, c: (x, y) => mix(H('#5f9a4a'), H('#a6cf6a'), (y * 1.7) % 1 > 0.9 ? 1 : 0.35) },

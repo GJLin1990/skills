@@ -23,7 +23,7 @@ const LEAF = ['#5f9a4a', '#4f8f4c', '#74a84e', '#5a9a62'].map(C);
 const PINE = ['#4f8a5a', '#427c56', '#5c9660'].map(C);
 const SAKURA = ['#ffe6ee', '#fff2f6', '#ffdce8', '#fff8fa'].map(C);
 // 樹幹一律深咖啡色（白天晚上都是），晚上腳邊有一點暖暖的光；wood = 1 的地方是木頭
-const WOOD = `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.082, 0.040, 0.023) * mix(0.75, 1.25, smoothstep(0.02, 0.17, dot(diffuseColor.rgb, vec3(0.333)))), wood); lit = mix(lit, 0.16 + 0.26 * exp(-max(vOP.y, 0.0) * 0.55), wood); hue = mix(hue, vec3(0.92, 1.0, 1.05), wood);`;
+const WOOD = `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.082, 0.040, 0.023) * mix(0.75, 1.25, smoothstep(0.02, 0.17, dot(diffuseColor.rgb, vec3(0.333)))), wood); lit = mix(lit, 0.34 + 0.30 * exp(-max(vOP.y, 0.0) * 0.55), wood); hue = mix(hue, vec3(0.92, 1.0, 1.05), wood);`;
 // 夜櫻：燈藏在樹底下，花從裡面透出粉粉的光，越靠近底下越亮
 const YOZAKURA = `float wood = 1.0 - smoothstep(2.25, 2.7, vOP.y), up = smoothstep(2.5, 5.6, vOP.y); float lit = mix(0.80, 0.26, up) * (0.80 - 0.30 * vON.y); vec3 hue = mix(vec3(1.0, 0.50, 0.80), vec3(0.72, 0.32, 0.72), up); ${WOOD} totalEmissiveRadiance += diffuseColor.rgb * vec3(0.30, 0.15, 0.20) * (1.0 - uNight) * (1.0 - wood);`;
 // 杉木、松樹、闊葉樹：同樣從底下往上打一點光，葉子自己的綠透出來；越遠越暗，背景才會退到後面

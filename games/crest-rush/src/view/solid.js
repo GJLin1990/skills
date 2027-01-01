@@ -32,6 +32,15 @@ let mat3;
 export const kartMaterial = () => (mat3 ??= make({ key: 'kart', fade: true }));
 // 圖畫文字：一格一個圖案，都是自己編的（掌印、輪子、水波、葉子、太陽、小三角、眼睛、星星），不是真的古文字
 const GLYPH = /* glsl */ `
+  /** 一格一朵五瓣花：x 有沒有花瓣、y 花瓣深淺、z 花心 */
+  vec3 hana(vec2 g, float sharp) {
+    vec2 c = floor(g); float h = fract(sin(dot(c, vec2(12.99, 78.23))) * 43758.5453), h2 = fract(h * 91.7);
+    vec2 p = fract(g) - 0.5 + (vec2(h, h2) - 0.5) * 0.16;
+    float r = length(p), a = atan(p.y, p.x) + h * 6.283, w = mix(0.16, 0.05, sharp);
+    float R = (0.27 + 0.17 * pow(abs(cos(a * 2.5)), 0.6)) * (0.88 + 0.2 * h2);
+    return vec3(smoothstep(R + w * 0.5, R - w * 0.5, r), clamp(0.25 + 1.5 * r + 0.5 * h2, 0.0, 1.0), smoothstep(0.085 + w * 0.4, 0.085 - w * 0.4, r));
+  }
+
   float h1(float n) { return fract(sin(n) * 43758.5453); }
   float sg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
   vec2 glyph(vec2 g) {
@@ -156,11 +165,19 @@ const make = (more) =>
         float lay = fract(q.y * 1.55 + 0.35 * m);
         diffuseColor.rgb *= mix(1.0, (0.30 + 1.36 * l) * (0.74 + 0.5 * m) * (0.74 + 0.36 * smoothstep(0.0, 0.35, lay)), 0.4 + 0.6 * near);
         gFine = l * 0.035 * near;
-      } else if (code > 16.5 && code < 17.5) { // 櫻花：一球一球擠在一起的小花，縫裡比較深的粉紅
-        float l = texture2D(uFine, q * 0.36).a, m = texture2D(uFine, q * 0.15 + 0.3).a, k = texture2D(uNoise, q * 0.16).b, k2 = texture2D(uNoise, q * 0.52 + 0.4).b;
-        float v = (mix(0.55, l, 0.3 + 0.7 * near) * 0.6 + m * 0.4) * 0.62 + k2 * 0.42;
-        diffuseColor.rgb *= mix(vec3(0.72, 0.46, 0.56), vec3(1.12, 1.08, 1.09), smoothstep(0.24, 0.66, v)) * (0.90 + 0.18 * k);
-        gFine = l * 0.035 * near;
+      } else if (code > 16.5 && code < 17.5) { // 櫻花：一朵一朵五瓣的小花擠在一起，縫裡是深玫瑰色；遠了就融成一簇一簇的深淺
+        float m = texture2D(uFine, q * 0.13 + 0.3).a, k = texture2D(uNoise, q * 0.20).b, k2 = texture2D(uNoise, q * 0.62 + 0.4).b;
+        vec2 p1 = q * 4.3, p2 = q * 5.1 + vec2(0.47, 0.31);
+        float fw = max(length(dFdx(p1)), length(dFdy(p1))), sharp = smoothstep(0.55, 0.16, fw);
+        float tuft = smoothstep(0.26, 0.64, k2 * 0.55 + m * 0.45);
+        vec3 far3 = mix(vec3(0.68, 0.42, 0.52), vec3(1.14, 1.08, 1.10), tuft), near3 = mix(vec3(0.40, 0.17, 0.25), vec3(0.80, 0.52, 0.64), tuft);
+        float top = 0.0;
+        if (sharp > 0.0) { vec3 A = hana(p2, sharp), B = hana(p1, sharp);
+          near3 = mix(near3, mix(vec3(0.94, 0.66, 0.77), vec3(1.10, 0.98, 1.02), A.y) * (0.74 + 0.26 * tuft), A.x);
+          near3 = mix(near3, mix(vec3(1.02, 0.74, 0.84), vec3(1.22, 1.14, 1.16), B.y) * (0.84 + 0.20 * tuft), B.x);
+          near3 = mix(near3, vec3(0.94, 0.40, 0.54), max(A.z * (1.0 - B.x), B.z) * 0.85); top = A.x * 0.5 + B.x * 0.5; }
+        diffuseColor.rgb *= mix(far3, near3, sharp) * (0.86 + 0.26 * k);
+        gFine = top * 0.02 * sharp + tuft * 0.03;
       } else if (code < 18.5) { // 石頭
         float l = texture2D(uFine, q * 0.30).g, m = texture2D(uFine, q * 0.11 + 0.2).g;
         diffuseColor.rgb *= mix(1.0, (0.40 + 1.2 * l) * (0.66 + 0.68 * m), 0.4 + 0.6 * near);
