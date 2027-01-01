@@ -470,3 +470,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 .talk .skip:focus-visible{outline:4px solid #1487b8;outline-offset:3px}
 @keyframes bub{from{transform:scale(.5);opacity:0}}
 @media (prefers-reduced-motion:reduce){.talk .bub{animation:none}}
+/* 很小的手機（iPhone SE 第一代）：六張地圖卡片並排，名字不折行、里程看得到 */
+@container app (max-width:640px){
+  .maps{gap:6px}.mapcard{padding-bottom:6px;border-radius:12px}.mapcard b{font-size:16px;padding:2px 5px 0;white-space:nowrap}.mapcard span{font-size:12px;line-height:1.32;padding:0 6px}.mapcard em{font-size:11.5px;padding:0 6px;white-space:nowrap}
+}
