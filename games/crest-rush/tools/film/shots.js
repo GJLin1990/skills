@@ -70,6 +70,22 @@ export const PLAY = {
     pre: ({ me }) => { me.items.splice(0, 9, { id: 'bubble', wait: 0, slot: 0 }, { id: 'magnet', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -1.7 && me.items.length > 1) sim.store.use(me, 0); } },
   p_rice: { mode: 'item', big: true, map: 'pixel', time: 'day', seed: 1, u: 0.06, warm: 1.1, len: 1.9, v: 30, off: 0, line: '飯糰？！飯糰怎麼會撞人啊！', cars: [['cavy', 13, -0.6, 20], ['elephant', 19, 0.8, 20], ['sparrow', 90, 0]],
     pre: ({ me }) => { me.items.splice(0, 9, { id: 'onigiri', wait: 0, slot: 0 }, { id: 'bubble', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -0.78 && me.items.length > 1) sim.store.use(me, 0); } },
+  // 宣傳照：跟玩的時候一模一樣的大小，一張地圖配一種道具
+  s_cloud: { mode: 'item', map: 'forest', time: 'night', u: 0.022, warm: 2, len: 1.9, v: 27, off: -1, line: '救命～我變成冰塊了啦！', cars: [['cat', 42, 2.4], ['elephant', 49, -2.6], ['sparrow', 110, 0]],
+    pre: ({ me }) => { me.items.splice(0, 9, { id: 'cloud', wait: 0, slot: 0 }, { id: 'onigiri', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -1.35 && me.items.length > 1) sim.store.use(me, 0); } },
+  s_ufo: { mode: 'item', map: 'egypt', time: 'day', u: 0.05, warm: 2.3, len: 1.9, v: 28, off: 1, line: '放我下來！我不好吃啦！', cars: [['bear', 20, -1], ['cavy', 34, 2.5], ['sparrow', 44, -2.5]],
+    pre: ({ me }) => { me.items.splice(0, 9, { id: 'bubble', wait: 0, slot: 0 }, { id: 'magnet', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -1.7 && me.items.length > 1) sim.store.use(me, 0); } },
+  s_rice: { mode: 'item', map: 'pixel', time: 'day', seed: 1, u: 0.06, warm: 1.1, len: 1.9, v: 30, off: 0, line: '飯糰？！飯糰怎麼會撞人啊！', cars: [['cavy', 13, -0.6, 20], ['elephant', 19, 0.8, 20], ['sparrow', 90, 0]],
+    pre: ({ me }) => { me.items.splice(0, 9, { id: 'onigiri', wait: 0, slot: 0 }, { id: 'bubble', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -0.78 && me.items.length > 1) sim.store.use(me, 0); } },
+  s_banana: { mode: 'item', map: 'tale', time: 'day', u: 0.3, warm: 1.2, len: 2.5, v: 28, off: 0, cars: [['elephant', -12, 0, 30], ['bear', -18, 1.4, 30], ['cat', 16, 2.6], ['sparrow', 26, -2.4]],
+    pre: ({ me }) => { me.items.splice(0, 9, { id: 'banana', wait: 0, slot: 0 }, { id: 'snack', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -0.9 && me.items.length > 1) sim.store.use(me, 0); } },
+  s_magnet: { mode: 'item', map: 'snow', time: 'night', u: 0.55, warm: 1, len: 2.5, v: 28, off: 0, cars: [['cavy', 18, 1.5], ['bear', 30, -2], ['sparrow', 42, 1]],
+    pre: ({ me }) => { me.items.splice(0, 9, { id: 'magnet', wait: 0, slot: 0 }, { id: 'shield', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -0.6 && me.items.length > 1) sim.store.use(me, 0); } },
+  s_flip: { mode: 'item', map: 'sea', time: 'day', u: 0.05, warm: 1.2, len: 2.5, v: 27, off: 0, cars: [['cavy', 15, 2.4], ['cat', 22, -2.6], ['sparrow', 38, 0]],
+    pre: ({ me }) => { me.items.splice(0, 9, { id: 'flip', wait: 0, slot: 0 }, { id: 'cloud', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -0.9 && me.items.length > 1) sim.store.use(me, 0); } },
+  s_shield: { mode: 'item', map: 'city', time: 'night', u: 0.19, warm: 1, len: 2.5, v: 28, off: 0, cars: [['sparrow', 11, -3], ['cat', 19, 2.8], ['elephant', 28, -1], ['bear', -10, 2]],
+    pre: ({ me }) => { me.items.splice(0, 9, { id: 'shield', wait: 0, slot: 0 }, { id: 'banana', wait: 0, slot: 1 }); }, each: ({ sim, me }, t) => { if (t > -0.6 && me.items.length > 1) sim.store.use(me, 0); } },
+  s_ruins: { mode: 'race', map: 'ruins', time: 'dusk', seed: 1, u: 0.545, warm: 1, len: 1.9, v: 28, cars: [['cavy', 9, 2.5], ['sparrow', 17, -1], ['cat', -9, 2], ['bear', 26, 2]] },
   // 廢墟：真的玩的時候，大怪物從旁邊衝出來
   p_ruins: { mode: 'race', big: true, clean: true, map: 'ruins', time: 'dusk', seed: 1, u: 0.545, warm: 1, len: 1.9, v: 28, cars: [['cavy', 9, 2.5], ['sparrow', 17, -1], ['cat', -9, 2], ['bear', 26, 2]] },
   // 計時：追自己的影子
