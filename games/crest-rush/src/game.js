@@ -498,6 +498,7 @@ export class Game {
     this.stage.setRiders(list.map((r) => r.char), this.font ?? 'sans-serif', player);
     this.stage.spray.clear();
     this.stage.skids?.clear();
+    this.beepT = 0;
     this.acc = 0;
   }
 

@@ -96,7 +96,7 @@ export class BlockView {
         float rim = smoothstep(0.78, 0.97, r);
         vec2 dir = normalize(vU + 1e-3);
         float age = uTime - uHit;
-        float wave = sin(length(q) * 5.0 - age * 13.0) * exp(-age * 2.6) * step(0.0, age);
+        float wave = sin(length(q) * 5.0 - age * 13.0) * exp(-max(age, 0.0) * 2.6) * step(0.0, age);
         vec3 N = normalize(vec3(w.x * ${kind === 'city' ? '0.16' : '0.30'} + dir.x * (rim * 0.45 + wave * 0.12), 1.0, w.y * ${kind === 'city' ? '0.16' : '0.30'} + dir.y * (rim * 0.45 + wave * 0.12)));
         float f = ${kind === 'forest' ? '0.045' : '0.06'} + 0.94 * pow(1.0 - max(dot(N, -d), 0.0), 5.0);
         vec3 lit = uSunCol * 0.17 * max(dot(N, uSun), 0.25) + uHemi * 0.6;
@@ -172,7 +172,7 @@ export class BlockView {
       m.geometry = model(o.id, q.level && d2 < 26 ** 2 ? 0 : d2 < 70 ** 2 ? 1 : 2).geo;
       // 被撞到：晃兩下
       const a = sim.t - b.t;
-      const w = a < 1.3 ? Math.exp(-a * 4.4) * Math.cos(a * 19) : 0;
+      const w = a >= 0 && a < 1.3 ? Math.exp(-a * 4.4) * Math.cos(a * 19) : 0;
       if (b.kind !== 'cross') {
         m.scale.set(BIG * (1 + w * 0.16), BIG * (1 - w * 0.22), BIG * (1 + w * 0.16));
         m.rotation.set(0, o.yaw, w * 0.1);

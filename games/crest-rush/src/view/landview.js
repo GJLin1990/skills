@@ -401,8 +401,8 @@ export class LandView {
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
     }
     this.shrooms.forEach((m, i) => {
-      const a = sim.t - (sim.bounce[i].t || -99);
-      const w = a < 1.4 ? Math.exp(-a * 4.2) * Math.cos(a * 17) : 0;
+      const a = sim.t - sim.bounce[i].t;
+      const w = a >= 0 && a < 1.4 ? Math.exp(-a * 4.2) * Math.cos(a * 17) : 0;
       m.scale.set(1 + w * 0.24, 1 - w * 0.55, 1 + w * 0.24);
     });
     this.buds?.update(t, dt, cam);

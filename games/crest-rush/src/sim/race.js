@@ -113,7 +113,7 @@ export class RaceSim {
     };
     this.pads = map.pads.map(place).map((p, id) => ({ ...p, id, w: 2.6, l: 5 }));
     this.buds = map.buds ? plant(track, map.buds, this.ground.gravity) : null;
-    this.bounce = map.bounce.map(place).map((p, id) => ({ ...p, id, t: 0 }));
+    this.bounce = map.bounce.map(place).map((p, id) => ({ ...p, id, t: -99 }));
     this.pickups = [];
     const busy = [...this.ramps, ...this.pads, ...this.bounce].map((r) => r.s);
     const n = Math.round(L / 118);
@@ -497,6 +497,8 @@ export class RaceSim {
     this.items = items ? this.store : null;
     for (const p of this.pickups) p.taken = items && this.store.owns(p) ? Infinity : 0;
     for (const q of this.toys) q.t = 0;
+    // 每一場時鐘都倒回起點，上一場「幾點被碰到」要一起忘掉，不然會變成未來的時間
+    for (const b of [...this.bounce, ...this.blocks, ...this.whirls, ...(this.buds?.list ?? [])]) b.t = -99;
     this.list = this.skis.filter((s) => s.enabled); // 這場的名單，順序不變（連線時用第幾台來指車）
     this.cars = [...this.list]; // 還在賽場上的
     this.order = [...this.list]; // 名次先照起跑格；上一場的車比較多的時候，不能留著舊名單
