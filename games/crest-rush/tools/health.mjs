@@ -191,6 +191,7 @@ if (what === 'broken') {
 
 if (what === 'screens') {
   const V = { SE: [568, 320], 小手機直拿: [360, 640, 1], 瀏海手機: [932, 430], 摺疊機: [720, 840, 1], 平板: [1024, 768], 筆電矮視窗: [1366, 600, 0, 0], 超寬: [2560, 1080, 0, 0] };
+  if (process.env.ONLY) for (const k of Object.keys(V)) if (!process.env.ONLY.split(',').includes(k)) delete V[k]; // 分開同時跑：ONLY=平板,超寬
   for (const [name, [width, height, , touch = 1]] of Object.entries(V)) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) continue;
     const p = await open({ viewport: { width, height }, touch: !!touch });
