@@ -22,8 +22,12 @@ const CEDAR = ['#3f7a5a', '#35705a', '#4a8a5e', '#3a6e66'].map(C);
 const LEAF = ['#5f9a4a', '#4f8f4c', '#74a84e', '#5a9a62'].map(C);
 const PINE = ['#4f8a5a', '#427c56', '#5c9660'].map(C);
 const SAKURA = ['#ffe6ee', '#fff2f6', '#ffdce8', '#fff8fa'].map(C);
+// 樹幹一律深咖啡色（白天晚上都是），晚上腳邊有一點暖暖的光；wood = 1 的地方是木頭
+const WOOD = `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.082, 0.040, 0.023) * mix(0.75, 1.25, smoothstep(0.02, 0.17, dot(diffuseColor.rgb, vec3(0.333)))), wood); lit = mix(lit, 0.16 + 0.26 * exp(-max(vOP.y, 0.0) * 0.55), wood); hue = mix(hue, vec3(0.92, 1.0, 1.05), wood);`;
 // 夜櫻：燈藏在樹底下，花從裡面透出粉粉的光，越靠近底下越亮
-const YOZAKURA = `float hana = smoothstep(2.25, 2.7, vOP.y), up = smoothstep(2.5, 5.6, vOP.y); float lit = mix(0.80, 0.26, up) * (0.80 - 0.30 * vON.y) * mix(0.30, 1.0, hana); vec3 hue = mix(vec3(1.2, 0.80, 0.50), mix(vec3(1.0, 0.50, 0.80), vec3(0.72, 0.32, 0.72), up), hana);`;
+const YOZAKURA = `float wood = 1.0 - smoothstep(2.25, 2.7, vOP.y), up = smoothstep(2.5, 5.6, vOP.y); float lit = mix(0.80, 0.26, up) * (0.80 - 0.30 * vON.y); vec3 hue = mix(vec3(1.0, 0.50, 0.80), vec3(0.72, 0.32, 0.72), up); ${WOOD} totalEmissiveRadiance += diffuseColor.rgb * vec3(0.30, 0.15, 0.20) * (1.0 - uNight) * (1.0 - wood);`;
+// 杉木、松樹、闊葉樹：同樣從底下往上打一點光，葉子自己的綠透出來；越遠越暗，背景才會退到後面
+const KODACHI = `float wood = 1.0 - vLeaf, up = smoothstep(0.8, 5.8, vOP.y); float lit = mix(0.74, 0.24, up) * (0.78 - 0.34 * vON.y) * mix(1.0, 0.42, smoothstep(35.0, 130.0, length(vWPos - cameraPosition))); vec3 hue = mix(vec3(1.12, 1.0, 0.56), vec3(0.62, 0.88, 0.70), up); ${WOOD}`;
 // 竹林的燈埋在地上往上照：竹竿底下是亮亮的黃綠色，越往上越暗，最後融進夜空
 const CHIKURIN = `float y0 = max(vOP.y, 0.0); float lit = 0.035 + 0.62 * exp(-y0 * 0.42) + 0.13 * vLeaf * exp(-y0 * 0.16); vec3 hue = mix(vec3(0.42, 0.72, 0.46), vec3(1.30, 0.94, 0.44), exp(-y0 * 0.40));`;
 const BAMBOO = ['#8fc25a', '#7ab554', '#a2cc66'].map(C);
@@ -42,6 +46,7 @@ export function matsuri(d) {
   const signs = (d.signs = new Signs());
   const fans = new Neputa();
   const YO = litMaterial('sakura', YOZAKURA);
+  const KI = litMaterial('tree', KODACHI);
   const at = (u, off = 0) => track.at((((u % 1) + 1) % 1) * L, off, {});
   const wrap = (u) => ((u % 1) + 1) % 1;
   const deckAt = (u) => d.land.deck[track.idx(Math.round((wrap(u) * L) / track.step))];
@@ -302,9 +307,9 @@ export function matsuri(d) {
       const o = d.land.road(x, z, d.o);
       if (o.dist < o.w + 16) d.lamp(x, y + 3, z, 10, '#e88aa4'); // 樹下一圈淡淡的粉紅
     }
-    else if (t > 0.12 || (big > 1.2 && t < -0.25)) s.add(rnd() < 0.7 ? 'pine1' : 'pine2', x, y, z, rnd() * 6.3, (1.5 + rnd() * 0.6) * big, pick(rnd, CEDAR), { sy: 1.3 });
-    else if (t > -0.25) s.add(rnd() < 0.5 ? 'oak1' : 'oak2', x, y, z, rnd() * 6.3, (1.35 + rnd() * 0.6) * big, pick(rnd, LEAF));
-    else s.add('matsu', x, y, z, rnd() * 6.3, (1.3 + rnd() * 0.6) * big, pick(rnd, PINE));
+    else if (t > 0.12 || (big > 1.2 && t < -0.25)) s.add(rnd() < 0.7 ? 'pine1' : 'pine2', x, y, z, rnd() * 6.3, (1.5 + rnd() * 0.6) * big, pick(rnd, CEDAR), { sy: 1.3, mat: KI });
+    else if (t > -0.25) s.add(rnd() < 0.5 ? 'oak1' : 'oak2', x, y, z, rnd() * 6.3, (1.35 + rnd() * 0.6) * big, pick(rnd, LEAF), { mat: KI });
+    else s.add('matsu', x, y, z, rnd() * 6.3, (1.3 + rnd() * 0.6) * big, pick(rnd, PINE), { mat: KI });
     trunks.push([x, z]);
   };
   const gapW = [12, 7.9, 6.8][q.level];
@@ -333,7 +338,7 @@ export function matsuri(d) {
     const t = rnd();
     const yaw = rnd() * 6.3;
     if (t < 0.12) s.add('ajisai', p.x, p.y - 0.1, p.z, yaw, 0.8 + rnd() * 0.6, pick(rnd, HYDRA), { tiny: 110 });
-    else if (t < 0.6) s.add('bush', p.x, p.y - 0.15, p.z, yaw, 0.7 + rnd() * 0.7, pick(rnd, LEAF), { tiny: 140 });
+    else if (t < 0.6) s.add('bush', p.x, p.y - 0.15, p.z, yaw, 0.7 + rnd() * 0.7, pick(rnd, LEAF), { tiny: 140, mat: KI });
     else if (t < 0.93) s.add('fern', p.x, p.y - 0.05, p.z, yaw, 0.8 + rnd() * 0.8, pick(rnd, LEAF), { tiny: 60 });
     else s.add('rock1', p.x, p.y - 0.25, p.z, yaw, 0.6 + rnd() * 0.7);
   }

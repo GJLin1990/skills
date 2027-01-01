@@ -102,13 +102,13 @@ const make = (more) =>
         float l = texture2D(uFine, f * vec2(1.0, 1.0)).b, m = texture2D(uFine, f * vec2(0.37, 0.6) + 0.4).b, k = texture2D(uNoise, vec2(f.x * 0.55, f.y * 1.1)).b;
         diffuseColor.rgb *= (0.50 + 0.62 * l + 0.50 * m) * (0.78 + 0.42 * k);
         gFine = (l * 0.02 + m * 0.03) * near;
-      } else if (code < 5.5) { // 活著的樹皮：一道一道往上裂開的溝，樹腳和背陰的那面長著青苔
+      } else if (code < 5.5) { // 活著的樹皮：一道一道往上裂開的溝，乾乾淨淨的深咖啡色，只有朝上的樹根沾一點青苔
         vec2 f = an.y > 0.9 ? vOP.xz : vec2(atan(vOP.x, vOP.z) * 0.62, vOP.y * 0.15);
         f.x += 0.05 * (texture2D(uNoise, vec2(f.x * 0.5, f.y * 1.3)).r - 0.5) * 4.0;
         float l = texture2D(uFine, f * vec2(1.5, 1.0)).b, m = texture2D(uFine, f * vec2(0.55, 0.62) + 0.4).b, g = texture2D(uFine, vWPos.xz * 0.11 + vWPos.y * 0.13).r;
         float v = l * 0.45 + m * 0.55, n = texture2D(uNoise, vWPos.xz * 0.06 + vWPos.y * 0.05).b;
-        diffuseColor.rgb *= 0.34 + 1.30 * smoothstep(0.18, 0.78, v);
-        float moss = smoothstep(0.46, 0.70, n * 0.62 + 0.46 * exp(-max(vOP.y, 0.0) * 1.9) + 0.16 * dot(normalize(vON.xz + 1e-4), vec2(0.6, -0.8)) + 0.10 * (g - 0.5));
+        diffuseColor.rgb *= (0.34 + 1.30 * smoothstep(0.18, 0.78, v)) * vec3(0.70, 0.66, 0.66);
+        float moss = smoothstep(0.55, 0.85, vON.y + 0.5 * (n - 0.5) + 0.3 * (g - 0.5)) * 0.6;
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.070, 0.140, 0.030), vec3(0.260, 0.375, 0.090), g * 0.7 + v * 0.3), moss * 0.78);
         gFine = (v * 0.05 + moss * g * 0.02) * near;
       } else if (code < 8.5) { // 木頭

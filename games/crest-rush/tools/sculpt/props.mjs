@@ -341,7 +341,7 @@ const crowd = {
 
 /** forest.mjs 也用得到的零件；森林自己才有的模型搬過去，其他地圖共用的留著 */
 export { crown, crownBig, grain, hang, log, pine, rnd, ring, roundDoor, roundWin, shroom, stone, tree, trunk, tufts, vine, P, H, GX };
-const MOVED = ['acornhouse', 'tent', 'campfire', 'lantern', 'signpost', 'bigtree', 'logpile', 'shroomR', 'shroomB', 'gateForest'];
+const MOVED = ['acornhouse', 'tent', 'campfire', 'lantern', 'signpost', 'bigtree', 'logpile', 'gateForest'];
 export const moved = Object.fromEntries([...Object.entries(forest), ...Object.entries(gates)].filter(([k]) => MOVED.includes(k)));
 
 const out = {};

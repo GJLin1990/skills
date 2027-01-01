@@ -184,7 +184,8 @@ async function solid(id, def) {
   const put = (n, P, N, C, p) => {
     for (let i = 0; i < n; i++) {
       const [x, y, z] = P(i);
-      const m = N(i);
+      let m = N(i);
+      if (!(Math.hypot(...m) > 0.5)) m = [0, 1, 0]; // 收成一點的尖端算不出法線，會爆成一團白光
       const c = C(i, x, y, z, m);
       const ao = p.glow || p.ao === false ? 1 : occlusion(all, x + m[0] * 0.012, y + m[1] * 0.012, z + m[2] * 0.012, m[0], m[1], m[2], 0.22);
       g.pos.push(x, y, z);

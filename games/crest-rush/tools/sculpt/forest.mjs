@@ -80,9 +80,9 @@ const bigcap = (x, z, h, R, lean, a) => {
   return [
     { g: tube([[x, -0.4, z], [x + dx * 0.15, h * 0.35, z + dz * 0.15], [x + dx * 0.6, h * 0.75, z + dz * 0.6], [top[0], h + R * 0.1, top[2]]], (t) => R * (0.25 - 0.13 * smooth(0, 0.7, t)), 9, 10), rough: 0.7, glow: 0.05, c: (X, y) => mix(H('#a892c8'), H('#f0e2dc'), smooth(0, h, y)) },
     { g: put(T(lathe([[R * 0.13, -R * 0.34], [R * 0.34, -R * 0.42], [R * 0.3, -R * 0.35], [R * 0.13, -R * 0.24]], 14, 2), 0, 0, 0)), ...P(H('#f6e4da'), 0.7, { glow: 0.08 }), lv: '01' },
-    { g: put(sheet((u, v) => { const b = u * 2 * PI; const q = v * PI * 0.5; const r = R * sin(q) * wav(b); return [cos(b) * r, R * 0.60 * cos(q) ** 0.82 - 0.05 * R * v ** 6, sin(b) * r]; }, 26, 8, 0, -1)), rough: 0.4, tint: 0.5, glow: 0.22, c: (X, y, Z, n) => mix(H('#b8b8c4'), H('#ffffff'), clamp(0.3 + 0.7 * n[1])) },
-    { g: put(sheet((u, v) => { const b = u * 2 * PI; const r = R * (0.13 + 0.86 * v) * (v > 0.9 ? wav(b) : 1); return [cos(b) * r, -R * 0.10 * sin(v * PI) * 1.2 - 0.035 * R * v + (floor(u * 52 + 0.5) % 2 ? R * 0.045 * sin(v * PI) : 0), sin(b) * r]; }, 52, 3, 0, 1)), rough: 0.6, glow: 0.42, tint: 0.5, c: (X, y, Z) => mix(H('#ffffff'), H('#b8d8f0'), smooth(0, R, hypot(X - top[0], Z - top[2]))) },
-    { g: join(many(10, (i) => { const q = 0.35 + 0.95 * rnd(i, floor(h)); const b = i * 2.4; const s = R * (0.07 + 0.06 * rnd(i, 7)); return put(T(ball(1, 9, 5), cos(b) * R * sin(q), R * 0.60 * cos(q) ** 0.82, sin(b) * R * sin(q), 0, 0, 0, s, s * 0.42, s)); })), ...P(H('#fff2d8'), 0.5, { glow: 0.3 }) },
+    { g: put(sheet((u, v) => { const b = u * 2 * PI; const q = v * PI * 0.5; const r = R * sin(q) * wav(b); return [cos(b) * r, R * 0.60 * cos(q) ** 0.82 - 0.05 * R * v ** 6, sin(b) * r]; }, 26, 8, 0, 1)), rough: 0.85, tint: 0.5, glow: 0.14, c: (X, y, Z, n) => mix(H('#b8b8c4'), H('#ffffff'), clamp(0.3 + 0.7 * n[1])) },
+    { g: put(sheet((u, v) => { const b = u * 2 * PI; const r = R * (0.13 + 0.86 * v) * (v > 0.9 ? wav(b) : 1); return [cos(b) * r, -R * 0.10 * sin(v * PI) * 1.2 - 0.035 * R * v + (floor(u * 52 + 0.5) % 2 ? R * 0.045 * sin(v * PI) : 0), sin(b) * r]; }, 52, 3, 0, -1)), rough: 0.6, glow: 0.42, tint: 0.5, c: (X, y, Z) => mix(H('#ffffff'), H('#b8d8f0'), smooth(0, R, hypot(X - top[0], Z - top[2]))) },
+    { g: join(many(10, (i) => { const q = 0.35 + 0.95 * rnd(i, floor(h)); const b = i * 2.4; const s = R * (0.07 + 0.06 * rnd(i, 7)); return put(T(ball(1, 9, 5), cos(b) * R * sin(q), R * 0.60 * cos(q) ** 0.82, sin(b) * R * sin(q), 0, 0, 0, s, s * 0.42, s)); })), ...P(H('#fff2d8'), 0.9, { glow: 0.1 }) },
   ];
 };
 const glowcap = { lod: true, err: 0.04, low: 0.03, parts: [bigcap(0, 0, 7.6, 3.5, 1.1, 0.9), bigcap(1.3, 0.9, 4.7, 2.2, 1.5, 0.3), bigcap(-1.3, 0.5, 3.2, 1.55, 1.2, 2.5)] };
@@ -111,7 +111,7 @@ const bellflower = (() => {
   return { lod: true, err: 0.02, low: 0.025, parts: [
     { g: tube(stem, (t) => 0.085 - 0.045 * t, 16, 6), ...P(H('#6fa84a'), 0.7) },
     { g: join(leaf(2.2, 2.0, 0.42), leaf(-1.2, 1.65, 0.4), leaf(0.4, 1.3, 0.34)), rough: 0.75, c: (x, y) => mix(H('#3f7a34'), H('#86bd54'), smooth(0, 1.6, y)), keep: 1, lv: '01' },
-    { g: join(on.map(([x, y], i) => T(lathe([[0.30 - 0.03 * i, -0.34], [0.27 - 0.03 * i, -0.26], [0.235 - 0.025 * i, -0.06], [0.15 - 0.02 * i, 0.08], [0, 0.13]], 12, 2), x + 0.05, y - 0.36, 0.03 * sin(i * 3)))), rough: 0.35, glow: 0.42, tint: 0.5, c: (x, y) => mix(H('#ffffff'), H('#fff0c8'), smooth(3, 2.5, y)) },
+    { g: join(on.map(([x, y], i) => T(lathe([[0.30 - 0.03 * i, -0.34], [0.27 - 0.03 * i, -0.26], [0.235 - 0.025 * i, -0.06], [0.15 - 0.02 * i, 0.08], [0, 0.13]], 12, 2), x + 0.05, y - 0.36, 0.03 * sin(i * 3)))), rough: 0.8, glow: 0.22, tint: 0.5, c: (x, y) => mix(H('#ffffff'), H('#fff0c8'), smooth(3, 2.5, y)) },
     { g: join(on.map(([x, y], i) => T(ball(0.1, 8, 6), x + 0.05, y - 0.62, 0))), ...P(H('#ffc24a'), 0.3, { glow: 1.8 }) },
     { g: join(on.map(([x, y]) => tube([[x, y, 0], [x + 0.05, y - 0.26, 0]], 0.025, 2, 4))), ...P(H('#6fa84a'), 0.7), lv: '01' },
   ] };
