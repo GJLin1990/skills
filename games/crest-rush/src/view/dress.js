@@ -12,6 +12,7 @@ import { span } from './sewer.js';
 import { well, WELL } from './shaft.js';
 import { GATE } from './helix.js';
 import { huadong } from './huadong.js';
+import { egypt } from './egypt.js';
 
 const HALF = LAND_SIZE / 2;
 const C = (h) => new THREE.Color(h);
@@ -770,4 +771,4 @@ export function tale(d) {
   d.crowd(0.845, 0.875, 5, 1.6, 2);
 }
 
-export const DRESS = { forest, city, tale, huadong };
+export const DRESS = { forest, city, tale, huadong, egypt };

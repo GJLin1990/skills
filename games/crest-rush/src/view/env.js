@@ -103,6 +103,12 @@ LAND.huadong = {
   dusk: { sun: dir(100, 13), sunCol: c('#ffb070'), sunI: 3.9, zenith: c('#4f6fc0'), mid: c('#e09a9c'), horizon: c('#ffc996'), glow: c('#ffab5a'), ground: c('#86684e'), hemi: 1.3, cloud: c('#ffd6b0'), cloudShade: c('#9a73a0'), fog: 0.0019, night: 0.32, fill: c('#5a5048') },
   night: { sun: dir(104, 34), sunI: 2.6, zenith: c('#11225a'), mid: c('#28558e'), horizon: c('#5f8fb8'), glow: c('#9db8e0'), ground: c('#3a5560'), hemi: 2.25, fog: 0.0016, fill: c('#b4aeb0') },
 };
+// 埃及：太陽從南邊（+z）照過來，金字塔大門那一面才是亮的；神殿柱子的影子順著路走，不會一道一道橫過路面
+LAND.egypt = {
+  day: { sun: dir(26, 42), sunCol: c('#ffeec6'), sunI: 3.6, zenith: c('#2678c8'), mid: c('#7cc0e6'), horizon: c('#f8e9cb'), glow: c('#ffe2a8'), glowPow: 0.5, ground: c('#b6935e'), hemi: 1.22, cloud: c('#fffaf0'), cloudShade: c('#c4bfca'), fog: 0.0014, cover: 0.34 },
+  dusk: { sun: dir(-34, 17), sunCol: c('#ffb46c'), sunI: 3.9, zenith: c('#5468bc'), mid: c('#e39a94'), horizon: c('#ffcf96'), glow: c('#ffae58'), ground: c('#9a7048'), hemi: 1.3, cloud: c('#ffd8b0'), cloudShade: c('#a0749a'), fog: 0.0018, night: 0.32, cover: 0.42, fill: c('#5a5048') },
+  night: { sun: dir(24, 42), sunCol: c('#b4caff'), sunI: 2.7, zenith: c('#131f5c'), mid: c('#2d5096'), horizon: c('#7f92c0'), glow: c('#b8c0e8'), ground: c('#6c6070'), hemi: 2.3, fog: 0.0015, cover: 0.36, fill: c('#b4aeb0') },
+};
 const NONE = new THREE.Color(0, 0, 0);
 export const timeOf = (map, key) => ({ ...TIMES[key], ...LAND[map]?.[key] });
 

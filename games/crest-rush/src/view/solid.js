@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import bin from '../assets/cars.bin?inline';
 import props from '../assets/props.bin?inline';
 import huadong from '../assets/huadong.bin?inline';
+import egypt from '../assets/egypt.bin?inline';
 import { unpack, geometry } from './models.js';
 import { patchMaterial } from './env.js';
 
 /** 街燈打在牆上的顏色與隨高度衰減 */
 export const STREET = { value: new THREE.Vector4(0, 0, 0, 0.1) };
+const PACKS = { huadong, egypt }; // 花東與埃及的模型很多，第一次用到才解開，不玩的人不用等、也不佔記憶體
 let models;
 let geos;
 let mat;
@@ -27,6 +29,26 @@ export function solidMaterial(double = false) {
 /** 賽車用的：太靠近鏡頭會淡出 */
 let mat3;
 export const kartMaterial = () => (mat3 ??= make({ key: 'kart', fade: true }));
+// 圖畫文字：一格一個圖案，都是自己編的（掌印、輪子、水波、葉子、太陽、小三角、眼睛、星星），不是真的古文字
+const GLYPH = /* glsl */ `
+  float h1(float n) { return fract(sin(n) * 43758.5453); }
+  float sg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
+  vec2 glyph(vec2 g) {
+    vec2 c = floor(g), p = fract(g) - 0.5;
+    float h = h1(c.x * 12.7 + c.y * 31.1 + 4.0), k = floor(h * 8.0), d = 1.0;
+    if (h1(c.x * 5.3 + c.y * 9.1) > 0.5) p.x = -p.x;
+    if (k < 1.0) { d = length(p * vec2(0.85, 1.1) + vec2(0.0, 0.10)) - 0.15; for (int i = 0; i < 4; i++) { float a = (float(i) - 1.5) * 0.52; d = min(d, length(p - vec2(sin(a) * 0.29, cos(a) * 0.29 - 0.09)) - 0.072); } }
+    else if (k < 2.0) { float r = length(p); d = min(abs(r - 0.25) - 0.045, r - 0.07); d = min(d, max(abs(abs(p.x) - abs(p.y)) * 0.7 - 0.018, r - 0.25)); }
+    else if (k < 3.0) { float y = mod(p.y + 0.5, 0.25) - 0.125; d = max(abs(y + 0.045 * (abs(fract(p.x * 4.0) - 0.5) * 4.0 - 1.0)) - 0.035, max(abs(p.x) - 0.33, abs(p.y) - 0.36)); }
+    else if (k < 4.0) { d = sg(p, vec2(0.0, -0.33), vec2(0.0, 0.1)) - 0.028; for (int i = 0; i < 3; i++) { float a = (float(i) - 1.0) * 0.75; d = min(d, sg(p, vec2(0.0, 0.02), vec2(sin(a), cos(a)) * 0.33) - 0.055); } }
+    else if (k < 5.0) { float a = atan(p.y, p.x), r = length(p); d = min(r - 0.14, max(abs(sin(a * 4.0)) * r * 0.25 - 0.022, abs(r - 0.28) - 0.07)); }
+    else if (k < 6.0) { d = max(abs(p.x) * 0.86 + p.y * 0.5, -p.y) - 0.16; d = max(d, -(max(abs(p.x) * 0.86 + p.y * 0.5, -p.y) - 0.085)); d = min(d, length(p - vec2(0.0, -0.02)) - 0.045); }
+    else if (k < 7.0) { float e = max(length(p - vec2(0.0, 0.16)) - 0.34, length(p + vec2(0.0, 0.16)) - 0.34); d = min(abs(e) - 0.032, length(p) - 0.085); d = min(d, sg(p, vec2(0.28, -0.02), vec2(0.38, -0.22)) - 0.026); }
+    else { float a = atan(p.x, p.y), r = length(p); float s = cos(mod(a + 0.6283, 1.2566) - 0.6283); d = (r - mix(0.14, 0.34, pow(max(0.0, (s - 0.809) / 0.191), 1.6))) * 0.8; }
+    float w = max(fwidth(g.x), fwidth(g.y)) + 1e-4;
+    float ln = min(abs(p.x), 1.0); ln = 0.5 - abs(p.x);
+    return vec2(smoothstep(w, -w, d), smoothstep(0.05 + w, 0.05 - w, ln) * 0.8);
+  }`;
 const make = (more) =>
   patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), {
     key: 'solid',
@@ -45,7 +67,7 @@ const make = (more) =>
       #ifdef USE_INSTANCING
         if (surf.w > 0.75) transformed.xz += vec2(sin(uTime * 1.3 + instanceMatrix[3].x), cos(uTime * 1.1 + instanceMatrix[3].z)) * 0.012 * max(position.y, 0.0);
       #endif`,
-    fragPars: 'varying vec3 vSurf, vOP, vON; varying float vKid, vLeaf; uniform vec4 uStreet; float gFine = 0.0;',
+    fragPars: 'varying vec3 vSurf, vOP, vON; varying float vKid, vLeaf; uniform vec4 uStreet; float gFine = 0.0;' + GLYPH,
     // 樹葉：大片明暗加上細碎的葉隙，放大了也不會像光滑的氣球
     color: /* glsl */ `if (vLeaf > 0.5) {
       vec3 nw = abs(cross(dFdx(vWPos), dFdy(vWPos)));
@@ -80,6 +102,22 @@ const make = (more) =>
         float l = texture2D(uFine, q * 0.30).g, m = texture2D(uFine, q * 0.11 + 0.2).g;
         diffuseColor.rgb *= mix(1.0, (0.40 + 1.2 * l) * (0.66 + 0.68 * m), 0.4 + 0.6 * near);
         gFine = l * 0.035 * near;
+      } else if (code < 20.0) { // 抹灰的牆：手抹的深淺、一點點斑駁
+        float l = texture2D(uNoise, q * 0.85).b, m = texture2D(uNoise, q * 0.16 + 0.3).b, c = texture2D(uNoise, q * 2.4).g;
+        diffuseColor.rgb *= (0.86 + 0.24 * m) * mix(1.0, (0.88 + 0.20 * l) * (1.0 - 0.10 * c), near);
+        gFine = (l * 0.012 + c * 0.004) * near;
+      } else if (code > 22.5) { // 刻在石頭上的圖畫文字；柱子上的那種還上了顏色
+        float l = texture2D(uFine, q * 0.30).g, m = texture2D(uFine, q * 0.11 + 0.2).g;
+        diffuseColor.rgb *= mix(1.0, (0.55 + 0.9 * l) * (0.76 + 0.48 * m), 0.4 + 0.6 * near);
+        bool col = code > 23.5;
+        vec2 g = col ? vec2(atan(vOP.z, vOP.x) * 1.9099, vOP.y * 1.28) : q * 1.15;
+        float side = col ? 1.0 : 1.0 - smoothstep(0.5, 0.8, an.y);
+        vec2 k = glyph(g) * side * smoothstep(95.0, 40.0, length(vWPos - cameraPosition));
+        float id = h1(floor(g.x) * 3.1 + floor(g.y) * 7.7);
+        vec3 ink = id < 0.3 ? vec3(0.07, 0.24, 0.60) : id < 0.55 ? vec3(0.62, 0.16, 0.06) : id < 0.8 ? vec3(0.03, 0.40, 0.36) : vec3(0.80, 0.46, 0.05);
+        diffuseColor.rgb = col ? mix(diffuseColor.rgb, ink, 0.85 * k.x) : diffuseColor.rgb * (1.0 - 0.50 * k.x);
+        diffuseColor.rgb *= 1.0 - 0.35 * k.y;
+        gFine = (l * 0.02 - 0.035 * k.x) * near + 0.05;
       } else { // 竹編：一上一下
         vec2 w = q * 9.0; float odd = mod(floor(w.x) + floor(w.y), 2.0); vec2 f = fract(w);
         float l = odd > 0.5 ? sin(f.x * 3.1416) * (0.7 + 0.3 * step(0.12, abs(f.y - 0.5))) : sin(f.y * 3.1416) * (0.7 + 0.3 * step(0.12, abs(f.x - 0.5)));
@@ -101,10 +139,17 @@ const make = (more) =>
     ...more,
   });
 
+const open = (k) => {
+  if (!PACKS[k]) return;
+  Object.assign(models, unpack(PACKS[k]));
+  delete PACKS[k];
+};
+/** 進地圖時先把那張地圖自己的模型打開，免得一包一包找過去 */
+export const openPack = (k) => ((models ??= { ...unpack(bin), ...unpack(props) }), open(k));
 /** lod：0 近看、1 對手與中景、2 遠景（沒有那一級就往精緻的找） */
 export const model = (id, lod = 0) => {
   models ??= { ...unpack(bin), ...unpack(props) };
-  if (!models[id]) Object.assign(models, unpack(huadong)); // 花東的模型很多，第一次進去才解開，不玩的人不用等、也不佔記憶體
+  for (const k in PACKS) if (!models[id]) open(k);
   geos ??= {};
   let k = id;
   for (let l = lod; l > 0; l--)

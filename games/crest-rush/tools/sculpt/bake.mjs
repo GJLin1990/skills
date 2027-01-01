@@ -1,4 +1,4 @@
-// 把雕塑烘焙成遊戲用的網格：node tools/sculpt/bake.mjs [animals|cars|props|huadong]
+// 把雕塑烘焙成遊戲用的網格：node tools/sculpt/bake.mjs [animals|cars|props|huadong|egypt]
 // 產出 src/assets/<名稱>.bin：[標頭長度 u32][JSON 標頭][資料]
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -174,7 +174,7 @@ async function animal(id) {
 }
 
 /** 細紋的記號：借用金屬度最小的那幾格（solid.js 會把它當成 0） */
-const GRAIN = { wood: 6 / 255, thatch: 11 / 255, rock: 16 / 255, weave: 21 / 255 };
+const GRAIN = { wood: 6 / 255, thatch: 11 / 255, rock: 16 / 255, plaster: 19 / 255, weave: 21 / 255, glyph: 23 / 255, glyphc: 24 / 255 };
 
 /** 車與道具：雕塑零件（f）＋硬表面零件（g）合併成一個模型，材質參數存在頂點上 */
 async function solid(id, def) {
@@ -201,7 +201,7 @@ async function solid(id, def) {
       put(P.count, (i) => [P.getX(i), P.getY(i), P.getZ(i)], (i) => [N.getX(i), N.getY(i), N.getZ(i)], col, p);
       const ix = p.g.index?.array ?? Uint32Array.from({ length: P.count }, (_, i) => i);
       for (const v of ix) g.idx.push(v + base);
-      if (p.far !== false) spans.push([base, g.pos.length / 3, Array.from(ix)]);
+      if (p.far !== false) spans.push([base, g.pos.length / 3, Array.from(ix), ...(p.keep ? [1] : [])]); // keep：薄薄的布，減面會把正反面的法線混在一起，整片保留
       continue;
     }
     const m = mesh(p.f, p.lo ?? def.lo, p.hi ?? def.hi, p.cell ?? 0.016);
@@ -246,6 +246,7 @@ async function solid(id, def) {
         kids.push(Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]));
         if (kids.at(-1) < drop) continue;
       }
+      if (part === 1) { for (const v of ix) far.push(v + b); continue; }
       const at = new Float32Array(n * 7);
       for (let i = 0; i < n; i++) { const q = b + i; at.set([g.nor[q * 3], g.nor[q * 3 + 1], g.nor[q * 3 + 2], g.col[q * 4], g.col[q * 4 + 1], g.col[q * 4 + 2], g.surf[q * 4 + 1]], i * 7); }
       const s = await simplify({ pos: Float32Array.from(g.pos.slice(b * 3, e * 3)), idx: Uint32Array.from(ix) }, at, 7, part > 0.2 ? [0.05, 0.05, 0.05, 0.1, 0.1, 0.1, 0.02] : [0.012, 0.012, 0.012, 0.05, 0.05, 0.05, 0.02], (ix.length / 3) * part * ratio, err);
@@ -265,7 +266,7 @@ if (!isMainThread) {
   const defs = kind === 'animals' ? null : (await import(`./${kind}.mjs`)).default;
   parentPort.on('message', async (id) => parentPort.postMessage(defs ? await solid(id, defs[id]) : await animal(id)));
 } else {
-  const kinds = process.argv[2] ? [process.argv[2]] : ['animals', 'cars', 'props', 'huadong'];
+  const kinds = process.argv[2] ? [process.argv[2]] : ['animals', 'cars', 'props', 'huadong', 'egypt'];
   for (const kind of kinds) {
     const t = Date.now();
     const ids = kind === 'animals' ? Object.keys(ANIMALS) : Object.keys((await import(`./${kind}.mjs`)).default);

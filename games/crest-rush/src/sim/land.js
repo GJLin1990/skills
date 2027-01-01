@@ -80,7 +80,7 @@ export class Land {
     const M = (this.bn = 86);
     this.bc = LAND_SIZE / (M - 1);
     this.base = new Float32Array(M * M);
-    const hill = { forest: 1, tale: 0.7, city: 0, huadong: 0.55 }[map.id] ?? 0.5;
+    const hill = { forest: 1, tale: 0.7, city: 0, huadong: 0.55, egypt: 0.42 }[map.id] ?? 0.5;
     const { coast } = map;
     for (let j = 0; j < M; j++)
       for (let i = 0; i < M; i++) {
@@ -100,7 +100,7 @@ export class Land {
         const out = smooth(240, 340, Math.hypot(x, z));
         const v = map.valley;
         const flat = v ? smooth(v.r1, v.r0, Math.hypot(x - v.x, z - v.z)) : 0;
-        this.base[j * M + i] = lerp(s / w, v?.y ?? 0, flat) + (1 - flat * 0.8) * hill * (noise2(x * 0.012 + 3, z * 0.012) * 7 * far + out * 26 + noise2(x * 0.035, z * 0.035 + 7) * 1.6 * smooth(12, 40, Math.sqrt(near)));
+        this.base[j * M + i] = lerp(s / w, v?.y ?? 0, flat) + (1 - flat * 0.8) * hill * (noise2(x * 0.012 + 3, z * 0.012) * 7 * far + out * 26 * (map.nile ? far : 1) + noise2(x * 0.035, z * 0.035 + 7) * 1.6 * smooth(12, 40, Math.sqrt(near)));
         if (!coast) continue;
         // 靠海的地圖：西邊是山，過了海岸線就沉到水裡，只有礁島露出來
         const wave = coast.bend * (Math.sin(z * 0.021) + 0.5 * Math.sin(z * 0.053 + 1));

@@ -12,8 +12,9 @@ import { BlockView } from './blockview.js';
 import { Buds } from './buds.js';
 import { Geyser } from './geyser.js';
 import { pacific } from './coast.js';
+import { tomb } from './tomb.js';
 import { canvasTexture, mat4 } from './kit.js';
-import { CHEER, STREET, fanMaterial, model, paint, solidMaterial } from './solid.js';
+import { CHEER, STREET, fanMaterial, model, openPack, paint, solidMaterial } from './solid.js';
 import { clamp, lerp, mulberry, smooth } from '../sim/world.js';
 
 const THEME = {
@@ -21,6 +22,7 @@ const THEME = {
   city: { gate: 'gateCity', banner: [19, 1.75, 7.72, -0.42], ink: '#fff3d0', back: '#a81d18', line: '#ffc843', toys: ['cone', 'carton', 'cone'], toyK: [1.15, 1.1, 1.15], street: [0.30, 0.16, 0.10, 0.16], label: '城市' },
   tale: { gate: 'gateTale', banner: [11.5, 1.9, 8.1, -0.9], ink: '#ffffff', back: '#ff6f9f', line: '#fff1a8', toys: ['gumdrop', 'gift', 'gumdrop'], toyK: [1.35, 1.0, 1.35], street: [0.42, 0.28, 0.42, 0.0], label: '童話' },
   huadong: { gate: 'gateFlower', gate2: 'gateBamboo', banner: [13.4, 1.75, 7.5, -0.75], banner2: [10.5, 1.3, 7.95, -0.5], ink: '#fff3d6', back: '#7a4a28', line: '#ffc24a', toys: ['sugarapple', 'hat', 'sheaf'], toyK: [1.25, 1.1, 1.2], street: [0.34, 0.22, 0.12, 0.0], label: '花東' },
+  egypt: { gate: 'gateBazaar', gate2: 'gatePylon', banner: [12.6, 1.75, 7.45, -0.32], banner2: [10.5, 1.3, 8.1, -1.22], ink: '#fff3d6', back: '#1c5aa8', line: '#ffc843', toys: ['jar', 'rug', 'pouf'], toyK: [1.3, 1.15, 1.35], street: [0.34, 0.23, 0.12, 0.0], label: '埃及' },
 };
 const surf0 = { h: 0, nx: 0, ny: 1, nz: 0, vy: 0 };
 const RISE = { acorn: 0.44, stump: 0, shroomS: 0 };
@@ -38,6 +40,7 @@ export class LandView {
     // 近看的細紋：花東用得到才做，其他地圖維持原本的樣子
     U.uDet.value = sim.map.fine ? 1 : 0;
     if (sim.map.fine && U.uFine.value.image.width < 2) U.uFine.value = makeFineTexture(q.level);
+    openPack(sim.map.id);
     this.sim = sim;
     this.q = q;
     this.scene = scene;
@@ -52,12 +55,12 @@ export class LandView {
     const d = new Dresser(sim, ws, q);
     // 拱門先佔位置，樹和房子才不會長在門柱上
     for (const g of sim.gates) for (const s of [-1, 1]) d.zones.push([g.x - g.tz * s * (g.half + 1.6), g.z + g.tx * s * (g.half + 1.6), 3.2]);
-    tunnelLamps(d);
+    if (!sim.map.pyramid) tunnelLamps(d); // 金字塔裡點的是火把（tomb.js）
     DRESS[sim.map.id](d);
     this.dress = d;
     this.scatter = d.s;
     const add = (...o) => this.group.add(...o);
-    this.piece = { forest: hollowTree, city: underCity, tale: coaster, huadong: pacific }[sim.map.id](d);
+    this.piece = { forest: hollowTree, city: underCity, tale: coaster, huadong: pacific, egypt: tomb }[sim.map.id](d);
     add(road(sim, d.lamps), (this.soil = terrain(sim, ws, d.lamps, [6.8, 5, 4.25][q.level])), water(sim, ws), decks(sim), this.piece, pads(sim));
     this.rampGroup = ramps(sim);
     this.#crowd(d.fans);
@@ -65,7 +68,7 @@ export class LandView {
     if (d.wires.length) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(d.wires, 3));
-      add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: { tale: '#fff3f8', huadong: '#9a7440' }[sim.map.id] ?? '#2b2326' })));
+      add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: { tale: '#fff3f8', huadong: '#9a7440', egypt: '#6b4a30' }[sim.map.id] ?? '#2b2326' })));
     }
     this.rails = new Rails(this.group, sim, q);
     this.#gates();
@@ -304,7 +307,7 @@ export class LandView {
         attribute float aS; uniform vec3 uCam; uniform float uTime, uNight, uPx; varying float vS, vG, vA; varying vec3 vC;
         void main() {
           vS = aS;
-          vG = step(aS, ${{ forest: 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))', huadong: '0.34 * smoothstep(0.1, 0.9, uNight)' }[id] ?? '0.20'}); // 1 = 會發光的
+          vG = step(aS, ${{ forest: 'mix(0.06, 0.86, smoothstep(0.1, 0.9, uNight))', huadong: '0.34 * smoothstep(0.1, 0.9, uNight)', egypt: '0.34 * smoothstep(0.1, 0.9, uNight)' }[id] ?? '0.20'}); // 1 = 會發光的
           vec3 box = vec3(76.0, 24.0, 76.0);
           vec3 v = mix(vec3(0.9, -1.15, 0.5), vec3(0.25, 0.10, 0.2), vG);
           vec3 p = position * box + v * uTime + vec3(sin(uTime * (0.5 + aS) + aS * 40.0), 0.5 * sin(uTime * (0.7 + aS) + aS * 90.0), cos(uTime * (0.45 + aS) + aS * 60.0)) * 1.3;
@@ -315,10 +318,11 @@ export class LandView {
           vA = smoothstep(37.0, 28.0, far) * ${id === 'forest' ? 'smoothstep(1.5, 4.5, d)' : 'smoothstep(3.0, 9.0, d) * mix(step(0.45, aS), 0.5 * uNight, vG)'};
           ${id === 'forest'
     ? 'vC = mix(mix(vec3(0.90, 0.42, 0.08), vec3(0.62, 0.72, 0.16), fract(aS * 7.0)), vec3(0.80, 1.0, 0.30), vG); vA *= mix(1.0, 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (1.2 + aS * 2.0) + aS * 70.0), 2.0), vG);'
+    : id === 'egypt' ? 'vC = mix(mix(vec3(1.0, 0.72, 0.30), vec3(1.0, 0.90, 0.62), fract(aS * 7.0)), vec3(1.0, 0.84, 0.42), vG); vA *= mix(0.42, 1.0, vG);' // 被風吹起來的金沙
     : id === 'huadong' ? 'vC = mix(mix(vec3(1.0, 0.50, 0.06), vec3(1.0, 0.82, 0.30), fract(aS * 7.0)), vec3(1.0, 0.86, 0.45), vG);' // 金針花和萬壽菊的花瓣
       : 'vC = mix(mix(vec3(1.0, 0.62, 0.76), vec3(1.0, 0.90, 0.95), fract(aS * 7.0)), mix(vec3(1.0, 0.92, 0.55), vec3(0.70, 0.92, 1.0), fract(aS * 13.0)), vG);'}
           gl_Position = projectionMatrix * q;
-          gl_PointSize = uPx * mix(0.16, ${id === 'forest' ? '0.30' : '0.26'}, vG) / max(d, 0.5);
+          gl_PointSize = uPx * mix(${id === 'egypt' ? '0.055' : '0.16'}, ${id === 'forest' ? '0.30' : '0.26'}, vG) / max(d, 0.5);
         }`,
       fragmentShader: /* glsl */ `
         varying float vS, vG, vA; varying vec3 vC; uniform float uTime, uNight; uniform vec3 uHemi, uSunCol;
@@ -402,6 +406,7 @@ export class LandView {
       this.scatter.hide = deep ? 1 : in_ || (x > -70 && z > -10 && o.dist < 30) ? 0 : -1;
       this.soil.visible = !deep;
     }
+    if (sim.map.pyramid) this.cave = this.piece.userData.depth(cam);
     this.scatter.update(camera);
     for (const b of this.big) {
       const d = b.m.position.distanceTo(cam);
