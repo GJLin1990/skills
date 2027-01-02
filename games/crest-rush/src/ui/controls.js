@@ -43,7 +43,7 @@ const TOUCH = `<div class="demo-box"><div class="phone">
   ${DEMO}
   <p class="cap c-steer"><b>${side('左手', '右手')}</b>前推油門，後拉倒車</p>
   <p class="cap c-act"><b>${side('右手', '左手')}</b>點道具框就能用，旁邊圓的是煞車</p>
-</div><div class="row hand"><span class="lab">慣用手</span>${HAND}</div></div><p class="tip">手指放在${side('左下', '右下')}任何地方，方向盤都會跟過來。</p>`;
+</div><div class="row hand"><span class="lab">慣用手</span>${HAND}</div></div><p class="tip">方向盤固定在${side('左下', '右下')}，手指放上去就會前進，拉到最下面才是煞車。</p>`;
 
 const PAD = `<svg class="gamepad" viewBox="0 0 480 220" aria-hidden="true">
   <path class="g-body" d="M150 58h180c34 0 52 18 61 52l14 54c6 26-22 42-41 22l-34-36H150l-34 36c-19 20-47 4-41-22l14-54c9-34 27-52 61-52z"/>

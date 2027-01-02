@@ -74,25 +74,31 @@ for (const [name, width, height] of [['橫拿', 844, 340], ['最小的手機', 5
     // 手指移動會等到下一格畫面才送進網頁，等兩格再讀，不然讀到的是上一個動作
     const read = () => p.evaluate(async () => { for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 20))); const g = window.__game.input; return { s: +g.touch.steer.toFixed(2), g: +g.touch.gas.toFixed(2), b: +g.touch.back.toFixed(2), brake: g.touch.brake, box: [g.touch.box0, g.touch.box1] }; });
     const s = mid('搖桿');
+    const r = (P.o.搖桿[2] - P.o.搖桿[0]) / 2;
+    const where = async () => (await place('.touch')).o.搖桿.join();
+    const home = await where();
     const go = async (dx, dy, ...more) => { await T('touchMove', [[...scr([s[0] + dx, s[1] + dy]), 1], ...more]); return read(); };
     await T('touchStart', [[...scr(s), 1]]);
-    const R = { 前: await go(0, -44), 左: await go(-44, 0), 右: await go(44, 0), 後: await go(0, 44) };
+    const R = { 前: await go(0, -44), 左: await go(-44, 0), 右: await go(44, 0), 後: await go(0, r * 0.85) };
     await go(30, -20);
     const k = [...scr(mid('煞車')), 2];
     await T('touchStart', [[...scr([s[0] + 30, s[1] - 20]), 1], k]);
     R.邊轉邊煞 = await read();
     await T('touchEnd', []);
-    // 玩久了拇指慢慢往下滑、手掌碰一下又離開，車子都不能自己慢下來；用力往後拉要煞得住
+    // 一路往上推很高再拉下來、玩久了慢慢往下滑、手掌碰一下又離開，車子都不能自己慢下來；拉到最下面要煞得住。方向盤從頭到尾不能動
     const step = (k) => p.evaluate((k) => { const g = window.__game; const o = {}; for (let i = 0; i < k; i++) g.input.read(o, 1 / 60, g.sim.player); return [o.throttle, +o.brake.toFixed(2)]; }, k);
     await T('touchStart', [[...scr([s[0], s[1] - 30]), 7]]);
-    for (let y = -30; y <= 30; y += 4) { await T('touchMove', [[...scr([s[0], s[1] + y]), 7]]); await read(); R.慢慢往下滑 = await step(20); if (R.慢慢往下滑[0] < 1 || R.慢慢往下滑[1]) break; }
-    const palm = [...scr([s[0] + (P.o.煞車[0] > s[0] ? 50 : -50), s[1] - 60]), 8];
-    await T('touchStart', [[...scr([s[0], s[1] + 30]), 7], palm]);
+    for (const y of [-r * 1.6, -r * 2.5, -r, -10, 0]) { await T('touchMove', [[...scr([s[0] + (y < -r ? 30 : 0), s[1] + y]), 7]]); await read(); R.推高再拉下來 = await step(10); R.位置 ??= (await where()) !== home ? '方向盤跑掉了' : undefined; if (R.推高再拉下來[0] < 1 || R.推高再拉下來[1]) break; }
+    R.回到中間 = (await read()).s;
+    for (let y = -30; y <= r * 0.6; y += 4) { await T('touchMove', [[...scr([s[0], s[1] + y]), 7]]); await read(); R.慢慢往下滑 = await step(20); if (R.慢慢往下滑[0] < 1 || R.慢慢往下滑[1]) break; }
+    const palm = [...scr([s[0] + (P.o.煞車[0] > s[0] ? 1 : -1) * r, s[1] - r]), 8];
+    await T('touchStart', [[...scr([s[0], s[1] + r * 0.5]), 7], palm]);
+    R.手掌按著 = (await read()).s;
     await T('touchEnd', [palm]); // 只放開手掌，拇指還按著
-    await T('touchMove', [[...scr([s[0] + 3, s[1] + 29]), 7]]);
+    await T('touchMove', [[...scr([s[0] + 3, s[1] + r * 0.48]), 7]]);
     await read();
     R.手掌誤碰 = await step(1);
-    await T('touchMove', [[...scr([s[0], s[1] + 58]), 7]]);
+    await T('touchMove', [[...scr([s[0], s[1] + r * 0.9]), 7]]);
     await read();
     R.用力後拉 = await step(1);
     await T('touchEnd', []);
@@ -105,6 +111,10 @@ for (const [name, width, height] of [['橫拿', 844, 340], ['最小的手機', 5
     t(R.後.b > 0.3, '往後拉沒有倒車');
     t(R.邊轉邊煞.brake && R.邊轉邊煞.s > 0.5, '不能邊轉邊煞車');
     t(R.慢慢往下滑[0] === 1 && !R.慢慢往下滑[1], '拇指往下滑，車子自己變慢');
+    t(R.推高再拉下來[0] === 1 && !R.推高再拉下來[1], '推高再拉下來，車子變慢');
+    t(!R.位置 && (await where()) === home, '方向盤跑掉了');
+    t(!R.回到中間, '手指回到方向盤中間，車子沒有回正');
+    t(!R.手掌按著, '手掌誤碰，車子自己轉彎');
     t(R.手掌誤碰[0] === 1, '手掌誤碰以後車子自己變慢');
     t(!R.用力後拉[0] && R.用力後拉[1] > 0.3, '往後拉煞不住');
     t(R.左框.box[0] && !R.左框.box[1], '左框沒按到');

@@ -55,7 +55,7 @@ for (const [name, viewport, raw] of [['直拿', P], ['橫拿', L], ['直拿・�
   if (shots) fs.writeFileSync(`${shots}/zoom-${name}.png`, Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   // 放大後推搖桿：往遊戲裡的「前」推，要真的是油門
   const stick = await p.evaluate(() => {
-    const pad = document.querySelector('.t-steer').getBoundingClientRect();
+    const pad = document.querySelector('.touch .t-stick').getBoundingClientRect();
     const rot = document.getElementById('app').hasAttribute('data-rot');
     const V = visualViewport;
     const [x, y] = [pad.left + pad.width * 0.5, pad.top + pad.height * 0.5];

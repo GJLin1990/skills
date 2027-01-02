@@ -10,14 +10,15 @@ export function keySteer(st, k, dt) {
 }
 
 /**
- * 手機圓形搖桿：前推＝油門，左右＝轉向，後拉＝煞車再倒車。
- * 左右 46 px 到底，甩尾時好控制角度，滑過頭時中心跟著手指，往回滑一小段就立刻換邊。
- * 拇指按久了會慢慢往下滑：推過一次油門以後，只要手指還在、沒有用力往後拉，油門就一直踩著，
- * 中心也慢慢跟下來，不會玩一玩車子自己變慢、甚至變成煞車。要停就後拉或放手。
+ * 手機方向盤：中心固定在畫面上，永遠不會跟著手指跑。
+ * 手指在中心的左邊就左轉、右邊就右轉，越遠轉越多，推到 r 就到底。
+ * 比賽中手指放在上面就是油門，推太高再放低也不會斷；拉到最下面那一塊才是煞車、倒車。
+ * 倒數時不算，要真的往前推才踩油門，起步的時機自己抓。
  */
 export class TouchStick {
   constructor(r = 46) {
     this.r = r;
+    this.live = false;
     this.up();
   }
 
@@ -25,11 +26,12 @@ export class TouchStick {
     Object.assign(this, { x: 0, y: 0, x0: 0, y0: 0, dx: 0, dy: 0, steer: 0, gas: 0, back: 0, go: false });
   }
 
-  /** hx、hy：搖桿原本的中心。按在搖桿上就依位置立刻反應，按在遠處則搖桿移到手指下 */
-  down(x, y, hx = x, hy = y) {
-    const on = Math.hypot(x - hx, y - hy) < 92;
-    this.x0 = on ? hx : x;
-    this.y0 = on ? hy : y;
+  /** hx、hy：方向盤的中心。從按下去的那一刻就照手指在方向盤的哪一邊反應 */
+  down(x, y, hx, hy) {
+    this.x0 = hx;
+    this.y0 = hy;
+    this.back = 0;
+    this.go = this.live;
     this.move(x, y);
   }
 
@@ -37,37 +39,28 @@ export class TouchStick {
     const { r } = this;
     this.x = x;
     this.y = y;
-    let dx = x - this.x0;
-    let dy = y - this.y0;
-    if (Math.abs(dx) > r) this.x0 += dx - Math.sign(dx) * r;
-    if (Math.abs(dy) > r * 1.6) this.y0 += dy - Math.sign(dy) * r * 1.6;
-    dx = clamp(dx, -r, r);
-    dy = clamp(dy, -r, r);
-    this.dx = dx;
-    this.dy = dy;
+    const dx = (this.dx = x - this.x0);
+    const dy = (this.dy = y - this.y0);
     const a = Math.abs(dx);
-    this.steer = a < 3 ? 0 : Math.sign(dx) * Math.min(1, (a - 3) / (r - 3)) ** 0.8;
-    const f = -dy / r; // 前推為正
-    const go = this.go && this.live;
-    const back = f < -0.42 && -f > (go ? 0.75 : 0.5) * Math.abs(this.steer);
-    this.back = back ? clamp(0.3 + (-f - 0.42) / 0.4, 0, 1) : 0;
+    this.steer = a < 5 ? 0 : Math.sign(dx) * Math.min(1, (a - 5) / (r - 5)) ** 0.8;
+    // 煞車只在最下面那一塊；已經在煞車就放寬一點，不會在邊界上一下煞一下衝
+    const [low, side] = this.back ? [0.6, 0.8] : [0.8, 1.1];
+    this.back = dy > low * r && dy > side * a ? clamp(0.5 + (dy / r - 0.8) / 0.4, 0.3, 1) : 0;
     // 只往旁邊推也會前進，水上摩托沒有推力就轉不動
-    this.gas = !back && (go || f >= 0.2 || Math.abs(this.steer) > 0.15) ? 1 : 0;
-    this.go = this.gas > 0;
+    this.gas = !this.back && ((this.go && this.live) || dy <= -0.2 * r || Math.abs(this.steer) > 0.15) ? 1 : 0;
+    this.go = this.gas > 0 || (this.live && this.go);
   }
 
   /** 每一步叫一次。live：正在比賽（倒數的時候推了又放回中間，要能重新抓起步） */
-  tick(dt, live) {
+  tick(live) {
     this.live = live;
-    // 慢慢跟：只吃掉不知不覺的下滑，真的往後拉一定比它快。中心就在拇指下面，滑到螢幕最底下也還有空間拉
-    if (live && this.go && this.y0 < this.y) this.y0 = Math.min(this.y, this.y0 + 15 * dt);
     this.move(this.x, this.y);
   }
 }
 
 /**
  * 手機煞車鍵：直線按是煞車；轉彎時按就甩尾入彎，會慢一點、但彎得更緊。
- * 停住就好，倒車交給搖桿後拉。
+ * 停住就好，倒車交給方向盤往下拉。
  */
 export function brakePedal(c, p) {
   // 甩尾擦到浮欄時不要突然變成真煞車，否則會停在邊上

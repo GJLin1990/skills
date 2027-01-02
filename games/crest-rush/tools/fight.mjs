@@ -46,8 +46,8 @@ while (!m.finished && sim.raceT < 400) {
     c.steer = A.keySteer(st, key, DT);
     intent = key;
   } else {
-    // 拇指每秒最多滑 420 px，用力時會滑過頭
-    const tx = u * 80;
+    // 拇指每秒最多滑 420 px，用力時會滑到方向盤外面一點
+    const tx = u * +(process.env.AMP ?? 55);
     const dx = Math.max(-420 * DT, Math.min(420 * DT, tx - finger));
     finger += dx;
     ts.move(finger, -30);

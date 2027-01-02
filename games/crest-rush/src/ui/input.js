@@ -74,30 +74,30 @@ export class Input {
       t.steer = ts.steer;
       t.gas = ts.gas;
       t.back = ts.back;
+      // 方向盤不動，只亮箭頭：有油門亮上面，煞車倒車亮下面
       const st = this.stick.style;
-      st.left = `${ts.x0 - pad.offsetLeft}px`;
-      st.top = `${Math.min(ts.y0 - pad.offsetTop, pad.offsetHeight - this.stickR)}px`;
-      // 推得再遠，方向盤也只靠過去一點點
-      const k = Math.max(ts.r, Math.hypot(ts.dx, ts.dy));
-      st.setProperty('--s', (ts.dx / k).toFixed(2));
-      st.setProperty('--g', (-ts.dy / k).toFixed(2));
+      st.setProperty('--s', ts.steer.toFixed(2));
+      st.setProperty('--g', (ts.back ? -ts.back : ts.gas).toFixed(2));
     });
     pad.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' || e.target.closest('button')) return;
+      const f = toFrame(e);
+      const { stick } = this;
+      const m = getComputedStyle(stick);
+      const [hx, hy] = [pad.offsetLeft + parseFloat(m.left), pad.offsetTop + parseFloat(m.top)];
+      const R = stick.offsetWidth / 2;
+      // 離方向盤太遠的不算。已經有手指在開了，手掌或另一根手指要真的按在方向盤上才換它
+      if (Math.hypot(f.x - hx, f.y - hy) > R * (this.stickId === null ? 2.6 : 1.2)) return;
       // 新的手指優先：舊手指的放開事件就算漏掉，也不會卡在同一個方向
-      if (this.stickId !== null) this.old = { id: this.stickId, x0: ts.x0, y0: ts.y0, go: ts.go };
+      if (this.stickId !== null) this.old = { id: this.stickId, go: ts.go };
       this.stickId = e.pointerId;
       try {
         pad.setPointerCapture(e.pointerId);
       } catch {
         /* 合成事件沒有 capture */
       }
-      this.stick.removeAttribute('style');
-      const f = toFrame(e);
-      const { stick } = this;
-      this.stickR = stick.offsetWidth / 2 + 4; // 畫出來的圈圈不要超出螢幕下緣
-      const m = getComputedStyle(stick);
-      ts.down(f.x, f.y, pad.offsetLeft + parseFloat(m.left), pad.offsetTop + parseFloat(m.top));
+      ts.r = R * 0.85; // 推到箭頭的位置就到底
+      ts.down(f.x, f.y, hx, hy);
       stick.classList.add('on');
       this.touch.used = true;
       apply();
@@ -106,7 +106,7 @@ export class Input {
       // 手掌或另一根手指誤碰又離開，原本的拇指還在推：接回來，不要讓車子滑行
       if (this.stickId === null && this.old?.id === e.pointerId) {
         this.stickId = e.pointerId;
-        [ts.x0, ts.y0, ts.go] = [this.old.x0, this.old.y0, this.old.go];
+        ts.go = this.old.go;
         this.old = null;
         this.stick.classList.add('on');
       }
@@ -201,10 +201,11 @@ export class Input {
 
   /** 寫入車子的控制量。ski 給煞車鍵判斷要煞車還是甩尾 */
   read(out, dt, ski) {
+    this.ts.live = !!ski;
     if (this.stickId !== null) {
-      const { y0, gas } = this.ts;
-      this.ts.tick(dt, !!ski);
-      if (y0 !== this.ts.y0 || gas !== this.ts.gas) this.applyStick();
+      const { gas } = this.ts;
+      this.ts.tick(!!ski);
+      if (gas !== this.ts.gas) this.applyStick();
     }
     const d = this.down;
     const t = this.touch;
