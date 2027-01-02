@@ -12,7 +12,8 @@ export function keySteer(st, k, dt) {
 /**
  * 手機圓形搖桿：前推＝油門，左右＝轉向，後拉＝煞車再倒車。
  * 左右行程短（38 px 到底），滑過頭時中心跟著手指，往回滑一小段就立刻換邊。
- * 前後的中心比較不會跑，鬆一點力不會誤踩煞車。
+ * 拇指按久了會慢慢往下滑：推過一次油門以後，只要手指還在、沒有用力往後拉，油門就一直踩著，
+ * 中心也慢慢跟下來，不會玩一玩車子自己變慢、甚至變成煞車。要停就後拉或放手。
  */
 export class TouchStick {
   constructor(r = 38) {
@@ -21,7 +22,7 @@ export class TouchStick {
   }
 
   up() {
-    Object.assign(this, { x0: 0, y0: 0, dx: 0, dy: 0, steer: 0, gas: 0, back: 0 });
+    Object.assign(this, { x: 0, y: 0, x0: 0, y0: 0, dx: 0, dy: 0, steer: 0, gas: 0, back: 0, go: false });
   }
 
   /** hx、hy：搖桿原本的中心。按在搖桿上就依位置立刻反應，按在遠處則搖桿移到手指下 */
@@ -34,6 +35,8 @@ export class TouchStick {
 
   move(x, y) {
     const { r } = this;
+    this.x = x;
+    this.y = y;
     let dx = x - this.x0;
     let dy = y - this.y0;
     if (Math.abs(dx) > r) this.x0 += dx - Math.sign(dx) * r;
@@ -45,10 +48,20 @@ export class TouchStick {
     const a = Math.abs(dx);
     this.steer = a < 3 ? 0 : Math.sign(dx) * Math.min(1, (a - 3) / (r - 3)) ** 0.8;
     const f = -dy / r; // 前推為正
-    const back = f < -0.42 && -f > 0.5 * Math.abs(this.steer);
+    const go = this.go && this.live;
+    const back = f < -0.42 && -f > (go ? 0.75 : 0.5) * Math.abs(this.steer);
     this.back = back ? clamp(0.3 + (-f - 0.42) / 0.4, 0, 1) : 0;
     // 只往旁邊推也會前進，水上摩托沒有推力就轉不動
-    this.gas = back || Math.hypot(dx, dy) < r * 0.18 ? 0 : f >= 0.2 ? 1 : Math.abs(this.steer) > 0.15 ? lerp(0.8, 1, clamp(f / 0.2, 0, 1)) : 0;
+    this.gas = !back && (go || f >= 0.2 || Math.abs(this.steer) > 0.15) ? 1 : 0;
+    this.go = this.gas > 0;
+  }
+
+  /** 每一步叫一次。live：正在比賽（倒數的時候推了又放回中間，要能重新抓起步） */
+  tick(dt, live) {
+    this.live = live;
+    // 慢慢跟：只吃掉不知不覺的下滑，真的往後拉一定比它快。中心就在拇指下面，滑到螢幕最底下也還有空間拉
+    if (live && this.go && this.y0 < this.y) this.y0 = Math.min(this.y, this.y0 + 15 * dt);
+    this.move(this.x, this.y);
   }
 }
 

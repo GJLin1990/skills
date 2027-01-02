@@ -69,6 +69,7 @@ node tools/fight.mjs swipe normal 3          # 抓「往左打卻往右跑」
 node tools/sound.mjs                         # 48k／44.1k／24k 取樣率的裝置都要真的有輸出
 node tools/net.mjs forest item 3 80 [leave|host|sleep]   # 連線：2～3 台裝置、會延遲的假網路，跑完整場比名次與中招
 node tools/greenlight.mjs tale               # 綠燈前有沒有車偷跑（連線版：HITCH=450 node tools/online.mjs p2p，讓其中一台一直卡頓）
+node tools/speed.mjs                         # 搖桿：拇指慢慢往下滑不會斷油，往後拉煞得住
 node tools/hand.mjs                          # 慣用左手：搖桿和按鈕換邊後推得準、按得到、不重疊
 node tools/zoom.mjs                          # 比賽中網頁被兩指放大，按鈕還在不在、搖桿準不準
 node tools/rotate.mjs                        # 手機轉橫時瀏覽器報錯尺寸、一直跳，畫面還是鋪滿、不會抖

@@ -53,7 +53,7 @@ export class Input {
     this.down = {};
     this.tap = 0;
     Object.assign(this.touch, { steer: 0, gas: 0, back: 0, box0: false, box1: false, brake: false });
-    this.stickId = null;
+    this.stickId = this.old = null;
     if (this.stick) {
       this.ts.up();
       this.stick.classList.remove('on');
@@ -68,7 +68,7 @@ export class Input {
     this.stick = pad.querySelector('.t-stick'); // 教學頁也有一份示範用的，別抓錯
     this.stickId = null;
     const ts = (this.ts = new TouchStick());
-    const apply = () => {
+    const apply = (this.applyStick = () => {
       const t = this.touch;
       if (ts.gas > 0.5 && !(t.gas > 0.5)) this.pressed = performance.now();
       t.steer = ts.steer;
@@ -76,15 +76,16 @@ export class Input {
       t.back = ts.back;
       const st = this.stick.style;
       st.left = `${ts.x0 - pad.offsetLeft}px`;
-      st.top = `${ts.y0 - pad.offsetTop}px`;
+      st.top = `${Math.min(ts.y0 - pad.offsetTop, pad.offsetHeight - 46)}px`;
       // 球鈕留在圓圈內
       const k = Math.max(ts.r, Math.hypot(ts.dx, ts.dy));
       st.setProperty('--s', (ts.dx / k).toFixed(2));
       st.setProperty('--g', (-ts.dy / k).toFixed(2));
-    };
+    });
     pad.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' || e.target.closest('button')) return;
       // 新的手指優先：舊手指的放開事件就算漏掉，也不會卡在同一個方向
+      if (this.stickId !== null) this.old = { id: this.stickId, x0: ts.x0, y0: ts.y0, go: ts.go };
       this.stickId = e.pointerId;
       try {
         pad.setPointerCapture(e.pointerId);
@@ -101,12 +102,20 @@ export class Input {
       apply();
     });
     pad.addEventListener('pointermove', (e) => {
+      // 手掌或另一根手指誤碰又離開，原本的拇指還在推：接回來，不要讓車子滑行
+      if (this.stickId === null && this.old?.id === e.pointerId) {
+        this.stickId = e.pointerId;
+        [ts.x0, ts.y0, ts.go] = [this.old.x0, this.old.y0, this.old.go];
+        this.old = null;
+        this.stick.classList.add('on');
+      }
       if (e.pointerId !== this.stickId) return;
       const f = toFrame(e);
       ts.move(f.x, f.y);
       apply();
     });
     const up = (e) => {
+      if (e.pointerId === this.old?.id) this.old = null;
       if (e.pointerId !== this.stickId) return;
       this.stickId = null;
       ts.up();
@@ -191,6 +200,11 @@ export class Input {
 
   /** 寫入車子的控制量。ski 給煞車鍵判斷要煞車還是甩尾 */
   read(out, dt, ski) {
+    if (this.stickId !== null) {
+      const { y0, gas } = this.ts;
+      this.ts.tick(dt, !!ski);
+      if (y0 !== this.ts.y0 || gas !== this.ts.gas) this.applyStick();
+    }
     const d = this.down;
     const t = this.touch;
     const g = this.#gamepad();
