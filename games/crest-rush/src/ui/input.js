@@ -59,7 +59,6 @@ export class Input {
       this.stick.classList.remove('on');
       this.stick.removeAttribute('style');
     }
-    this.arrow = {};
     for (const b of this.btns ?? []) b.classList.remove('on');
   }
 
@@ -84,7 +83,7 @@ export class Input {
       st.setProperty('--g', (-ts.dy / k).toFixed(2));
     };
     pad.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' || e.target.closest('button') || this.root.dataset.steer === 'arrows') return;
+      if (e.pointerType === 'mouse' || e.target.closest('button')) return;
       // 新的手指優先：舊手指的放開事件就算漏掉，也不會卡在同一個方向
       this.stickId = e.pointerId;
       try {
@@ -121,11 +120,7 @@ export class Input {
       const k = b.dataset.hold;
       let touch = true;
       const set = (v) => {
-        if (k === 'left' || k === 'right') {
-          this.arrow ??= {};
-          this.arrow[k] = v;
-          this.touch.steer = (this.arrow.right ? 1 : 0) - (this.arrow.left ? 1 : 0);
-        } else this.touch[k] = v;
+        this.touch[k] = v;
         b.classList.toggle('on', v);
         if (v) {
           this.tap |= BOX[k] ?? 0;
@@ -195,19 +190,17 @@ export class Input {
   }
 
   /** 寫入車子的控制量。ski 給煞車鍵判斷要煞車還是甩尾 */
-  read(out, dt, auto, ski) {
+  read(out, dt, ski) {
     const d = this.down;
     const t = this.touch;
     const g = this.#gamepad();
     // 鍵盤方向做一點漸進，輕點可以微調
     const kt = (d.right ? 1 : 0) - (d.left ? 1 : 0);
     out.steer = clamp(keySteer(this.key, kt, dt) + t.steer + g.steer, -1, 1);
-    const arrows = this.root.dataset.steer === 'arrows';
-    const autoOn = auto && !d.down && !t.back && !t.brake && g.brake < 0.1;
-    out.throttle = Math.max(d.up ? 1 : 0, g.throttle, t.gas, autoOn ? 1 : 0);
+    out.throttle = Math.max(d.up ? 1 : 0, g.throttle, t.gas);
     out.brake = Math.max(d.down ? 1 : 0, g.brake, t.back);
     out.drift = !!(d.drift || g.drift);
-    if (t.brake) brakePedal(out, ski, arrows);
+    if (t.brake) brakePedal(out, ski);
     out.use |= this.tap; // 車子用掉之後會自己清掉
     this.tap = 0;
     out.pitch = 0;

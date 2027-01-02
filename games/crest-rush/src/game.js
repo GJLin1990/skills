@@ -328,7 +328,7 @@ export class Game {
     this.el.whoCar.textContent = c.car;
     this.el.whoNote.textContent = c.note;
     const o = d.opts;
-    const val = { level: d.level, time: d.times[this.sim.map.id], quality: o.quality, assist: o.assist ? 'on' : 'off', autoGas: o.autoGas || o.steerMode === 'arrows' ? 'on' : 'off', far: o.far ? 'on' : 'off', steerMode: o.steerMode, hand: o.hand, boardTab: this.boardTab ?? d.level, boardMap: this.boardMap ?? this.sim.map.id, deckTab: this.deckTab ?? 'how', device: this.device ?? 'touch' };
+    const val = { level: d.level, time: d.times[this.sim.map.id], quality: o.quality, assist: o.assist ? 'on' : 'off', far: o.far ? 'on' : 'off', hand: o.hand, boardTab: this.boardTab ?? d.level, boardMap: this.boardMap ?? this.sim.map.id, deckTab: this.deckTab ?? 'how', device: this.device ?? 'touch' };
     for (const e of this.root.querySelectorAll('[data-tab]')) e.hidden = e.dataset.tab !== val.deckTab;
     for (const e of this.root.querySelectorAll('[data-dev]')) e.hidden = e.dataset.dev !== val.device;
     for (const s of this.root.querySelectorAll('[data-seg]')) for (const b of s.children) {
@@ -360,10 +360,10 @@ export class Game {
         o.quality = v;
         this.rebuild();
       }
-    } else if (seg === 'assist' || seg === 'autoGas' || seg === 'far') {
+    } else if (seg === 'assist' || seg === 'far') {
       o[seg] = v === 'on';
       if (seg === 'far') this.#syncView();
-    } else if (seg === 'steerMode' || seg === 'hand') {
+    } else if (seg === 'hand') {
       o[seg] = v;
       this.input.release(); // 搖桿換位置了，還按著的手指不算
     }
@@ -374,7 +374,6 @@ export class Game {
 
   applyOpts() {
     this.audio?.apply({ sfx: this.muted ? 0 : this.opts.sfx, music: this.muted ? 0 : this.opts.music });
-    this.root.dataset.steer = this.opts.steerMode;
     this.root.dataset.hand = this.opts.hand;
   }
 
@@ -1202,12 +1201,12 @@ export class Game {
         p.pilot.update(DT);
         return;
       }
-      this.input.read(p.controls, DT, this.touchMode && (this.opts.autoGas || this.opts.steerMode === 'arrows'), p);
+      this.input.read(p.controls, DT, p);
       if (p.dizzy > 0) p.controls.steer *= -1; // 方向相反
       if (this.opts.assist) assist(p, this.sim.track, this.mode === 'item' ? 'normal' : this.board);
       else p.cushion = 0;
       this.stage.chase.back = this.input.lookBack;
-    } else if (this.state === 'count') this.input.read((this.dummy ??= {}), DT, false);
+    } else if (this.state === 'count') this.input.read((this.dummy ??= {}), DT);
     else if (this.state === 'select') Object.assign(p.controls, { throttle: 0, brake: 0, steer: 0, drift: false, use: 0 });
   }
 
@@ -1227,7 +1226,7 @@ export class Game {
         this.lastCount = n;
         this.stage.light.set(COUNT + 1 - n);
         this.sfx('beep');
-        if (n === COUNT) this.hud.toast(this.touchMode ? (this.opts.steerMode === 'arrows' || this.opts.autoGas ? '第三顆紅燈亮起，再按住道具框，起步會衝' : '第三顆紅燈亮起再往前推，起步會衝') : '第三顆紅燈亮起再催油門，起步會衝');
+        if (n === COUNT) this.hud.toast(this.touchMode ? '第三顆紅燈亮起再往前推，起步會衝' : '第三顆紅燈亮起再催油門，起步會衝');
       }
       if (this.countT <= 0) {
         this.state = 'race';

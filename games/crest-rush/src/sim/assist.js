@@ -54,9 +54,9 @@ export class TouchStick {
 
 /**
  * 手機煞車鍵：直線按是煞車；轉彎時按就甩尾入彎，會慢一點、但彎得更緊。
- * reverse = false 時停住就好（倒車交給搖桿後拉）。
+ * 停住就好，倒車交給搖桿後拉。
  */
-export function brakePedal(c, p, reverse = false) {
+export function brakePedal(c, p) {
   // 甩尾擦到浮欄時不要突然變成真煞車，否則會停在邊上
   if (p && (p.drift || (Math.abs(c.steer) > 0.3 && (p.fspeed > 12.5 || (p.rail > 0 && p.speed > 7))))) {
     c.drift = true;
@@ -64,7 +64,7 @@ export function brakePedal(c, p, reverse = false) {
     c.brake = 0.07;
   } else {
     c.throttle = 0;
-    c.brake = reverse || !p || p.fspeed > 0.6 ? 1 : 0;
+    c.brake = !p || p.fspeed > 0.6 ? 1 : 0;
   }
 }
 

@@ -129,11 +129,9 @@ for (const [name, width, height] of [['橫拿', 844, 340], ['最小的手機', 5
   await p.evaluate(() => { const g = window.__game; g.action('back'); g.action('resume'); g.frame(1 / 60); });
   check(await drive('換回右手'), 'right', '換回右手');
   await snap('比賽-右手');
-  // 左手＋方向鍵
-  await p.evaluate(() => { const g = window.__game; g.opts.hand = 'left'; g.opts.steerMode = 'arrows'; g.applyOpts(); g.frame(1 / 60); });
-  const arrows = await p.evaluate(() => { const rot = document.getElementById('app').hasAttribute('data-rot'); const w = rot ? innerHeight : innerWidth; return [...document.querySelectorAll('.t-arrows .pad')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.hold, (rot ? (r.top + r.bottom) / 2 : (r.left + r.right) / 2) / w]; }); });
-  if (!(arrows[0][0] === 'left' && arrows[0][1] > 0.5 && arrows[1][1] > arrows[0][1] && arrows[1][1] < 1)) bad.push(`方向鍵位置不對 ${JSON.stringify(arrows)}`);
-  await snap('比賽-左手方向鍵');
+  // 沒碰搖桿就沒有油門。以前存過的自動油門、方向鍵都要失效
+  const auto = await p.evaluate(() => { const g = window.__game; Object.assign(g.opts, { steerMode: 'arrows', autoGas: true }); g.applyOpts(); g.frame(1 / 60); const o = {}; g.input.read(o, 1 / 60, g.sim.player); return [o.throttle, !!document.querySelector('.touch .t-stick').offsetWidth, /自動油門|方向鍵<\/button>/.test(document.body.innerHTML)]; });
+  if (auto[0] || !auto[1] || auto[2]) bad.push(`自動油門或方向鍵還在 ${auto}`);
   ok &&= !bad.length;
   console.log(bad.length ? 'FAIL' : 'PASS', name, bad.join('　'));
   await c.close();

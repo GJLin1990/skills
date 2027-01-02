@@ -14,7 +14,7 @@ const DEFAULTS = {
   level: 'normal',
   map: 'forest',
   times: TIMES,
-  opts: { sfx: 0.8, music: 0.5, autoGas: false, steerMode: 'stick', hand: 'right', assist: true, quality: 'auto', far: false },
+  opts: { sfx: 0.8, music: 0.5, hand: 'right', assist: true, quality: 'auto', far: false },
   boards: {},
   ghosts: {},
 };
@@ -53,9 +53,7 @@ function clean(input) {
   const p = raw.opts ?? {};
   o.opts.sfx = num(p.sfx, 0, 1, 0.8);
   o.opts.music = num(p.music, 0, 1, 0.5);
-  o.opts.autoGas = p.autoGas === true;
   o.opts.assist = p.assist !== false;
-  o.opts.steerMode = p.steerMode === 'arrows' ? 'arrows' : 'stick';
   o.opts.hand = p.hand === 'left' ? 'left' : 'right';
   o.opts.quality = ['auto', '0', '1', '2'].includes(p.quality) ? p.quality : 'auto';
   o.opts.far = p.far === true;

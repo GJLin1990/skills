@@ -17,7 +17,7 @@ for (const name of names.split(',')) {
   const t0 = Date.now();
   const k = h / 450; // 介面照手機橫拿的大小排，再放大
   const c = await b.newContext({ viewport: { width: Math.round(w / k), height: 450 }, hasTouch: true, isMobile: true, deviceScaleFactor: k });
-  await c.addInitScript((s) => localStorage.setItem('crest-rush', JSON.stringify(s)), { v: 2, map: S.map, char: S.char ?? 'shiba', level: S.level ?? 'normal', times: { [S.map]: S.time ?? 'day' }, ghosts: S.ghost ? { [S.map]: await ghost(S.map, S.char ?? 'shiba') } : {}, opts: { quality: '2', autoGas: true } });
+  await c.addInitScript((s) => localStorage.setItem('crest-rush', JSON.stringify(s)), { v: 2, map: S.map, char: S.char ?? 'shiba', level: S.level ?? 'normal', times: { [S.map]: S.time ?? 'day' }, ghosts: S.ghost ? { [S.map]: await ghost(S.map, S.char ?? 'shiba') } : {}, opts: { quality: '2' } });
   // 計時器也照我們的時間走：window.__T 有值以後，setTimeout 和 performance.now 都不看真的時鐘
   await c.addInitScript(() => {
     const [later, stop, now] = [window.setTimeout.bind(window), window.clearTimeout.bind(window), performance.now.bind(performance)];

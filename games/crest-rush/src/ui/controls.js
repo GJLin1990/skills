@@ -22,9 +22,6 @@ const DEMO = `<div class="quad">${pad('div', 'brake', '', '煞車').replace(' da
 /** 圓形搖桿：球鈕是玩家選的小動物，手指往哪推牠就往哪跑 */
 const CHEV = [['cu', 0], ['cr', 90], ['cd', 180], ['cl', 270]].map(([c, r]) => `<path class="${c}" transform="rotate(${r} 60 60)" d="M52 17l8-8 8 8z"/>`).join('');
 export const STICK = `<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="plate" cx="60" cy="60" r="56"/><circle class="rim" cx="60" cy="60" r="56"/><circle class="well" cx="60" cy="60" r="36"/>${CHEV}</svg><div class="t-knob"></div>`;
-const ARROW = { left: 'M59 26 35 50l24 24', right: 'M41 26l24 24-24 24' };
-export const arrow = (k, label) => `<button class="pad p-${k}" data-hold="${k}" aria-label="${label}">${face(k, `<path d="${ARROW[k]}"/>`)}</button>`;
-
 /* ------------------------------------------------ 操作圖解 */
 const key = (cap, act, codes, cls = '') => `<div class="key ${cls}" data-code="${codes}"><b>${cap}</b><span>${act}</span></div>`;
 const KEYS = `<div class="kbd">

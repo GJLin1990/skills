@@ -1,7 +1,7 @@
 // 介面骨架。文字集中在這裡，方便抽字做子集字型。
 import { LOGO } from './logo.js';
 import { BYLINE } from './byline.js';
-import { HAND, HOW, STICK, QUAD, arrow } from './controls.js';
+import { HAND, HOW, STICK, QUAD } from './controls.js';
 import { PIN_BTN, PIN_PAGE } from './install.js';
 
 export const MARKUP = `
@@ -17,7 +17,7 @@ export const MARKUP = `
     <button class="btn main net" data-act="online">多人連線</button>
     <button class="btn" data-act="trial">計時賽</button>
     <button class="btn" data-act="board">排行榜</button>
-    <button class="btn" data-act="settings">操作與設定</button>
+    <button class="btn" data-act="settings">玩法與設定</button>
   </nav>
   ${PIN_BTN}
 </section>
@@ -95,7 +95,7 @@ ${PIN_PAGE}
 
 <section class="screen modal" data-screen="settings" hidden>
   <div class="panel deck">
-    <header><h2>操作與設定</h2><div class="seg tabs" data-seg="deckTab" role="tablist" aria-label="分頁"><button data-v="how">操作</button><button data-v="opts">設定</button></div><button class="btn small" data-act="back">返回</button></header>
+    <header><div class="seg tabs" data-seg="deckTab" role="tablist" aria-label="玩法與設定"><button data-v="how">怎麼玩</button><button data-v="opts">設定</button></div><button class="btn small" data-act="back">返回</button></header>
     <div data-tab="how">${HOW}</div>
     <div class="opts" data-tab="opts" hidden>
         <label class="row"><span class="lab">音效</span><input type="range" min="0" max="100" data-opt="sfx"></label>
@@ -104,8 +104,6 @@ ${PIN_PAGE}
         <div class="row"><span class="lab">跟車距離</span><div class="seg" data-seg="far"><button data-v="off">貼近</button><button data-v="on">拉遠</button></div></div>
         <div class="row"><span class="lab">轉向輔助</span><div class="seg" data-seg="assist"><button data-v="on">開</button><button data-v="off">關</button></div></div>
         <div class="row"><span class="lab">慣用手</span>${HAND}</div>
-        <div class="row"><span class="lab">觸控轉向</span><div class="seg" data-seg="steerMode"><button data-v="stick">圓形搖桿</button><button data-v="arrows">方向鍵</button></div></div>
-        <div class="row r-auto"><span class="lab">自動油門</span><div class="seg" data-seg="autoGas"><button data-v="on">開</button><button data-v="off">關</button></div></div>
     </div>
   </div>
 </section>
@@ -116,7 +114,7 @@ ${PIN_PAGE}
     <button class="btn main wide" data-act="resume">繼續比賽</button>
     <button class="btn wide solo" data-act="restart">重新開始</button>
     <button class="btn wide duo" data-act="room">回房間</button>
-    <button class="btn wide" data-act="settings">操作與設定</button>
+    <button class="btn wide" data-act="settings">玩法與設定</button>
     <button class="btn wide" data-act="home">回主選單</button>
   </div>
 </section>
@@ -174,7 +172,7 @@ ${PIN_PAGE}
 ${QUAD}
 <div class="talk" data-id="talk" hidden><div class="bub"><b></b><p><span></span><i></i></p></div><button class="skip" data-act="skip">跳過</button></div>
 <div class="touch" hidden>
-  <div class="t-steer"><div class="t-stick">${STICK}</div><div class="t-arrows">${arrow('left', '左轉')}${arrow('right', '右轉')}</div></div>
+  <div class="t-steer"><div class="t-stick">${STICK}</div></div>
 </div>
 <div class="wait" data-id="wait" role="status" hidden></div>
 <div class="load" data-id="load" hidden role="status"><img alt=""><div><b></b><p></p><i hidden><u></u></i></div></div>`;
