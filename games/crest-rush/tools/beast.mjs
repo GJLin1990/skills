@@ -18,6 +18,7 @@ await p.goto('http://127.0.0.1:5199/?qa', { waitUntil: 'commit' });
 await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
 await p.evaluate(() => window.CavisSplash.kill());
 await p.waitForFunction(() => window.__ready, null, { timeout: 60000 });
+await p.evaluate(async () => { const { U } = await import('/src/view/env.js'); window.__quake = () => U.uQuake.value; });
 await p.evaluate(async () => {
   const g = window.__game;
   g.stopLoop();
@@ -55,7 +56,7 @@ for (const u of us.split(',').map(Number)) {
   for (const x of at) {
     const n = Math.max(1, Math.round((x - now) * 60));
     now += n / 60;
-    const r = await p.evaluate((n) => { const g = window.__game; g.stage.render = () => {}; for (let i = 0; i < n - 1; i++) g.frame(1 / 60); g.stage.render = window.__R; g.frame(1 / 60); const m = g.stage.scenery.monster; return [m.mode, +m.rel.toFixed(1), +m.over.toFixed(2), +m.dread.toFixed(2), +g.sim.player.speed.toFixed(0), +(g.sim.player.slip * 57).toFixed(0)]; }, n);
+    const r = await p.evaluate((n) => { const g = window.__game; g.stage.render = () => {}; for (let i = 0; i < n - 1; i++) g.frame(1 / 60); g.stage.render = window.__R; g.frame(1 / 60); const m = g.stage.scenery.monster; return [m.mode, +m.rel.toFixed(1), +m.over.toFixed(2), +m.dread.toFixed(2), +g.sim.player.speed.toFixed(0), +(g.sim.player.slip * 57).toFixed(0), '波', ...['x', 'y', 'z', 'w'].map((k) => +window.__quake()[k].toFixed(2)), '車', +g.sim.player.p.x.toFixed(0), +g.sim.player.p.z.toFixed(0)]; }, n);
     const f = `${out}/${u.toFixed(3)}_${String(at.indexOf(x)).padStart(2, '0')}.jpg`;
     await p.screenshot({ path: f, type: 'jpeg', quality: 88 });
     console.log(u, x, r.join(' '));

@@ -282,8 +282,11 @@ uniform vec4 uQuake;
 float quake(vec2 p) {
   if (uQuake.w < 0.004) return 0.0;
   float d = length(p - uQuake.xy) - uQuake.z;
-  return uQuake.w * (exp(-d * d * 0.030) + 0.42 * exp(-(d + 13.0) * (d + 13.0) * 0.040)) * smoothstep(90.0, 45.0, uQuake.z);
+  if (abs(d) > 17.0) return 0.0;
+  return uQuake.w * exp(-d * d * 0.015) * cos(d * 0.52) * clamp((90.0 - uQuake.z) / 45.0, 0.0, 1.0); // 一波三折，像抖地毯
 }
+// 貼在路面上的影子和胎痕：多浮起來一點點，波浪經過時才不會被路面吃掉
+float quakeTop(vec2 p) { float q = quake(p); return q + 0.24 * min(1.0, abs(q) * 4.0); }
 `;
 
 /** 讓內建 PBR 材質也吃烘焙日照與大氣透視。extra 可再插入自訂片段 */
@@ -305,7 +308,7 @@ export function patchMaterial(mat, extra = {}) {
         wpos4 = modelMatrix * wpos4;
         vWPos = wpos4.xyz;
         #include <project_vertex>
-        { float qh = quake(wpos4.xz); if (qh > 0.0) { mvPosition.xyz += viewMatrix[1].xyz * qh; gl_Position = projectionMatrix * mvPosition; } }`,
+        { float qh = quake(wpos4.xz); if (qh != 0.0) { mvPosition.xyz += viewMatrix[1].xyz * qh; gl_Position = projectionMatrix * mvPosition; } }`,
       );
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\nuniform sampler2D uNoise, uFine; uniform vec3 uFill; uniform float uDet;\n${SKY_GLSL}\n${SEA_GLSL}\n${extra.fragPars ?? ''}

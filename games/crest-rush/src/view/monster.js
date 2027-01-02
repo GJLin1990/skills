@@ -9,6 +9,7 @@ import { model, solidMaterial } from './solid.js';
 
 const K = 2.9; // 模型 3.7 公尺高，放大成一棟三層樓
 const SIDE = 8.2; // 跑的時候離路緣多遠
+const CLEAR = 11.5; // 身體中心至少離鏡頭多遠
 const WIDE = 2.6; // 在鏡頭後面、經過鏡頭旁邊的時候再讓開多遠
 const SLAM = 4.6; // 拍地板的時候靠近一點，手才拍得到路邊
 const BEHIND = -24;
@@ -53,7 +54,7 @@ export class Monster {
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { uA: { value: 1 }, uQuake: U.uQuake },
-        vertexShader: `varying vec2 vU; ${QUAKE_GLSL} void main() { vU = uv * 2.0 - 1.0; vec4 w = modelMatrix * vec4(position, 1.0); w.y += quake(w.xz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+        vertexShader: `varying vec2 vU; ${QUAKE_GLSL} void main() { vU = uv * 2.0 - 1.0; vec4 w = modelMatrix * vec4(position, 1.0); w.y += quakeTop(w.xz); gl_Position = projectionMatrix * viewMatrix * w; }`,
         fragmentShader: 'varying vec2 vU; uniform float uA; void main() { gl_FragColor = vec4(0.03, 0.02, 0.07, uA * 0.55 * smoothstep(1.0, 0.2, length(vU))); }',
       }),
     );
@@ -66,6 +67,7 @@ export class Monster {
     this.mode = 'stalk'; // stalk 在背後　rush 衝到旁邊　leap 跳到前面　down 拍下去、等車子過去
     this.rel = BEHIND; // 在車子前面幾公尺
     this.off = SIDE + WIDE;
+    this.away = 0;
     this.ph = 0;
     this.fell = -1; // 絆倒多久了，-1 = 沒有
     this.hitT = 9; // 拍下去多久了
@@ -191,6 +193,10 @@ export class Monster {
     const a = sim.track.at(((at % L) + L) % L, 0, {});
     const road = a.y;
     sim.track.at(((at % L) + L) % L, -(a.w + this.off), a);
+    // 車子貼著左邊開、或剛好在彎道內側的時候，鏡頭會離牠很近：看真正的距離再讓開一點，才不會整個畫面都是牠的手
+    const room = hid ? 0 : clamp(CLEAR - Math.hypot(cam.x - a.x, cam.z - a.z), 0, 6);
+    this.away += (room - this.away) * (1 - Math.exp(-dt * (room > this.away ? 12 : 2.5)));
+    if (this.away > 0.01) sim.track.at(((at % L) + L) % L, -(a.w + this.off + this.away), a);
     const land = sim.waves.terrain(a.x, a.z);
     this.low += ((this.mode === 'leap' || this.mode === 'down' ? 2.2 : 6.6) - this.low) * (1 - Math.exp(-dt * 7)); // 拍地板的時候要爬上來，才看得到臉、拍得到路
     const gy = Math.max(land, road - this.low);
@@ -306,7 +312,7 @@ export class Monster {
       g,
       new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, uniforms: { uA: { value: 0 }, uT: { value: 0 }, uUp: { value: 0 }, uX: { value: 0 }, uQuake: U.uQuake },
-        vertexShader: `attribute vec3 aR; varying vec3 vR; ${QUAKE_GLSL} void main() { vR = aR; vec3 w = position; w.y += quake(w.xz); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+        vertexShader: `attribute vec3 aR; varying vec3 vR; ${QUAKE_GLSL} void main() { vR = aR; vec3 w = position; w.y += quakeTop(w.xz); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
         fragmentShader: /* glsl */ `
           varying vec3 vR; uniform float uA, uT, uUp, uX;
           float cap(vec2 p, vec2 a, vec2 b, float r0, float r1) { vec2 q = p - a, d = b - a; float h = clamp(dot(q, d) / dot(d, d), 0.0, 1.0); return length(q - d * h) - mix(r0, r1, h); }

@@ -268,7 +268,7 @@ export class LandView {
         polygonOffsetFactor: -3,
         polygonOffsetUnits: -3,
         uniforms: { uNight: U.uNight, uQuake: U.uQuake },
-        vertexShader: QUAKE_GLSL + 'varying vec2 vU; varying float vA; void main() { vU = uv * 2.0 - 1.0; vA = instanceColor.r; vec4 w = instanceMatrix * vec4(position, 1.0); w.y += quake(w.xz); gl_Position = projectionMatrix * viewMatrix * w; }',
+        vertexShader: QUAKE_GLSL + 'varying vec2 vU; varying float vA; void main() { vU = uv * 2.0 - 1.0; vA = instanceColor.r; vec4 w = instanceMatrix * vec4(position, 1.0); w.y += quakeTop(w.xz); gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: 'varying vec2 vU; varying float vA; uniform float uNight; void main() { vec2 p = abs(vU); float d = length(max(p - vec2(0.42, 0.55), 0.0) / vec2(0.58, 0.45)); float a = smoothstep(1.0, 0.0, d); gl_FragColor = vec4(vec3(0.02, 0.02, 0.05), a * a * vA * mix(0.62, 0.5, uNight)); }',
       }),
       7,

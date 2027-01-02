@@ -564,7 +564,7 @@ export class Stage {
   /** 雙手拍在地板上：畫面震、地面一圈波浪跑出去、灰塵往外炸開、大家都彈起來 */
   #pound(m, mine) {
     const { x, y, z, shown } = m.epi;
-    U.uQuake.value.set(x, z, 2, 0.46);
+    U.uQuake.value.set(x, z, 1, this.chase.reduced ? 0.4 : 1.7);
     if (mine) this.chase.quake();
     for (const v of this.views) if (v?.animal) v.animal.sq.v += 3.6;
     const n = Math.round(110 * this.q.sprayGain);
@@ -582,8 +582,8 @@ export class Stage {
   #ripple(dt) {
     const w = U.uQuake.value;
     if (w.w < 0.004) return void (w.w = 0);
-    w.z += dt * 50;
-    w.w *= Math.exp(-dt * 1.5);
+    w.z += dt * 44;
+    w.w *= Math.exp(-dt * 1.25);
     if (w.z > 90) w.w = 0;
   }
 

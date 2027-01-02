@@ -23,7 +23,7 @@ export class Skids {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
       uniforms: { uNow: { value: 0 }, uC: { value: new THREE.Color(COL[map]) }, uNight: U.uNight, uQuake: U.uQuake },
-      vertexShader: QUAKE_GLSL + 'attribute vec3 aI; uniform float uNow; varying vec2 vI; void main() { float a = uNow - aI.z; vI = vec2(aI.x, aI.y * smoothstep(9.0, 5.0, a)); vec3 w = position; w.y += quake(w.xz); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }',
+      vertexShader: QUAKE_GLSL + 'attribute vec3 aI; uniform float uNow; varying vec2 vI; void main() { float a = uNow - aI.z; vI = vec2(aI.x, aI.y * smoothstep(9.0, 5.0, a)); vec3 w = position; w.y += quakeTop(w.xz); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }',
       fragmentShader: 'varying vec2 vI; uniform vec3 uC; void main() { float t = smoothstep(1.0, 0.7, abs(vI.x)) * (0.72 + 0.28 * step(0.32, abs(vI.x))); gl_FragColor = vec4(uC, vI.y * t * 0.62); }',
     });
     this.mesh = new THREE.Mesh(g, this.mat);
