@@ -213,8 +213,14 @@ button.mapcard:active{transform:scale(.97)}
 .phone .p-brake .s0{animation:st0 5s linear infinite}.phone .p-brake .s1{stroke-dashoffset:-34.3;animation:st1 5s linear infinite}.phone .p-brake .s2{stroke-dashoffset:-67.6;animation:st2 5s linear infinite}
 .phone .p-brake .v{animation:press 5s linear infinite}
 .phone .cap{position:absolute;bottom:calc(4.5cqh + 16cqw);font:500 max(12px,2.4cqw)/1.35 var(--body);color:#fff;text-shadow:0 1px 3px rgba(2,6,9,.95),0 0 10px rgba(2,6,9,.8)}
+#ui[data-hand=left] .phone .quad.quad{right:auto;left:2.4cqw}
 .phone .cap b{display:block;font:900 max(16px,3.8cqw)/1.2 var(--disp)}
 .c-steer{left:3.4cqw}.phone .c-act{right:3.4cqw;text-align:right;bottom:calc(6cqh + 9.4cqw)}
+[data-hand=left] .phone .t-stick{left:91cqw}
+[data-hand=left] .phone .c-steer{left:auto;right:3.4cqw;text-align:right}[data-hand=left] .phone .c-act{right:auto;left:3.4cqw;text-align:left}
+/* 慣用手的切換：放在示範圖正中間底下的空位，一按就看到左右對調。圖太小放不下的手機排在圖下面 */
+.demo-box{position:relative}.row.hand{gap:8px;justify-content:center;min-height:40px;margin-top:6px}.hand .lab{flex:none}.hand .seg{flex:0 0 150px}.hand .seg button{min-height:40px}
+@container app (min-width:700px){.row.hand{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:2;margin:0}.hand .lab{color:#fff;font-size:14px;text-shadow:0 1px 3px rgba(2,6,9,.95),0 0 10px rgba(2,6,9,.8)}.hand .seg{flex-basis:128px;gap:5px}}
 @property --s{syntax:"<number>";inherits:true;initial-value:0}
 @property --g{syntax:"<number>";inherits:true;initial-value:0}
 /* 示範：直線 → 邊轉邊按煞車蓄力 → 放開衝 → 後拉 */
@@ -324,6 +330,10 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 .hud[hidden]~.quad{display:none}.quad .slots{display:contents}
 .quad .slot,.quad .pad{position:relative;flex:none;width:var(--b);height:var(--b);appearance:none;border:0;padding:0;background:none;font-size:inherit;color:#fff;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .quad kbd{position:absolute;left:-7px;top:-8px;z-index:1;font:italic 800 11px/1 var(--num);padding:3px 5px;border-radius:6px;background:rgba(16,20,26,.62);color:#fff}#ui[data-touch] kbd{display:none}
+/* 慣用左手：整排換到左下角。煞車一樣在靠中間那側，兩個道具框不對調，說明裡的左框、右框才對得上 */
+[data-hand=left] .quad{right:auto;left:var(--sl)}
+[data-hand=left] .quad .p-brake{order:1}[data-hand=left] .quad .p-brake::before{left:calc(var(--b)*-.08);right:-20px}
+[data-hand=left] .quad .slot.s0::before{left:-18px}[data-hand=left] .quad .slot.s1::before{right:calc(var(--b)*-.08)}
 /* 道具框：無框線、半透明。有東西的時候底色亮一點 */
 .slot i{position:absolute;inset:0;border-radius:32%;background:rgba(16,20,26,.36);transition:transform .08s,background-color .15s;overflow:hidden}
 .slot:not([data-empty]) i{background:rgba(255,255,255,.3)}
@@ -448,6 +458,12 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 .t-arrows{display:none;position:absolute;left:var(--sl);bottom:var(--sb);gap:12px}
 [data-steer=arrows] .t-arrows{display:flex}[data-steer=arrows] .touch .t-stick{display:none}
 .t-arrows .pad{position:relative;width:92px;height:92px}.t-arrows .v{inset:auto auto 4px 12px;width:56px;height:56px}.t-arrows .ico{transform:none;fill:none;stroke:#fff;stroke-width:11;stroke-linecap:round;stroke-linejoin:round;filter:none}
+
+.h-l,[data-hand=left] .h-r{display:none}[data-hand=left] .h-l{display:inline}
+/* 慣用左手：搖桿換到右邊 */
+[data-hand=left] .t-steer{left:auto;right:0}
+[data-hand=left] .touch .t-stick{left:calc(100% - var(--sr) - 64px)}
+[data-hand=left] .t-arrows{left:auto;right:var(--sr)}[data-hand=left] .t-arrows .v{inset:auto 12px 4px auto}
 
 .r-auto{transition:opacity .15s}[data-steer=arrows] .r-auto{opacity:.4;pointer-events:none}
 #ui[data-touch] .rank b{font-size:64px}

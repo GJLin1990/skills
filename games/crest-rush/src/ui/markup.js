@@ -1,7 +1,7 @@
 // 介面骨架。文字集中在這裡，方便抽字做子集字型。
 import { LOGO } from './logo.js';
 import { BYLINE } from './byline.js';
-import { HOW, STICK, QUAD, arrow } from './controls.js';
+import { HAND, HOW, STICK, QUAD, arrow } from './controls.js';
 import { PIN_BTN, PIN_PAGE } from './install.js';
 
 export const MARKUP = `
@@ -103,6 +103,7 @@ ${PIN_PAGE}
         <div class="row"><span class="lab">畫質</span><div class="seg" data-seg="quality"><button data-v="auto">自動</button><button data-v="0">流暢</button><button data-v="1">均衡</button><button data-v="2">精緻</button></div></div>
         <div class="row"><span class="lab">跟車距離</span><div class="seg" data-seg="far"><button data-v="off">貼近</button><button data-v="on">拉遠</button></div></div>
         <div class="row"><span class="lab">轉向輔助</span><div class="seg" data-seg="assist"><button data-v="on">開</button><button data-v="off">關</button></div></div>
+        <div class="row"><span class="lab">慣用手</span>${HAND}</div>
         <div class="row"><span class="lab">觸控轉向</span><div class="seg" data-seg="steerMode"><button data-v="stick">圓形搖桿</button><button data-v="arrows">方向鍵</button></div></div>
         <div class="row r-auto"><span class="lab">自動油門</span><div class="seg" data-seg="autoGas"><button data-v="on">開</button><button data-v="off">關</button></div></div>
     </div>

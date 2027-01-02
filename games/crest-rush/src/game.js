@@ -328,7 +328,7 @@ export class Game {
     this.el.whoCar.textContent = c.car;
     this.el.whoNote.textContent = c.note;
     const o = d.opts;
-    const val = { level: d.level, time: d.times[this.sim.map.id], quality: o.quality, assist: o.assist ? 'on' : 'off', autoGas: o.autoGas || o.steerMode === 'arrows' ? 'on' : 'off', far: o.far ? 'on' : 'off', steerMode: o.steerMode, boardTab: this.boardTab ?? d.level, boardMap: this.boardMap ?? this.sim.map.id, deckTab: this.deckTab ?? 'how', device: this.device ?? 'touch' };
+    const val = { level: d.level, time: d.times[this.sim.map.id], quality: o.quality, assist: o.assist ? 'on' : 'off', autoGas: o.autoGas || o.steerMode === 'arrows' ? 'on' : 'off', far: o.far ? 'on' : 'off', steerMode: o.steerMode, hand: o.hand, boardTab: this.boardTab ?? d.level, boardMap: this.boardMap ?? this.sim.map.id, deckTab: this.deckTab ?? 'how', device: this.device ?? 'touch' };
     for (const e of this.root.querySelectorAll('[data-tab]')) e.hidden = e.dataset.tab !== val.deckTab;
     for (const e of this.root.querySelectorAll('[data-dev]')) e.hidden = e.dataset.dev !== val.device;
     for (const s of this.root.querySelectorAll('[data-seg]')) for (const b of s.children) {
@@ -363,7 +363,10 @@ export class Game {
     } else if (seg === 'assist' || seg === 'autoGas' || seg === 'far') {
       o[seg] = v === 'on';
       if (seg === 'far') this.#syncView();
-    } else if (seg === 'steerMode') o.steerMode = v;
+    } else if (seg === 'steerMode' || seg === 'hand') {
+      o[seg] = v;
+      this.input.release(); // 搖桿換位置了，還按著的手指不算
+    }
     this.store.save();
     this.applyOpts();
     this.#syncSelect();
@@ -372,6 +375,7 @@ export class Game {
   applyOpts() {
     this.audio?.apply({ sfx: this.muted ? 0 : this.opts.sfx, music: this.muted ? 0 : this.opts.music });
     this.root.dataset.steer = this.opts.steerMode;
+    this.root.dataset.hand = this.opts.hand;
   }
 
   setTouch(on) {
@@ -1385,7 +1389,7 @@ export class Game {
           if (mine && !quiet) {
             this.sfx('got', 0.7);
             this.#buzz(25);
-            if (!this.canTip) this.hud.toast(this.touchMode ? '得到一個氮氣，點右下角的氮氣就加速' : '得到一個氮氣，按 Q 或 E 就加速');
+            if (!this.canTip) this.hud.toast(this.touchMode ? `得到一個氮氣，點${this.opts.hand === 'left' ? '左' : '右'}下角的氮氣就加速` : '得到一個氮氣，按 Q 或 E 就加速');
             this.canTip = true;
           }
           break;

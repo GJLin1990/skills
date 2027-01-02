@@ -15,7 +15,7 @@ const kbd = (k) => (k ? `<kbd>${k}</kbd>` : '');
 const pad = (tag, k, hold, label, key) => `<${tag} class="pad p-${k}" data-hold="${hold}">${face(k, ICON[k], label)}${kbd(key)}</${tag}>`;
 const slot = (i, src = '', tag = 'button') => `<${tag} class="slot s${i}"${tag === 'button' ? ` data-hold="box${i}" aria-label="${i ? '右' : '左'}邊的道具框"` : ''}${src ? ' data-ready' : ' data-empty'}><i><img alt=""${src && ` src="${src}"`}></i><b></b>${tag === 'button' ? kbd('QE'[i]) : ''}</${tag}>`;
 
-/** 右下角一排：煞車和兩個道具框，一樣大。點哪一框就用哪一個，不用照順序 */
+/** 右下角一排（慣用左手就換到左下角）：煞車和兩個道具框，一樣大。點哪一框就用哪一個，不用照順序 */
 export const QUAD = `<div class="quad">${pad('button', 'brake', 'brake', '煞車', 'SPACE')}<div class="slots" data-id="slots">${slot(0)}${slot(1)}</div></div>`;
 const DEMO = `<div class="quad">${pad('div', 'brake', '', '煞車').replace(' data-hold=""', '')}<div class="slots">${slot(0, NITRO, 'div')}${slot(1, '', 'div')}</div></div>`;
 
@@ -33,12 +33,15 @@ const KEYS = `<div class="kbd">
   <div class="misc">${key('V', '往後看', 'KeyV')}${key('R', '回賽道', 'KeyR')}${key('ESC', '暫停', 'Escape')}</div>
 </div><p class="tip">方向鍵也可以開，左右兩顆 Shift 也能用道具。現在就按按看，圖上的按鍵會跟著亮。</p>`;
 
-const TOUCH = `<div class="phone">
+/** 兩種慣用手各有一份字，用 CSS 換著顯示 */
+const side = (right, left) => `<span class="h-r">${right}</span><span class="h-l">${left}</span>`;
+export const HAND = `<div class="seg" data-seg="hand" role="radiogroup" aria-label="慣用手"><button data-v="left">左手</button><button data-v="right">右手</button></div>`;
+const TOUCH = `<div class="demo-box"><div class="phone">
   <div class="t-stick demo">${STICK}</div>
   ${DEMO}
-  <p class="cap c-steer"><b>左手</b>前推油門，後拉倒車</p>
-  <p class="cap c-act"><b>右手</b>點道具框就能用，旁邊圓的是煞車</p>
-</div><p class="tip">手指放在左下任何地方，搖桿都會跟過來。</p>`;
+  <p class="cap c-steer"><b>${side('左手', '右手')}</b>前推油門，後拉倒車</p>
+  <p class="cap c-act"><b>${side('右手', '左手')}</b>點道具框就能用，旁邊圓的是煞車</p>
+</div><div class="row hand"><span class="lab">慣用手</span>${HAND}</div></div><p class="tip">手指放在${side('左下', '右下')}任何地方，搖桿都會跟過來。</p>`;
 
 const PAD = `<svg class="gamepad" viewBox="0 0 480 220" aria-hidden="true">
   <path class="g-body" d="M150 58h180c34 0 52 18 61 52l14 54c6 26-22 42-41 22l-34-36H150l-34 36c-19 20-47 4-41-22l14-54c9-34 27-52 61-52z"/>
