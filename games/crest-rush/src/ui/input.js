@@ -77,7 +77,7 @@ export class Input {
       const st = this.stick.style;
       st.left = `${ts.x0 - pad.offsetLeft}px`;
       st.top = `${Math.min(ts.y0 - pad.offsetTop, pad.offsetHeight - this.stickR)}px`;
-      // 球鈕留在圓圈內
+      // 方向盤最多轉到底，不會超過
       const k = Math.max(ts.r, Math.hypot(ts.dx, ts.dy));
       st.setProperty('--s', (ts.dx / k).toFixed(2));
       st.setProperty('--g', (-ts.dy / k).toFixed(2));

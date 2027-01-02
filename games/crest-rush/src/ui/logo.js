@@ -21,3 +21,10 @@ export const LOGO = `<svg class="logo" viewBox="8 -6 596 200" role="img" aria-la
   </g>
   ${wheel(X1, '#ef4b34', '#fff6e6', 1)}${wheel(X2, '#2fa9c9', '#fff6e6', 2)}
 </svg>`;
+
+/** 方向盤中間用的小 LOGO：同一組形狀，沒有描邊和陰影，縮小了也看得清楚 */
+export const MARK = `<svg class="mark" viewBox="20 8 568 162" aria-hidden="true">
+  <path d="${EAR1}" fill="#f2953c"/><path d="${EAR2}" fill="#8a5a3c"/>
+  <path d="${Z}${O(X1)}${O(X2)}" fill="#fff8ea"/><path d="${M}" fill="#ffc233"/>
+  <g transform="translate(${X1} 104)"><circle r="40" fill="#ef4b34"/>${paw('#fff6e6')}</g><g transform="translate(${X2} 104)"><circle r="40" fill="#2fa9c9"/>${paw('#fff6e6')}</g>
+</svg>`;

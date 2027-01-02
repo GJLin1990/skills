@@ -1,3 +1,4 @@
+import { MARK } from './logo.js';
 // 觸控按鈕、圓形搖桿與「操作」圖解。比賽畫面和教學頁共用同一組圖形，看到的就是玩到的。
 
 // 圓滾滾的糖果按鈕。煞車的外框是甩尾的三段蓄力
@@ -19,9 +20,13 @@ const slot = (i, src = '', tag = 'button') => `<${tag} class="slot s${i}"${tag =
 export const QUAD = `<div class="quad">${pad('button', 'brake', 'brake', '煞車', 'SPACE')}<div class="slots" data-id="slots">${slot(0)}${slot(1)}</div></div>`;
 const DEMO = `<div class="quad">${pad('div', 'brake', '', '煞車').replace(' data-hold=""', '')}<div class="slots">${slot(0, NITRO, 'div')}${slot(1, '', 'div')}</div></div>`;
 
-/** 圓形搖桿：球鈕是玩家選的小動物，手指往哪推牠就往哪跑 */
-const CHEV = [['cu', 0], ['cr', 90], ['cd', 180], ['cl', 270]].map(([c, r]) => `<path class="${c}" transform="rotate(${r} 60 60)" d="M52 17l8-8 8 8z"/>`).join('');
-export const STICK = `<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="plate" cx="60" cy="60" r="56"/><circle class="rim" cx="60" cy="60" r="56"/><circle class="well" cx="60" cy="60" r="36"/>${CHEV}</svg><div class="t-knob"></div>`;
+/** 圓形搖桿做成方向盤：中間是 ZOOM，往哪邊推就往哪邊轉。四個箭頭不跟著轉，推到的那一邊會亮 */
+const CHEV = [['cu', 0], ['cr', 90], ['cd', 180], ['cl', 270]].map(([c, r]) => `<path class="${c}" transform="rotate(${r} 60 60)" d="M54.5 13.500 60 8l5.500 5.500z"/>`).join('');
+export const STICK = `<div class="t-wheel"><svg viewBox="0 0 120 120" aria-hidden="true">
+  <circle class="sw-rim" cx="60" cy="60" r="49"/><path class="sw-grip" d="M17.560 35.500a49 49 0 0 0 0 49M102.440 35.500a49 49 0 0 1 0 49"/>
+  <path class="sw-hub" d="M17 51C25 50 26 42 36 42H84C94 42 95 50 103 51V67C95 68 94 79 83 79H73C69 79 68.500 81 68 85L66 103H54L52 85C51.500 81 51 79 47 79H37C26 79 25 68 17 67Z"/>
+</svg>${MARK}</div><svg viewBox="0 0 120 120" aria-hidden="true">${CHEV}</svg>`;
+
 /* ------------------------------------------------ 操作圖解 */
 const key = (cap, act, codes, cls = '') => `<div class="key ${cls}" data-code="${codes}"><b>${cap}</b><span>${act}</span></div>`;
 const KEYS = `<div class="kbd">
@@ -38,7 +43,7 @@ const TOUCH = `<div class="demo-box"><div class="phone">
   ${DEMO}
   <p class="cap c-steer"><b>${side('左手', '右手')}</b>前推油門，後拉倒車</p>
   <p class="cap c-act"><b>${side('右手', '左手')}</b>點道具框就能用，旁邊圓的是煞車</p>
-</div><div class="row hand"><span class="lab">慣用手</span>${HAND}</div></div><p class="tip">手指放在${side('左下', '右下')}任何地方，搖桿都會跟過來。</p>`;
+</div><div class="row hand"><span class="lab">慣用手</span>${HAND}</div></div><p class="tip">手指放在${side('左下', '右下')}任何地方，方向盤都會跟過來。</p>`;
 
 const PAD = `<svg class="gamepad" viewBox="0 0 480 220" aria-hidden="true">
   <path class="g-body" d="M150 58h180c34 0 52 18 61 52l14 54c6 26-22 42-41 22l-34-36H150l-34 36c-19 20-47 4-41-22l14-54c9-34 27-52 61-52z"/>

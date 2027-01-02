@@ -323,7 +323,6 @@ export class Game {
     const d = this.store.data;
     const c = charById(d.char);
     for (const b of this.el.riders.children) b.setAttribute('aria-checked', b.dataset.char === c.id);
-    this.root.style.setProperty('--face', `url(${this.faces[c.id]})`);
     this.el.whoName.textContent = c.name;
     this.el.whoCar.textContent = c.car;
     this.el.whoNote.textContent = c.note;
@@ -715,7 +714,6 @@ export class Game {
     } else this.stage.setGhost(null);
     this.rec = this.trial ? new GhostRecorder() : null;
     this.state = 'intro';
-    this.root.style.setProperty('--face', `url(${this.faces[this.sim.player.char.id]})`);
     this.root.removeAttribute('data-count');
     this.introT = 0;
     this.lastCount = COUNT + 1;
