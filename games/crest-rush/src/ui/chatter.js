@@ -174,6 +174,7 @@ const WASHED = ['咦？終點怎麼在後面？', '大家怎麼都朝我開過�
 // 廢墟的大怪物：衝出來、自己絆倒；喪屍伸手抓
 const MONSTER = {
   roar: ['牠在後面！！不要回頭！', '啊啊啊我不好吃啦～～！', '快跑快跑快跑～～！', '牠的牙齒比我整隻還大！', '影子！影子蓋過來了～！'],
+  slam: ['地、地、地震啦～～！', '哇啊啊～車子自己在飄！', '抓緊方向盤～～！', '別拍了別拍了，路要裂了！', '我的輪子剛剛離開地面了耶！'],
   fall: ['噗…牠自己跌倒了耶。', '呼～活下來了。', '牠好像…跌得很痛？', '大怪獸，鞋帶要綁好喔。'],
   grab: ['手手不要伸過來！', '不用跟我握手，謝謝～！', '牠剛剛摸到我的車了啦！'],
 };
@@ -212,7 +213,7 @@ export class Chatter {
     const { sim } = this;
     if (!sim?.player || sim.player.finished) return;
     const by = sim.cars.filter((o) => !o.finished && this.#near(o, 30));
-    this.want(one(by), what, { roar: 4.6, fall: 4.1, grab: 2.5 }[what], MONSTER[what]);
+    this.want(one(by), what, { roar: 4.6, slam: 4.7, fall: 4.1, grab: 2.5 }[what], MONSTER[what]);
   }
 
   #near(s, r) {

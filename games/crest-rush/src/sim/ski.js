@@ -64,6 +64,8 @@ const OFF = { throttle: 0, brake: 0, steer: 0, drift: false, use: 0, pitch: 0 };
 const DOWN = { throttle: 1, brake: 0, steer: 0, drift: false, use: 0, pitch: 0 };
 
 const HOP = { x: 0, y: 0, z: 0 };
+const ROCK = 1.25; // 大怪物拍一下地板，車子晃幾秒
+const SWAY = { on: 0, yaw: 0, push: 0, lean: 0, loose: 0 };
 const EDDY = { x: 0, z: 0 };
 
 export class Ski {
@@ -158,6 +160,7 @@ export class Ski {
     this.surge = 0; // 掉到底，被水流推出去
     this.eddy = null; // 被漩渦捲住了
     this.washed = 0; // 剛被漩渦甩出來
+    this.rocked = 0; // 大怪物拍地板，車子還要晃多久
     this.keep = 0; // 被捲住時還沒噴完的氮氣
     this.driftGot = 0; // 這次甩尾已經加了多少氮氣
     this.driftWait = 0;
@@ -654,6 +657,12 @@ export class Ski {
       rateT = this.steer * y * clamp(0.25 + sp / 9, 0, 1) * (fs < -0.5 ? -0.7 : 1) * (this.washed > 0 ? 1.35 : 1); // 剛被漩渦轉反，方向盤靈一點，比較快轉回來
       slipT = this.steer * 0.1 * clamp(sp / 16, 0, 1);
     }
+    const rk = this.#sway(dt, water * clamp(sp / 9, 0, 1)); // 地板在震：車頭左右甩，行進方向照樣聽方向盤的
+    if (rk.on) {
+      slipT += rk.yaw * (this.drift ? 0.55 : 1);
+      fx += -hz * rk.push * m;
+      fz += hx * rk.push * m;
+    }
     if (ik > 0 && sp > 2) {
       // 冰面：車頭轉得比較多，行進方向晚一點點才跟上；放開方向盤還會再滑一小段。往反方向打就立刻聽話
       slipT += this.steer * ice.slip * ik * clamp(sp / 16, 0, 1) * (this.drift ? 0.5 : 1);
@@ -678,7 +687,7 @@ export class Ski {
       fz += v.x * k;
     }
     // 抓水：把側滑拉回該有的角度，被浪推或被撞歪時才會站得住
-    const grip = (this.drift ? TUNE.gripDrift : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * (this.slick > 0 ? 0.68 : 1) * lerp(1, ice.grip, ik) * water * (slide ? 0.06 : 1); // 正被浮欄帶著轉時先別抓水，才不會煞停
+    const grip = (this.drift ? TUNE.gripDrift : TUNE.gripNormal * (1 - 0.35 * clamp(this.stun, 0, 1))) * (this.slick > 0 ? 0.68 : 1) * lerp(1, ice.grip, ik) * water * (slide ? 0.06 : 1) * (1 - 0.82 * rk.loose); // 正被浮欄帶著轉時先別抓水，才不會煞停
     let dls = ls + Math.sin(slipT) * sp;
     // 抓水絕不把行進方向往玩家的反方向拉（車頭還沒擺過去的那一瞬間）
     if (dls * rateT > 0) dls *= 0.1;
@@ -694,8 +703,8 @@ export class Ski {
     fz -= v.z * scrub * m;
 
     // 車頭：跟上行進方向 + 側滑角。slip 為負 = 車頭在行進方向右邊
-    let yawT = -rateT * hold - (slipT + this.slip) * (sp > 4 ? 4 : 0);
-    yawT = clamp(yawT, -2.6, 2.6);
+    let yawT = -rateT * hold - (slipT + this.slip) * (sp > 4 ? 4 + 9 * rk.on : 0);
+    yawT = clamp(yawT, -2.6 - 1.6 * rk.on, 2.6 + 1.6 * rk.on);
     // 貼到牆：把車頭帶離牆面、輕推出去；往外打時更快
     this.wallT = Math.max(0, this.wallT - dt);
     if (this.wallT > 0) {
@@ -743,7 +752,7 @@ export class Ski {
     let ux;
     let uy;
     let uz;
-    const lean = clamp(this.steer * 0.12 + this.drift * 0.16, -0.32, 0.32) * clamp(sp / 14, 0, 1);
+    const lean = clamp(this.steer * 0.12 + this.drift * 0.16, -0.32, 0.32) * clamp(sp / 14, 0, 1) + rk.lean;
     if (water > 0) {
       ux = nx * G.upN;
       uy = ny * G.upN + 1 - G.upN;
@@ -869,6 +878,30 @@ export class Ski {
     this.drift = 0;
     this.driftLevel = this.driftCharge = 0;
     this.sim.emit({ type: 'tumble', ski: this, why });
+  }
+
+  /** 大怪物拍了地板：往 e 那邊甩（1 右、-1 左），push 是車身被推開多少（0～1） */
+  rock(e, push) {
+    if (this.finished || this.ghost > 0 || this.out > 0) return;
+    this.rocked = ROCK;
+    this.rockE = e;
+    this.rockP = push;
+  }
+
+  /** 這一瞬間晃到哪裡：甩尾的角度、往旁邊推的力、車身的傾斜。一秒多就停 */
+  #sway(dt, hold) {
+    const o = SWAY;
+    o.on = o.yaw = o.push = o.lean = o.loose = 0;
+    if (!(this.rocked > 0)) return o;
+    this.rocked = Math.max(0, this.rocked - dt);
+    const t = ROCK - this.rocked;
+    const k = Math.exp(-t * 1.9) * smooth(0, 0.3, this.rocked) * hold;
+    o.on = smooth(0, 0.25, this.rocked) * hold;
+    o.yaw = -this.rockE * 0.62 * Math.sin(t * 8.4) * k;
+    o.push = t < 0.42 ? this.rockE * this.rockP * 24 * Math.sin((Math.PI * t) / 0.42) * hold : 0;
+    o.loose = this.rockP > 0 ? smooth(0.62, 0.36, t) * hold : 0; // 輪胎離地的那一下抓不住路面，才真的會滑出去
+    o.lean = this.rockE * 0.34 * Math.sin(t * 15) * k;
+    return o;
   }
 
   /** 被魔王的火球炸到：整台車往上飛，在空中翻兩圈再落地 */

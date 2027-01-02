@@ -1540,11 +1540,16 @@ export class Game {
       this.sfx('beat', 0.35 + 0.5 * power, 0.96 + 0.1 * power);
       this.pulse = 1;
     } else if (cue === 'roar') {
-      this.sfx('roar', 0.95, 0.94 + Math.random() * 0.1, pan);
+      const first = this.warned !== this.sim.list; // 一場會追上來二十幾次，第一次叫最大聲
+      this.sfx('roar', first ? 0.95 : 0.66, 0.9 + Math.random() * 0.18, pan);
       this.#buzz(70);
-      if (this.warned !== this.sim.list) this.hud.toast('牠追上來了，快跑！', true);
+      if (first) this.hud.toast('牠追上來了，抓穩方向盤！', true);
       this.warned = this.sim.list;
-      this.chat.monster('roar');
+      if (first || Math.random() < 0.4) this.chat.monster('roar');
+    } else if (cue === 'slam') {
+      this.sfx('slam', 0.78 * power, 0.94 + Math.random() * 0.12, pan * 0.6);
+      this.#buzz(140);
+      if (Math.random() < 0.45) this.chat.monster('slam');
     } else if (cue === 'fall') {
       this.sfx('oops', 0.8, 1, pan);
       this.chat.monster('fall');

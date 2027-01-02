@@ -24,6 +24,7 @@ import { Land } from './land.js';
 import { MOODS, Pilot } from './ai.js';
 import { Items, clearItems } from './items.js';
 import { Castle } from './castle.js';
+import { Slam } from './slam.js';
 
 export const DT = 1 / 60;
 export const LAPS = 3;
@@ -112,6 +113,7 @@ export class RaceSim {
     this.bounce = map.bounce.map(place).map((p, id) => ({ ...p, id, t: -99 }));
     this.pickups = [];
     this.castle = map.fire ? new Castle(this) : null;
+    this.slam = map.slam ? new Slam(this) : null;
     const busy = [...this.ramps, ...this.pads, ...this.bounce].map((r) => r.s);
     const n = Math.round(L / 118);
     const drops = (map.drops ?? []).map((u) => u * L);
@@ -439,6 +441,7 @@ export class RaceSim {
     this.#park(true);
     this.store.reset();
     this.castle?.reset();
+    this.slam?.reset();
   }
 
   /** 別台裝置的人離開了，或輪到這台裝置照顧電腦車：從現在的位置接手開下去 */
@@ -559,6 +562,7 @@ export class RaceSim {
     }
 
     this.castle?.step();
+    if (this.racing) this.slam?.step();
     if (this.racing) for (const p of this.pilots) p.update(dt);
     for (const s of this.cars) {
       this.#draft(s, dt);

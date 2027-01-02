@@ -78,6 +78,7 @@ export class Stage {
     this.#dropWorld();
     this.world = this.sim = this.chase.sim = sim;
     const { renderer, scene, q } = this;
+    U.uQuake.value.set(0, 0, 0, 0); // 上一張地圖震到一半就離開的話，地面要放平
     if (sim.land) {
       this.scenery = new LandView(scene, sim, q);
       this.skids = new Skids(sim.map.id, [160, 420, 700][this.tier]);
@@ -535,12 +536,16 @@ export class Stage {
     const t = U.uTime.value;
     const dt = clamp(t - (this.quakeT ?? t), 0, 0.1);
     this.quakeT = t;
-    const hit = m.update(t, dt, who && { s: who.s - ((1 - alpha) * who.speed) / 60, speed: who.speed }, this.camera.position);
+    const { slam, raceT, racing } = this.sim;
+    const plan = slam && racing ? { n: slam.hits, to: slam.next - raceT - (alpha - 1) / 60, T: raceT } : null;
+    const hit = m.update(t, dt, who && { s: who.s - ((1 - alpha) * who.speed) / 60, speed: who.speed, off: who.near?.off }, this.camera.position, plan);
+    this.#ripple(dt);
     this.dread = mine ? m.dread : 0;
     const woke = this.scenery.piece.userData.men?.userData.woke;
-    if (m.cue) this.onMonster?.(m.cue, m.near, mine, m.at);
+    if (m.cue && m.cue !== 'slam') this.onMonster?.(m.cue, m.near, mine, m.at);
     if (m.beat) this.onMonster?.('beat', m.dread, mine);
     if (woke) this.onMonster?.('moan', clamp(1.25 - this.camera.position.distanceTo(woke) / 70, 0, 1) || 0, mine, woke);
+    if (m.cue === 'slam') return this.#pound(m, mine);
     if (!hit || !dt) return;
     if (mine) this.chase.jolt(hit);
     for (const v of this.views) if (v?.animal) v.animal.sq.v += 1.1 * hit;
@@ -554,6 +559,32 @@ export class Stage {
       }
     }
     this.onMonster?.('step', hit, mine, m.at);
+  }
+
+  /** 雙手拍在地板上：畫面震、地面一圈波浪跑出去、灰塵往外炸開、大家都彈起來 */
+  #pound(m, mine) {
+    const { x, y, z, shown } = m.epi;
+    U.uQuake.value.set(x, z, 2, 0.46);
+    if (mine) this.chase.quake();
+    for (const v of this.views) if (v?.animal) v.animal.sq.v += 3.6;
+    const n = Math.round(110 * this.q.sprayGain);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 6.283 + Math.random() * 0.1;
+      const mist = i % 4 > 0;
+      const o = mist ? 7 + 9 * Math.random() : 3 + 8 * Math.random();
+      const r = shown ? 2.5 : 5;
+      this.spray.emit(x + Math.sin(a) * r, y + 0.25, z + Math.cos(a) * r, Math.sin(a) * o, mist ? 0.7 + Math.random() : 4 + 6 * Math.random(), Math.cos(a) * o, 0.7 + Math.random() * 0.6, mist ? 1 + Math.random() * 1.1 : 0.06 + Math.random() * 0.1, mist ? KIND.MIST : KIND.DROP, 0.8);
+    }
+    this.onMonster?.('slam', shown ? 1 : 0.8, mine, m.epi);
+  }
+
+  /** 地面的波浪：往外跑，一邊跑一邊變矮 */
+  #ripple(dt) {
+    const w = U.uQuake.value;
+    if (w.w < 0.004) return void (w.w = 0);
+    w.z += dt * 50;
+    w.w *= Math.exp(-dt * 1.5);
+    if (w.z > 90) w.w = 0;
   }
 
   /** 漩渦邊緣的水花，順著轉的方向甩出去，遠遠就看得到那裡有東西 */

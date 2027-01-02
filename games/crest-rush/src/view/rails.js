@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RAIL } from '../sim/ski.js';
 import { wavesGLSL } from '../sim/waves.js';
-import { U, SEA_GLSL, SKY_GLSL, patchMaterial } from './env.js';
+import { QUAKE_GLSL, U, SEA_GLSL, SKY_GLSL, patchMaterial } from './env.js';
 import { Builder, canvasTexture, mat4 } from './kit.js';
 
 const STEP = 1.5; // 沿賽道每幾公尺一圈頂點
@@ -67,9 +67,11 @@ export class Rails {
       vertexShader: /* glsl */ `
         attribute vec2 aRoot; attribute vec2 aSV;
         varying vec2 vSV; varying vec3 vW;
+        ${QUAKE_GLSL}
         ${V}
         void main() {
           vec3 w = position + ride(aRoot);
+          w.y += quake(w.xz);
           vSV = aSV; vW = w;
           gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
         }`,

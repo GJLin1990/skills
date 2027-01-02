@@ -50,6 +50,14 @@ export class ChaseCamera {
     this.thud = { a: 0.15 * a ** 1.3, t: 0 };
   }
 
+  /** 大怪物拍地板：整個畫面用力震一下，半秒就停 */
+  quake() {
+    if (this.reduced) return;
+    this.thud = { a: 0.46, t: 0 };
+    this.shake = Math.max(this.shake, 1.05);
+    this.reel = 0;
+  }
+
   update(ski, p, dt, hard = false) {
     const V = VIEWS[this.view];
     const cam = this.cam;
@@ -130,7 +138,9 @@ export class ChaseCamera {
     cam.lookAt(this.at);
     const rollT = this.reduced ? 0 : -(ski.steer * 0.035 + ski.drift * 0.03) * f;
     this.roll = hard ? 0 : damp(this.roll, rollT, 4, dt);
-    cam.rotateZ(this.roll);
+    let reel = 0;
+    if (this.reel !== undefined && (this.reel += dt) < 1.1) reel = 0.055 * Math.exp(-this.reel * 4.2) * Math.sin(this.reel * 19);
+    cam.rotateZ(this.roll + reel);
     const fovT = V.fov + (this.reduced ? 3 : 9) * f + nitro * (this.reduced ? 2 : 11) + dive * 12;
     this.fov = hard ? fovT : damp(this.fov, fovT, 4.5, dt);
     if (Math.abs(cam.fov - this.fov) > 0.01) {

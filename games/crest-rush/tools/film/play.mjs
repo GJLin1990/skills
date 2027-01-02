@@ -10,6 +10,7 @@ const opt = (k, d) => (A.includes(`--${k}`) ? A[A.indexOf(`--${k}`) + 1] : d);
 const [out, names] = A;
 const [w, h] = opt('size', '1920x1080').split('x').map(Number);
 const n = +opt('n', 0);
+const [from, to] = opt('part', '0:99999').split(':').map(Number); // 分段同時錄
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 for (const name of names.split(',')) {
   const S = PLAY[name];
@@ -91,11 +92,13 @@ for (const name of names.split(',')) {
   const pick = n ? new Set(Array.from({ length: n }, (_, i) => Math.round((i * (total - 1)) / (n - 1)))) : null;
   await p.evaluate(() => { window.__step(1, true); window.__step(1, true); });
   for (let i = 0; i < total; i++) {
-    const draw = !pick || pick.has(i);
+    const draw = pick ? pick.has(i) : i >= from && i < to;
     await p.evaluate((d) => window.__step(1, d), draw);
     if (draw) await p.screenshot({ path: `${dir}/${String(i).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 95, timeout: 60000 });
   }
   console.log(name, `準備 ${((t1 - t0) / 1000).toFixed(1)}s，拍 ${((Date.now() - t1) / 1000).toFixed(1)}s`, await p.evaluate(() => JSON.stringify({ u: +(F.me.s / F.L).toFixed(3), v: +F.me.speed.toFixed(1), rank: F.me.rank, out: F.sim.list.map((s) => `${s.char.id}:${(s.dist - F.me.dist).toFixed(0)}${s.out > 0 ? s.outKind : ''}`).join(' ') })));
+  const ev = await p.evaluate(() => window.__EV ?? null);
+  if (ev) fs.writeFileSync(`${out}/${name}.json`, JSON.stringify(ev));
   await c.close();
 }
 await b.close();

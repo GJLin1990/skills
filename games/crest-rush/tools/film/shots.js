@@ -97,4 +97,11 @@ export const PLAY = {
     pre: ({ g, sim, me, L }) => { const q = me.q.clone?.() ?? { set() { return this; }, normalize() { return this; } }; const p = { set(x, y, z) { Object.assign(this, { x, y, z }); return this; } }; let best = 1e9; for (let t = 5; t < 78; t += 0.05) { if (!g.ghost.at(t, p, q)) break; const a = sim.track.at(me.s + 8, 0, {}); const d = Math.hypot(p.x - a.x, p.z - a.z); if (d < best) { best = d; sim.raceT = t; } } } },
   // 衝線拿第一，拉炮
   p_finish: { mode: 'race', map: 'city', time: 'night', u: 0.978, lap: 2, raceT: 236, warm: 0.6, len: 3.2, v: 30, cars: [['sparrow', -9, 2], ['bear', -15, -2], ['cat', -20, 1]] },
+  // 大怪物從背後追上來、跳到前面拍地板：先看影子，再看臉，最後整條街一起晃
+  beast: { mode: 'race', map: 'ruins', time: 'dusk', seed: 2, u: 0.085, raceT: 30, warm: 1.2, len: 7.4, v: 28, cars: [['cavy', 11, 2.4], ['sparrow', 20, -1.2], ['cat', -9, 2], ['bear', 29, 1.6], ['elephant', -17, -2]], pre: (F) => {
+    F.sim.slam.next = F.sim.raceT + 1.2 + 5.2;
+    const on = F.g.stage.onMonster;
+    window.__EV = [];
+    F.g.stage.onMonster = (c, p, ...a) => { window.__EV.push([c, +F.t.toFixed(3), +(p ?? 1).toFixed(2)]); on(c, p, ...a); };
+  } },
 };

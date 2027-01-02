@@ -1,26 +1,33 @@
-// 追人的大怪物：毛茸茸的一大顆，跑在賽道左邊的空地上。平常遠遠跟在後面，到了幾段路就追上來：
-// 先是影子從背後蓋過車子，再從旁邊衝出來，轉過頭瞪著你、伸長爪子抓，最後自己絆倒。
-// 只是畫面和聲音，不會碰到任何人，也不影響速度：每個人看到的怪物追的都是自己。
+// 追人的大怪物：毛茸茸的一大顆，從頭追到尾。平常看不到牠，只看得到牠的影子從背後爬上來、越爬越前面；
+// 隔一陣子衝到旁邊，高高跳到你前面，雙手一起拍在路邊（sim/slam.js 決定什麼時候拍），等你開過去，又回到你背後。
+// 怪物只是畫面和聲音，不會碰到任何人；每個人看到的怪物追的都是自己，第幾名都一樣。真的會讓車子晃的是拍地板那一下。
 // 每踩一步地板就震一下：鏡頭輕輕頓一下、車上的小動物彈一下、路邊的小東西跟著跳。
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../sim/world.js';
-import { U } from './env.js';
+import { QUAKE_GLSL, U } from './env.js';
 import { model, solidMaterial } from './solid.js';
 
 const K = 2.9; // 模型 3.7 公尺高，放大成一棟三層樓
-const SIDE = 8.2; // 離路緣多遠
-const BEHIND = -30;
-const STALK = 0.36; // 一段路的前面這麼多是影子，之後才現身
-/** 衝上來的幾段路：[開始, 結束] */
-export const CHASE = [[0.006, 0.078], [0.279, 0.352], [0.527, 0.6], [0.643, 0.716], [0.86, 0.924]];
-const ALLEY = [0.738, 0.858]; // 巷子太窄，怪物擠不進去
+const SIDE = 8.2; // 跑的時候離路緣多遠
+const WIDE = 2.6; // 在鏡頭後面、經過鏡頭旁邊的時候再讓開多遠
+const SLAM = 4.6; // 拍地板的時候靠近一點，手才拍得到路邊
+const BEHIND = -24;
+const RUSH = 3.5; // 拍下去之前幾秒衝出來
+const LEAP = 0.82; // 拍下去之前幾秒跳起來
+const AHEAD = 25; // 落在車子前面幾公尺
+/** 左邊太窄、怪物擠不進去的路：巷子、歪歪大樓。這時候只有影子和震動 */
+const TIGHT = [[0.392, 0.428], [0.738, 0.862]];
+/** 斷掉的鐵軌：沒有地方可以落腳 */
+const GAP = [0.288, 0.352];
 
 const v = new THREE.Vector3();
 const bell = (x) => Math.max(0, Math.sin(Math.PI * clamp(x, 0, 1)));
+const ease = (x) => { const k = clamp(x, 0, 1); return k * k * (3 - 2 * k); };
 
 export class Monster {
-  constructor(parent, sim, q) {
-    Object.assign(this, { sim, L: sim.track.length, o: {} });
+  /** zones：路邊已經有東西的地方 [x, z, 半徑]，落地的時候要避開 */
+  constructor(parent, sim, q, zones = []) {
+    Object.assign(this, { zones, sim, L: sim.track.length, o: {} });
     const g = (this.group = new THREE.Group());
     const lv = q.level > 1 ? 0 : 1;
     const mk = (id, to, x, y, z) => {
@@ -45,8 +52,8 @@ export class Monster {
     this.shade = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { uA: { value: 1 } },
-        vertexShader: 'varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
+        transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { uA: { value: 1 }, uQuake: U.uQuake },
+        vertexShader: `varying vec2 vU; ${QUAKE_GLSL} void main() { vU = uv * 2.0 - 1.0; vec4 w = modelMatrix * vec4(position, 1.0); w.y += quake(w.xz); gl_Position = projectionMatrix * viewMatrix * w; }`,
         fragmentShader: 'varying vec2 vU; uniform float uA; void main() { gl_FragColor = vec4(0.03, 0.02, 0.07, uA * 0.55 * smoothstep(1.0, 0.2, length(vU))); }',
       }),
     );
@@ -56,134 +63,235 @@ export class Monster {
   }
 
   reset() {
-    this.rel = BEHIND;
+    this.mode = 'stalk'; // stalk 在背後　rush 衝到旁邊　leap 跳到前面　down 拍下去、等車子過去
+    this.rel = BEHIND; // 在車子前面幾公尺
+    this.off = SIDE + WIDE;
     this.ph = 0;
     this.fell = -1; // 絆倒多久了，-1 = 沒有
+    this.hitT = 9; // 拍下去多久了
     this.turn = 0;
-    this.zone = -1;
+    this.up = 0; // 兩隻手舉多高
     this.fresh = true;
     this.dread = 0; // 有多可怕：心跳、畫面邊緣變暗都看它
     this.over = 0; // 影子蓋過來多少
+    this.claw = 0; // 影子的手舉多高
+    this.mid = 0;
+    this.low = 6.6; // 在高架旁邊的時候，腳踩在路面下面多深
     this.beatT = 0;
+    this.mad = 0;
+    this.off0 = SIDE;
   }
 
-  /** who：正在看的那台車。回傳這一幀踩了幾步、多大力（0～1）；事件放在 this.cue */
-  update(t, dt, who, cam) {
+  #fits(s, a, b) {
+    for (let d = a; d <= b; d += 8) {
+      const u = (((s + d) / this.L) % 1 + 1) % 1;
+      if (TIGHT.some(([p, q]) => u > p && u < q)) return false;
+    }
+    return true;
+  }
+
+  /** 從這裡往前找一個落地不會卡到燈柱、門柱、房子的位置 */
+  #spot(at) {
+    const { L, sim } = this;
+    const a = {};
+    for (const k of [0, 3, -3, 6, 9, -6, 12]) {
+      const s = ((at + k) % L + L) % L;
+      sim.track.at(s, 0, a);
+      sim.track.at(s, -(a.w + SLAM), a);
+      if (this.zones.every(([x, z, r]) => (x - a.x) ** 2 + (z - a.z) ** 2 > (r + 3.6) ** 2)) return at + k;
+    }
+    return at;
+  }
+
+  /** who：正在看的那台車。plan：{ to 還有幾秒拍下去, n 第幾次 }。回傳這一幀踩了幾步、多大力（0～1）；事件放在 this.cue */
+  update(t, dt, who, cam, plan) {
     this.cue = null;
     this.beat = false;
     let hit = 0;
     if (!who) return (this.group.visible = this.shade.visible = this.cast.visible = false), (this.dread = 0);
     const { L, sim } = this;
     const s = ((who.s % L) + L) % L;
-    const u = s / L;
-    if (this.fresh || Math.abs(((s - (this.seen ?? s) + L * 1.5) % L) - L / 2) > 40) Object.assign(this, { rel: BEHIND, fell: -1, zone: -1, fresh: false }); // 剛開始或車子被送回去
+    const jump = Math.abs(((s - (this.seen ?? s) + L * 1.5) % L) - L / 2) > 40;
+    if (this.fresh || jump) Object.assign(this, { mode: 'stalk', rel: BEHIND, off: SIDE + WIDE, fell: -1, hitT: 9, fresh: false, n: plan?.n }); // 剛開始或車子被送回去
     this.seen = s;
     const sp = Math.max(0, who.speed ?? 0);
     const run = smooth(2, 12, sp);
-    const z = CHASE.findIndex(([a, b]) => u > a && u < b);
-    const k = z >= 0 ? (u - CHASE[z][0]) / (CHASE[z][1] - CHASE[z][0]) : 0;
-    const out = z >= 0 && k > STALK;
-    if (out && !this.out && this.fell < 0) this.cue = 'roar'; // 現身
-    this.out = out;
-    if (z !== this.zone) {
-      if (z < 0 && this.zone >= 0 && this.fell < 0) this.#trip(s);
-      this.zone = z;
+    const to = plan?.to ?? 99;
+    const struck = plan && this.n !== undefined && plan.n !== this.n; // 就是現在
+    this.n = plan?.n;
+    this.hitT += dt;
+    const rel = (at) => ((at - s + L * 1.5) % L) - L / 2;
+
+    // 牠在哪裡
+    const was = this.rel;
+    if (this.mode === 'stalk') {
+      const want = lerp(BEHIND, -19, smooth(6.6, 3.7, to)); // 一直待在鏡頭後面：這時候只看得到影子
+      this.rel += (want - this.rel) * (1 - Math.exp(-dt * 1.6));
+      this.off += (SIDE + WIDE - this.off) * (1 - Math.exp(-dt * 3));
+      const land = ((s + sp * to + AHEAD) / L) % 1;
+      if (to < RUSH && to > LEAP + 0.9 && (land < GAP[0] || land > GAP[1]) && this.#fits(s, -14, sp * to + AHEAD + 12)) {
+        this.mode = 'rush';
+        this.from = this.rel;
+        this.cue = 'roar';
+      }
+    } else if (this.mode === 'rush') {
+      this.off = SIDE + WIDE * (1 - smooth(-3, 5, this.rel)); // 經過鏡頭旁邊的時候讓開一點，手也先收著
+      this.rel = lerp(this.from, 9.5 + 2 * Math.sin(t * 1.9), ease((RUSH - to) / 1.35)); // 衝上來之後就在旁邊一起跑，一直盯著你
+      if (to < LEAP) {
+        this.mode = 'leap';
+        this.a0 = s + this.rel;
+        this.off0 = this.off;
+        this.a1 = this.#spot(s + sp * to + AHEAD);
+        this.leapT = Math.max(0.2, to);
+      }
     }
-    if (k > 0.86 && this.fell < 0) this.#trip(s);
-    // 影子和心跳
-    const fear = this.fell >= 0 || z < 0 ? 0 : out ? 1 : 0.35 + 0.65 * smooth(0, STALK, k);
-    this.dread += (fear * run - this.dread) * (1 - Math.exp(-dt * (fear ? 2.2 : 1.1)));
-    const over = this.fell < 0 && z >= 0 && k < STALK + 0.1 ? smooth(0.02, STALK, k) : 0;
-    this.over += (over - this.over) * (1 - Math.exp(-dt * (over ? 6 : 3)));
+    if (this.mode === 'leap') {
+      const k = clamp(1 - to / this.leapT, 0, 1);
+      this.rel = rel(lerp(this.a0, this.a1, struck ? 1 : k));
+      this.off = lerp(this.off0, SLAM, ease(struck ? 1 : k));
+    }
+    if (struck) {
+      this.hitT = 0;
+      this.cue = 'slam';
+      if (this.mode === 'leap') {
+        this.mode = 'down';
+        if (plan.n % 5 === 4) (this.fell = 0), (this.thump = true); // 偶爾落地沒站穩，趴在地上
+      } else this.mode = 'stalk';
+    }
+    if (this.mode === 'down') {
+      this.rel = rel(this.a1);
+      if (this.rel < 9) this.off += (SIDE - this.off) * (1 - Math.exp(-dt * 7)); // 你要從旁邊開過去了：身體收回去，才不會擋住鏡頭
+      if (this.rel < -15 || this.rel > 60 || (this.hitT > 3.4 && to < RUSH + 0.6)) Object.assign(this, { mode: 'stalk', fell: -1 }); // 開過去了：繼續跟在後面
+    }
+    if (this.fell >= 0) this.fell += dt;
+    const at = s + this.rel;
+    const own = clamp(sp + (this.rel - was) / Math.max(dt, 1e-3), 0, 60); // 牠自己跑多快
+    const pace = this.mode === 'down' ? 0 : this.mode === 'leap' ? 0.15 : smooth(2, 12, own);
+
+    // 影子和心跳：拍下去之前最可怕
+    const T = plan?.T ?? 0;
+    const live = smooth(0.8, 3, T) * (plan ? 1 : 0);
+    const close = smooth(6.8, 3.6, to); // 越來越近
+    const hid = this.mode === 'stalk';
+    const fear = live * (hid ? 0.16 + 0.84 * close : this.mode === 'down' ? 0.5 * smooth(1.6, 0.2, this.hitT) : 1);
+    this.dread += (fear * run - this.dread) * (1 - Math.exp(-dt * (fear > this.dread ? 2.6 : 1.3)));
+    const creep = 0.6 + 0.09 * Math.sin(t * 0.9) + 0.04 * Math.sin(t * 2.3);
+    const over = live * (hid ? lerp(creep, 1, close) : this.mode === 'rush' ? 0.5 : 0);
+    this.over += (over - this.over) * (1 - Math.exp(-dt * (over > this.over ? 3.2 : 4.5)));
+    const claw = hid ? smooth(1.15, 0.28, to) * (1 - smooth(0.1, 0, to)) : 0;
+    this.claw += (claw - this.claw) * (1 - Math.exp(-dt * (claw > this.claw ? 9 : 26)));
+    this.mid += ((who.off ?? 0) * 0.45 - this.mid) * (1 - Math.exp(-dt * 3)); // 影子跟著車子左右移
     this.#shadow(t, s, cam);
-    if ((this.beatT -= dt) < 0 && this.dread > 0.2) {
+    if ((this.beatT -= dt) < 0 && this.dread > 0.42) {
       this.beat = true;
-      this.beatT = lerp(1.0, 0.56, this.dread);
+      this.beatT = lerp(0.95, 0.52, this.dread);
     }
-    let at;
-    if (this.fell >= 0) {
-      this.fell += dt;
-      at = this.tripS + 5.5 * (1 - Math.exp(-this.fell * 3.2)) * clamp(sp / 20, 0.3, 1);
-      const gone = ((s - at + L * 1.5) % L) - L / 2;
-      this.rel = -gone;
-      if (this.fell > 2.2 && gone > 46) Object.assign(this, { fell: -1, rel: BEHIND });
-    } else {
-      const want = out ? 15 + 2.5 * Math.sin(t * 1.3) : z >= 0 ? -15 : BEHIND;
-      this.rel += (want - this.rel) * (1 - Math.exp(-dt * (out ? 2.6 : 1.2)));
-      at = s + this.rel;
-    }
-    // 站在哪裡：貼著左邊的地面
+
+    // 站在哪裡：貼著左邊的地面。高架鐵軌旁邊踩著廢墟，頭和手剛好高過路面
     const a = sim.track.at(((at % L) + L) % L, 0, {});
-    const off = -(a.w + SIDE);
-    sim.track.at(((at % L) + L) % L, off, a);
-    const gy = sim.waves.terrain(a.x, a.z);
+    const road = a.y;
+    sim.track.at(((at % L) + L) % L, -(a.w + this.off), a);
+    const land = sim.waves.terrain(a.x, a.z);
+    this.low += ((this.mode === 'leap' || this.mode === 'down' ? 2.2 : 6.6) - this.low) * (1 - Math.exp(-dt * 7)); // 拍地板的時候要爬上來，才看得到臉、拍得到路
+    const gy = Math.max(land, road - this.low);
     // 步伐：快的時候一秒三步
-    const rate = this.fell >= 0 ? 0 : run * clamp(sp / 15, 1.5, 2.9) + (1 - run) * 0;
-    const was = Math.floor(this.ph);
-    this.ph += rate * dt;
-    const step = Math.floor(this.ph) !== was;
+    const old = Math.floor(this.ph);
+    this.ph += pace * clamp(own / 15, 1.5, 3) * dt;
+    const step = Math.floor(this.ph) !== old && this.mode !== 'leap';
     const w = this.ph * Math.PI;
-    const air = Math.abs(Math.sin(w)) * run;
+    const air = Math.abs(Math.sin(w)) * pace;
     const d = v.set(a.x, gy + 5, a.z).distanceTo(cam);
-    const near = clamp(1 - (Math.min(d, z >= 0 ? 24 + Math.abs(this.rel) : d) - 12) / 62, 0, 1);
-    if (step) hit = 0.1 + 0.9 * near ** 1.5;
+    const near = clamp(1 - (Math.min(d, 24 + Math.abs(this.rel)) - 12) / 62, 0, 1);
+    if (step) hit = (0.1 + 0.9 * near ** 1.5) * (hid ? lerp(0.2, 0.62, close) : 0.75); // 跟在後面的時候只有悶悶的腳步聲，畫面不能整圈一直震
 
     const { group: g, top, hips, legs, arms, eyes } = this;
     g.position.set(a.x, gy - 0.15, a.z);
-    g.rotation.set(0, a.yaw, 0);
-    // 轉過來看車子：上半身轉，腳繼續跑
+    // 跳起來、拍下去的那幾個關鍵動作
+    const fly = this.mode === 'leap' ? clamp(1 - to / this.leapT, 0, 1) : 0;
+    const h = this.hitT;
+    const down = this.mode === 'down' && this.fell < 0;
+    const pound = down ? 1 - smooth(0.5, 1.15, h) : 0; // 雙手按在地上
+    const reach = this.mode === 'leap' ? smooth(0.02, 0.45, fly) : 0; // 雙手舉過頭
+    // 轉過來看車子：上半身轉，腳繼續跑。拍地板的時候整隻斜斜地對著路
     const face = Math.atan2(cam.x - a.x, cam.z - a.z) - a.yaw;
-    const look = this.rel > -8 && this.fell < 0 ? clamp(Math.atan2(Math.sin(face), Math.cos(face)) + 0.22, -2.75, 2.75) : 0; // 斜斜地轉過來，兩顆眼睛都對著你
-    this.turn += (look - this.turn) * (1 - Math.exp(-dt * 5));
+    const wrap = this.turn + Math.atan2(Math.sin(face - this.turn), Math.cos(face - this.turn)); // 從現在的方向接著轉，彎道上才不會突然轉錯邊
+    const seen = this.rel > -4 && this.fell < 0;
+    const look = !seen ? 0 : clamp(wrap + 0.22, -3.7, 3.7);
+    this.turn += (look - this.turn) * (1 - Math.exp(-dt * (this.mode === 'leap' ? 9 : 5))); // 跳起來的時候在空中轉過來，面對著大家拍下去
     const back = smooth(1.2, 2.1, Math.abs(this.turn)); // 已經整個轉過來面對後面了
-    const idle = 1 - run;
+    const idle = 1 - pace;
     const beat = t * 2.1;
-    let pitch = 0.3 * run * (1 - 0.8 * back); // 駝著背往前撲
-    let roll = 0.13 * Math.sin(w) * run + 0.04 * Math.sin(beat) * idle;
+    let pitch = 0.3 * pace * (1 - 0.8 * back); // 駝著背往前撲
+    let roll = 0.13 * Math.sin(w) * pace + 0.04 * Math.sin(beat) * idle;
     let lift = air * 0.42;
     let wave = 1;
     let kick = 0;
+    if (this.mode === 'leap') {
+      lift = 1.35 * bell(fly * 0.94 + 0.03);
+      pitch = lerp(-0.12, 0.4, smooth(0.6, 1, fly));
+    }
+    if (down) {
+      const q = h < 0.5 ? Math.exp(-h * 7) * Math.cos(h * 26) : 0; // 砸下去彈一下
+      pitch = 0.62 * pound + 0.1 * q * pound;
+      lift = -0.5 * pound + 0.1 * q;
+      roll *= 1 - pound;
+    }
     if (this.fell >= 0) {
       const f = this.fell;
-      const down = smooth(0, 0.28, f) * (1 - smooth(1.25, 1.9, f));
-      pitch = 1.42 * down - 0.1 * smooth(1.25, 1.9, f);
-      roll = 0.12 * Math.sin(f * 9) * smooth(1.6, 2, f) * Math.exp(-(f - 1.6));
-      lift = 0.5 * bell(f / 0.3) - 0.32 * smooth(1.25, 1.9, f); // 坐在地上揉頭
-      kick = down;
-      wave = 1 - down * 0.6;
-      if (!this.thump && f > 0.27) (this.thump = true), (hit = 0.25 + 0.75 * near), (this.cue = 'fall');
+      const flat = smooth(0, 0.16, f) * (1 - smooth(1.15, 1.8, f));
+      pitch = lerp(0.6, 1.42, smooth(0, 0.16, f)) * flat - 0.1 * smooth(1.15, 1.8, f);
+      roll = 0.12 * Math.sin(f * 9) * smooth(1.5, 1.9, f) * Math.exp(-(f - 1.5));
+      lift = 0.3 * bell(f / 0.3) - 0.32 * smooth(1.15, 1.8, f); // 坐在地上揉頭
+      kick = flat;
+      wave = 1 - flat * 0.6;
+      if (this.thump && f > 0.5) (this.thump = false), (this.cue ??= 'fall');
     }
     hips.position.y = lift;
     hips.rotation.set(pitch, 0, roll);
-    g.rotation.y = a.yaw + 0.25 * this.turn; // 整隻也斜一點
-    top.rotation.set((this.fell < 0 ? 0.24 : 0) * back, 0.75 * this.turn, 0, 'YXZ'); // 低下頭來盯著你
-    const sq = 1 - 0.09 * (1 - air) * run - 0.02 * Math.sin(beat) * idle; // 落地壓扁一點
+    const body = this.mode === 'leap' ? lerp(0.25, 0.9, ease(fly * 1.3)) : down ? 0.9 : 0.25;
+    g.rotation.set(0, a.yaw + body * this.turn, 0); // 整隻也斜一點
+    top.rotation.set(down ? lerp(0.2, -0.42, pound) : this.fell < 0 ? 0.24 * back * (1 - reach) : 0, (1 - body) * this.turn, 0, 'YXZ'); // 低下頭來盯著你
+    const sq = 1 - 0.09 * (1 - air) * pace - 0.02 * Math.sin(beat) * idle - (down ? 0.2 * Math.exp(-h * 9) : 0) + 0.08 * bell(fly); // 落地壓扁一點
     top.scale.set(1 + (1 - sq) * 0.6, sq, 1 + (1 - sq) * 0.6);
-    legs.forEach((m, i) => m.rotation.set((i ? -1 : 1) * Math.cos(w) * 0.95 * run + kick * (0.5 + 0.5 * Math.sin(t * 17 + i * 3.1)) + (this.fell > 1.5 ? -1.3 * smooth(1.5, 2, this.fell) : 0), 0, 0));
-    // 手：外面那隻跟著跑步擺，靠路的那隻高高舉起來，往車子這邊一抓一抓
+    legs.forEach((m, i) => m.rotation.set((i ? -1 : 1) * Math.cos(w) * 0.95 * pace - 0.7 * bell(fly) + (down ? -pitch * 0.8 : 0) + kick * (0.5 + 0.5 * Math.sin(t * 17 + i * 3.1)) + (this.fell > 1.4 ? -1.3 * smooth(1.4, 1.9, this.fell) : 0), 0, 0));
+    // 手：外面那隻跟著跑步擺，靠路的那隻高高舉起來，往車子這邊一抓一抓；跳起來時兩隻一起舉過頭，落地砸下去
     const grab = (t * 0.85) % 1;
     const swipe = grab < 0.45 ? smooth(0, 0.45, grab) : 1 - smooth(0.45, 0.62, grab); // 慢慢舉起來，很快地抓下去
-    const mad = this.fell < 0 && this.rel > -6 ? run : 0;
-    this.mad = (this.mad ?? 0) + (mad - (this.mad ?? 0)) * (1 - Math.exp(-dt * 4));
+    const mad = this.fell < 0 && seen && ((this.mode === 'rush' && this.rel > 2.5) || (down && h > 0.9 && this.rel > 6)) ? 1 : 0;
+    this.mad += (mad - this.mad) * (1 - Math.exp(-dt * 5));
     arms.forEach((m, i) => {
       const e = i ? -1 : 1;
       const r = this.mad * (i ? 1 - 0.35 * back : back); // 轉過來之後兩隻手都舉起來，靠路的那隻舉得更高
-      const free = -0.35 - 0.9 * Math.sin(w + (i ? 0 : Math.PI)) * run;
-      const spread = 0.5 + 0.25 * idle + 0.12 * Math.sin(beat + i);
-      m.rotation.set(lerp(free, -1.15 - 1.35 * swipe, r) + kick * -1.2, 0, e * lerp(spread, 0.95 + 0.75 * swipe, r) * wave + e * kick * 1.1);
+      const tuck = hid ? 1 : this.mode === 'rush' ? 1 - smooth(0, 5, this.rel) : 0;
+      const free = -0.35 - 0.9 * Math.sin(w + (i ? 0 : Math.PI)) * pace;
+      const spread = (0.5 + 0.25 * idle + 0.12 * Math.sin(beat + i)) * (1 - 0.7 * tuck);
+      let x = lerp(free, -1.15 - 1.35 * swipe, r);
+      let z = lerp(spread, 0.95 + 0.75 * swipe, r) * wave;
+      x = lerp(x, -2.95, reach);
+      z = lerp(z, 0.34, reach);
+      x = lerp(x, -0.72, pound);
+      z = lerp(z, 0.12, pound);
+      m.rotation.set(x + kick * -1.2, 0, e * z + e * kick * 1.1);
     });
     const b = (t * 0.27) % 1;
-    const lid = this.fell > 0.2 && this.fell < 1.9 ? 0.12 : b < 0.02 && !mad ? Math.abs(b / 0.01 - 1) : 1;
+    const lid = this.fell > 0.1 && this.fell < 1.8 ? 0.12 : b < 0.02 && hid ? Math.abs(b / 0.01 - 1) : 1;
     eyes.scale.set(1, 0.1 + 0.9 * lid, 1);
-    const hide = u > ALLEY[0] && u < ALLEY[1] && this.fell < 0;
-    g.visible = this.shade.visible = !hide && d < 260;
+    const hide = hid && !this.#fits(s, this.rel, this.rel);
+    g.visible = !hide && d < 260 && !(plan && hid && this.rel < -12); // 比賽中躲在鏡頭後面的時候不用畫，手機省力
+    this.shade.visible = g.visible && land > gy - 0.5;
     this.shade.position.set(a.x, gy + 0.06, a.z);
-    this.shade.scale.setScalar(K * (3.6 - 0.9 * air));
-    this.shade.material.uniforms.uA.value = 1 - 0.3 * air;
+    const far = clamp(lift / 1.35, 0, 1);
+    this.shade.scale.setScalar(K * (3.6 - 0.9 * air + 1.6 * far));
+    this.shade.material.uniforms.uA.value = 1 - 0.3 * air - 0.45 * far;
     this.at = a;
     this.ground = gy;
     this.near = near;
-    if (hide) hit *= 0.35;
+    if (struck) {
+      // 震央：拍在路邊；只有影子的時候在車子正後方
+      const q = this.mode === 'down' ? sim.track.at((((at + 3) % L) + L) % L, -(a.w - 0.5), {}) : sim.track.at((((s - 7) % L) + L) % L, 0, {});
+      this.epi = { x: q.x, y: q.y, z: q.z, shown: this.mode === 'down' };
+      return 1;
+    }
     return hit;
   }
 
@@ -197,23 +305,23 @@ export class Monster {
     const m = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, uniforms: { uA: { value: 0 }, uT: { value: 0 } },
-        vertexShader: 'attribute vec3 aR; varying vec3 vR; void main() { vR = aR; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, uniforms: { uA: { value: 0 }, uT: { value: 0 }, uUp: { value: 0 }, uX: { value: 0 }, uQuake: U.uQuake },
+        vertexShader: `attribute vec3 aR; varying vec3 vR; ${QUAKE_GLSL} void main() { vR = aR; vec3 w = position; w.y += quake(w.xz); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
         fragmentShader: /* glsl */ `
-          varying vec3 vR; uniform float uA, uT;
+          varying vec3 vR; uniform float uA, uT, uUp, uX;
           float cap(vec2 p, vec2 a, vec2 b, float r0, float r1) { vec2 q = p - a, d = b - a; float h = clamp(dot(q, d) / dot(d, d), 0.0, 1.0); return length(q - d * h) - mix(r0, r1, h); }
           void main() {
-            float f = vR.y + 34.0 * (1.0 - uA); // 從車尾後面往前爬
-            vec2 p = vec2(vR.x, 26.0 * (1.0 - 8.0 / max(f + 14.0, 4.0))); // 鏡頭壓得很低：越前面拉得越長，看起來才像一個站著的影子
+            // 鏡頭壓得很低：越前面拉得越長、越寬，看起來才是一隻站著的怪獸。uA：從車尾後面往前爬多少
+            vec2 p = vec2((vR.x - uX) / pow(max(vR.y + 12.0, 3.0) / 12.0, 0.36), 26.0 * (1.0 - 9.0 / max(vR.y + 12.0, 2.0)) + 15.0 * (1.0 - uA) - 0.8);
             vec2 m = vec2(abs(p.x), p.y);
             float sd = sign(p.x), sway = sin(uT * 2.3 + sd * 1.2);
-            float d = (length((p - vec2(0.0, 4.0)) / vec2(3.7, 10.6)) - 1.0) * 3.7;
-            d = min(d, cap(m, vec2(1.9, 13.0), vec2(2.9, 18.6 - 1.6 * step(0.0, p.x)), 0.75, 0.05));
-            vec2 h = vec2(5.5 + 0.4 * sway, 15.6 + 0.5 * sway);
-            d = min(d, cap(m, vec2(2.8, 8.6), h, 0.85, 0.8));
+            float d = (length(vec2(p.x, max(p.y - 9.0, 0.0)) / vec2(3.4, 5.0)) - 1.0) * 3.4; // 圓圓的頭，身體一路連到後面
+            d = min(d, cap(m, vec2(2.1, 12.4), vec2(3.0, 17.9 - 1.4 * step(0.0, p.x)), 0.9, 0.05));
+            vec2 h = mix(vec2(5.7 + 0.4 * sway, 13.0 + 0.6 * sway), vec2(5.0, 16.6), uUp); // uUp：兩隻手一起高高舉起來
+            d = min(d, cap(m, vec2(2.8, 7.6), h, 1.0, 0.85));
             for (float i = -1.5; i < 2.0; i += 1.0) d = min(d, cap(m, h, h + vec2(i * 1.0, 3.6 - abs(i) * 0.7), 0.36, 0.03));
             float soft = 0.14;
-            gl_FragColor = vec4(0.020, 0.012, 0.045, smoothstep(soft, -soft, d) * 0.78 * vR.z * smoothstep(0.0, 0.25, uA));
+            gl_FragColor = vec4(0.020, 0.012, 0.045, smoothstep(soft, -soft, d) * 0.72 * vR.z * smoothstep(0.0, 0.25, uA));
           }`,
       }),
     );
@@ -229,6 +337,8 @@ export class Monster {
     if (!m.visible) return;
     m.material.uniforms.uA.value = this.over;
     m.material.uniforms.uT.value = t;
+    m.material.uniforms.uUp.value = this.claw;
+    m.material.uniforms.uX.value = this.mid;
     const [P, R] = [m.geometry.attributes.position, m.geometry.attributes.aR];
     const torn = sim.map.torn ?? [];
     for (let i = 0; i <= n; i++) {
@@ -246,12 +356,6 @@ export class Monster {
     }
     P.needsUpdate = R.needsUpdate = true;
     void cam;
-  }
-
-  #trip(s) {
-    this.fell = 0;
-    this.thump = false;
-    this.tripS = s + this.rel;
   }
 }
 

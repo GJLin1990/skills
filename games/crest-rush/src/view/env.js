@@ -150,6 +150,7 @@ export const U = {
   uFog: { value: 0.001 },
   uNight: { value: 0 },
   uMist: { value: 0 },
+  uQuake: { value: new THREE.Vector4() }, // 廢墟怪獸拍地板，見 QUAKE_GLSL
   uNoise: { value: null },
   uFine: { value: null }, // 近看的細紋（textures.js 的 fineData），只有用到的地圖才會做
   uDet: { value: 0 }, // 這張地圖要不要把細紋畫上去
@@ -275,14 +276,24 @@ export function fadeTwin(mat, uFade) {
 const RELIEF = /* glsl */ `
 #define relief(h, k) { vec3 rp = -vViewPosition, rx = dFdx(rp), ry = dFdy(rp), r1 = cross(ry, normal), r2 = cross(normal, rx); float rd = dot(rx, r1); vec3 rn = abs(rd) * normal - (k) * sign(rd) * (dFdx(h) * r1 + dFdy(h) * r2); float rl = dot(rn, rn); if (rl > 1e-20 && rl < 1e20) normal = rn / sqrt(rl); }`;
 
+/** 地板被拍了一下：一圈隆起來的波浪從震央往外跑。uQuake：震央 x、z、跑到多遠、多高（公尺）。路面、地形、房子、車子都用同一個公式，才會一起動 */
+export const QUAKE_GLSL = /* glsl */ `
+uniform vec4 uQuake;
+float quake(vec2 p) {
+  if (uQuake.w < 0.004) return 0.0;
+  float d = length(p - uQuake.xy) - uQuake.z;
+  return uQuake.w * (exp(-d * d * 0.030) + 0.42 * exp(-(d + 13.0) * (d + 13.0) * 0.040)) * smoothstep(90.0, 45.0, uQuake.z);
+}
+`;
+
 /** 讓內建 PBR 材質也吃烘焙日照與大氣透視。extra 可再插入自訂片段 */
 export function patchMaterial(mat, extra = {}) {
   mat.onBeforeCompile = (sh) => {
-    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uMist', 'uNight', 'uTime', 'uSea', 'uNoise', 'uFine', 'uDet', 'uFill']) sh.uniforms[k] = U[k];
+    for (const k of ['uSun', 'uSunCol', 'uZenith', 'uMid', 'uHorizon', 'uGlow', 'uGlowPow', 'uFog', 'uMist', 'uNight', 'uTime', 'uSea', 'uNoise', 'uFine', 'uDet', 'uFill', 'uQuake']) sh.uniforms[k] = U[k];
     if (extra.fade) sh.uniforms.uFade = FADE;
     Object.assign(sh.uniforms, extra.uniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${extra.vertPars ?? ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${QUAKE_GLSL}\n${extra.vertPars ?? ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${extra.begin ?? ''}`)
       .replace(
         '#include <project_vertex>',
@@ -293,7 +304,8 @@ export function patchMaterial(mat, extra = {}) {
         #endif
         wpos4 = modelMatrix * wpos4;
         vWPos = wpos4.xyz;
-        #include <project_vertex>`,
+        #include <project_vertex>
+        { float qh = quake(wpos4.xz); if (qh > 0.0) { mvPosition.xyz += viewMatrix[1].xyz * qh; gl_Position = projectionMatrix * mvPosition; } }`,
       );
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\nuniform sampler2D uNoise, uFine; uniform vec3 uFill; uniform float uDet;\n${SKY_GLSL}\n${SEA_GLSL}\n${extra.fragPars ?? ''}
