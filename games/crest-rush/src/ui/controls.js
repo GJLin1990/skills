@@ -20,7 +20,7 @@ const slot = (i, src = '', tag = 'button') => `<${tag} class="slot s${i}"${tag =
 export const QUAD = `<div class="quad">${pad('button', 'brake', 'brake', '煞車', 'SPACE')}<div class="slots" data-id="slots">${slot(0)}${slot(1)}</div></div>`;
 const DEMO = `<div class="quad">${pad('div', 'brake', '', '煞車').replace(' data-hold=""', '')}<div class="slots">${slot(0, NITRO, 'div')}${slot(1, '', 'div')}</div></div>`;
 
-/** 圓形搖桿做成方向盤：中間是 ZOOM，往哪邊推就往哪邊轉。四個箭頭不跟著轉，推到的那一邊會亮 */
+/** 圓形搖桿做成方向盤：中間是 ZOOM，只是造型、不會轉。推到的那一邊箭頭會亮 */
 const CHEV = [['cu', 0], ['cr', 90], ['cd', 180], ['cl', 270]].map(([c, r]) => `<path class="${c}" transform="rotate(${r} 60 60)" d="M54.5 13.500 60 8l5.500 5.500z"/>`).join('');
 export const STICK = `<div class="t-wheel"><svg viewBox="0 0 120 120" aria-hidden="true">
   <circle class="sw-rim" cx="60" cy="60" r="49"/><path class="sw-grip" d="M17.560 35.500a49 49 0 0 0 0 49M102.440 35.500a49 49 0 0 1 0 49"/>
