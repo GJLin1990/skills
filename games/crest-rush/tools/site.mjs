@@ -23,8 +23,8 @@ const head = `
 <meta property="og:image:height" content="840">
 <meta property="og:image:alt" content="狗狗、麻雀、天竺鼠、大象、黑熊和貓咪，開著各自的車在童話國迎面衝過來">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?2">
-<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?2">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?3">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?3">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="ZOOM">`;
 const web = path.resolve(import.meta.dirname, '../dist/web');
@@ -49,9 +49,9 @@ fs.writeFileSync(
     {
       name: 'ZOOM', short_name: 'ZOOM', description: '六隻小動物的賽車遊戲。', lang: 'zh-Hant', start_url: './', scope: './', display: 'fullscreen', orientation: 'landscape', background_color: '#0a0e12', theme_color: '#0a0e12',
       icons: [
-        { src: 'icon-192.png?2', sizes: '192x192', type: 'image/png' },
-        { src: 'icon-512.png?2', sizes: '512x512', type: 'image/png' },
-        { src: 'icon-mask.png?2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: 'icon-192.png?3', sizes: '192x192', type: 'image/png' },
+        { src: 'icon-512.png?3', sizes: '512x512', type: 'image/png' },
+        { src: 'icon-mask.png?3', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       ],
     },
     null,
