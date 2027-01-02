@@ -76,7 +76,7 @@ export class Input {
       t.back = ts.back;
       const st = this.stick.style;
       st.left = `${ts.x0 - pad.offsetLeft}px`;
-      st.top = `${Math.min(ts.y0 - pad.offsetTop, pad.offsetHeight - 46)}px`;
+      st.top = `${Math.min(ts.y0 - pad.offsetTop, pad.offsetHeight - this.stickR)}px`;
       // 球鈕留在圓圈內
       const k = Math.max(ts.r, Math.hypot(ts.dx, ts.dy));
       st.setProperty('--s', (ts.dx / k).toFixed(2));
@@ -95,6 +95,7 @@ export class Input {
       this.stick.removeAttribute('style');
       const f = toFrame(e);
       const { stick } = this;
+      this.stickR = stick.offsetWidth / 2 + 4; // 畫出來的圈圈不要超出螢幕下緣
       const m = getComputedStyle(stick);
       ts.down(f.x, f.y, pad.offsetLeft + parseFloat(m.left), pad.offsetTop + parseFloat(m.top));
       stick.classList.add('on');

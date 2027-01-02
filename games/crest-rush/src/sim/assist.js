@@ -11,12 +11,12 @@ export function keySteer(st, k, dt) {
 
 /**
  * 手機圓形搖桿：前推＝油門，左右＝轉向，後拉＝煞車再倒車。
- * 左右行程短（38 px 到底），滑過頭時中心跟著手指，往回滑一小段就立刻換邊。
+ * 左右 46 px 到底，甩尾時好控制角度，滑過頭時中心跟著手指，往回滑一小段就立刻換邊。
  * 拇指按久了會慢慢往下滑：推過一次油門以後，只要手指還在、沒有用力往後拉，油門就一直踩著，
  * 中心也慢慢跟下來，不會玩一玩車子自己變慢、甚至變成煞車。要停就後拉或放手。
  */
 export class TouchStick {
-  constructor(r = 38) {
+  constructor(r = 46) {
     this.r = r;
     this.up();
   }
@@ -27,7 +27,7 @@ export class TouchStick {
 
   /** hx、hy：搖桿原本的中心。按在搖桿上就依位置立刻反應，按在遠處則搖桿移到手指下 */
   down(x, y, hx = x, hy = y) {
-    const on = Math.hypot(x - hx, y - hy) < 80;
+    const on = Math.hypot(x - hx, y - hy) < 92;
     this.x0 = on ? hx : x;
     this.y0 = on ? hy : y;
     this.move(x, y);

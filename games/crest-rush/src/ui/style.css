@@ -205,18 +205,18 @@ button.mapcard:active{transform:scale(.97)}
 .phone::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(5,9,12,.62),rgba(5,9,12,.08) 45%,rgba(5,9,12,.3));z-index:0}
 .phone>*{z-index:1}
 .phone .pad,.phone .t-stick{pointer-events:none}
-/* 示範圖照真實畫面（844 寬）等比例縮小：道具框 60、搖桿半徑 42 */
+/* 示範圖照真實畫面（844 寬）等比例縮小：道具框 60、搖桿半徑 56 */
 #ui .phone .quad.quad{--b:7.1cqw;right:2.4cqw;bottom:6cqh}.phone .quad b{font-size:max(7px,1.1cqw)}
 .phone .slot{pointer-events:none}.phone .s0 i{animation:poke 5s ease-in-out infinite}
 @keyframes poke{0%,66%,76%,100%{transform:none}70%{transform:scale(.84)}}
-.phone .t-stick{--r:5cqw;left:9cqw;top:calc(100% - 4.5cqh - 5.6cqw);opacity:1;animation:drive 5s ease-in-out infinite}
+.phone .t-stick{--r:6.6cqw;left:10cqw;top:calc(100% - 4.5cqh - 7cqw);opacity:.9;animation:drive 5s ease-in-out infinite}
 .phone .p-brake .s0{animation:st0 5s linear infinite}.phone .p-brake .s1{stroke-dashoffset:-34.3;animation:st1 5s linear infinite}.phone .p-brake .s2{stroke-dashoffset:-67.6;animation:st2 5s linear infinite}
 .phone .p-brake .v{animation:press 5s linear infinite}
 .phone .cap{position:absolute;bottom:calc(4.5cqh + 16cqw);font:500 max(12px,2.4cqw)/1.35 var(--body);color:#fff;text-shadow:0 1px 3px rgba(2,6,9,.95),0 0 10px rgba(2,6,9,.8)}
 #ui[data-hand=left] .phone .quad.quad{right:auto;left:2.4cqw}
 .phone .cap b{display:block;font:900 max(16px,3.8cqw)/1.2 var(--disp)}
 .c-steer{left:3.4cqw}.phone .c-act{right:3.4cqw;text-align:right;bottom:calc(6cqh + 9.4cqw)}
-[data-hand=left] .phone .t-stick{left:91cqw}
+[data-hand=left] .phone .t-stick{left:90cqw}
 [data-hand=left] .phone .c-steer{left:auto;right:3.4cqw;text-align:right}[data-hand=left] .phone .c-act{right:auto;left:3.4cqw;text-align:left}
 /* 慣用手的切換：放在示範圖正中間底下的空位，一按就看到左右對調。圖太小放不下的手機排在圖下面 */
 .demo-box{position:relative}.row.hand{gap:8px;justify-content:center;min-height:40px;margin-top:6px}.hand .lab{flex:none}.hand .seg{flex:0 0 150px}.hand .seg button{min-height:40px}
@@ -447,8 +447,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 .p-brake[data-lv="1"]{--c:rgba(34,169,240,.55)}.p-brake[data-lv="2"]{--c:rgba(255,166,26,.6)}.p-brake[data-lv="3"]{--c:rgba(244,63,142,.62)}
 .t-steer{position:absolute;left:0;bottom:0;width:46%;height:72%;pointer-events:auto;touch-action:none}
 /* 圓形搖桿：--s 左右、--g 前後，都是 -1～1。球鈕是玩家的小動物 */
-.t-stick{--s:0;--g:0;--r:42px;position:absolute;left:calc(var(--sl) + 64px);top:calc(100% - var(--sb) - 50px);width:calc(var(--r)*2);height:calc(var(--r)*2);margin:calc(var(--r)*-1) 0 0 calc(var(--r)*-1);opacity:.88}
-.t-stick.on{opacity:1}
+.t-stick{--s:0;--g:0;--r:clamp(50px,16cqh,64px);position:absolute;left:calc(var(--sl) + var(--r) + 14px);top:calc(100% - var(--sb) - var(--r) - 4px);width:calc(var(--r)*2);height:calc(var(--r)*2);margin:calc(var(--r)*-1) 0 0 calc(var(--r)*-1);opacity:.66}
+.t-stick.on{opacity:.75}
 .t-stick svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .t-stick .plate{fill:rgba(16,20,26,.36);stroke:none}.t-stick .rim{display:none}
 .t-stick .well{fill:rgba(255,255,255,.12);stroke:none}
@@ -460,7 +460,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:
 .h-l,[data-hand=left] .h-r{display:none}[data-hand=left] .h-l{display:inline}
 /* 慣用左手：搖桿換到右邊 */
 [data-hand=left] .t-steer{left:auto;right:0}
-[data-hand=left] .touch .t-stick{left:calc(100% - var(--sr) - 64px)}
+[data-hand=left] .touch .t-stick{left:calc(100% - var(--sr) - var(--r) - 14px)}
 
 #ui[data-touch] .rank b{font-size:64px}
 #ui[data-touch] .quad{--b:60px}

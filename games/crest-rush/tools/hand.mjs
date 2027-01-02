@@ -76,7 +76,7 @@ for (const [name, width, height] of [['橫拿', 844, 340], ['最小的手機', 5
     const s = mid('搖桿');
     const go = async (dx, dy, ...more) => { await T('touchMove', [[...scr([s[0] + dx, s[1] + dy]), 1], ...more]); return read(); };
     await T('touchStart', [[...scr(s), 1]]);
-    const R = { 前: await go(0, -36), 左: await go(-36, 0), 右: await go(36, 0), 後: await go(0, 36) };
+    const R = { 前: await go(0, -44), 左: await go(-44, 0), 右: await go(44, 0), 後: await go(0, 44) };
     await go(30, -20);
     const k = [...scr(mid('煞車')), 2];
     await T('touchStart', [[...scr([s[0] + 30, s[1] - 20]), 1], k]);
@@ -92,7 +92,7 @@ for (const [name, width, height] of [['橫拿', 844, 340], ['最小的手機', 5
     await T('touchMove', [[...scr([s[0] + 3, s[1] + 29]), 7]]);
     await read();
     R.手掌誤碰 = await step(1);
-    await T('touchMove', [[...scr([s[0], s[1] + 54]), 7]]);
+    await T('touchMove', [[...scr([s[0], s[1] + 58]), 7]]);
     await read();
     R.用力後拉 = await step(1);
     await T('touchEnd', []);
