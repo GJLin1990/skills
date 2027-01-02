@@ -2,8 +2,8 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire('/opt/')('playwright');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const p = await (await b.newContext({ viewport: { width: 480, height: 222 }, hasTouch: true, isMobile: true })).newPage();
-await p.addInitScript((m) => localStorage.setItem('crest-rush', JSON.stringify({ v: 2, map: 'ruins', char: 'shiba', level: 'normal', opts: { quality: '0', motion: m } })), process.argv[2] ?? '');
+const p = await (await b.newContext({ viewport: { width: 480, height: 222 }, hasTouch: true, isMobile: true, reducedMotion: process.argv[2] === 'less' ? 'reduce' : 'no-preference' })).newPage();
+await p.addInitScript(() => localStorage.setItem('crest-rush', JSON.stringify({ v: 2, map: 'ruins', char: 'shiba', level: 'normal', opts: { quality: '0' } })));
 const errs = [];
 p.on('pageerror', (e) => errs.push(e.message));
 await p.goto('http://127.0.0.1:5199/?qa', { waitUntil: 'commit' });
@@ -77,6 +77,7 @@ if (r.feet > 0.3) bad.push(`影子離牠的腳 ${r.feet}m`);
 if (process.argv[2] !== 'less' && r.tail[3] < 3 * r.calm[0]) bad.push('震一下就停了，不到兩秒');
 if (r.tail[5] > 4 * r.calm[0] + 4) bad.push('震太久還沒停');
 if (r.shadow + r.seen < 0.8) bad.push('有太久看不到影子也看不到怪物');
+if (process.argv[2] === 'less' && r.tail[0] > 20) bad.push('開了減少動態還是震得很大');
 if (process.argv[2] !== 'less' && r.slam[1] < 3 * r.calm[1]) bad.push('拍地板震得不夠明顯');
 if (r.near < 2.6) bad.push(`怪物貼到鏡頭上 ${r.near}m`);
 if (r.n.slam < 7) bad.push('拍太少次');

@@ -233,7 +233,8 @@ export class Monster {
     const down = this.mode === 'down' && this.fell < 0;
     // 雙手按在地上，再補兩下：舉起來一點、拍下去（時間跟餘震一樣）
     const again = down ? 0.55 * bell((h - 0.3) / (AFTER[0][0] - 0.3)) + 0.4 * bell((h - 0.95) / (AFTER[1][0] - 0.95)) : 0;
-    const pound = down ? (1 - smooth(1.6, 2.3, h)) * (1 - again) : 0;
+    const pass = down ? smooth(-3, 6, this.rel) : 1; // 你正要從牠旁邊開過去：手先收回來，才不會擋在鏡頭前面
+    const pound = down ? (1 - smooth(1.6, 2.3, h)) * (1 - again) * pass : 0;
     const reach = this.mode === 'leap' ? smooth(0.02, 0.45, fly) : 0; // 雙手舉過頭
     // 轉過來看車子：上半身轉，腳繼續跑。拍地板的時候整隻斜斜地對著路
     const face = Math.atan2(cam.x - a.x, cam.z - a.z) - a.yaw;
@@ -285,7 +286,7 @@ export class Monster {
     arms.forEach((m, i) => {
       const e = i ? -1 : 1;
       const r = this.mad * (i ? 1 - 0.35 * back : back); // 轉過來之後兩隻手都舉起來，靠路的那隻舉得更高
-      const tuck = hid ? 1 : this.mode === 'rush' ? 1 - smooth(0, 5, this.rel) : 0;
+      const tuck = hid ? 1 : this.mode === 'rush' ? 1 - smooth(0, 5, this.rel) : 1 - pass;
       const free = -0.35 - 0.9 * Math.sin(w + (i ? 0 : Math.PI)) * pace;
       const spread = (0.5 + 0.25 * idle + 0.12 * Math.sin(beat + i)) * (1 - 0.7 * tuck);
       let x = lerp(free, -1.15 - 1.35 * swipe, r);
