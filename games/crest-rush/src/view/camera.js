@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, wrapAngle } from '../sim/world.js';
 import { RAIL } from '../sim/ski.js';
+import { AFTER } from './env.js';
 
+const TREMOR = 2.7; // 怪物拍地板後畫面總共震幾秒
 const v = new THREE.Vector3();
 const turn = new THREE.Quaternion();
 const near = {};
@@ -31,6 +33,7 @@ export class ChaseCamera {
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.occl = 1;
     this.t = 0;
+    this.reel = 99; // 怪物拍地板後過了幾秒
   }
 
   snap(ski) {
@@ -50,12 +53,13 @@ export class ChaseCamera {
     this.thud = { a: 0.15 * a ** 1.3, t: 0 };
   }
 
-  /** 大怪物拍地板：整個畫面用力震一下，半秒就停 */
+  /** 大怪物拍地板：重重一下，再兩下越來越小的餘震，兩秒半左右慢慢停 */
   quake() {
     if (this.reduced) return;
     this.thud = { a: 0.46, t: 0 };
     this.shake = Math.max(this.shake, 1.05);
     this.reel = 0;
+    this.after = 0; // 第幾下餘震了
   }
 
   update(ski, p, dt, hard = false) {
@@ -118,13 +122,18 @@ export class ChaseCamera {
 
     cam.position.copy(this.pos);
     this.shake = Math.max(0, this.shake - dt * 2.4);
-    const amp = this.reduced ? 0 : this.shake * this.shake * 0.42 + nitro * 0.014 + f * f * 0.006 + dive * 0.03;
+    const rumble = this.reel < TREMOR ? 0.12 * Math.exp(-this.reel * 0.5) * Math.min(1, (TREMOR - this.reel) / 0.9) : 0; // 地面還在隆隆作響
+    const amp = this.reduced ? 0 : this.shake * this.shake * 0.42 + rumble + nitro * 0.014 + f * f * 0.006 + dive * 0.03;
     if (amp > 0) {
       const t = this.t * 27;
       cam.position.x += Math.sin(t * 1.1) * amp * 0.6;
       cam.position.y += Math.sin(t * 1.37 + 1) * amp * 0.6;
       this.at.x += Math.sin(t * 0.9 + 2) * amp;
       this.at.y += Math.sin(t * 1.21 + 4) * amp;
+    }
+    if (this.reel < TREMOR && AFTER[this.after] && this.reel >= AFTER[this.after][0]) {
+      this.thud = { a: 0.46 * AFTER[this.after][1], t: 0 };
+      this.shake = Math.max(this.shake, 0.95 * AFTER[this.after++][1] ** 0.5);
     }
     if (this.thud) {
       const b = this.thud;
@@ -139,7 +148,7 @@ export class ChaseCamera {
     const rollT = this.reduced ? 0 : -(ski.steer * 0.035 + ski.drift * 0.03) * f;
     this.roll = hard ? 0 : damp(this.roll, rollT, 4, dt);
     let reel = 0;
-    if (this.reel !== undefined && (this.reel += dt) < 1.1) reel = 0.055 * Math.exp(-this.reel * 4.2) * Math.sin(this.reel * 19);
+    if ((this.reel += dt) < TREMOR) reel = 0.055 * Math.exp(-this.reel * 1.35) * Math.sin(this.reel * 13.5) * Math.min(1, (TREMOR - this.reel) / 0.6);
     cam.rotateZ(this.roll + reel);
     const fovT = V.fov + (this.reduced ? 3 : 9) * f + nitro * (this.reduced ? 2 : 11) + dive * 12;
     this.fov = hard ? fovT : damp(this.fov, fovT, 4.5, dt);

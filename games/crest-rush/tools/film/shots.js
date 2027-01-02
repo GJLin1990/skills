@@ -100,6 +100,7 @@ export const PLAY = {
   // 大怪物從背後追上來、跳到前面拍地板：先看影子，再看臉，最後整條街一起晃
   beast: { mode: 'race', map: 'ruins', time: 'dusk', seed: 2, u: 0.085, raceT: 30, warm: 1.2, len: 7.4, v: 28, cars: [['cavy', 11, 2.4], ['sparrow', 20, -1.2], ['cat', -9, 2], ['bear', 29, 1.6], ['elephant', -17, -2]], pre: (F) => {
     F.sim.slam.next = F.sim.raceT + 1.2 + 5.2;
+    F.sim.slam.when = () => F.sim.raceT + 9; // 硬改時間之後，下一次照正常間隔
     const on = F.g.stage.onMonster;
     window.__EV = [];
     F.g.stage.onMonster = (c, p, ...a) => { window.__EV.push([c, +F.t.toFixed(3), +(p ?? 1).toFixed(2)]); on(c, p, ...a); };

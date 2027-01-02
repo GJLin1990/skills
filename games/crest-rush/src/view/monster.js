@@ -4,7 +4,7 @@
 // 每踩一步地板就震一下：鏡頭輕輕頓一下、車上的小動物彈一下、路邊的小東西跟著跳。
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../sim/world.js';
-import { QUAKE_GLSL, U } from './env.js';
+import { AFTER, QUAKE_GLSL, U } from './env.js';
 import { model, solidMaterial } from './solid.js';
 
 const K = 2.9; // 模型 3.7 公尺高，放大成一棟三層樓
@@ -12,7 +12,9 @@ const SIDE = 8.2; // 跑的時候離路緣多遠
 const CLEAR = 11.5; // 身體中心至少離鏡頭多遠
 const WIDE = 2.6; // 在鏡頭後面、經過鏡頭旁邊的時候再讓開多遠
 const SLAM = 4.6; // 拍地板的時候靠近一點，手才拍得到路邊
-const BEHIND = -24;
+const BEHIND = -31; // 平常躲在車子後面多遠
+const CHASE = -19; // 快要衝出來的時候追到多近
+const SWERVE = 1.15; // 衝出來之前幾秒開始從正後方繞到左邊
 const RUSH = 3.5; // 拍下去之前幾秒衝出來
 const LEAP = 0.82; // 拍下去之前幾秒跳起來
 const AHEAD = 25; // 落在車子前面幾公尺
@@ -20,6 +22,9 @@ const AHEAD = 25; // 落在車子前面幾公尺
 const TIGHT = [[0.392, 0.428], [0.738, 0.862]];
 /** 斷掉的鐵軌：沒有地方可以落腳 */
 const GAP = [0.288, 0.352];
+
+const SPAN = 36; // 影子那塊布一次畫幾排（一排 2 公尺）
+const COLS = 9;
 
 const v = new THREE.Vector3();
 const bell = (x) => Math.max(0, Math.sin(Math.PI * clamp(x, 0, 1)));
@@ -78,10 +83,13 @@ export class Monster {
     this.over = 0; // 影子蓋過來多少
     this.claw = 0; // 影子的手舉多高
     this.mid = 0;
+    this.side = 0; // 0 在路中間、你的正後方　1 在左邊路旁
+    this.pose = 0; // 影子的手：0 一路舉著要抓你　1 跟本尊的手一樣
     this.low = 6.6; // 在高架旁邊的時候，腳踩在路面下面多深
     this.beatT = 0;
     this.mad = 0;
     this.off0 = SIDE;
+    this.t0 = RUSH; // 從拍下去之前幾秒開始衝
   }
 
   #fits(s, a, b) {
@@ -114,7 +122,7 @@ export class Monster {
     const { L, sim } = this;
     const s = ((who.s % L) + L) % L;
     const jump = Math.abs(((s - (this.seen ?? s) + L * 1.5) % L) - L / 2) > 40;
-    if (this.fresh || jump) Object.assign(this, { mode: 'stalk', rel: BEHIND, off: SIDE + WIDE, fell: -1, hitT: 9, fresh: false, n: plan?.n }); // 剛開始或車子被送回去
+    if (this.fresh || jump) Object.assign(this, { mode: 'stalk', rel: BEHIND, off: SIDE + WIDE, side: plan ? 0 : 1, fell: -1, hitT: 9, fresh: false, n: plan?.n }); // 剛開始或車子被送回去
     this.seen = s;
     const sp = Math.max(0, who.speed ?? 0);
     const run = smooth(2, 12, sp);
@@ -127,18 +135,23 @@ export class Monster {
     // 牠在哪裡
     const was = this.rel;
     if (this.mode === 'stalk') {
-      const want = lerp(BEHIND, -19, smooth(6.6, 3.7, to)); // 一直待在鏡頭後面：這時候只看得到影子
-      this.rel += (want - this.rel) * (1 - Math.exp(-dt * 1.6));
+      const want = lerp(BEHIND + 2.2 * Math.sin(t * 0.9) + Math.sin(t * 2.3), CHASE, smooth(6.6, 3.7, to)); // 一直待在鏡頭後面：這時候只看得到影子，一下近一下遠
+      this.rel += (want - this.rel) * (1 - Math.exp(-dt * 1.9));
       this.off += (SIDE + WIDE - this.off) * (1 - Math.exp(-dt * 3));
       const land = ((s + sp * to + AHEAD) / L) % 1;
-      if (to < RUSH && to > LEAP + 0.9 && (land < GAP[0] || land > GAP[1]) && this.#fits(s, -14, sp * to + AHEAD + 12)) {
+      const free = to < RUSH + SWERVE && to > LEAP + 0.9 && (land < GAP[0] || land > GAP[1]) && this.#fits(s + sp * Math.max(0, to - RUSH), -14, sp * Math.min(to, RUSH) + AHEAD + 12);
+      // 平常就跟在你正後方；要衝出來了，先往左邊繞，影子也跟著滑到左邊
+      this.side = clamp(this.side + (dt / 1.05) * (free || !plan || this.rel > -13 ? 1 : -1), 0, 1);
+      if (free && to < RUSH && this.side > 0.97) { // 一定要先繞到左邊，才不會從鏡頭中間穿過去
         this.mode = 'rush';
         this.from = this.rel;
+        this.t0 = to;
         this.cue = 'roar';
       }
     } else if (this.mode === 'rush') {
+      this.side = Math.min(1, this.side + dt * 3);
       this.off = SIDE + WIDE * (1 - smooth(-3, 5, this.rel)); // 經過鏡頭旁邊的時候讓開一點，手也先收著
-      this.rel = lerp(this.from, 9.5 + 2 * Math.sin(t * 1.9), ease((RUSH - to) / 1.35)); // 衝上來之後就在旁邊一起跑，一直盯著你
+      this.rel = lerp(this.from, 9.5 + 2 * Math.sin(t * 1.9), ease((this.t0 - to) / Math.min(1.35, this.t0 - LEAP - 0.2))); // 衝上來之後就在旁邊一起跑，一直盯著你
       if (to < LEAP) {
         this.mode = 'leap';
         this.a0 = s + this.rel;
@@ -178,12 +191,12 @@ export class Monster {
     const fear = live * (hid ? 0.16 + 0.84 * close : this.mode === 'down' ? 0.5 * smooth(1.6, 0.2, this.hitT) : 1);
     this.dread += (fear * run - this.dread) * (1 - Math.exp(-dt * (fear > this.dread ? 2.6 : 1.3)));
     const creep = 0.6 + 0.09 * Math.sin(t * 0.9) + 0.04 * Math.sin(t * 2.3);
-    const over = live * (hid ? lerp(creep, 1, close) : this.mode === 'rush' ? 0.5 : 0);
-    this.over += (over - this.over) * (1 - Math.exp(-dt * (over > this.over ? 3.2 : 4.5)));
+    const up = this.mode === 'leap' ? clamp(1 - to / this.leapT, 0, 1) : 0;
+    const over = live * (hid ? lerp(creep, 1, close) : this.mode === 'rush' ? 1 : this.mode === 'leap' ? 1 - smooth(0.15, 0.55, up) : 0); // 跳起來以後，影子縮回腳底下那一塊
+    this.over += (over - this.over) * (1 - Math.exp(-dt * (over > this.over ? 3.2 : this.mode === 'leap' ? 14 : 4.5)));
     const claw = hid ? smooth(1.15, 0.28, to) * (1 - smooth(0.1, 0, to)) : 0;
     this.claw += (claw - this.claw) * (1 - Math.exp(-dt * (claw > this.claw ? 9 : 26)));
-    this.mid += ((who.off ?? 0) * 0.45 - this.mid) * (1 - Math.exp(-dt * 3)); // 影子跟著車子左右移
-    this.#shadow(t, s, cam);
+    this.mid += ((who.off ?? 0) * 0.6 - this.mid) * (1 - Math.exp(-dt * 3)); // 牠一直追著你，你往哪邊牠就往哪邊
     if ((this.beatT -= dt) < 0 && this.dread > 0.42) {
       this.beat = true;
       this.beatT = lerp(0.95, 0.52, this.dread);
@@ -192,11 +205,13 @@ export class Monster {
     // 站在哪裡：貼著左邊的地面。高架鐵軌旁邊踩著廢墟，頭和手剛好高過路面
     const a = sim.track.at(((at % L) + L) % L, 0, {});
     const road = a.y;
-    sim.track.at(((at % L) + L) % L, -(a.w + this.off), a);
+    const w0 = a.w;
+    const lat = (away) => lerp(this.mid, -(w0 + this.off + away), ease(this.side));
+    sim.track.at(((at % L) + L) % L, lat(0), a);
     // 車子貼著左邊開、或剛好在彎道內側的時候，鏡頭會離牠很近：看真正的距離再讓開一點，才不會整個畫面都是牠的手
     const room = hid ? 0 : clamp(CLEAR - Math.hypot(cam.x - a.x, cam.z - a.z), 0, 6);
     this.away += (room - this.away) * (1 - Math.exp(-dt * (room > this.away ? 12 : 2.5)));
-    if (this.away > 0.01) sim.track.at(((at % L) + L) % L, -(a.w + this.off + this.away), a);
+    if (this.away > 0.01) sim.track.at(((at % L) + L) % L, lat(this.away), a);
     const land = sim.waves.terrain(a.x, a.z);
     this.low += ((this.mode === 'leap' || this.mode === 'down' ? 2.2 : 6.6) - this.low) * (1 - Math.exp(-dt * 7)); // 拍地板的時候要爬上來，才看得到臉、拍得到路
     const gy = Math.max(land, road - this.low);
@@ -216,7 +231,9 @@ export class Monster {
     const fly = this.mode === 'leap' ? clamp(1 - to / this.leapT, 0, 1) : 0;
     const h = this.hitT;
     const down = this.mode === 'down' && this.fell < 0;
-    const pound = down ? 1 - smooth(0.5, 1.15, h) : 0; // 雙手按在地上
+    // 雙手按在地上，再補兩下：舉起來一點、拍下去（時間跟餘震一樣）
+    const again = down ? 0.55 * bell((h - 0.3) / (AFTER[0][0] - 0.3)) + 0.4 * bell((h - 0.95) / (AFTER[1][0] - 0.95)) : 0;
+    const pound = down ? (1 - smooth(1.6, 2.3, h)) * (1 - again) : 0;
     const reach = this.mode === 'leap' ? smooth(0.02, 0.45, fly) : 0; // 雙手舉過頭
     // 轉過來看車子：上半身轉，腳繼續跑。拍地板的時候整隻斜斜地對著路
     const face = Math.atan2(cam.x - a.x, cam.z - a.z) - a.yaw;
@@ -279,11 +296,13 @@ export class Monster {
       z = lerp(z, 0.12, pound);
       m.rotation.set(x + kick * -1.2, 0, e * z + e * kick * 1.1);
     });
+    this.pose += ((hid ? 0 : 1) - this.pose) * (1 - Math.exp(-dt * 6));
+    this.#shadow(s, a, w, lift, roll, pace);
     const b = (t * 0.27) % 1;
     const lid = this.fell > 0.1 && this.fell < 1.8 ? 0.12 : b < 0.02 && hid ? Math.abs(b / 0.01 - 1) : 1;
     eyes.scale.set(1, 0.1 + 0.9 * lid, 1);
     const hide = hid && !this.#fits(s, this.rel, this.rel);
-    g.visible = !hide && d < 260 && !(plan && hid && this.rel < -12); // 比賽中躲在鏡頭後面的時候不用畫，手機省力
+    g.visible = !hide && d < 260 && !(hid && (plan ? this.rel < -12 : this.side < 0.6)); // 比賽中躲在鏡頭後面的時候不用畫，手機省力
     this.shade.visible = g.visible && land > gy - 0.5;
     this.shade.position.set(a.x, gy + 0.06, a.z);
     const far = clamp(lift / 1.35, 0, 1);
@@ -301,32 +320,75 @@ export class Monster {
     return hit;
   }
 
-  /** 從背後蓋過來的影子：一條貼著路面的長布，上面畫著角、身體和舉起來的爪子 */
+  /**
+   * 牠的影子：後面像有一盞很低的燈照著牠，影子從牠的腳底下長出來，往前倒在你的路上，越遠拉得越長。
+   * 布是整條賽道先鋪好的（路面＋兩邊的草地），之後只告訴顯示卡牠站在哪裡、面向哪裡、手舉多高，手機不用每格重算。
+   */
   #cast() {
-    const n = (this.rows = 32);
+    const { sim, L } = this;
+    const n = (this.rows = Math.round(L / 2));
+    const step = L / n;
+    const torn = sim.map.torn ?? [];
+    const [P, E, I] = [[], [], []];
+    const o = {};
+    const q = {};
+    for (let i = 0; i <= n + SPAN; i++) {
+      const s = (i % n) * step;
+      sim.track.at(s, 0, o);
+      const { w, y, tx, tz } = o;
+      sim.track.at(s + 2, 0, q);
+      const turn = ((q.tx - tx) * -tz + (q.tz - tz) * tx) / 2; // 往右彎是正的
+      const see = torn.some(([a, b]) => s > a * L - 1.5 && s < b * L + 1.5) ? 0 : 1;
+      const put = (x, land, e) => {
+        if (x * turn > 0) x = Math.sign(x) * Math.min(Math.abs(x), 0.8 / Math.abs(turn)); // 彎道內側不要摺在一起
+        sim.track.at(s, x, q);
+        const h = land ? sim.waves.terrain(q.x, q.z) + 0.16 : q.y + 0.05;
+        return [q.x, h, q.z, e * see, x];
+      };
+      for (const e of [-1, 1]) {
+        let was = put(e * (w + 0.5), false, 1);
+        const row = [was];
+        for (const [d, k] of e < 0 ? [[1.8, 1], [5, 1], [10, 1], [16, 0]] : [[1.8, 1], [5, 0.7], [9, 0]]) {
+          let c = put(e * (w + d), true, k);
+          if (Math.abs(c[1] - was[1]) > 0.6 + 1.1 * Math.abs(c[4] - was[4]) || c[1] < y - 5) c = [was[0], was[1], was[2], 0, was[4]]; // 高架旁邊是空的：到路邊就收起來
+          row.push((was = c));
+        }
+        if (e < 0) row.reverse();
+        for (const c of row) P.push(c[0], c[1], c[2]), E.push(c[3]);
+      }
+    }
+    for (let i = 0; i < n + SPAN; i++) for (let c = 0; c < COLS - 1; c++) { const a = i * COLS + c; I.push(a, a + COLS, a + 1, a + 1, a + COLS, a + COLS + 1); }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3).setUsage(THREE.DynamicDrawUsage)); // 左右、前後（公尺）、看不看得見
-    g.setIndex(Array.from({ length: n }, (_, i) => [0, 2, 1, 1, 2, 3].map((q) => q + i * 2)).flat());
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('aE', new THREE.Float32BufferAttribute(E, 1));
+    g.setIndex(I);
     const m = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, uniforms: { uA: { value: 0 }, uT: { value: 0 }, uUp: { value: 0 }, uX: { value: 0 }, uQuake: U.uQuake },
-        vertexShader: `attribute vec3 aR; varying vec3 vR; ${QUAKE_GLSL} void main() { vR = aR; vec3 w = position; w.y += quakeTop(w.xz); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+        uniforms: { uA: { value: 0 }, uF: { value: new THREE.Vector4() }, uS: { value: 1 }, uLift: { value: 0 }, uLean: { value: 0 }, uC: { value: 1 }, uH: { value: new THREE.Vector4() }, uLeg: { value: new THREE.Vector2() }, uQuake: U.uQuake },
+        // uF：腳的位置 x、z，影子倒的方向 x、z
+        vertexShader: `attribute float aE; uniform vec4 uF; varying vec3 vR; ${QUAKE_GLSL} void main() { vec3 w = position; vec2 q = w.xz - uF.xy; vR = vec3(dot(q, vec2(-uF.w, uF.z)), dot(q, uF.zw), aE); w.y += quakeTop(w.xz); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
         fragmentShader: /* glsl */ `
-          varying vec3 vR; uniform float uA, uT, uUp, uX;
+          varying vec3 vR; uniform float uA, uS, uLift, uLean, uC; uniform vec4 uH; uniform vec2 uLeg;
           float cap(vec2 p, vec2 a, vec2 b, float r0, float r1) { vec2 q = p - a, d = b - a; float h = clamp(dot(q, d) / dot(d, d), 0.0, 1.0); return length(q - d * h) - mix(r0, r1, h); }
+          float arm(vec2 p, float sd, vec2 h) {
+            vec2 a = vec2(2.8 * sd, 7.6), n = normalize(h - a), t = vec2(-n.y, n.x);
+            float d = cap(p, a, h, 1.0, 0.85);
+            for (float i = -1.5; i < 2.0; i += 1.0) d = min(d, cap(p, h, h + n * (3.6 - abs(i) * 0.7) + t * i, 0.36, 0.03));
+            return d;
+          }
           void main() {
-            // 鏡頭壓得很低：越前面拉得越長、越寬，看起來才是一隻站著的怪獸。uA：從車尾後面往前爬多少
-            vec2 p = vec2((vR.x - uX) / pow(max(vR.y + 12.0, 3.0) / 12.0, 0.36), 26.0 * (1.0 - 9.0 / max(vR.y + 12.0, 2.0)) + 15.0 * (1.0 - uA) - 0.8);
-            vec2 m = vec2(abs(p.x), p.y);
-            float sd = sign(p.x), sway = sin(uT * 2.3 + sd * 1.2);
-            float d = (length(vec2(p.x, max(p.y - 9.0, 0.0)) / vec2(3.4, 5.0)) - 1.0) * 3.4; // 圓圓的頭，身體一路連到後面
-            d = min(d, cap(m, vec2(2.1, 12.4), vec2(3.0, 17.9 - 1.4 * step(0.0, p.x)), 0.9, 0.05));
-            vec2 h = mix(vec2(5.7 + 0.4 * sway, 13.0 + 0.6 * sway), vec2(5.0, 16.6), uUp); // uUp：兩隻手一起高高舉起來
-            d = min(d, cap(m, vec2(2.8, 7.6), h, 1.0, 0.85));
-            for (float i = -1.5; i < 2.0; i += 1.0) d = min(d, cap(m, h, h + vec2(i * 1.0, 3.6 - abs(i) * 0.7), 0.36, 0.03));
-            float soft = 0.14;
+            float far = vR.y * uS - uLift; // 離腳多遠（uS 越大影子越短，離地的時候影子往前跑）
+            float s = far - 7.0, y = 26.0 * (1.0 - 9.0 / max(s, 1.5)) - 0.8; // 低低的燈：越前面拉得越長、越寬
+            vec2 p = vec2(vR.x / pow(max(s, 7.0) / 12.0, 0.36) - uLean * clamp(y, 0.0, 18.0), y);
+            float d = max((length(vec2(p.x, max(p.y - 9.0, 0.0)) / vec2(3.4, 5.0)) - 1.0) * 3.4, (8.0 - far) * 0.5); // 圓圓的頭和身體
+            float k = max(abs(uC), 0.35);
+            d = min(d, cap(vec2(abs(p.x), p.y), vec2(2.1 * k, 12.4), vec2(3.0 * k, 17.9 - 1.4 * step(0.0, p.x * uC)), 0.9, 0.05));
+            d = min(d, min(arm(p, -uC, uH.xy), arm(p, uC, uH.zw)));
+            vec2 g = vec2(vR.x, far * 0.6); // 腳
+            d = min(d, min(cap(g, vec2(-1.8 * uC, uLeg.x), vec2(-1.6, 7.0), 1.15, 1.5), cap(g, vec2(1.8 * uC, uLeg.y), vec2(1.6, 7.0), 1.15, 1.5)));
+            float soft = mix(0.10, 0.34, clamp(far / 42.0, 0.0, 1.0)); // 腳邊清楚，越遠越糊
             gl_FragColor = vec4(0.020, 0.012, 0.045, smoothstep(soft, -soft, d) * 0.72 * vR.z * smoothstep(0.0, 0.25, uA));
           }`,
       }),
@@ -337,31 +399,34 @@ export class Monster {
     return m;
   }
 
-  #shadow(t, s, cam) {
-    const { cast: m, rows: n, sim, L, o } = this;
+  /** a：腳站在哪裡；w：跑步的節奏。本尊怎麼動，影子就怎麼動 */
+  #shadow(s, a, w, lift, lean, pace) {
+    const { cast: m, sim, L, o, rel } = this;
     m.visible = this.over > 0.03;
     if (!m.visible) return;
-    m.material.uniforms.uA.value = this.over;
-    m.material.uniforms.uT.value = t;
-    m.material.uniforms.uUp.value = this.claw;
-    m.material.uniforms.uX.value = this.mid;
-    const [P, R] = [m.geometry.attributes.position, m.geometry.attributes.aR];
-    const torn = sim.map.torn ?? [];
-    for (let i = 0; i <= n; i++) {
-      const f = -12 + (i / n) * 60;
-      const at = (((s + f) % L) + L) % L;
-      const a = sim.track.at(at, 0, o);
-      const w = a.w + 0.6;
-      const see = torn.some(([p, q]) => at > p * L - 1.5 && at < q * L + 1.5) ? 0 : smooth(0, 3, i) * smooth(n, n - 6, i);
-      for (const e of [0, 1]) {
-        const x = (e * 2 - 1) * w;
-        sim.track.at(at, x, a);
-        P.setXYZ(i * 2 + e, a.x, a.y + 0.05, a.z);
-        R.setXYZ(i * 2 + e, x, f, see);
-      }
-    }
-    P.needsUpdate = R.needsUpdate = true;
-    void cam;
+    const u = m.material.uniforms;
+    // 影子永遠往你這邊倒：在背後就從後面蓋過來，從旁邊超車的時候就橫著掃過你的車
+    const by = smooth(CHASE, 7, rel);
+    sim.track.at((((s + lerp(9, 3.5, by)) % L) + L) % L, this.mid, o);
+    const d = Math.hypot(o.x - a.x, o.z - a.z) || 1;
+    const [dx, dz] = [(o.x - a.x) / d, (o.z - a.z) / d];
+    u.uF.value.set(a.x, a.z, dx, dz);
+    u.uA.value = this.over;
+    u.uS.value = 1 + 0.6 * by; // 衝到旁邊的時候影子短一點，才看得到整隻
+    u.uLift.value = lift * 4;
+    u.uLean.value = lean;
+    const c = (u.uC.value = Math.cos(a.yaw + this.turn - Math.atan2(dx, dz)));
+    const hand = this.arms.map((m, i) => {
+      const [x, z] = [m.rotation.x, Math.abs(m.rotation.z)];
+      const real = Math.atan2(-Math.cos(z) * Math.cos(x), 0.15 + Math.sin(z));
+      const grab = lerp(0.78 + 0.34 * Math.sin(w + i * Math.PI) * (0.35 + 0.65 * pace), 1.3, this.claw); // 躲在後面的時候兩隻手輪流往前抓，一步抓一下；要拍了就一起舉高
+      const k = lerp(grab, real, this.pose);
+      const side = (i ? 1 : -1) * c;
+      return [side * (2.8 + 6.2 * Math.cos(k)), 7.6 + 6.6 * Math.sin(k)];
+    });
+    u.uH.value.set(...hand[0], ...hand[1]);
+    u.uLeg.value.set(2.4 * Math.max(0, Math.sin(w)) * pace, 2.4 * Math.max(0, -Math.sin(w)) * pace);
+    m.geometry.setDrawRange((Math.floor(((((s - 14) % L) + L) % L) / (L / this.rows)) % this.rows) * (COLS - 1) * 6, SPAN * (COLS - 1) * 6);
   }
 }
 

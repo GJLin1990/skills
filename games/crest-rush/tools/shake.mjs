@@ -26,7 +26,7 @@ const r = await p.evaluate(async (hug) => {
   const { stage, sim } = g;
   if (hug) sim.player.pilot.persona = { ...sim.player.pilot.persona, line: -7 };
   const m = stage.scenery.monster;
-  const out = { calm: [], slam: [], over: 0, seen: 0, frames: 0, hidden: 0, nan: 0, mode: {}, ranks: {} };
+  const out = { tail: [], feet: 0, calm: [], slam: [], over: 0, seen: 0, frames: 0, hidden: 0, nan: 0, mode: {}, ranks: {} };
   let py, pv, pr, at = -99;
   out.near = 99;
   const V = m.group.position.clone();
@@ -55,9 +55,11 @@ const r = await p.evaluate(async (hug) => {
     if (!Number.isFinite(y)) out.nan++;
     if (m.group.visible && m.rel > -22 && m.rel < 14 && out.frames % 2) { const d = gap(c.position); if (d < out.near) { out.near = d; out.where = [m.mode, +m.rel.toFixed(1), +(sim.player.s / sim.track.length).toFixed(3), +sim.player.near.off.toFixed(1)]; } }
     out.frames++;
+    if (m.cast.visible) { const f = m.cast.material.uniforms.uF.value; out.feet = Math.max(out.feet, Math.hypot(f.x - m.group.position.x, f.y - m.group.position.z)); } // 影子的根有沒有接在牠腳下
     if (sim.raceT > 4) {
       const since = sim.raceT - at;
-      if (!sim.player.airborne && (since > 1.3)) out.calm.push(acc);
+      if (!sim.player.airborne && (since > 2.5)) out.calm.push(acc);
+      if (!sim.player.airborne && since < 3) (out.tail[Math.floor(since / 0.5)] ??= []).push(acc); // 每半秒一段：震多久才停
       if (since < 0.35) out.slam.push(acc);
       if (m.over > 0.3) out.over++;
       if (m.group.visible && m.rel > -8) out.seen++;
@@ -65,12 +67,15 @@ const r = await p.evaluate(async (hug) => {
     }
   }
   const q = (a, k) => +[...a].sort((x, y) => x - y)[Math.floor(k * (a.length - 1))].toFixed(1);
-  return { n, T: sim.raceT, frames: out.frames, calm: [q(out.calm, 0.5), q(out.calm, 0.95), q(out.calm, 0.99)], slam: [q(out.slam, 0.5), q(out.slam, 0.95)], shadow: +(out.over / out.frames).toFixed(2), seen: +(out.seen / out.frames).toFixed(2), mode: out.mode, nan: out.nan, near: +out.near.toFixed(2), where: out.where };
+  return { n, T: sim.raceT, frames: out.frames, calm: [q(out.calm, 0.5), q(out.calm, 0.95), q(out.calm, 0.99)], slam: [q(out.slam, 0.5), q(out.slam, 0.95)], shadow: +(out.over / out.frames).toFixed(2), seen: +(out.seen / out.frames).toFixed(2), mode: out.mode, tail: out.tail.map((a) => q(a, 0.8)), feet: +out.feet.toFixed(2), nan: out.nan, near: +out.near.toFixed(2), where: out.where };
 }, process.argv[2] === 'left');
 console.log(JSON.stringify(r));
 const bad = [];
 if (errs.length) bad.push(errs[0]);
 if (r.nan) bad.push('畫面座標壞掉');
+if (r.feet > 0.3) bad.push(`影子離牠的腳 ${r.feet}m`);
+if (process.argv[2] !== 'less' && r.tail[3] < 3 * r.calm[0]) bad.push('震一下就停了，不到兩秒');
+if (r.tail[5] > 4 * r.calm[0] + 4) bad.push('震太久還沒停');
 if (r.shadow + r.seen < 0.8) bad.push('有太久看不到影子也看不到怪物');
 if (process.argv[2] !== 'less' && r.slam[1] < 3 * r.calm[1]) bad.push('拍地板震得不夠明顯');
 if (r.near < 2.6) bad.push(`怪物貼到鏡頭上 ${r.near}m`);

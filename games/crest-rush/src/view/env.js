@@ -276,14 +276,17 @@ export function fadeTwin(mat, uFade) {
 const RELIEF = /* glsl */ `
 #define relief(h, k) { vec3 rp = -vViewPosition, rx = dFdx(rp), ry = dFdy(rp), r1 = cross(ry, normal), r2 = cross(normal, rx); float rd = dot(rx, r1); vec3 rn = abs(rd) * normal - (k) * sign(rd) * (dFdx(h) * r1 + dFdy(h) * r2); float rl = dot(rn, rn); if (rl > 1e-20 && rl < 1e20) normal = rn / sqrt(rl); }`;
 
+/** 拍完地板後的餘震 [第幾秒, 多大] */
+export const AFTER = [[0.65, 0.66], [1.35, 0.46]];
+
 /** 地板被拍了一下：一圈隆起來的波浪從震央往外跑。uQuake：震央 x、z、跑到多遠、多高（公尺）。路面、地形、房子、車子都用同一個公式，才會一起動 */
 export const QUAKE_GLSL = /* glsl */ `
 uniform vec4 uQuake;
 float quake(vec2 p) {
   if (uQuake.w < 0.004) return 0.0;
   float d = length(p - uQuake.xy) - uQuake.z;
-  if (abs(d) > 17.0) return 0.0;
-  return uQuake.w * exp(-d * d * 0.015) * cos(d * 0.52) * clamp((90.0 - uQuake.z) / 45.0, 0.0, 1.0); // 一波三折，像抖地毯
+  if (d > 15.0) return 0.0;
+  return uQuake.w * (d > 0.0 ? exp(-d * d * 0.018) : exp(d * 0.021)) * cos(d * 0.52) * clamp((170.0 - uQuake.z) / 50.0, 0.0, 1.0); // 像抖地毯：最前面那一波最高，後面拖著長長的餘波
 }
 // 貼在路面上的影子和胎痕：多浮起來一點點，波浪經過時才不會被路面吃掉
 float quakeTop(vec2 p) { float q = quake(p); return q + 0.24 * min(1.0, abs(q) * 4.0); }

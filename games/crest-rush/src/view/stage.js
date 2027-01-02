@@ -2,7 +2,7 @@
 import { frame } from '../ui/frame.js';
 import * as THREE from 'three';
 import { TIERS, guessTier } from './quality.js';
-import { U, applyTime, moodTime, timeOf, Sky } from './env.js';
+import { AFTER, U, applyTime, moodTime, timeOf, Sky } from './env.js';
 import { makeNoiseTexture, makeSeaTexture } from './textures.js';
 import { Ocean, WakeField } from './ocean.js';
 import { Scenery } from './scenery.js';
@@ -564,6 +564,7 @@ export class Stage {
   /** 雙手拍在地板上：畫面震、地面一圈波浪跑出去、灰塵往外炸開、大家都彈起來 */
   #pound(m, mine) {
     const { x, y, z, shown } = m.epi;
+    this.pounded = 0;
     U.uQuake.value.set(x, z, 1, this.chase.reduced ? 0.4 : 1.7);
     if (mine) this.chase.quake();
     for (const v of this.views) if (v?.animal) v.animal.sq.v += 3.6;
@@ -581,10 +582,16 @@ export class Stage {
   /** 地面的波浪：往外跑，一邊跑一邊變矮 */
   #ripple(dt) {
     const w = U.uQuake.value;
-    if (w.w < 0.004) return void (w.w = 0);
+    if (!(w.w > 0)) return;
+    const was = this.pounded;
+    const t = (this.pounded += dt);
     w.z += dt * 44;
-    w.w *= Math.exp(-dt * 1.25);
-    if (w.z > 90) w.w = 0;
+    let a = 1.7 * Math.exp(-t * 1.35);
+    for (const [at, k] of AFTER) {
+      if (t > at) a += 0.9 * k * Math.min(1, (t - at) / 0.07) * Math.exp(-(t - at) * 2.6); // 餘震：地面又被頂起來一下
+      if (t > at && was <= at) for (const v of this.views) if (v?.animal) v.animal.sq.v += 3.6 * k;
+    }
+    w.w = a * (this.chase.reduced ? 0.24 : 1) * clamp((3.3 - t) / 0.9, 0, 1);
   }
 
   /** 漩渦邊緣的水花，順著轉的方向甩出去，遠遠就看得到那裡有東西 */

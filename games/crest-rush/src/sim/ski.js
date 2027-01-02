@@ -64,7 +64,7 @@ const OFF = { throttle: 0, brake: 0, steer: 0, drift: false, use: 0, pitch: 0 };
 const DOWN = { throttle: 1, brake: 0, steer: 0, drift: false, use: 0, pitch: 0 };
 
 const HOP = { x: 0, y: 0, z: 0 };
-const ROCK = 1.25; // 大怪物拍一下地板，車子晃幾秒
+const ROCK = 2.4; // 大怪物拍一下地板，車子晃幾秒
 const SWAY = { on: 0, yaw: 0, push: 0, lean: 0, loose: 0 };
 const EDDY = { x: 0, z: 0 };
 
@@ -888,14 +888,14 @@ export class Ski {
     this.rockP = push;
   }
 
-  /** 這一瞬間晃到哪裡：甩尾的角度、往旁邊推的力、車身的傾斜。一秒多就停 */
+  /** 這一瞬間晃到哪裡：甩尾的角度、往旁邊推的力、車身的傾斜。兩秒左右慢慢停 */
   #sway(dt, hold) {
     const o = SWAY;
     o.on = o.yaw = o.push = o.lean = o.loose = 0;
     if (!(this.rocked > 0)) return o;
     this.rocked = Math.max(0, this.rocked - dt);
     const t = ROCK - this.rocked;
-    const k = Math.exp(-t * 1.9) * smooth(0, 0.3, this.rocked) * hold;
+    const k = Math.exp(-t * 1.2) * smooth(0, 0.5, this.rocked) * hold;
     o.on = smooth(0, 0.25, this.rocked) * hold;
     o.yaw = -this.rockE * 0.62 * Math.sin(t * 8.4) * k;
     o.push = t < 0.42 ? this.rockE * this.rockP * 24 * Math.sin((Math.PI * t) / 0.42) * hold : 0;

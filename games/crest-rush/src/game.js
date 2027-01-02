@@ -1548,7 +1548,7 @@ export class Game {
       if (first || Math.random() < 0.4) this.chat.monster('roar');
     } else if (cue === 'slam') {
       this.sfx('slam', 0.78 * power, 0.94 + Math.random() * 0.12, pan * 0.6);
-      this.#buzz(140);
+      this.#buzz([200, 60, 120, 270, 160, 540, 130]);
       if (Math.random() < 0.45) this.chat.monster('slam');
     } else if (cue === 'fall') {
       this.sfx('oops', 0.8, 1, pan);
